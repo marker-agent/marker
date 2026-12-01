@@ -25,3 +25,6 @@ Thumbs.db
 # 데이터 (원본 문서·정답 라벨은 커밋하지 않음)
 data/
 *.log
+
+# 벡터 저장소 (bots/ingest.py가 만듦)
+.chroma/
