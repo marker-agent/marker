@@ -16,7 +16,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | --- | --- |
 | 시험 대상 문서 | 공개 **보험 약관** PDF (+ 스캔 안내문 몇 장). 일반화 시험은 처음 보는 **법률(생활법령)** 문서 |
 | 공개 평가셋 | Allganize 한국어 RAG 평가셋 (Hugging Face, 300문항, 사람 O/X 포함) |
-| 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 **LangGraph로 직접** v1, v2, … (품질을 일부러 단계별로). 코드는 별도 레포 [marker-bots](https://github.com/marker-agent/marker-bots) |
+| 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 **직접** v1, v2, … (**v1·v2는 LangChain 체인, v3부터 LangGraph**) (품질을 일부러 단계별로). 코드는 별도 레포 [marker-bots](https://github.com/marker-agent/marker-bots) |
 | 챗봇 공통 RAG (v1) | 문서·질문은 Allganize 금융 분야(문서 10개, 질문 60개)를 팀 Hugging Face `marker-agent/marker-rag-finance`(비공개)에서 받음. 임베딩은 로컬 `jhgan/ko-sroberta-multitask`로 통일, 답변 LLM은 Gemini(키는 각자 `.env`) |
 | 버전 이름 | **챗봇은 v1, v2, …**, **MARKER는 m1, m2, …** (헷갈리지 않게 글자를 나눔) |
 | 레포 | GitHub `marker-agent` 아래 `marker`(MARKER 본체), `marker-bots`(평가 대상 챗봇). 규칙은 같음 |
