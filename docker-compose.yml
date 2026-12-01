@@ -1,0 +1,71 @@
+# MARKER 개발 환경 — `docker compose up -d` 한 번으로 필요한 것을 모두 띄웁니다.
+# 설정값은 .env에서 읽어요 (.env.example을 복사해서 만드세요).
+
+services:
+  # PostgreSQL + pgvector: 실행·질문·답·판정 기록 + 문서 벡터
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: marker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-marker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marker}
+      POSTGRES_DB: ${POSTGRES_DB:-marker}
+      TZ: Asia/Seoul
+    ports:
+      # 윈도는 재부팅 뒤 5432 근처 포트를 예약해 막을 때가 있어서 바깥 포트는 25432를 씁니다.
+      - "${DB_PORT:-25432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Redis: 평가 작업 큐 (질문 수백 개짜리 평가를 백그라운드로)
+  redis:
+    image: redis:7-alpine
+    container_name: marker-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-26379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Adminer: 브라우저에서 DB 표를 보는 화면 (http://localhost:8081)
+  adminer:
+    image: adminer:4
+    container_name: marker-adminer
+    restart: unless-stopped
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 아래 서비스들은 기술 스택이 정해지면(W2) 각 폴더에 Dockerfile을 만들고 주석을 풉니다.
+  # server:   # API 서버 (FastAPI 또는 Spring)
+  #   build: ./server
+  #   env_file: .env
+  #   ports: ["8000:8000"]
+  #   depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  # worker:   # 평가 엔진 작업자 (LangGraph + Celery)
+  #   build: ./agent
+  #   env_file: .env
+  #   depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  # frontend: # 화면 (React)
+  #   build: ./frontend
+  #   ports: ["5173:5173"]
+
+volumes:
+  db-data:
+  redis-data:

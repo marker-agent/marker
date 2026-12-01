@@ -36,6 +36,10 @@
 | ⑤ 비교·운영 | |
 | 화면 | 조영동 |
 
+## 개발 환경
+
+DB·작업 큐는 도커로 한 번에 띄웁니다: `docker compose up -d` → 자세한 건 [docs/setup.md](docs/setup.md)
+
 ## 함께 일하는 법
 
 브랜치 · 커밋 · PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 봐 주세요.
