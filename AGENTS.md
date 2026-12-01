@@ -18,6 +18,8 @@
 
 기술 스택은 아직 다 정해지지 않았습니다. 정해지지 않은 라이브러리·프레임워크를 임의로 들여오지 말고 먼저 물어보세요.
 
+**작업 전에 [docs/team-context.md](docs/team-context.md)를 읽으세요.** 팀이 정한 것(시험 대상 문서, 역할, 일정, 평가 규칙)과 아직 정하지 않은 것(서버 구조 등)이 정리되어 있습니다. 결정이 바뀌는 작업을 하면 그 문서도 같은 PR에서 고칩니다.
+
 ## 개발 환경
 
 - DB(PostgreSQL + pgvector), Redis, Adminer는 도커로 띄웁니다: `docker compose up -d` (자세한 건 `docs/setup.md`)
