@@ -44,7 +44,7 @@
 - 기본 브랜치는 `dev`입니다. `main`, `dev`에는 직접 push하지 않고 항상 PR로 합칩니다.
 - 작업은 최신 `dev`에서 브랜치를 만들어 시작합니다. 이름은 영어 소문자와 `-`만: `feat/…` `fix/…` `docs/…` `chore/…`
 - 커밋 메시지: `종류: 무엇을 했는지` (한국어 OK). 종류는 `feat` `fix` `docs` `refactor` `test` `chore`. 한 커밋에 한 가지 일만.
-- PR은 `dev`로 보내고, `.github/pull_request_template.md` 양식을 채웁니다. 합칠 때는 Squash and merge. 작게 자주 올립니다.
+- PR은 `dev`로 보내고, `.github/pull_request_template.md` 양식을 채웁니다. 승인 1개를 받으면 PR 작성자가 직접 Squash and merge로 합칩니다(채점 기준 · 정답지 · 라벨을 바꾼 PR은 사람 승인 필요). 작게 자주 올립니다.
 - **커밋 메시지와 PR 본문에 AI 도구 서명을 넣지 않습니다.** `Co-Authored-By: Claude …`, `🤖 Generated with …` 같은 줄은 빼세요.
 
 ## 검증 (다 됐다의 기준)

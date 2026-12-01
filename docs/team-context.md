@@ -18,7 +18,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 공개 평가셋 | Allganize 한국어 RAG 평가셋 (Hugging Face, 300문항, 사람 O/X 포함) |
 | 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 LangChain으로 **직접** v1~v4 (품질을 일부러 단계별로) |
 | 개발 환경 | DB·Redis는 도커로 한 번에: `docker compose up -d` ([setup.md](setup.md)) |
-| 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인, Squash ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
+| 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 포함) 후 작성자가 직접 Squash 병합 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | 데이터 형식 | 질문 · 답 · 판정 JSON은 [data-format.md](data-format.md)가 기준 |
 | 화면 | React. 역할과 별도로 한 명이 따로 맡음 |
 
