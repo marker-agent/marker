@@ -16,7 +16,9 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | --- | --- |
 | 시험 대상 문서 | 공개 **보험 약관** PDF (+ 스캔 안내문 몇 장). 일반화 시험은 처음 보는 **법률(생활법령)** 문서 |
 | 공개 평가셋 | Allganize 한국어 RAG 평가셋 (Hugging Face, 300문항, 사람 O/X 포함) |
-| 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 LangChain으로 **직접** v1~v4 (품질을 일부러 단계별로) |
+| 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 **LangGraph로 직접** m1, m2, … (품질을 일부러 단계별로). 코드는 별도 레포 [marker-bots](https://github.com/marker-agent/marker-bots) |
+| 챗봇 공통 RAG (m1) | 문서·질문은 Allganize 금융 분야(문서 10개, 질문 60개)를 팀 Hugging Face `marker-agent/marker-rag-finance`(비공개)에서 받음. 임베딩은 로컬 `jhgan/ko-sroberta-multitask`로 통일, 답변 LLM은 Gemini(키는 각자 `.env`) |
+| 레포 | GitHub `marker-agent` 아래 `marker`(MARKER 본체), `marker-bots`(평가 대상 챗봇). 규칙은 같음 |
 | 개발 환경 | DB·Redis는 도커로 한 번에: `docker compose up -d` ([setup.md](setup.md)) |
 | 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 포함) 후 작성자가 직접 Squash 병합 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | 데이터 형식 | 질문 · 답 · 판정 JSON은 [data-format.md](data-format.md)가 기준 |
@@ -38,7 +40,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 02 에이전트 (질문 · 대화) | 봇 연결 어댑터 (처음엔 HTTP만) | LangGraph 에이전트, 질문 생성, 되묻기 |
 | 03 채점 · 평가 | 채점 API, 평가셋 관리 | LLM-as-a-Judge, Jev 2단 판정, 채점기 검증 |
 | 04 문서 · 근거 | 문서 파싱 · 청크, 근거 위치(형광펜) | OCR vs VLM 비교, 임베딩·리랭커 비교 |
-| 05 평가 대상 챗봇 | 버전 관리, CI 자동 평가 (점수가 낮으면 배포 막기) | RAG 챗봇 v1~v4, Dify 실험 |
+| 05 평가 대상 챗봇 | 버전 관리, CI 자동 평가 (점수가 낮으면 배포 막기) | RAG 챗봇 m1, m2, …, Dify 실험 |
 
 - 짝(서로 PR 먼저 보기): 02 ↔ 03, 04 ↔ 05. 01은 DB·API를 건드린 PR을 같이 봅니다.
 - W5 공격·방어 대결: 공격 04 + 05, 방어 02 + 03, 심판 01.
@@ -56,7 +58,8 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | `agent/` 질문 생성 · 대화 · 봇 연결 어댑터 | 02 에이전트 | |
 | `agent/` 채점 · 판정, 평가셋 · 라벨 | 03 채점 · 평가 | |
 | `agent/` 문서 파싱 · 청크 · 근거 검색 | 04 문서 · 근거 | |
-| 평가 대상 챗봇 · `.github/workflows/` (CI) | 05 평가 대상 챗봇 | |
+| `marker-bots` 레포 `common/`(공통 RAG) · `.github/workflows/` (CI) | 05 평가 대상 챗봇 | |
+| `marker-bots` 레포 `m1-<GitHub아이디>/` | 각자 본인 | |
 | `docs/data-format.md`, `AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md` | 전원 (먼저 말하기) | |
 
 ## 일정 (기획 2주 + 개발 4주)
@@ -66,8 +69,8 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | W1 | 12/1~12/7 | 조사·실험, 역할·서버 구조 결정 |
 | W2 | 12/8~12/14 | 상세 설계 (scope · architecture · data-format · db · api · judging 문서, 와이어프레임) |
 | W3 | 12/15~12/21 | **MARKER v1**: 문서 1개 → 질문 20개 → 챗봇에 묻기 → LLM 채점 → 형광펜 리포트 |
-| W4 | 12/22~12/28 | 실시간 화면 · 되묻기 · 챗봇 v2·v3 · 라벨 시작 |
-| W5 | 12/29~1/4 | Jev 2단 판정 · 채점기 비교 · 공격·방어 · 챗봇 v4 |
+| W4 | 12/22~12/28 | 실시간 화면 · 되묻기 · 챗봇 m2·m3 · 라벨 시작 |
+| W5 | 12/29~1/4 | Jev 2단 판정 · 채점기 비교 · 공격·방어 · 챗봇 m4 |
 | W6 | 1/5~1/11 | CI 자동 평가 · 봉인 시험(법률) · 배포 · 발표 |
 
 ## 평가 규칙 (요약)
