@@ -21,7 +21,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 버전 이름 | **챗봇은 v1, v2, …**, **MARKER는 m1, m2, …** (헷갈리지 않게 글자를 나눔) |
 | 레포 | GitHub `marker-agent` 아래 `marker`(MARKER 본체), `marker-bots`(평가 대상 챗봇). 규칙은 같음 |
 | 개발 환경 | DB·Redis는 도커로 한 번에: `docker compose up -d` ([setup.md](setup.md)) |
-| 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 포함) 후 작성자가 직접 Squash 병합 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
+| 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 포함) 후 작성자가 직접 Squash 병합. GitHub 브랜치 보호로 강제, 관리자(조영동)는 예외 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | 데이터 형식 | 질문 · 답 · 판정 JSON은 [data-format.md](data-format.md)가 기준 |
 | 서버 구조 | **A: FastAPI 하나** (백엔드까지 파이썬). Spring 없이 AI 엔진과 같은 언어로 (12/1 킥오프 회의) |
 | 화면 | React. 역할과 별도로 한 명이 따로 맡음 |
