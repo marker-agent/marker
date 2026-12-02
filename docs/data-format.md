@@ -32,5 +32,5 @@
 ```
 
 - `verdict`: `grounded`(근거 일치) · `hallucination`(지어냄) · `unknown_ok`(모른다고 잘 말함) · `duplicate`(중복)
-- `judge`: `rule` · `jev` · `llm`
+- `judge`: `rule`(코드 규칙) · `jev`(TypeSafe AI의 Jev, [jev.md](jev.md)) · `llm`(LLM 심판)
 - `escalated`: Jev가 애매해서 LLM으로 넘겼는지
