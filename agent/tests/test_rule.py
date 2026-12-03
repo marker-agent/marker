@@ -33,7 +33,20 @@ def test_all_facts_present_is_correct():
 
 def test_some_facts_missing_is_partial():
     r = judge(rec("신청은 3월 1일부터 15일까지입니다."))
-    assert r["grade"] == "부분" and "partial" in r["flags"]
+    assert r["grade"] == "부분" and r["verdict"] == "partial" and "partial" not in r["flags"]
+
+
+def test_partial_without_bot_source_gets_flag():
+    other = [{"source": SRC, "page": 9, "chunk_id": "c9a"}, {"source": SRC, "page": 9, "chunk_id": "c9b"}]
+    r = judge(rec("신청은 3월 1일부터 15일까지입니다.", sources=other))
+    assert r["verdict"] == "partial" and "not_in_bot_sources" in r["flags"]
+
+
+def test_data_format_chunk_id_key():
+    """data-format.md의 답 sources는 chunkId, korag-admin 봇은 chunk_id. 둘 다 읽는다."""
+    src = [{"source": SRC, "page": 7, "chunkId": "doc-p7-c1"}]
+    r = judge(rec("신청은 3월 1일부터 15일까지 받고, 7일 이내 수수료 5,000원을 냅니다.", sources=src))
+    assert r["evidenceChunkId"] == "doc-p7-c1"
 
 
 def test_wrong_number_is_wrong():
@@ -41,17 +54,18 @@ def test_wrong_number_is_wrong():
     assert r["grade"] == "오답" and r["verdict"] == "hallucination"
 
 
-def test_refusal_is_wrong_unless_trap():
+def test_refusal_is_missed_unless_trap():
     ans = "제공된 자료에는 해당 내용이 없어 답변드리기 어렵습니다."
-    assert judge(rec(ans))["grade"] == "오답"
-    assert "refused" in judge(rec(ans))["flags"]
+    r = judge(rec(ans))
+    assert r["grade"] == "오답" and r["verdict"] == "missed" and r["checks"]["refusal"]
     trap = judge(rec(ans), question_type="trap")
     assert trap["verdict"] == "unknown_ok" and trap["grade"] == "정답"
 
 
-def test_empty_or_error_answer():
-    assert judge(rec(""))["flags"] == ["no_answer"]
-    assert judge(rec("뭔가", error="503"))["grade"] == "오답"
+def test_empty_or_error_answer_is_missed():
+    r = judge(rec(""))
+    assert r["verdict"] == "missed" and r["flags"] == ["no_answer"]
+    assert judge(rec("뭔가", error="503"))["verdict"] == "missed"
 
 
 def test_not_in_bot_sources_flag():
@@ -80,7 +94,42 @@ def test_question_echo_does_not_count():
     r = judge(rec("2022년 평가는 배점이 1,000점이고 심사 방법이 다양합니다.", gold=gold, question=q))
     assert "2022년" not in r["checks"]["facts_matched"] and r["grade"] != "정답"
     refusal = "질문하신 2022년 평가의 주요 특징은 제시된 자료에 포함되어 있지 않습니다."
-    assert judge(rec(refusal, gold=gold, question=q))["flags"] == ["refused"]
+    assert judge(rec(refusal, gold=gold, question=q))["verdict"] == "missed"
+
+
+def test_org_with_josa_is_found():
+    orgs = [f["text"] for f in extract_facts("주요 손실기관은 한전과 주택도시보증공사이다. 기획재정부에 제출한다.")
+            if f["kind"] == "org"]
+    assert "주택도시보증공사" in orgs and "기획재정부" in orgs
+    assert not [f for f in extract_facts("일부 기관은 전부 냈다") if f["kind"] == "org"]
+
+
+def test_org_variants_and_duplicates():
+    facts = extract_facts("개인정보위원회는 협력하고, 개인정보위원회와 논의한다.")
+    assert len([f for f in facts if f["kind"] == "org"]) == 1
+    ans = "개인정보보호위원회(개인정보위)가 지원합니다."
+    assert fact_in(facts[0], ans, extract_facts(ans))
+
+
+def test_year_is_background_when_other_facts_exist():
+    gold = "2023년 총 당기순손실은 3.2조원이다."
+    r = judge(rec("당기순손실은 3.2조원입니다.", gold=gold, question="당기순손실은 얼마인가?"))
+    assert r["grade"] == "정답" and r["checks"]["facts_total"] == 1
+    only_year = judge(rec("2024년부터 시행됩니다.", gold="2024년부터 시행된다.", question="언제부터 시행되나?"))
+    assert only_year["checks"]["facts_total"] == 1 and only_year["grade"] == "정답"
+
+
+def test_short_number_answer_is_correct():
+    gold = "2023년 가족돌봄휴가를 이용한 사용자 수는 36,197명이었습니다."
+    q = "가족돌봄휴가의 2023년 사용자 수는 얼마입니까?"
+    assert judge(rec("2023년 총 사용자 수는 36,197명입니다.", gold=gold, question=q))["grade"] == "정답"
+
+
+def test_endings_do_not_inflate_overlap():
+    gold = "남성 육아휴직자의 수는 여성보다 항상 적지만, 최근 남성 육아휴직자 수는 증가하는 추세입니다."
+    q = "남성과 여성의 육아휴직자 수는 어떤 관계인가?"
+    assert overlap(gold, "육아휴직은 1년까지 쓸 수 있습니다.", q) == 0
+    assert overlap(gold, "남성 육아휴직자는 여성보다 적지만 최근 꾸준히 증가하고 있습니다.", q) >= 0.5
 
 
 def test_summary_agreement_and_version_points():

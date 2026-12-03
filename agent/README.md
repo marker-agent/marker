@@ -15,9 +15,17 @@
 | `score` | data-format의 "확신 정도"(나중에 Jev 확률). 규칙은 확률이 없어서 `null` |
 | `grade` | 정답 / 부분 / 오답 (사람 라벨과 같은 3단계) |
 | `overlap` | 정답 단어가 답에 있는 비율. 질문에 이미 있는 단어는 뺌 |
-| `flags` | `partial` · `refused`(문서에 답이 있는데 모른다고 함) · `not_in_bot_sources`(맞다고 봤는데 봇 근거에 정답 쪽 없음) · `no_answer` |
+| `flags` | `not_in_bot_sources`(맞다고 봤는데 봇 근거에 정답 쪽 없음, "찍어서 맞힘") · `no_answer`(빈 답 · 봇 오류) |
 
-부분 정답의 `verdict`는 정해질 때까지 `grounded` + `flags: ["partial"]`로 둬요.
+`verdict`는 [data-format.md](../docs/data-format.md) 표를 따라요.
+
+| m0 판단 | verdict | grade (사람 라벨) |
+| --- | --- | --- |
+| 핵심값 · 겹침이 맞음 | `grounded` | 정답 |
+| 일부만 맞음 | `partial` | 부분 |
+| 틀린 값 · 엉뚱한 답 | `hallucination` (contradiction도 여기로 묶음) | 오답 |
+| 답이 있는데 "자료에 없다" · 빈 답 · 봇 오류 | `missed` | 오답 |
+| 함정 질문(trap)에 모른다고 함 | `unknown_ok` | 정답 |
 
 ### 실행 (이 폴더에서)
 

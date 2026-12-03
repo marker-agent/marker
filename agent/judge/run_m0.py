@@ -63,6 +63,7 @@ def summarize(results: list[dict], labels: dict[tuple[str, str], str] | None = N
         out[ver] = {
             "n": len(rs),
             "grade": dict(Counter(r["grade"] for r in rs)),
+            "verdict": dict(Counter(r["verdict"] for r in rs)),
             "m0_point": round(sum(GRADE_POINT[r["grade"]] for r in rs) / len(rs), 3),
             "page_hit": round(sum(hits) / len(hits), 3) if hits else None,
             "flags": dict(Counter(f for r in rs for f in r["flags"])),
