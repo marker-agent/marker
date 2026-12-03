@@ -23,6 +23,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 버전 이름 | **챗봇은 v1, v2, …**, **MARKER는 m1, m2, …** (헷갈리지 않게 글자를 나눔) |
 | 레포 | GitHub `marker-agent` 아래 `marker`(MARKER 본체), `marker-bots`(평가 대상 챗봇). 규칙은 같음 |
 | 개발 환경 | DB·Redis는 도커로 한 번에: `docker compose up -d` ([setup.md](setup.md)) |
+| 파이썬 환경 | **uv + Python 3.11** (12/3). 레포 맨 위 `pyproject.toml` · `uv.lock`으로 모두 같은 버전. 패키지 추가는 `uv add`, 실행은 `uv run` ([setup.md](setup.md)) |
 | 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 승인은 안 침) 후 작성자가 직접 Squash 병합. GitHub 룰셋 "main·dev 보호"로 강제, 관리자(조영동)는 예외 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | 데이터 형식 | 질문 · 답 · 판정 JSON은 [data-format.md](data-format.md)가 기준 |
 | 서버 구조 | **A: FastAPI 하나** (백엔드까지 파이썬). Spring 없이 AI 엔진과 같은 언어로 (12/1 킥오프 회의) |
@@ -30,7 +31,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 
 ## 아직 정할 것 (임의로 정하지 말고 물어보기)
 
-- 세부 라이브러리 버전, 패키지 관리 도구, 코드 스타일 도구 (W2에 결정)
+- 세부 라이브러리 버전, 코드 스타일 도구 (W2에 결정). 패키지 관리 도구는 uv로 정함
 - MARKER(채점 · 질문 생성)에 기본으로 쓸 LLM 하나 (평가 대상 챗봇은 Gemini `gemini-3.8-flash`로 정함). OpenAI 크레딧을 쓸 예정이라, 사용량 조사 뒤에 모델을 정합니다
 - 클라우드 DB (유능한이 조사 중)
 
