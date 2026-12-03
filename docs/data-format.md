@@ -14,8 +14,18 @@
 ## 답 (① 봇 연결이 받아 온다)
 
 ```json
-{ "questionId": "q48", "botVersion": "v2", "answer": "해외 치료비는 연 200만 원까지 보장됩니다." }
+{
+  "questionId": "q48",
+  "botVersion": "v2",
+  "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
+  "sources": [
+    { "source": "약관.pdf", "page": 9, "chunkId": "doc1-p9-c2", "text": "조각 내용 (봇이 줄 때만)" }
+  ]
+}
 ```
+
+- `sources`: 봇이 답할 때 본 근거 조각. **선택 칸**이에요. 실제 공개 봇은 안 주는 경우가 많아서, 없으면 빈 목록 `[]`.
+  - `text`는 봇이 줄 때만 있어요 (우리 korag 시험용 봇은 줌). MARKER는 `text` 없이도 채점할 수 있어야 해요.
 
 ## 판정 (④ 채점이 만든다)
 
@@ -27,10 +37,29 @@
   "score": 0.58,
   "escalated": true,
   "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
-  "evidenceChunkId": "doc1-p9-c3"
+  "evidenceChunkId": "doc1-p9-c3",
+  "flags": []
 }
 ```
 
-- `verdict`: `grounded`(근거 일치) · `hallucination`(지어냄) · `unknown_ok`(모른다고 잘 말함) · `duplicate`(중복)
+- `verdict`: 아래 표에서 하나
 - `judge`: `rule`(코드 규칙) · `jev`(TypeSafe AI의 Jev, [jev.md](jev.md)) · `llm`(LLM 심판)
+- `score`: 판정을 얼마나 **확신하는지** (0~1). "답이 얼마나 맞았는지"가 아니에요. Jev의 확률도 이 칸에 들어가요.
 - `escalated`: Jev가 애매해서 LLM으로 넘겼는지
+- `flags`: 판정과 따로 붙이는 경고 목록. 없으면 `[]`
+  - `not_in_bot_sources`: 답은 맞았는데 봇이 본 조각(`sources`)에는 근거가 없음 (찍어서 맞힘). 봇이 `sources`를 줄 때만 붙여요.
+
+### verdict 종류와 사람 라벨 대응
+
+| verdict | 뜻 | 사람 라벨 |
+| --- | --- | --- |
+| `grounded` | 문서와 맞음 | 정답 |
+| `unknown_ok` | 문서에 답이 없는 질문(함정)에 모른다고 잘 말함 | 정답 |
+| `partial` | 맞았지만 일부가 빠짐 (예: 두 가지 중 하나만) | 부분 |
+| `contradiction` | 문서와 **반대**로 말함 (다른 숫자 · 다른 연도를 가져옴) | 오답 |
+| `hallucination` | 문서에 **없는** 내용을 지어냄 | 오답 |
+| `missed` | 문서에 답이 있는데 모른다고 함 | 오답 |
+| `duplicate` | 앞 질문과 같은 질문이라 채점에서 뺌 | (비교 안 함) |
+
+- `unknown_ok`는 함정 질문(`type: trap`)에만 써요. 답이 있는 질문에 모른다고 하면 `missed`예요.
+- 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "오답"이라 일치율에는 영향이 없어요.
