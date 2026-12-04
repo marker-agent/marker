@@ -26,6 +26,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 파이썬 환경 | **uv + Python 3.11** (12/3). 레포 맨 위 `pyproject.toml` · `uv.lock`으로 모두 같은 버전. 패키지 추가는 `uv add`, 실행은 `uv run` ([setup.md](setup.md)) |
 | 브랜치·PR | 기본 브랜치 `dev`, PR로만 합침, 1명 승인(리뷰 봇 승인은 안 침) 후 작성자가 직접 Squash 병합. GitHub 룰셋 "main·dev 보호"로 강제, 관리자(조영동)는 예외 ([CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | 데이터 형식 | 질문 · 답 · 판정 JSON은 [data-format.md](data-format.md)가 기준 |
+| 검증 흐름 | 채점기 검증(1층)과 챗봇 채점 단계(사실 검증 → RAG 지표 → 정답 없이 판정)는 [judging.md](judging.md) |
 | 서버 구조 | **A: FastAPI 하나** (백엔드까지 파이썬). Spring 없이 AI 엔진과 같은 언어로 (12/1 킥오프 회의) |
 | 화면 | React. 역할과 별도로 한 명이 따로 맡음 |
 
