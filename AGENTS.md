@@ -27,6 +27,7 @@ Jev는 일반 LLM이 아니라 보기 중에서 확률과 함께 고르는 TypeS
 ## 개발 환경
 
 - DB(PostgreSQL + pgvector), Redis, Adminer는 도커로 띄웁니다: `docker compose up -d` (자세한 건 `docs/setup.md`)
+- 파이썬은 uv로 맞춥니다: `uv sync` 한 번, 실행은 `uv run …`. 패키지는 `uv add`로만 넣고 `pyproject.toml`·`uv.lock`을 같이 커밋합니다 (`pip install` 금지).
 - 설정은 `.env`에서 읽습니다. 없으면 `.env.example`을 복사해서 만듭니다.
 - 윈도 포트 충돌 때문에 바깥 포트는 DB `25432`, Redis `26379`, Adminer `8081`입니다.
 
@@ -56,7 +57,7 @@ Jev는 일반 LLM이 아니라 보기 중에서 확률과 함께 고르는 TypeS
 
 - 코드를 고치면 "테스트 통과"로 끝내지 말고 평가 흐름을 실제로 한 번 돌립니다: 샘플 질문 3개 → 봇 호출 → 채점 → 리포트까지.
 - 완료 보고와 PR의 "어떻게 확인했나요"에는 증거를 붙입니다: 실행한 명령, 출력 일부, 바뀐 점수.
-- 커밋 전에 테스트를 돌립니다 (`agent/`는 `pytest -q`). 린터는 정해지면 여기에 추가합니다.
+- 커밋 전에 테스트를 돌립니다 (`agent/`는 `uv run pytest -q`). 린터는 정해지면 여기에 추가합니다.
 
 ### 테스트
 

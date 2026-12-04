@@ -1,6 +1,6 @@
 # agent
 
-기술 스택이 정해지면 여기에 시작 방법을 적습니다.
+기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
 
 ## judge: 채점
 
@@ -30,9 +30,9 @@
 ### 실행 (이 폴더에서)
 
 ```bash
-pytest -q                                   # LLM 안 부름
-python -m judge.run_m0 --answers ../data/m0/answers-tune.jsonl --out ../data/m0/m0-tune.jsonl
-python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels.csv   # 사람 라벨과 비교
+uv run pytest -q                            # LLM 안 부름
+uv run python -m judge.run_m0 --answers ../data/m0/answers-tune.jsonl --out ../data/m0/m0-tune.jsonl
+uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels.csv   # 사람 라벨과 비교
 ```
 
 - `answers-tune.jsonl`: marker-bots `korag-admin/collect.py`가 저장한 답 (82문항 × v1 · v2). 답은 다시 받지 않고 고정해서 써요
