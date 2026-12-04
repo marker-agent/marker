@@ -1,6 +1,10 @@
 """봇 연결 어댑터 테스트. 진짜 봇 · LLM 없이 가짜 봇(conftest.py)만 쓴다."""
 
-from connect.http_bot import ask
+import pytest
+
+from connect.http_bot import BotBadResponseError, BotFatalError, BotGaveUpError, ask
+
+OK = {"answer": "5,000원입니다."}
 
 
 def make_bot(url, **kw):
@@ -40,3 +44,82 @@ def test_bot_without_sources_or_llm(fake_bot):
 
     assert got["sources"] == []
     assert got["llm"] is None
+
+
+# ── 5단계: 봇이 아프거나 고장 났을 때 ─────────────────────────────
+# 테스트에서는 진짜로 기다리지 않는다. sleep 대신 waits.append를 넘겨 "몇 초 기다리려 했는지"만 적는다.
+
+
+def test_retries_503_then_succeeds(fake_bot):
+    """503(붐빔)은 기다렸다 다시. 두 번 실패 후 세 번째에 답이 오면 성공, 기다림은 2초 → 4초로 늘린다."""
+    fb = fake_bot([(503, {"detail": "busy"}), (503, {"detail": "busy"}), (200, OK)])
+    waits = []
+
+    got = ask(make_bot(fb.url), "질문", sleep=waits.append)
+
+    assert got["answer"] == "5,000원입니다."
+    assert got["attempts"] == 3
+    assert waits == [2, 4]
+
+
+def test_429_waits_as_long_as_retry_after(fake_bot):
+    """429(한도)에 Retry-After 헤더가 오면, 봇이 말한 만큼 기다렸다 다시."""
+    fb = fake_bot([(429, {"detail": "quota"}, {"headers": {"Retry-After": "7"}}), (200, OK)])
+    waits = []
+
+    got = ask(make_bot(fb.url), "질문", sleep=waits.append)
+
+    assert got["attempts"] == 2
+    assert waits == [7]
+
+
+def test_401_stops_without_retry(fake_bot):
+    """401(키 오류)은 다시 해도 똑같다. 한 번만 묻고 바로 멈춤 에러."""
+    fb = fake_bot([(401, {"detail": "bad key"})])
+
+    with pytest.raises(BotFatalError) as err:
+        ask(make_bot(fb.url), "질문", sleep=lambda s: None)
+
+    assert err.value.status == 401
+    assert len(fb.requests) == 1
+
+
+def test_gives_up_after_max_attempts(fake_bot):
+    """계속 503이면 3번까지만 묻고 포기한다."""
+    fb = fake_bot([(503, {"detail": "busy"})])
+    waits = []
+
+    with pytest.raises(BotGaveUpError) as err:
+        ask(make_bot(fb.url), "질문", sleep=waits.append)
+
+    assert err.value.attempts == 3
+    assert len(fb.requests) == 3
+    assert waits == [2, 4]  # 마지막 실패 뒤에는 기다리지 않는다
+
+
+def test_timeout_is_retried(fake_bot):
+    """봇이 시간 안에 답하지 않으면 다시 묻는다."""
+    fb = fake_bot([(200, {"answer": "늦은 답"}, {"delay": 0.5}), (200, OK)])
+
+    got = ask(make_bot(fb.url, timeout_sec=0.1), "질문", sleep=lambda s: None)
+
+    assert got["answer"] == "5,000원입니다."
+    assert got["attempts"] == 2
+
+
+def test_broken_json_is_bad_response(fake_bot):
+    """200인데 JSON이 아니면 봇 답이 이상한 것. 다시 묻지 않는다."""
+    fb = fake_bot([(200, "<html>oops</html>")])
+
+    with pytest.raises(BotBadResponseError):
+        ask(make_bot(fb.url), "질문", sleep=lambda s: None)
+
+    assert len(fb.requests) == 1
+
+
+def test_missing_answer_is_bad_response(fake_bot):
+    """200이고 JSON이지만 answer 칸이 없으면 봇 답이 이상한 것."""
+    fb = fake_bot([(200, {"result": "다른 이름으로 줌"})])
+
+    with pytest.raises(BotBadResponseError):
+        ask(make_bot(fb.url), "질문", sleep=lambda s: None)
