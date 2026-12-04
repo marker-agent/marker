@@ -1,6 +1,6 @@
 # Jev: MARKER 1단 채점기
 
-MARKER 흐름의 "채점 (Jev → 애매하면 LLM)"에 나오는 **Jev**가 무엇인지 정리한 문서입니다. 담당은 03 채점 · 평가(조영동)입니다.
+MARKER 흐름의 "채점 (Jev → 애매하면 LLM)"에 나오는 **Jev**가 무엇인지 정리한 문서입니다. 채점 방식과 기준은 조영동이 정하고, 채점 코드는 김하윤이 만듭니다.
 
 > 출처: TypeSafe AI 출시 글(Jev early access 공개), [typesafe.ai](https://typesafe.ai/), [docs.typesafe.ai](https://docs.typesafe.ai/), [evals.typesafe.ai](https://evals.typesafe.ai/). 아래 숫자는 **회사가 주장한 값**이고, 팀이 직접 확인한 값이 아닙니다.
 
