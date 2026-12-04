@@ -62,4 +62,4 @@
 | `duplicate` | 앞 질문과 같은 질문이라 채점에서 뺌 | (비교 안 함) |
 
 - `unknown_ok`는 함정 질문(`type: trap`)에만 써요. 답이 있는 질문에 모른다고 하면 `missed`예요.
-- 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "오답"이라 일치율에는 영향이 없어요.
+- 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "틀림"이라 재현율 · 정밀도에는 영향이 없어요 (두 칸으로 접는 규칙은 [team-context.md](team-context.md) "MARKER 채점기 지표").
