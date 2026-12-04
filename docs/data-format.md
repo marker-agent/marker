@@ -17,14 +17,17 @@
 {
   "questionId": "q48",
   "botVersion": "v2",
+  "llm": "gemini-3.5-flash-lite",
   "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
   "sources": [
-    { "source": "약관.pdf", "page": 9, "chunkId": "doc1-p9-c2", "text": "조각 내용 (봇이 줄 때만)" }
+    { "source": "약관.pdf", "page": 7, "chunk_id": "f07-p7-c1", "text": "조각 내용 (봇이 줄 때만)" }
   ]
 }
 ```
 
+- `llm`: 봇이 답할 때 쓴 LLM 이름. **선택 칸**이에요. MARKER는 이 값으로 DB의 `run.llm`을 채워요. 외부 봇은 안 줄 수도 있어요.
 - `sources`: 봇이 답할 때 본 근거 조각. **선택 칸**이에요. 실제 공개 봇은 안 주는 경우가 많아서, 없으면 빈 목록 `[]`.
+  - `chunk_id`는 봇 쪽 조각 번호예요 (예: `f07-p7-c1`). MARKER는 이 값을 그대로 저장해요 (DB `turn_source.bot_chunk_ref`).
   - `text`는 봇이 줄 때만 있어요 (우리 korag 시험용 봇은 줌). MARKER는 `text` 없이도 채점할 수 있어야 해요.
 
 ## 판정 (④ 채점이 만든다)
