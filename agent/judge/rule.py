@@ -163,7 +163,7 @@ GRADE_TO_VERDICT = {"정답": "grounded", "부분": "partial", "오답": "halluc
 
 
 def _chunk_id(s: dict):
-    """봇 근거의 조각 id. data-format은 chunkId, korag-admin 봇은 chunk_id."""
+    """봇 근거의 조각 id. data-format은 chunk_id(PR #38), 예전 이름 chunkId도 읽는다."""
     return s.get("chunkId") or s.get("chunk_id")
 
 
@@ -171,7 +171,7 @@ def judge(record: dict, question_type: str = "short") -> dict:
     """답 하나를 채점한다.
 
     record: {"id", "version", "gold_answer", "gold_source", "gold_pages", "answer", "sources"}
-            gold_pages는 쪽 번호 목록(1부터), sources는 [{"source", "page", "chunkId"(또는 chunk_id), ...}]
+            gold_pages는 쪽 번호 목록(1부터), sources는 [{"source", "page", "chunk_id"(또는 예전 이름 chunkId), ...}]
     question_type: data-format 질문 type (short · condition · trap)
     """
     answer = (record.get("answer") or "").strip()

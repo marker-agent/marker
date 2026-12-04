@@ -43,7 +43,7 @@ def test_partial_without_bot_source_gets_flag():
 
 
 def test_data_format_chunk_id_key():
-    """data-format.md의 답 sources는 chunkId, korag-admin 봇은 chunk_id. 둘 다 읽는다."""
+    """예전 data-format 이름(chunkId)으로 준 근거도 읽는다. 지금 이름은 chunk_id(PR #38)."""
     src = [{"source": SRC, "page": 7, "chunkId": "doc-p7-c1"}]
     r = judge(rec("신청은 3월 1일부터 15일까지 받고, 7일 이내 수수료 5,000원을 냅니다.", sources=src))
     assert r["evidenceChunkId"] == "doc-p7-c1"
