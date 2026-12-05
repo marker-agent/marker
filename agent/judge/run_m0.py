@@ -21,6 +21,49 @@ from judge.rule import judge
 
 GRADE_POINT = {"정답": 1.0, "부분": 0.5, "오답": 0.0}
 
+# 재현율 · 정밀도용 두 칸 접기 (team-context.md "MARKER 채점기 지표", 양성 = 틀린 답)
+# 저장은 3칸 · 7가지 판정 그대로 두고, 지표를 셀 때만 틀림 / 맞음으로 묶는다.
+VERDICT_TO_BINARY = {
+    "grounded": "맞음",
+    "unknown_ok": "맞음",       # 함정 질문에 거절 = 맞음
+    "partial": "틀림",          # 재현율 · 정밀도 계산에서만 틀림
+    "hallucination": "틀림",
+    "contradiction": "틀림",
+    "missed": "틀림",           # 답이 있는데 거절 = 틀림
+    # duplicate는 빼고 계산
+}
+LABEL_TO_BINARY = {"정답": "맞음", "부분": "틀림", "오답": "틀림"}
+
+
+def binary_metrics(pairs: list[tuple[str, str]]) -> dict:
+    """(사람, 채점기) 두 칸 판정 쌍으로 혼동행렬 · 재현율 · 정밀도를 낸다. 양성 = 틀림.
+    0으로 나누게 되면 None. 숫자 옆에 "몇 개 중 몇 개"를 같이 둔다."""
+    tp = sum(h == "틀림" and j == "틀림" for h, j in pairs)
+    fn = sum(h == "틀림" and j == "맞음" for h, j in pairs)
+    fp = sum(h == "맞음" and j == "틀림" for h, j in pairs)
+    tn = sum(h == "맞음" and j == "맞음" for h, j in pairs)
+    ratio = lambda a, b: round(a / b, 3) if b else None
+    return {
+        "n": len(pairs),
+        "confusion": {"TP": tp, "FN": fn, "FP": fp, "TN": tn},
+        "recall": ratio(tp, tp + fn),
+        "recall_of": f"{tp}/{tp + fn}",        # 진짜 틀린 답 중 잡은 수
+        "precision": ratio(tp, tp + fp),
+        "precision_of": f"{tp}/{tp + fp}",     # 틀렸다고 한 것 중 진짜 틀린 수
+        # "전부 틀림"으로 찍었을 때의 정밀도 (= 틀린 답 비율). 정밀도가 이보다 높아야 의미가 있다
+        "all_wrong_precision": ratio(tp + fn, len(pairs)),
+    }
+
+
+def recall_precision(paired: list[tuple[dict, str]]) -> dict:
+    """사람 라벨과 짝지은 판정으로 재현율 · 정밀도를 낸다. duplicate · 모르는 라벨은 뺀다.
+    참고용으로 채점기가 거절이라고 본 줄을 뺀 값도 같이 낸다 (거절은 쉽게 잡혀 숫자를 부풀림)."""
+    rows = [(r, LABEL_TO_BINARY[h], VERDICT_TO_BINARY[r["verdict"]]) for r, h in paired
+            if h in LABEL_TO_BINARY and r["verdict"] in VERDICT_TO_BINARY]
+    out = binary_metrics([(h, j) for _, h, j in rows])
+    out["without_refusal"] = binary_metrics([(h, j) for r, h, j in rows if not r["checks"].get("refusal")])
+    return out
+
 
 def _parse(value, default):
     """answers-tune.jsonl은 sources · gold_pages가 파이썬 표기 문자열로 들어 있을 수 있다."""
@@ -76,6 +119,7 @@ def summarize(results: list[dict], labels: dict[tuple[str, str], str] | None = N
             "n": len(paired),
             "agreement": round(sum(agree) / len(agree), 3) if agree else None,
             "confusion": dict(Counter(f"사람 {h} → m0 {r['grade']}" for r, h in paired)),
+            "binary": recall_precision(paired),
         }
         for ver in sorted({r["botVersion"] for r, _ in paired}):
             ps = [(r, h) for r, h in paired if r["botVersion"] == ver]

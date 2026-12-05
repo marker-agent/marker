@@ -139,3 +139,35 @@ def test_summary_agreement_and_version_points():
     assert s["labels"]["agreement"] == 0.5
     assert s["labels"]["v2"]["m0_point"] > s["labels"]["v1"]["m0_point"]
     assert s["labels"]["top_disagreements"][0]["version"] == "v1"
+
+
+def _row(qid, verdict, refusal=False):
+    return {"questionId": qid, "botVersion": "v1", "verdict": verdict, "grade": "정답", "reason": "",
+            "flags": [], "checks": {"page_hit": None, "refusal": refusal}}
+
+
+def test_binary_metrics_fold_and_count():
+    # 사람 틀림 2개(2, 3) 중 m0가 2만 잡음 / m0 틀림 2개(2, 4) 중 2만 진짜
+    results = [_row("1", "grounded"), _row("2", "hallucination"), _row("3", "grounded"), _row("4", "partial")]
+    labels = {("1", "v1"): "정답", ("2", "v1"): "오답", ("3", "v1"): "부분", ("4", "v1"): "정답"}
+    b = summarize(results, labels)["labels"]["binary"]
+    assert b["confusion"] == {"TP": 1, "FN": 1, "FP": 1, "TN": 1}
+    assert b["recall"] == 0.5 and b["recall_of"] == "1/2"
+    assert b["precision"] == 0.5 and b["precision_of"] == "1/2"
+    assert b["all_wrong_precision"] == 0.5
+
+
+def test_binary_metrics_refusal_rules():
+    # 함정 질문 거절(unknown_ok) = 맞음, 답 있는데 거절(missed) = 틀림, duplicate는 뺌
+    results = [_row("1", "unknown_ok", refusal=True), _row("2", "missed", refusal=True), _row("3", "duplicate")]
+    labels = {("1", "v1"): "정답", ("2", "v1"): "오답", ("3", "v1"): "오답"}
+    b = summarize(results, labels)["labels"]["binary"]
+    assert b["n"] == 2 and b["confusion"] == {"TP": 1, "FN": 0, "FP": 0, "TN": 1}
+    assert b["without_refusal"]["n"] == 0 and b["without_refusal"]["recall"] is None
+
+
+def test_binary_metrics_lazy_judge_zero_recall():
+    # 전부 "맞음"이라고 하는 게으른 채점기: 정밀도는 0으로 나눠서 None, 재현율 0
+    results = [_row("1", "grounded"), _row("2", "grounded")]
+    b = summarize(results, {("1", "v1"): "정답", ("2", "v1"): "오답"})["labels"]["binary"]
+    assert b["recall"] == 0.0 and b["precision"] is None
