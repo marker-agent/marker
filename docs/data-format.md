@@ -19,7 +19,7 @@
 ```json
 {
   "questionId": "q48",
-  "botVersion": "v2",
+  "botVersion": "v2-public",
   "llm": "gemini-3.5-flash-lite",
   "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
   "sources": [
