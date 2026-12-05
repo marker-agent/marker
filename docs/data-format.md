@@ -44,6 +44,7 @@
   "escalated": true,
   "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
   "evidenceChunkId": "doc1-p9-c3",
+  "missingPoints": [],
   "flags": []
 }
 ```
@@ -52,6 +53,7 @@
 - `judge`: `rule`(코드 규칙) · `jev`(TypeSafe AI의 Jev, [jev.md](jev.md)) · `llm`(LLM 심판)
 - `score`: 판정을 얼마나 **확신하는지** (0~1). "답이 얼마나 맞았는지"가 아니에요. Jev의 확률도 이 칸에 들어가요.
 - `escalated`: Jev가 애매해서 LLM으로 넘겼는지
+- `missingPoints`: **부분 정답(`partial`)일 때** 문서에는 있는데 봇 답에서 빠진 내용 목록 (예: `["납입 면제 조건", "해지 환급금 계산법"]`). 리포트에서 맞은 부분 아래에 따로 보여 줘요. `partial`이 아니면 `[]`. DB에는 `verdict.missing_points`로 저장해요.
 - `flags`: 판정과 따로 붙이는 경고 목록. 없으면 `[]`
   - `not_in_bot_sources`: 답은 맞았는데 봇이 본 조각(`sources`)에는 근거가 없음 (찍어서 맞힘). 봇이 `sources`를 줄 때만 붙여요.
   - `judge_failed`: 판정 검사를 두 번 다 통과하지 못함. 이때 `verdict`는 `null`이에요 ([judging.md](judging.md) "판정 검사").
