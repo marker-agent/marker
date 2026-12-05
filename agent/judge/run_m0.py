@@ -22,10 +22,13 @@ from judge.rule import judge
 GRADE_POINT = {"정답": 1.0, "부분": 0.5, "오답": 0.0}
 
 # 재현율 · 정밀도용 두 칸 접기 (team-context.md "MARKER 채점기 지표", 양성 = 틀린 답)
-# 저장은 3칸 · 7가지 판정 그대로 두고, 지표를 셀 때만 틀림 / 맞음으로 묶는다.
+# 저장은 3칸 · 8가지 판정 그대로 두고, 지표를 셀 때만 틀림 / 맞음으로 묶는다.
+# 이 표는 "재는 자"라서 m 버전과 상관없이 8가지를 다 갖고 있어야 한다 (지금 m0가 안 내는 판정도).
+# 표에 없는 판정은 계산에서 빠지는데, 말없이 빠지지 않게 recall_precision()이 뺀 개수를 같이 낸다.
 VERDICT_TO_BINARY = {
     "grounded": "맞음",
     "unknown_ok": "맞음",       # 함정 질문에 거절 = 맞음
+    "clarified": "맞음",        # 애매한 질문에 되물음 = 맞음 (data-format.md: 사람 라벨 정답)
     "partial": "틀림",          # 재현율 · 정밀도 계산에서만 틀림
     "hallucination": "틀림",
     "contradiction": "틀림",
@@ -56,11 +59,20 @@ def binary_metrics(pairs: list[tuple[str, str]]) -> dict:
 
 
 def recall_precision(paired: list[tuple[dict, str]]) -> dict:
-    """사람 라벨과 짝지은 판정으로 재현율 · 정밀도를 낸다. duplicate · 모르는 라벨은 뺀다.
+    """사람 라벨과 짝지은 판정으로 재현율 · 정밀도를 낸다. duplicate · 판정 실패(null) · 모르는 라벨은 뺀다.
+    뺀 줄은 excluded에 이유별 개수로 남긴다 (빼서 숫자가 좋아 보이지 않게, judging.md "판정 검사").
     참고용으로 채점기가 거절이라고 본 줄을 뺀 값도 같이 낸다 (거절은 쉽게 잡혀 숫자를 부풀림)."""
-    rows = [(r, LABEL_TO_BINARY[h], VERDICT_TO_BINARY[r["verdict"]]) for r, h in paired
-            if h in LABEL_TO_BINARY and r["verdict"] in VERDICT_TO_BINARY]
+    rows, excluded = [], Counter()
+    for r, h in paired:
+        v = r.get("verdict")
+        if h not in LABEL_TO_BINARY:
+            excluded[f"사람 라벨 {h}"] += 1
+        elif v not in VERDICT_TO_BINARY:
+            excluded["판정 실패(null)" if v is None else v] += 1
+        else:
+            rows.append((r, LABEL_TO_BINARY[h], VERDICT_TO_BINARY[v]))
     out = binary_metrics([(h, j) for _, h, j in rows])
+    out["excluded"] = dict(excluded)
     out["without_refusal"] = binary_metrics([(h, j) for r, h, j in rows if not r["checks"].get("refusal")])
     return out
 
