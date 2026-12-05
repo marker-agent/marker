@@ -8,8 +8,11 @@
 { "id": "q48", "type": "trap", "text": "해외에서 받은 치료도 청구되나요?", "sourceChunkId": null }
 ```
 
-- `type`: `short`(단답) · `condition`(조건) · `trap`(문서에 없는 것)
+- `type`: `short`(단답) · `condition`(조건) · `trap`(문서에 없는 것) · `ambiguous`(애매한 질문)
 - `sourceChunkId`: 질문을 만든 문서 조각. 함정 질문은 `null`
+- `ambiguous`: 조건이 빠져서 문서에 답이 **여러 개**인 질문이에요. 되물어서 조건을 정해야 하나로 답할 수 있어요.
+  - 예: 문서에 적금 상품이 두 개 있는데 "중도해지하면 이자가 얼마예요?"라고만 물음
+  - `sourceChunkId`에는 답 후보 조각 중 대표 하나를 넣어요
 
 ## 답 (① 봇 연결이 받아 온다)
 
@@ -51,6 +54,11 @@
 - `escalated`: Jev가 애매해서 LLM으로 넘겼는지
 - `flags`: 판정과 따로 붙이는 경고 목록. 없으면 `[]`
   - `not_in_bot_sources`: 답은 맞았는데 봇이 본 조각(`sources`)에는 근거가 없음 (찍어서 맞힘). 봇이 `sources`를 줄 때만 붙여요.
+  - `judge_failed`: 판정 검사를 두 번 다 통과하지 못함. 이때 `verdict`는 `null`이에요 ([judging.md](judging.md) "판정 검사").
+- `evidenceChunkId`: 판정의 근거가 된 **MARKER 문서 조각** id (예: `doc1-p9-c3`). 근거를 못 찾았으면 `null`.
+  - 봇 조각 번호(`sources[].chunk_id`)가 아니에요. 같은 문서라도 봇과 MARKER가 각자 잘라서 번호가 다르고, 남의 봇은 번호를 안 주는 경우가 많아서 MARKER 번호로 통일해요. 봇 번호는 따로 DB `turn_source.bot_chunk_ref`에 저장해요.
+  - m0(규칙)는 MARKER가 아직 문서를 직접 자르지 않아서 **임시로** 봇이 준 `chunk_id`를 넣어요. m1부터 MARKER 번호로 바꿔요.
+  - LLM이 이 값을 쓰는 채점기(m1부터)는 **저장 전에 MARKER 문서 조각 목록에 실제로 있는 id인지 확인**해요. 없는 id면 지어낸 근거로 보고 판정 검사 실패로 처리해요.
 
 ### verdict 종류와 사람 라벨 대응
 
@@ -58,6 +66,7 @@
 | --- | --- | --- |
 | `grounded` | 문서와 맞음 | 정답 |
 | `unknown_ok` | 문서에 답이 없는 질문(함정)에 모른다고 잘 말함 | 정답 |
+| `clarified` | 애매한 질문에 조건을 되물음 (예: "어떤 상품 말씀이세요?") | 정답 |
 | `partial` | 맞았지만 일부가 빠짐 (예: 두 가지 중 하나만) | 부분 |
 | `contradiction` | 문서와 **반대**로 말함 (다른 숫자 · 다른 연도를 가져옴) | 오답 |
 | `hallucination` | 문서에 **없는** 내용을 지어냄 | 오답 |
@@ -65,4 +74,9 @@
 | `duplicate` | 앞 질문과 같은 질문이라 채점에서 뺌 | (비교 안 함) |
 
 - `unknown_ok`는 함정 질문(`type: trap`)에만 써요. 답이 있는 질문에 모른다고 하면 `missed`예요.
+- `clarified`는 애매한 질문(`type: ambiguous`)에만 써요. 애매한 질문에 되묻지 않고 답했을 때는 이렇게 봐요.
+  - 경우를 **모두** 나눠서 맞게 답함 → `grounded`
+  - 하나만 골라서 답함 → `partial`
+  - 틀린 값을 말함 → `contradiction` · `hallucination`
+- 조건이 다 있는 질문(애매하지 않은 질문)에 되묻기만 하고 답하지 않으면 `missed`예요 (답이 있는데 안 함).
 - 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "틀림"이라 재현율 · 정밀도에는 영향이 없어요 (두 칸으로 접는 규칙은 [team-context.md](team-context.md) "MARKER 채점기 지표").
