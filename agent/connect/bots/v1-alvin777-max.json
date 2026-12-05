@@ -1,0 +1,7 @@
+{
+  "name": "v1-alvin777-max",
+  "version": "v1",
+  "url": "http://localhost:8001/chat",
+  "request": { "question_field": "message" },
+  "timeout_sec": 60
+}

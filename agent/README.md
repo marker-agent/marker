@@ -38,3 +38,35 @@ uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels
 - `answers-tune.jsonl`: marker-bots `korag-admin/collect.py`가 저장한 답 (82문항 × v1 · v2). 답은 다시 받지 않고 고정해서 써요
 - `labels.csv`: `id, version, label(정답/부분/오답)`
 - `data/`는 git 제외. 시험용 28문항은 열지 않아요
+
+## connect: 봇 연결
+
+질문 파일을 봇의 HTTP API(`POST /chat`)에 하나씩 묻고, 답을 [docs/data-format.md](../docs/data-format.md)의 "답" 모양으로 저장해요. 저장한 파일은 m0에 그대로 넣어 채점할 수 있어요.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `connect/http_bot.py` | `ask()`: 질문 하나 보내고 답 · 근거 · llm 받기. 근거 조각 번호는 `chunk_id`로 맞춤 (예전 이름 `chunkId`도 받음) |
+| `connect/run_ask.py` | 질문 파일 → 답 파일. 멈춘 데서 이어 하기 |
+| `connect/bots/*.json` | 봇 설정 (주소 · 질문 칸 이름 · 기다릴 시간). 비밀값은 적지 않아요 |
+
+### 실행 (이 폴더에서, 봇을 먼저 켠 뒤)
+
+```bash
+uv run python -m connect.run_ask --bot connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --out <답.jsonl>
+uv run python -m judge.run_m0 --answers <답.jsonl> --out <판정.jsonl>
+```
+
+- 질문 파일 한 줄: `{"id", "type", "text", "gold_answer", "gold_source", "gold_pages"}`. `gold_*`는 m0 채점용으로 답 파일에 그대로 옮겨 적어요
+- `--limit 3`: 앞에서 3개만 (시험 삼아 돌릴 때)
+- 다시 실행하면 성공한 질문은 건너뛰고 실패한 질문만 다시 물어요
+
+### 봇이 아프거나 고장 났을 때
+
+| 봇 응답 | 어댑터 |
+| --- | --- |
+| 429 · 5xx · 시간 초과 · 연결 끊김 | 기다렸다 다시 (2초 → 4초, `Retry-After`가 오면 그만큼, 최대 3번). 다 실패하면 그 질문에 `error`를 적고 다음 질문 |
+| 그 밖의 4xx (401 키 오류 · 404 주소 오류 등) | 바로 전체 멈춤. 설정을 고쳐야 해요 |
+| 200인데 JSON이 아니거나 `answer`가 없음 | 그 질문에 `error`를 적고 다음 질문 |
+| 질문 5개가 연달아 실패 | 전체 멈춤 (키 오류를 500으로 돌려주는 봇도 있어서) |
+
+봇 설정에서 `timeout_sec` · `max_attempts` · `retry_base_sec`로 바꿀 수 있어요. 리랭커를 쓰는 느린 봇은 `timeout_sec`을 늘려요.
