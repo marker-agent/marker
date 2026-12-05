@@ -163,6 +163,7 @@ def test_binary_metrics_refusal_rules():
     labels = {("1", "v1"): "정답", ("2", "v1"): "오답", ("3", "v1"): "오답"}
     b = summarize(results, labels)["labels"]["binary"]
     assert b["n"] == 2 and b["confusion"] == {"TP": 1, "FN": 0, "FP": 0, "TN": 1}
+    assert b["excluded"] == {"duplicate": 1}
     assert b["without_refusal"]["n"] == 0 and b["without_refusal"]["recall"] is None
 
 
@@ -171,3 +172,21 @@ def test_binary_metrics_lazy_judge_zero_recall():
     results = [_row("1", "grounded"), _row("2", "grounded")]
     b = summarize(results, {("1", "v1"): "정답", ("2", "v1"): "오답"})["labels"]["binary"]
     assert b["recall"] == 0.0 and b["precision"] is None
+
+
+def test_binary_metrics_clarified_counts_as_correct():
+    # 애매한 질문에 되물음(clarified) = 맞음. 사람이 오답이라 했으면 놓친 것(FN)으로 세어야 한다 (말없이 빠지면 재현율이 부풀음)
+    results = [_row("1", "clarified"), _row("2", "clarified"), _row("3", "hallucination")]
+    labels = {("1", "v1"): "정답", ("2", "v1"): "오답", ("3", "v1"): "오답"}
+    b = summarize(results, labels)["labels"]["binary"]
+    assert b["n"] == 3 and b["confusion"] == {"TP": 1, "FN": 1, "FP": 0, "TN": 1}
+    assert b["recall"] == 0.5 and b["excluded"] == {}
+
+
+def test_binary_metrics_reports_excluded_rows():
+    # 판정 실패(null) · 표에 없는 판정 · 모르는 사람 라벨은 빼되, 몇 개 뺐는지 남긴다
+    results = [_row("1", None), _row("2", "made_up"), _row("3", "grounded"), _row("4", "grounded")]
+    labels = {("1", "v1"): "오답", ("2", "v1"): "오답", ("3", "v1"): "모름", ("4", "v1"): "정답"}
+    b = summarize(results, labels)["labels"]["binary"]
+    assert b["n"] == 1
+    assert b["excluded"] == {"판정 실패(null)": 1, "made_up": 1, "사람 라벨 모름": 1}
