@@ -1,6 +1,6 @@
 {
-  "name": "korag-admin v2",
-  "version": "v2",
+  "name": "korag-admin",
+  "version": "v2-public",
   "url": "http://localhost:8012/chat",
   "request": { "question_field": "message" },
   "timeout_sec": 180
