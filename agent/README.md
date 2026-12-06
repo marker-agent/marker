@@ -36,7 +36,7 @@ uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels
 ```
 
 - `answers-tune.jsonl`: marker-bots `korag-admin/collect.py`가 저장한 답 (82문항 × v1 · v2). 답은 다시 받지 않고 고정해서 써요
-- `labels.csv`: `id, version, label(정답/부분/오답)`. 같은 버전의 봇이 여러 개면 `id, bot, version, label`
+- `labels.csv`: `id, version, label(정답/부분/오답)`. 같은 버전의 봇이 여러 개면 `id, bot, version, label` (bot 칸 없이 같은 버전 봇이 여럿이면 에러)
 - 요약은 `봇 이름 · 버전`마다 나와요 (예: `alvin777-max · v1-finance`). 봇 이름이 없는 예전 답 파일은 버전만으로 묶어요
 - `data/`는 git 제외. 시험용 28문항은 열지 않아요
 
