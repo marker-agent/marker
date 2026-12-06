@@ -233,6 +233,7 @@ def judge(record: dict, question_type: str = "short") -> dict:
                      if hit and (s.get("source", "").strip(), int(s.get("page", -1))) in gold_pages), None)
     return {
         "questionId": record.get("id"),
+        "botName": record.get("botName"),  # 같은 버전의 봇 여러 개를 나누는 칸 (#68). 예전 답 파일은 None
         "botVersion": record.get("version"),
         "verdict": verdict,
         "judge": "rule",
