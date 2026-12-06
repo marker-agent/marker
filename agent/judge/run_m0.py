@@ -17,7 +17,7 @@ import argparse
 import ast
 import csv
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from judge.rule import judge
@@ -124,6 +124,31 @@ def load_labels(path: Path) -> dict[tuple, str]:
                 for r in csv.DictReader(fp) if r.get("label")}
 
 
+def pair_labels(results: list[dict], labels: dict[tuple, str]) -> list[tuple[dict, str]]:
+    """판정과 사람 라벨을 짝짓는다.
+
+    - 라벨에 bot 칸이 있으면 (질문, 봇, 버전)으로
+    - 라벨에 bot 칸이 없으면 (질문, 버전)으로. v2부터는 장르마다 봇 하나라 이게 기본이에요.
+      이때 같은 (질문, 버전)에 봇이 둘 이상이면 어느 봇 라벨인지 몰라서 에러 (말없이 0개로 두지 않음)
+    """
+    with_bot = any(len(k) == 3 for k in labels)
+    if with_bot:
+        key = lambda r: answer_key(r["questionId"], r.get("botName"), r["botVersion"])
+        return [(r, labels[key(r)]) for r in results if key(r) in labels]
+
+    key = lambda r: (str(r["questionId"]), r["botVersion"])
+    bots = defaultdict(set)
+    for r in results:
+        if key(r) in labels:
+            bots[key(r)].add(r.get("botName"))
+    mixed = {k: sorted(b, key=str) for k, b in bots.items() if len(b) > 1}
+    if mixed:
+        (qid, ver), names = next(iter(mixed.items()))
+        raise ValueError(f"라벨에 bot 칸이 없는데 같은 버전({ver})의 봇이 여럿이에요: {names} (예: 질문 {qid}). "
+                         "라벨 CSV에 bot 칸을 넣어 주세요 (id, bot, version, label)")
+    return [(r, labels[key(r)]) for r in results if key(r) in labels]
+
+
 def summarize(results: list[dict], labels: dict[tuple, str] | None = None) -> dict:
     out: dict = {"n": len(results)}
     for name in sorted({group_name(r.get("botName"), r["botVersion"]) for r in results}):
@@ -138,8 +163,7 @@ def summarize(results: list[dict], labels: dict[tuple, str] | None = None) -> di
             "flags": dict(Counter(f for r in rs for f in r["flags"])),
         }
     if labels:
-        key = lambda r: answer_key(r["questionId"], r.get("botName"), r["botVersion"])
-        paired = [(r, labels[key(r)]) for r in results if key(r) in labels]
+        paired = pair_labels(results, labels)
         agree = [r["grade"] == h for r, h in paired]
         out["labels"] = {
             "n": len(paired),

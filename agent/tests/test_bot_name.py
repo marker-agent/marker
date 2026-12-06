@@ -108,3 +108,26 @@ def test_load_labels_without_bot_column_still_works(tmp_path):
     labels_csv.write_text("id,version,label\na,v1,정답\n", encoding="utf-8")
 
     assert load_labels(labels_csv) == {("a", "v1"): "정답"}
+
+
+# ── #69 리뷰: 라벨에 bot 칸이 없을 때 ─────────────────────────────
+
+def _graded(bot, answer="5,000원입니다."):
+    return judge({"id": "a", "version": "v1-finance", "botName": bot, "answer": answer,
+                  "gold_answer": "수수료는 5,000원이다.", "gold_source": SRC, "gold_pages": [7], "sources": []})
+
+
+def test_labels_without_bot_column_pair_by_question_and_version():
+    """답에는 botName이 늘 붙지만 라벨은 (질문, 버전)뿐일 때: 봇이 하나면 (질문, 버전)으로 짝짓는다.
+    v2부터는 장르마다 봇 하나라 bot 칸 없는 라벨이 기본이 된다."""
+    s = summarize([_graded("alvin777-max")], {("a", "v1-finance"): "정답"})
+
+    assert s["labels"]["n"] == 1 and s["labels"]["agreement"] == 1.0
+
+
+def test_labels_without_bot_column_but_many_bots_is_an_error():
+    """같은 버전 봇이 여럿인데 라벨에 bot 칸이 없으면 어느 봇 라벨인지 몰라서 에러 (말없이 0개로 두지 않는다)."""
+    import pytest
+
+    with pytest.raises(ValueError, match="bot"):
+        summarize([_graded("alvin777-max"), _graded("woong3e")], {("a", "v1-finance"): "정답"})
