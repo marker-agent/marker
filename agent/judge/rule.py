@@ -53,6 +53,15 @@ STOP_BIGRAMS = {
     "으로", "에서", "에게", "것이", "것은", "것을", "것으", "있는", "되는", "되어", "되었",
 }
 
+# m0.1: 정답지 끝의 출처 표시 "(context 3)". Allganize 정답지에 붙어 있고, 봇이 말할 내용이 아니라서 채점 전에 지운다
+CONTEXT_MARK_RE = re.compile(r"\(\s*context\s*\d+(?:\s*[,·]\s*\d+)*\s*\)", re.IGNORECASE)
+
+
+def clean_gold(gold: str) -> str:
+    """정답에서 채점과 상관없는 표시를 지운다. 지금은 (context N)만 (m0.1)."""
+    return CONTEXT_MARK_RE.sub("", gold)
+
+
 # "자료에 없다" 류 거절 표현
 REFUSAL_RE = re.compile(
     r"(?:자료|문서|내용|정보)(?:에서는|에는|에서|에)?\s*(?:관련\s*)?(?:내용|정보)?(?:이|가|은|는)?\s*"
@@ -175,7 +184,7 @@ def judge(record: dict, question_type: str = "short") -> dict:
     question_type: data-format 질문 type (short · condition · trap)
     """
     answer = (record.get("answer") or "").strip()
-    gold = record.get("gold_answer") or ""
+    gold = clean_gold(record.get("gold_answer") or "")  # m0.1: (context N) 지우고 핵심값 · 겹침을 셈
     question = record.get("question") or ""
     sources = record.get("sources") or []
     hit = page_hit(record.get("gold_source", ""), record.get("gold_pages") or [], sources)
