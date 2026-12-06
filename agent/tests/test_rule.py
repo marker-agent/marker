@@ -190,3 +190,21 @@ def test_binary_metrics_reports_excluded_rows():
     b = summarize(results, labels)["labels"]["binary"]
     assert b["n"] == 1
     assert b["excluded"] == {"판정 실패(null)": 1, "made_up": 1, "사람 라벨 모름": 1}
+
+
+# ── m0.1: 정답지의 (context N) 출처 표시는 사실이 아니다 (#70) ─────────────
+
+def test_context_marker_is_not_a_fact():
+    """Allganize 정답지 끝의 (context 3) 같은 출처 표시 숫자를 핵심값으로 세지 않는다."""
+    gold = "그 법률은 2008년 5월 28일에 제정되었으며, 법률 번호는 제 44호입니다(context 32)."
+    r = judge(rec("2008년 5월 28일에 제정됐고 법률 제44호입니다.", gold=gold))
+    assert r["grade"] == "정답"
+    assert "32" not in r["checks"]["facts_missing"]
+
+
+def test_context_marker_only_number_falls_back_to_overlap():
+    """핵심값이 (context N)뿐이던 정답은, 지운 뒤 핵심값이 없으니 단어 겹침으로 채점한다."""
+    gold = "예비인가 여부를 결정할 때 본인가 요건을 모두 충족할 수 있는지를 확인해야 합니다(context 3)."
+    r = judge(rec("예비인가를 결정할 때 본인가 요건을 모두 충족할 수 있는지 확인해야 합니다.", gold=gold))
+    assert r["checks"]["facts_total"] == 0
+    assert r["grade"] == "정답"
