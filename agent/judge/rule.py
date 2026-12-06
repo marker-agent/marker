@@ -162,7 +162,8 @@ def overlap(gold: str, answer: str, question: str = "") -> float:
 
 
 def is_refusal(answer: str) -> bool:
-    return bool(REFUSAL_RE.search(answer))
+    # m0.3: "자료에 **없습니다**"처럼 거절 문장 가운데 굵은 글씨가 있으면 표현이 끊겨 못 잡아서, ** 를 지우고 검사
+    return bool(REFUSAL_RE.search(answer.replace("**", "")))
 
 
 def page_hit(gold_source: str, gold_pages: list[int], sources: list[dict]) -> bool | None:
