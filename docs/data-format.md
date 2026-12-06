@@ -19,6 +19,7 @@
 ```json
 {
   "questionId": "q48",
+  "botName": "alvin777-max",
   "botVersion": "v2-public",
   "llm": "gemini-3.5-flash-lite",
   "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
@@ -28,6 +29,7 @@
 }
 ```
 
+- `botName`: 봇 이름 (MARKER 봇 설정의 `name`). 같은 버전 · 장르의 봇이 여러 개일 때(예: v1 봇 4개가 모두 `v1-finance`) 봇을 나누는 칸이에요. MARKER는 답 · 판정 · 사람 라벨을 `(botName, botVersion)`으로 짝지어요. 봇이 보내는 칸이 아니라 MARKER가 붙여요. 봇이 하나뿐이면 비워도 돼요.
 - `llm`: 봇이 답할 때 쓴 LLM 이름. **선택 칸**이에요. MARKER는 이 값으로 DB의 `run.llm`을 채워요. 외부 봇은 안 줄 수도 있어요.
 - `sources`: 봇이 답할 때 본 근거 조각. **선택 칸**이에요. 실제 공개 봇은 안 주는 경우가 많아서, 없으면 빈 목록 `[]`.
   - `chunk_id`는 봇 쪽 조각 번호예요 (예: `f07-p7-c1`). MARKER는 이 값을 그대로 저장해요 (DB `turn_source.bot_chunk_ref`).
