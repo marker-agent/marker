@@ -96,8 +96,12 @@ def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, pric
     return report
 
 
-def summarize_m1(answers: list[dict], rows: list[dict], labels=None) -> dict:
-    """m0와 같은 요약 + 판정 실패 · 채점 못 함 · 비용 · 시간."""
+def summarize_m1(answers: list[dict], rows: list[dict], labels=None, slice_by: str | None = "context_type") -> dict:
+    """m0와 같은 요약 + 판정 실패 · 채점 못 함 · 비용 · 시간.
+
+    slice_by: 답 파일의 이 칸(예: context_type = 문단 · 표 · 이미지) 값마다 재현율 · 정밀도를 따로 낸다.
+    쉬운 문항(예: 봇이 못 읽어 다 틀린 이미지 질문)이 전체 숫자를 부풀리는지 보려고. 칸이 없으면 안 냄.
+    """
     keys = {row_key(a) for a in answers}
     rows = [r for r in rows if row_key(r) in keys]  # 이번 답 파일에 있는 것만
     ok = [r for r in rows if r["verdict"] is not None]
@@ -106,7 +110,13 @@ def summarize_m1(answers: list[dict], rows: list[dict], labels=None) -> dict:
     out["not_judged"] = len(answers) - len(rows)  # 채점 못 함 (연결 실패로 건너뛴 것)
     if labels:
         # 재현율 · 정밀도는 판정 실패까지 넣어서 다시 센다 → excluded에 "판정 실패(null)" 개수가 남음
-        out.setdefault("labels", {})["binary"] = recall_precision(pair_labels(rows, labels))
+        paired = pair_labels(rows, labels)
+        out.setdefault("labels", {})["binary"] = recall_precision(paired)
+        value = {row_key(a): a.get(slice_by) for a in answers} if slice_by else {}
+        if any(v is not None for v in value.values()):
+            groups = sorted({value.get(row_key(r)) for r, _ in paired}, key=str)
+            out["labels"]["by_" + slice_by] = {
+                str(g): recall_precision([(r, h) for r, h in paired if value.get(row_key(r)) == g]) for g in groups}
     m = [r["m1"] for r in rows]
     costs = [x["cost_usd"] for x in m if x["cost_usd"] is not None]
     out["cost"] = {
@@ -157,6 +167,11 @@ def main(argv: list[str] | None = None) -> int:
     labels = load_labels(a.labels) if a.labels else None
     summary = summarize_m1(answers, load_done(a.out), labels)
     print(json.dumps({"this_run": report, "summary": summary}, ensure_ascii=False, indent=2))
+    b = summary.get("labels", {}).get("binary")
+    if b and b.get("n"):
+        # 틀린 답이 많은 데이터는 "전부 틀림"으로 찍기만 해도 정밀도가 높게 나와서, 기준선을 옆에 같이 보여 줌
+        print(f"재현율 {b['recall']} ({b['recall_of']}) · 정밀도 {b['precision']} ({b['precision_of']})"
+              f" · 전부 틀림으로 찍었을 때 정밀도 {b['all_wrong_precision']}")
     if summary["not_judged"]:
         print(f"⚠️ 채점 못 함 {summary['not_judged']}개 (LLM 연결 실패). 다시 돌리면 그것만 채점해요")
     if summary["judge_failed"]:
