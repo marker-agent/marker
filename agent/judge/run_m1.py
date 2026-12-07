@@ -1,0 +1,167 @@
+"""m1: 저장된 챗봇 답을 LLM으로만 채점하고 요약한다 (문서 검색 없음, #94).
+
+실행 (agent 폴더에서, 키는 레포 맨 위 .env의 OPENAI_API_KEY):
+    uv run python -m judge.run_m1 --answers <답.jsonl> --out <m1.jsonl> --model <모델> [--labels <labels.csv>]
+    uv run python -m judge.run_m1 ... --dry-run          # LLM 안 부르고 첫 프롬프트 · 글자 수만 보기
+    uv run python -m judge.run_m1 ... --price-in 0.1 --price-out 0.4   # 단가(USD / 100만 토큰)를 주면 금액도 적음
+
+- 판정은 한 줄씩 바로 저장한다. 멈춰도 앞 결과는 남고, 다시 돌리면 이미 채점한 답은 건너뛴다 (이어 하기)
+- 연결 실패(타임아웃 · 429 · 5xx)는 판정으로 적지 않고 건너뛴다 → 요약에 "채점 못 함 N개"
+  연달아 max_consecutive_failures문항 실패하면 서버가 멈춘 걸로 보고 멈춘다
+- 판정 검사에 두 번 걸리면 판정 실패(verdict null, judge_failed)로 적는다 → 재현율 · 정밀도에서 빠지고 개수가 남음
+- 답마다 m1 칸에 모델 · 시도 수 · 토큰 · 시간 · 금액을 남긴다 (m3 Jev 때 비용 비교 기준)
+답 · 결과 · 라벨 파일은 data/ 아래에 두고 커밋하지 않는다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+from judge.llm import LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm
+from judge.run_m0 import answer_key, load_answers, load_labels, pair_labels, recall_precision, summarize
+
+MAX_CONSECUTIVE_FAILURES = 5
+# 요약의 일치율 · 사람 점수용 3단계 (data-format.md "verdict 종류와 사람 라벨 대응")
+VERDICT_TO_GRADE = {"grounded": "정답", "unknown_ok": "정답", "clarified": "정답", "partial": "부분",
+                    "contradiction": "오답", "hallucination": "오답", "missed": "오답"}
+
+
+def ids(r: dict) -> tuple:
+    """답 줄에서 (질문 번호, 봇 이름, 버전). 예전 korag 답(id · version)과 지금 답(questionId · botVersion) 둘 다."""
+    return r.get("questionId", r.get("id")), r.get("botName"), r.get("botVersion", r.get("version"))
+
+
+def to_row(answer: dict, verdict: dict, usage, *, model: str, price_in, price_out) -> dict:
+    qid, bot, version = ids(answer)
+    v = verdict["verdict"]
+    return {
+        **verdict,
+        "botName": bot, "botVersion": version,
+        "id": qid, "version": version, "type": answer.get("type"),  # 라벨 짝짓기 · m0 요약과 같은 칸
+        "grade": VERDICT_TO_GRADE.get(v),                            # 판정 실패면 None
+        "checks": {"page_hit": None, "refusal": v in ("missed", "unknown_ok")},
+        "m1": {"model": model, "tries": usage.tries, "input_tokens": usage.input_tokens,
+               "output_tokens": usage.output_tokens, "seconds": usage.seconds,
+               "cost_usd": usage.cost(price_in, price_out), "check_history": usage.history},
+    }
+
+
+def load_done(out: Path) -> list[dict]:
+    if not out.exists():
+        return []
+    return [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def row_key(r: dict) -> tuple:
+    qid, bot, version = ids(r)
+    return answer_key(qid, bot, version)
+
+
+def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, price_out=None,
+        max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES) -> dict:
+    """채점하고 out에 한 줄씩 덧붙인다. 이번 실행 요약(dict)을 돌려준다."""
+    done = {row_key(r) for r in load_done(out)}
+    todo = [a for a in answers if row_key(a) not in done]
+    report = {"total": len(answers), "already": len(answers) - len(todo), "judged": 0, "judge_failed": 0,
+              "skipped": [], "stopped": None}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    streak = 0
+    with out.open("a", encoding="utf-8") as fp:
+        for a in todo:
+            qid, _, _ = ids(a)
+            try:
+                verdict, usage = judge_llm(question_id=qid, question=a.get("question") or a.get("text") or "",
+                                           gold=a.get("gold_answer") or "", answer=a.get("answer"),
+                                           question_type=a.get("type"), chat=chat)
+            except LLMFatal as e:
+                report["stopped"] = f"멈춤: {e}"
+                break
+            except LLMUnavailable as e:
+                report["skipped"].append({"id": qid, "error": str(e)[:200]})
+                streak += 1
+                if streak >= max_consecutive_failures:
+                    report["stopped"] = f"{streak}문항 연달아 LLM 연결 실패 (서버가 멈췄을 수 있음)"
+                    break
+                continue
+            streak = 0
+            row = to_row(a, verdict, usage, model=model, price_in=price_in, price_out=price_out)
+            fp.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fp.flush()  # 중간에 멈춰도 여기까지는 남게
+            report["judged"] += 1
+            report["judge_failed"] += row["verdict"] is None
+    return report
+
+
+def summarize_m1(answers: list[dict], rows: list[dict], labels=None) -> dict:
+    """m0와 같은 요약 + 판정 실패 · 채점 못 함 · 비용 · 시간."""
+    keys = {row_key(a) for a in answers}
+    rows = [r for r in rows if row_key(r) in keys]  # 이번 답 파일에 있는 것만
+    ok = [r for r in rows if r["verdict"] is not None]
+    out = summarize(ok, labels) if ok else {"n": 0}
+    out["judge_failed"] = len(rows) - len(ok)
+    out["not_judged"] = len(answers) - len(rows)  # 채점 못 함 (연결 실패로 건너뛴 것)
+    if labels:
+        # 재현율 · 정밀도는 판정 실패까지 넣어서 다시 센다 → excluded에 "판정 실패(null)" 개수가 남음
+        out.setdefault("labels", {})["binary"] = recall_precision(pair_labels(rows, labels))
+    m = [r["m1"] for r in rows]
+    costs = [x["cost_usd"] for x in m if x["cost_usd"] is not None]
+    out["cost"] = {
+        "answers": len(m),
+        "tries": sum(x["tries"] for x in m),
+        "input_tokens": sum(x["input_tokens"] for x in m),
+        "output_tokens": sum(x["output_tokens"] for x in m),
+        "seconds_per_answer": round(sum(x["seconds"] for x in m) / len(m), 3) if m else None,
+        "usd_total": round(sum(costs), 6) if costs and len(costs) == len(m) else None,
+        "usd_per_answer": round(sum(costs) / len(costs), 6) if costs and len(costs) == len(m) else None,
+        "models": dict(Counter(x["model"] for x in m)),
+    }
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="MARKER m1 (LLM 채점만)")
+    p.add_argument("--answers", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True, help="판정 jsonl (있으면 이어서 씀)")
+    p.add_argument("--model", required=True, help="OpenAI 모델 이름 (팀이 정한 싼 모델)")
+    p.add_argument("--labels", type=Path, help="사람 라벨 CSV (id, [bot,] version, label)")
+    p.add_argument("--limit", type=int, help="앞에서부터 몇 개만")
+    p.add_argument("--temperature", default="0", help="기본 0. 못 받는 모델이면 none")
+    p.add_argument("--price-in", type=float, help="입력 단가 USD / 100만 토큰 (주면 금액 기록)")
+    p.add_argument("--price-out", type=float, help="출력 단가 USD / 100만 토큰")
+    p.add_argument("--dry-run", action="store_true", help="LLM 안 부르고 첫 프롬프트와 글자 수만 출력")
+    a = p.parse_args(argv)
+
+    answers = load_answers(a.answers)[: a.limit]
+    if a.dry_run:
+        first = answers[0]
+        msgs = build_messages(first.get("question") or "", first.get("gold_answer") or "", first.get("answer"),
+                              first.get("type"))
+        print(msgs[0]["content"], "\n---\n", msgs[1]["content"], sep="")
+        chars = sum(len(m["content"]) for x in answers for m in build_messages(
+            x.get("question") or "", x.get("gold_answer") or "", x.get("answer"), x.get("type")))
+        print(f"\n답 {len(answers)}개 · 프롬프트 글자 합 {chars:,} (한 번 채점 기준, 출력 · 다시 묻기 제외)")
+        return 0
+
+    from dotenv import find_dotenv, load_dotenv
+    load_dotenv(find_dotenv(usecwd=True))
+    temperature = None if a.temperature.lower() == "none" else float(a.temperature)
+    chat = OpenAIChat(a.model, temperature=temperature)
+    print(f"m1 · {a.model} · 답 {len(answers)}개 → {a.out}", flush=True)
+    report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out)
+    labels = load_labels(a.labels) if a.labels else None
+    summary = summarize_m1(answers, load_done(a.out), labels)
+    print(json.dumps({"this_run": report, "summary": summary}, ensure_ascii=False, indent=2))
+    if summary["not_judged"]:
+        print(f"⚠️ 채점 못 함 {summary['not_judged']}개 (LLM 연결 실패). 다시 돌리면 그것만 채점해요")
+    if summary["judge_failed"]:
+        print(f"⚠️ 판정 실패 {summary['judge_failed']}개 (판정 검사 두 번 걸림, 재현율 · 정밀도에서 뺌)")
+    print(f"저장: {a.out}")
+    return 1 if report["stopped"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
