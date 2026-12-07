@@ -1,6 +1,6 @@
 """m0 규칙 채점 테스트. LLM을 부르지 않고 지어낸 답(mock)만 쓴다."""
 
-from judge.rule import extract_facts, fact_in, judge, overlap, page_hit
+from judge.rule import clean_gold, extract_facts, fact_in, judge, overlap, page_hit
 from judge.run_m0 import summarize
 
 SRC = "행정안내.pdf"
@@ -208,3 +208,28 @@ def test_context_marker_only_number_falls_back_to_overlap():
     r = judge(rec("예비인가를 결정할 때 본인가 요건을 모두 충족할 수 있는지 확인해야 합니다.", gold=gold))
     assert r["checks"]["facts_total"] == 0
     assert r["grade"] == "정답"
+
+
+# ── m0.2: 목록 번호 1. 2. 3.은 사실이 아니다 (#73) ─────────────────────
+
+def test_gold_list_numbers_are_not_facts():
+    """정답이 1. 2. 3. 목록이면, 번호는 봇이 말해야 하는 핵심값이 아니다 (fin-022)."""
+    gold = "세 가지 이점은 다음과 같습니다:\n\n1. 기후변화 관련 신산업 육성\n\n2. 녹색 일자리 창출\n\n3. 금융산업의 글로벌화 촉진"
+    r = judge(rec("기후변화 관련 신산업 육성, 녹색 일자리 창출, 금융산업 글로벌화 촉진이 있습니다.", gold=gold))
+    assert r["checks"]["facts_total"] == 0
+    assert r["grade"] == "정답"
+
+
+def test_answer_list_numbers_do_not_match_gold_numbers():
+    """봇 답의 목록 번호 "3."이 정답의 "3개"와 맞은 것으로 치면 안 된다."""
+    gold = "신청 서류는 3개입니다."
+    r = judge(rec("신청 서류는 다음과 같습니다.\n1. 신청서\n2. 신분증\n3. 통장 사본", gold=gold))
+    assert r["checks"]["facts_missing"] == ["3개"]
+
+
+def test_list_numbers_with_bold_and_paren():
+    """**1.** · 2) 모양도 목록 번호. 문장 속 숫자(1.5%, 2023. 5. 1.)는 그대로 센다."""
+    gold = "**1.** 금리는 1.5%입니다.\n2) 시행일은 2023년 5월 1일입니다."
+    facts = [f["text"] for f in extract_facts(clean_gold(gold))]
+    assert "1.5%" in facts and "2023년 5월 1일" in facts
+    assert "1" not in facts and "2" not in facts

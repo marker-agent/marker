@@ -57,9 +57,18 @@ STOP_BIGRAMS = {
 CONTEXT_MARK_RE = re.compile(r"\(\s*context\s*\d+(?:\s*[,·]\s*\d+)*\s*\)", re.IGNORECASE)
 
 
+# m0.2: 줄 맨 앞의 목록 번호 "1." "2)" "**3.**" "- 4." — 순서 표시일 뿐 핵심값이 아니다 (문장 속 1.5% · 2023. 5. 1.은 그대로)
+LIST_MARK_RE = re.compile(r"(?m)^([ \t]*(?:[-*•][ \t]+)?(?:\*\*)?)\(?\d{1,2}[.)](?=[\s*])")
+
+
+def strip_list_marks(text: str) -> str:
+    """목록 번호만 지운다 (m0.2). 정답 · 봇 답 둘 다에 쓴다."""
+    return LIST_MARK_RE.sub(r"\1", text)
+
+
 def clean_gold(gold: str) -> str:
-    """정답에서 채점과 상관없는 표시를 지운다. 지금은 (context N)만 (m0.1)."""
-    return CONTEXT_MARK_RE.sub("", gold)
+    """정답에서 채점과 상관없는 표시를 지운다: (context N) (m0.1) · 목록 번호 (m0.2)."""
+    return strip_list_marks(CONTEXT_MARK_RE.sub("", gold))
 
 
 # "자료에 없다" 류 거절 표현
@@ -184,11 +193,12 @@ def judge(record: dict, question_type: str = "short") -> dict:
     question_type: data-format 질문 type (short · condition · trap)
     """
     answer = (record.get("answer") or "").strip()
-    gold = clean_gold(record.get("gold_answer") or "")  # m0.1: (context N) 지우고 핵심값 · 겹침을 셈
+    gold = clean_gold(record.get("gold_answer") or "")  # m0.1 · m0.2: (context N) · 목록 번호 지우고 핵심값 · 겹침을 셈
     question = record.get("question") or ""
     sources = record.get("sources") or []
     hit = page_hit(record.get("gold_source", ""), record.get("gold_pages") or [], sources)
-    ov = overlap(gold, answer, question)
+    ans_body = strip_list_marks(answer)  # m0.2: 답의 목록 번호도 핵심값 · 겹침에서 뺌 (거절 검사는 원래 답으로)
+    ov = overlap(gold, ans_body, question)
 
     # 질문에 이미 나온 핵심값(예: 질문의 "2022년")은 봇이 따라 말하기만 해도 맞으니 빼고 센다
     q_facts = extract_facts(question)
@@ -197,7 +207,7 @@ def judge(record: dict, question_type: str = "short") -> dict:
     non_year = [f for f in gold_facts if not (f["kind"] == "num" and YEAR_RE.match(f["key"][0]))]
     if non_year:
         gold_facts = non_year
-    ans_facts = extract_facts(answer)
+    ans_facts = extract_facts(ans_body)
     matched = [f["text"] for f in gold_facts if fact_in(f, answer, ans_facts)]
     missing = [f["text"] for f in gold_facts if not fact_in(f, answer, ans_facts)]
     checks = {"page_hit": hit, "facts_total": len(gold_facts), "facts_matched": matched, "facts_missing": missing,
