@@ -61,7 +61,7 @@
   - `judge_failed`: 판정 검사를 두 번 다 통과하지 못함. 이때 `verdict`는 `null`이에요 ([judging.md](judging.md) "판정 검사").
 - `evidenceChunkId`: 판정의 근거가 된 **MARKER 문서 조각** id (예: `doc1-p9-c3`). 근거를 못 찾았으면 `null`.
   - 봇 조각 번호(`sources[].chunk_id`)가 아니에요. 같은 문서라도 봇과 MARKER가 각자 잘라서 번호가 다르고, 남의 봇은 번호를 안 주는 경우가 많아서 MARKER 번호로 통일해요. 봇 번호는 따로 DB `turn_source.bot_chunk_ref`에 저장해요.
-  - m0(규칙)는 MARKER가 아직 문서를 직접 자르지 않아서 **임시로** 봇이 준 `chunk_id`를 넣어요. m1부터 MARKER 번호로 바꿔요.
+  - m0(규칙)는 MARKER가 아직 문서를 직접 자르지 않아서 **임시로** 봇이 준 `chunk_id`를 넣어요. m3(근거 찾기)부터 MARKER 번호로 바꿔요. m1 · m2(검색 없이 LLM 채점)는 근거를 못 찾으면 `null`이에요.
   - LLM이 이 값을 쓰는 채점기(m1부터)는 **저장 전에 MARKER 문서 조각 목록에 실제로 있는 id인지 확인**해요. 없는 id면 지어낸 근거로 보고 판정 검사 실패로 처리해요.
 
 ### verdict 종류와 사람 라벨 대응
