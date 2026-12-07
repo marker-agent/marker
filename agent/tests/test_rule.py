@@ -254,3 +254,20 @@ def test_bold_refusal_real_answers():
     """영동님 측정에서 나온 실제 답 2개 (금융 공통 fin-006 alvin777-max, fin-037 woong3e). #76 리뷰"""
     assert is_refusal("제시해주신 자료에 따르면, 질문하신 **셀트리온의 주가 변동률**에 대한 내용은 **포함되어 있지 않습니다**.")
     assert is_refusal("제시된 자료에는 \"영향 받는 품목을 특정할 수 있는 정책의 수\"에 대한 내용이 **포함되어 있지 않습니다**.")
+
+
+# ── #72: 모르는 사람 라벨은 일치율 · 사람 점수 · 불일치 목록에서도 뺀다 ──────────
+
+def test_unknown_labels_are_excluded_everywhere():
+    """옛 이름 '틀림' 라벨이 섞여도, 일치율 · 사람 점수는 아는 라벨로만 세고 뺀 개수를 남긴다 (#63 사후 리뷰)."""
+    results = [_row("1", "hallucination"), _row("2", "grounded")]
+    results[0]["grade"] = "오답"
+    labels = {("1", "v1"): "틀림", ("2", "v1"): "정답"}
+
+    s = summarize(results, labels)["labels"]
+
+    assert s["n"] == 1                      # 짝지은 줄은 아는 라벨만
+    assert s["agreement"] == 1.0            # 고치기 전: 0.5 (틀림 줄을 불일치로 셈)
+    assert s["v1"]["human_point"] == 1.0    # 고치기 전: 0.5 (틀림을 0점으로 셈)
+    assert s["excluded"] == {"사람 라벨 틀림": 1}
+    assert s["binary"]["excluded"] == {"사람 라벨 틀림": 1}  # 재현율 · 정밀도 쪽(#63)도 그대로 남김
