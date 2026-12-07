@@ -248,3 +248,9 @@ def test_bold_refusal_is_judged_missed():
     r = judge(rec("죄송하지만 해당 내용은 자료에 **나와 있지 않습니다**."))
     assert r["checks"]["refusal"] is True
     assert r["verdict"] == "missed"
+
+
+def test_bold_refusal_real_answers():
+    """영동님 측정에서 나온 실제 답 2개 (금융 공통 fin-006 alvin777-max, fin-037 woong3e). #76 리뷰"""
+    assert is_refusal("제시해주신 자료에 따르면, 질문하신 **셀트리온의 주가 변동률**에 대한 내용은 **포함되어 있지 않습니다**.")
+    assert is_refusal("제시된 자료에는 \"영향 받는 품목을 특정할 수 있는 정책의 수\"에 대한 내용이 **포함되어 있지 않습니다**.")
