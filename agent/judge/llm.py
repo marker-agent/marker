@@ -36,7 +36,7 @@ SYSTEM = """당신은 챗봇 답변 채점자입니다. 질문 · 정답 · 챗�
 - clarified: (애매한 질문일 때만) 조건을 되물음
 
 규칙
-- 정답을 기준으로 판단하세요. 정답 안의 (context 1) 같은 표시는 출처 표시라 무시하세요.
+- 정답을 기준으로 판단하세요.
 - 숫자 · 날짜 · 단위는 값이 같은지 보세요 (1,000억원 = 1000억 원).
 - 맞는 내용에 정답과 다른 숫자가 하나라도 섞이면 contradiction입니다.
 - partial이 아니면 missingPoints는 빈 목록 []입니다.
@@ -101,13 +101,17 @@ def build_messages(question: str, gold: str, answer: str | None, question_type: 
 class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
-    temperature=None이면 temperature를 보내지 않는다 (일부 모델은 기본값만 받음)."""
+    temperature=None이면 temperature를 보내지 않는다 (일부 모델은 기본값만 받음).
+    base_url을 주면 OpenAI 호환 서버(예: 로컬 Ollama `http://<주소>:11434/v1`)에 붙는다. 키가 없으면 빈 키 대신 "local"."""
 
     def __init__(self, model: str, *, temperature: float | None = 0.0, timeout: float = 60.0,
-                 max_retries: int = 2, client=None):
+                 max_retries: int = 2, base_url: str | None = None, client=None):
         if client is None:
+            import os
+
             from openai import OpenAI
-            client = OpenAI(timeout=timeout, max_retries=max_retries)
+            extra = {"base_url": base_url, "api_key": os.environ.get("OPENAI_API_KEY") or "local"} if base_url else {}
+            client = OpenAI(timeout=timeout, max_retries=max_retries, **extra)
         self.client, self.model, self.temperature = client, model, temperature
 
     def __call__(self, messages: list[dict], response_format: dict) -> Reply:

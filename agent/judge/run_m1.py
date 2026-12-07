@@ -133,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--price-in", type=float, help="입력 단가 USD / 100만 토큰 (주면 금액 기록)")
     p.add_argument("--price-out", type=float, help="출력 단가 USD / 100만 토큰")
     p.add_argument("--dry-run", action="store_true", help="LLM 안 부르고 첫 프롬프트와 글자 수만 출력")
+    p.add_argument("--base-url", help="OpenAI 호환 서버 주소 (예: 로컬 Ollama http://<주소>:11434/v1)")
+    p.add_argument("--timeout", type=float, default=60.0, help="LLM 한 번 기다리는 초 (로컬 모델은 길게)")
     a = p.parse_args(argv)
 
     answers = load_answers(a.answers)[: a.limit]
@@ -149,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     from dotenv import find_dotenv, load_dotenv
     load_dotenv(find_dotenv(usecwd=True))
     temperature = None if a.temperature.lower() == "none" else float(a.temperature)
-    chat = OpenAIChat(a.model, temperature=temperature)
+    chat = OpenAIChat(a.model, temperature=temperature, base_url=a.base_url, timeout=a.timeout)
     print(f"m1 · {a.model} · 답 {len(answers)}개 → {a.out}", flush=True)
     report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out)
     labels = load_labels(a.labels) if a.labels else None
