@@ -1,6 +1,6 @@
 """m0 규칙 채점 테스트. LLM을 부르지 않고 지어낸 답(mock)만 쓴다."""
 
-from judge.rule import clean_gold, extract_facts, fact_in, judge, overlap, page_hit
+from judge.rule import clean_gold, extract_facts, fact_in, is_refusal, judge, overlap, page_hit
 from judge.run_m0 import summarize
 
 SRC = "행정안내.pdf"
@@ -233,3 +233,24 @@ def test_list_numbers_with_bold_and_paren():
     facts = [f["text"] for f in extract_facts(clean_gold(gold))]
     assert "1.5%" in facts and "2023년 5월 1일" in facts
     assert "1" not in facts and "2" not in facts
+
+
+# ── m0.3: 굵은 글씨(**)를 지우고 거절 검사 (#75) ──────────────────────
+
+def test_bold_inside_refusal_is_still_refusal():
+    """"자료에 **없습니다**"처럼 거절 문장 가운데 굵은 글씨가 있어도 거절로 본다."""
+    assert is_refusal("제시된 자료에 **없습니다**.")
+    assert is_refusal("자료에서 **확인할 수 없습니다**.")
+
+
+def test_bold_refusal_is_judged_missed():
+    """답이 문서에 있는 질문에 굵은 글씨로 거절해도 missed (지어냄으로 보지 않는다)."""
+    r = judge(rec("죄송하지만 해당 내용은 자료에 **나와 있지 않습니다**."))
+    assert r["checks"]["refusal"] is True
+    assert r["verdict"] == "missed"
+
+
+def test_bold_refusal_real_answers():
+    """영동님 측정에서 나온 실제 답 2개 (금융 공통 fin-006 alvin777-max, fin-037 woong3e). #76 리뷰"""
+    assert is_refusal("제시해주신 자료에 따르면, 질문하신 **셀트리온의 주가 변동률**에 대한 내용은 **포함되어 있지 않습니다**.")
+    assert is_refusal("제시된 자료에는 \"영향 받는 품목을 특정할 수 있는 정책의 수\"에 대한 내용이 **포함되어 있지 않습니다**.")
