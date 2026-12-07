@@ -62,6 +62,32 @@ uv run python -m judge.run_m0 --answers <답.jsonl> --out <판정.jsonl>
 - 다시 실행하면 그 봇이 성공한 질문은 건너뛰고 실패한 질문만 다시 물어요
 - 봇은 `(name, version)`으로 나눠요. 버전은 `v번호-장르`(예: `v1-finance`)라서 같은 장르의 v1 봇 여러 개가 같은 버전이어도, 봇 설정의 `name`이 다르면 한 답 파일에 같이 쌓을 수 있어요
 
+### 외부 챗봇 API (#101)
+
+API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 안 적은 칸은 우리 봇 모양 그대로예요.
+
+```json
+{
+  "name": "some-bank-bot", "version": "v1-finance",
+  "url": "https://api.example.com/v1/chat",
+  "headers": { "Authorization": "Bearer ${SOME_BANK_BOT_KEY}" },
+  "request":  { "body": { "query": "{question}", "user": "marker" } },
+  "response": { "answer_path": "data.reply", "llm_path": "meta.model", "sources_path": "data.refs" }
+}
+```
+
+| 칸 | 뜻 | 안 적으면 |
+| --- | --- | --- |
+| `headers` | 보낼 헤더. `${이름}`은 레포 맨 위 `.env`의 값으로 바뀌어요 | `Content-Type`만 |
+| `request.body` | 보내는 모양 틀. `"{question}"` 자리에 질문이 들어가요 (문장 속에 있어도 됨) | `{question_field: 질문}` (기본 `message`) |
+| `response.answer_path` | 답이 있는 곳. 점으로 이어요, 목록은 번호 (`choices.0.message.content`) | `answer` |
+| `response.llm_path` · `sources_path` | LLM 이름 · 근거가 있는 곳 (없어도 돼요) | `llm` · `sources` |
+
+- **키는 봇 설정에 직접 적지 말고** `${이름}`만 적고, 값은 `.env`에 넣어요 (`.env.example`에는 이름만)
+- `.env`에 그 이름이 없으면 봇을 부르기 전에 바로 멈춰요. 에러 메시지에 키 값은 나오지 않아요
+- 저장되는 답 파일은 외부 봇이어도 data-format "답" 모양 그대로예요
+- 대화 이어 가기(세션)는 아직 없어요 (되묻기 m4 때)
+
 ### 봇이 아프거나 고장 났을 때
 
 | 봇 응답 | 어댑터 |

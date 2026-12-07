@@ -29,11 +29,13 @@ class FakeBot:
     def __init__(self, replies):
         self.replies = list(replies)
         self.requests = []  # 봇이 받은 요청 본문 (테스트에서 확인용)
+        self.headers = []   # 봇이 받은 요청 헤더 (키 · 인증 확인용)
         bot = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0))
+                bot.headers.append(dict(self.headers))
                 bot.requests.append(json.loads(self.rfile.read(length) or b"{}"))
                 reply = bot.replies.pop(0) if len(bot.replies) > 1 else bot.replies[0]
                 status, body, opts = (*reply, {}) if len(reply) == 2 else reply

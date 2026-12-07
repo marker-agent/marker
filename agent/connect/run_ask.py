@@ -96,6 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     a = p.parse_args(argv)
 
+    from dotenv import find_dotenv, load_dotenv
+    load_dotenv(find_dotenv(usecwd=True))  # 봇 설정의 ${이름}(외부 봇 키)을 레포 맨 위 .env에서 읽게
+
     bot = load_bot(a.bot)
     questions = load_jsonl(a.questions)[: a.limit]
     print(f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}", flush=True)
