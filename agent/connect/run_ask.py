@@ -5,10 +5,11 @@
 
 질문 파일 한 줄: {"id", "type"(선택), "text", "gold_answer", "gold_source", "gold_pages"}
   - text 대신 question 칸이어도 된다. gold_*는 m0 채점용으로 답 파일에 그대로 옮겨 적는다.
-답 파일 한 줄: data-format "답" 모양(questionId · botVersion · llm · answer · sources)
+답 파일 한 줄: data-format "답" 모양(questionId · botName · botVersion · llm · answer · sources)
   + latency_ms · attempts + m0가 읽는 칸(id · version · question · gold_*)
   - 실패한 질문은 error 칸이 붙는다. 성공한 줄에는 error 칸이 없다 (judge/run_m0.py와 같은 약속).
   - 이 파일을 그대로 `python -m judge.run_m0 --answers <답.jsonl>`에 넣으면 채점된다.
+  - 봇은 (봇 이름, 버전)으로 나눈다. 같은 장르의 v1 봇 여러 개가 모두 v1-finance여도 한 답 파일에 같이 쌓을 수 있다 (#68).
 
 멈추는 경우:
   - BotFatalError (키 · 주소 문제): 바로 멈춤. 계속해 봐야 다 실패한다.
@@ -48,10 +49,12 @@ def load_bot(path: Path) -> dict:
 def run(bot: dict, questions: list[dict], out: Path, *, sleep=time.sleep,
         max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES) -> dict:
     """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다."""
-    version = bot["version"]
-    done = {str(r["questionId"]) for r in load_jsonl(out) if r.get("botVersion") == version and not r.get("error")}
+    name, version = bot["name"], bot["version"]
+    # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
+    done = {str(r["questionId"]) for r in load_jsonl(out)
+            if r.get("botName") == name and r.get("botVersion") == version and not r.get("error")}
     todo = [q for q in questions if str(q["id"]) not in done]
-    summary = {"bot": bot["name"], "version": version, "total": len(questions), "skipped": len(questions) - len(todo),
+    summary = {"bot": name, "version": version, "total": len(questions), "skipped": len(questions) - len(todo),
                "ok": 0, "failed": 0, "stopped": None}
 
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -59,7 +62,7 @@ def run(bot: dict, questions: list[dict], out: Path, *, sleep=time.sleep,
     with out.open("a", encoding="utf-8") as fp:
         for q in todo:
             text = q.get("text") or q.get("question")
-            row = {"questionId": q["id"], "botVersion": version}
+            row = {"questionId": q["id"], "botName": name, "botVersion": version}
             try:
                 got = ask(bot, text, sleep=sleep)
                 row.update(got)

@@ -36,7 +36,8 @@ uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels
 ```
 
 - `answers-tune.jsonl`: marker-bots `korag-admin/collect.py`가 저장한 답 (82문항 × v1 · v2). 답은 다시 받지 않고 고정해서 써요
-- `labels.csv`: `id, version, label(정답/부분/오답)`
+- `labels.csv`: `id, version, label(정답/부분/오답)`. 같은 버전의 봇이 여러 개면 `id, bot, version, label` (bot 칸 없이 같은 버전 봇이 여럿이면 에러)
+- 요약은 `봇 이름 · 버전`마다 나와요 (예: `alvin777-max · v1-finance`). 봇 이름이 없는 예전 답 파일은 버전만으로 묶어요
 - `data/`는 git 제외. 시험용 28문항은 열지 않아요
 
 ## connect: 봇 연결
@@ -58,7 +59,8 @@ uv run python -m judge.run_m0 --answers <답.jsonl> --out <판정.jsonl>
 
 - 질문 파일 한 줄: `{"id", "type", "text", "gold_answer", "gold_source", "gold_pages"}`. `gold_*`는 m0 채점용으로 답 파일에 그대로 옮겨 적어요
 - `--limit 3`: 앞에서 3개만 (시험 삼아 돌릴 때)
-- 다시 실행하면 성공한 질문은 건너뛰고 실패한 질문만 다시 물어요
+- 다시 실행하면 그 봇이 성공한 질문은 건너뛰고 실패한 질문만 다시 물어요
+- 봇은 `(name, version)`으로 나눠요. 버전은 `v번호-장르`(예: `v1-finance`)라서 같은 장르의 v1 봇 여러 개가 같은 버전이어도, 봇 설정의 `name`이 다르면 한 답 파일에 같이 쌓을 수 있어요
 
 ### 봇이 아프거나 고장 났을 때
 

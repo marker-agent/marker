@@ -1,6 +1,6 @@
 {
-  "name": "v1-alvin777-max",
-  "version": "v1",
+  "name": "alvin777-max",
+  "version": "v1-finance",
   "url": "http://localhost:8001/chat",
   "request": { "question_field": "message" },
   "timeout_sec": 60
