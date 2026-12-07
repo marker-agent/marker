@@ -112,6 +112,8 @@ def judge_checked(ask: Callable[[], object], *, question_id, question_type: str 
 
     돌려주는 것: (판정, 시도마다 걸린 이유 목록). 기록 · 리포트에서 몇 번 만에 통과했는지 볼 수 있게.
     """
+    if max_tries < 1:
+        raise ValueError(f"max_tries는 1 이상이어야 해요 ({max_tries})")
     history: list[list[str]] = []
     for _ in range(max_tries):
         verdict, err = parse(ask())

@@ -105,6 +105,14 @@ def test_does_not_ask_more_than_twice():
     assert len(asked) == 2
 
 
+@pytest.mark.parametrize("tries", [0, -1])
+def test_max_tries_below_one_is_rejected(tries):
+    """한 번도 안 물으면 history가 비어 history[-1]에서 터지므로 미리 막는다 (#95 리뷰 Nit 2)."""
+    with pytest.raises(ValueError):
+        judge_checked(lambda: good(), question_id="fin-001", question_type="short", chunk_ids=CHUNKS,
+                      max_tries=tries)
+
+
 def test_judge_failed_is_excluded_from_recall_precision():
     """판정 실패는 재현율 · 정밀도에서 빠지고 뺀 개수가 남는다 (judging.md)."""
     from judge.run_m0 import recall_precision
