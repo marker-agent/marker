@@ -17,7 +17,7 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | 시험 대상 문서 | **Allganize 한국어 RAG 평가셋의 장르별 문서** (금융 → 공공 → 의료 → 커머스, 주마다 한 장르). W6 중간 평가는 처음 보는 **법률(생활법령)** 문서, 최종 봉인은 **외계인 이민국 봇**(`v9-alien`, 가상 세계 문서) |
 | 공개 평가셋 | Allganize 한국어 RAG 평가셋 (Hugging Face, 300문항, 사람 O/X 포함) |
 | 평가 대상 챗봇 | 실험용은 Dify로 빠르게, 평가용은 **직접** v1, v2, … (**v1~v4는 LangChain 체인, v5부터 LangGraph**) (품질을 일부러 단계별로). 코드는 별도 레포 [marker-bots](https://github.com/marker-agent/marker-bots) |
-| 챗봇 공통 RAG (v1) | 문서·질문은 Allganize 금융 분야(문서 10개, 질문 60개)를 팀 Hugging Face `marker-agent/marker-rag-finance`(비공개)에서 받음. 임베딩은 로컬 `jhgan/ko-sroberta-multitask`로 통일, 답변 LLM은 Gemini(키는 각자 `.env`) |
+| 챗봇 공통 RAG (v1) | 문서·질문은 Allganize 금융 분야(문서 10개, 질문 60개)를 팀 Hugging Face `marker-agent/marker-rag-finance`(비공개)에서 받음 (12/8 `fin-058` 정답 오타 "금속연수 → 근속연수" 고침, 그 전에 받았으면 다시 받기). 임베딩은 로컬 `jhgan/ko-sroberta-multitask`로 통일, 답변 LLM은 Gemini(키는 각자 `.env`) |
 | 챗봇 답변 LLM (v2부터) | **모든 봇 같은 LLM**: 로컬 Gemma (Ollama `gemma4:e2b`), `temperature 0`, 답 파일 `llm` 칸에 모델 이름. 같은 LLM이어야 버전 차이 = 기술 차이. 바꿀 땐 앞 버전까지 전부 다시 돌림. 유료 API 비교는 최종 버전에서 한 번만 (12/7) |
 | 봇 확인 화면 | 봇마다 **Streamlit** (질문 · 답 · 검색 근거 · 유사도 · 버전 선택). 개발 확인용이고 MARKER 화면(React)과는 따로 (12/7) |
 | 챗봇 임베딩 (v3부터) | **KURE-v1** (12/3 회의, 12/7 v2 · v3 순서 바꿈). 리랭커는 CPU에서 질문마다 35~50초라 실시간 대화에 너무 느려서 보류, 해결 방법은 구상 중 |
