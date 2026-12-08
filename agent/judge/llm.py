@@ -14,10 +14,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from judge.check import ONLY_FOR_TYPE, judge_checked
 
@@ -66,6 +68,7 @@ class Reply:
     text: str
     input_tokens: int = 0
     output_tokens: int = 0
+    cached: bool = False  # CachedChat에서 꺼낸 답 (LLM 안 부름, 토큰 0)
 
 
 def allowed_verdicts(question_type: str | None) -> list[str]:
@@ -104,11 +107,13 @@ def build_messages(question: str, gold: str, answer: str | None, question_type: 
 class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
-    temperature=None이면 temperature를 보내지 않는다 (일부 모델은 기본값만 받음).
+    temperature=None이면 temperature를 보내지 않는다 (gpt-5 계열 등 일부 모델은 기본값만 받음).
+    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5-mini에 "minimal"). temperature 0을 못 쓰는
+    모델은 이걸 가장 낮게 두고, 같은 결과는 CachedChat으로 맞춘다 (영동님 12/8).
     base_url을 주면 OpenAI 호환 서버(예: 로컬 Ollama `http://<주소>:11434/v1`)에 붙는다. 키가 없으면 빈 키 대신 "local"."""
 
-    def __init__(self, model: str, *, temperature: float | None = 0.0, timeout: float = 60.0,
-                 max_retries: int = 2, base_url: str | None = None, client=None):
+    def __init__(self, model: str, *, temperature: float | None = 0.0, reasoning_effort: str | None = None,
+                 timeout: float = 60.0, max_retries: int = 2, base_url: str | None = None, client=None):
         if client is None:
             import os
 
@@ -116,6 +121,11 @@ class OpenAIChat:
             extra = {"base_url": base_url, "api_key": os.environ.get("OPENAI_API_KEY") or "local"} if base_url else {}
             client = OpenAI(timeout=timeout, max_retries=max_retries, **extra)
         self.client, self.model, self.temperature = client, model, temperature
+        self.reasoning_effort = reasoning_effort
+
+    def settings(self) -> dict:
+        """캐시 키에 넣을 설정 (모델 · 설정이 바뀌면 다른 답으로 본다)."""
+        return {"model": self.model, "temperature": self.temperature, "reasoning_effort": self.reasoning_effort}
 
     def __call__(self, messages: list[dict], response_format: dict) -> Reply:
         import openai
@@ -123,6 +133,8 @@ class OpenAIChat:
         kwargs = {"model": self.model, "messages": messages, "response_format": response_format}
         if self.temperature is not None:
             kwargs["temperature"] = self.temperature
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
         try:
             resp = self.client.chat.completions.create(**kwargs)
         except openai.RateLimitError as e:
@@ -139,6 +151,48 @@ class OpenAIChat:
                      getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0)
 
 
+class CachedChat:
+    """같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 LLM을 다시 부르지 않고 저장해 둔 답을 쓴다.
+
+    - temperature 0을 못 쓰는 모델(gpt-5 계열)도 같은 답에는 같은 판정이 나오게 하려고 (AGENTS.md
+      "같은 봇 응답을 다시 채점하면 같은 점수")
+    - 캐시에서 꺼낸 답은 토큰 0으로 센다 → 요약의 금액이 실제로 쓴 돈
+    - 같은 입력의 두 번째 시도(판정 검사에 걸려 다시 묻기)는 따로 저장한다. 첫 답만 저장하면 다시 물어도
+      같은 엉망 답이 나와서 다시 묻기가 소용없어지니까
+    """
+
+    def __init__(self, chat, path: Path):
+        self.chat, self.path = chat, Path(path)
+        self.store: dict[str, dict] = {}
+        if self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    self.store[row["key"]] = row
+        self.seen: dict[str, int] = {}  # 이번 실행에서 같은 입력을 몇 번 물었나
+
+    def _key(self, messages, response_format) -> str:
+        settings = self.chat.settings() if hasattr(self.chat, "settings") else {}
+        raw = json.dumps([settings, messages, response_format], ensure_ascii=False, sort_keys=True)
+        base = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        n = self.seen.get(base, 0)
+        self.seen[base] = n + 1
+        return f"{base}#{n}"
+
+    def __call__(self, messages: list[dict], response_format: dict) -> Reply:
+        key = self._key(messages, response_format)
+        if key in self.store:
+            return Reply(self.store[key]["text"], 0, 0, cached=True)
+        reply = self.chat(messages, response_format)
+        row = {"key": key, "text": reply.text, "input_tokens": reply.input_tokens,
+               "output_tokens": reply.output_tokens}
+        self.store[key] = row
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as fp:
+            fp.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return reply
+
+
 @dataclass
 class Usage:
     tries: int = 0
@@ -146,6 +200,8 @@ class Usage:
     output_tokens: int = 0
     seconds: float = 0.0
     history: list = field(default_factory=list)
+    cached: int = 0               # 캐시에서 꺼낸 시도 수 (돈 안 씀)
+    cleared_missing_points: int = 0  # partial이 아닌데 채운 missingPoints를 코드가 비운 횟수 ((b)안)
 
     def cost(self, price_in: float | None, price_out: float | None) -> float | None:
         """단가(USD / 100만 토큰)를 넣었을 때만 금액. 모르면 None (지어내지 않음)."""
@@ -167,6 +223,7 @@ def judge_llm(*, question_id, question: str, gold: str, answer: str | None, ques
     def ask():
         reply = chat(messages, fmt)
         usage.tries += 1
+        usage.cached += reply.cached
         usage.input_tokens += reply.input_tokens
         usage.output_tokens += reply.output_tokens
         try:
@@ -175,7 +232,14 @@ def judge_llm(*, question_id, question: str, gold: str, answer: str | None, ques
             return reply.text  # 검사기가 "JSON 아님"으로 잡음
         if not isinstance(got, dict):
             return reply.text
-        return {**fixed, **{k: got.get(k) for k in ("verdict", "reason", "missingPoints")}}
+        verdict = {**fixed, **{k: got.get(k) for k in ("verdict", "reason", "missingPoints")}}
+        # (b)안 (영동님 12/8): LLM은 "틀림"이라면서 빠진 내용까지 적는 버릇이 있다. 판정 이름은 그대로 두고,
+        # data-format 규칙("partial이 아니면 []")에 맞게 코드가 비운다. 몇 번 비웠는지는 따로 센다
+        points = verdict.get("missingPoints")
+        if verdict.get("verdict") != "partial" and isinstance(points, list) and points:
+            verdict["missingPoints"] = []
+            usage.cleared_missing_points += 1
+        return verdict
 
     try:
         verdict, usage.history = judge_checked(ask, question_id=question_id, question_type=question_type,

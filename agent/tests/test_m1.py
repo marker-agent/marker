@@ -285,3 +285,90 @@ def test_labels_note_marks_temporary_labels(files, capsys):
     line = metrics_line(s)
     assert "⚠️ 라벨: Claude 재판정 (임시)" in line and "[" in line
     assert metrics_line({"labels": {}}) is None
+
+
+# ── 12/8 영동님 결정: (b)안 · gpt-5-mini(생각 단계) · 캐시 ─────────────────────────────
+
+
+def test_b_clears_missing_points_when_not_partial(files):
+    """(b)안: LLM이 '틀림'이라면서 빠진 내용까지 적으면, 판정은 그대로 두고 코드가 []로 비운다 (판정 실패 아님)."""
+    ans, lab, out = files
+    answers = load_answers(ans)
+    noisy = json.dumps({"verdict": "contradiction", "reason": "정답은 보장 안 함", "missingPoints": ["보장하지 않음"]},
+                       ensure_ascii=False)
+    chat = FakeChat({"해외 치료도 되나요?": [noisy]})
+    report = run(answers, out, chat, model="m")
+    assert report["judge_failed"] == 0
+    row = [r for r in load_done(out) if r["questionId"] == "q3"][0]
+    assert row["verdict"] == "contradiction" and row["missingPoints"] == []
+    assert row["m1"]["tries"] == 1 and row["m1"]["cleared_missing_points"] == 1
+    partial = [r for r in load_done(out) if r["questionId"] == "q2"][0]
+    assert partial["missingPoints"] == ["주택도시보증공사"] and partial["m1"]["cleared_missing_points"] == 0
+    assert summarize_m1(answers, load_done(out), load_labels(lab))["cleared_missing_points"] == 1
+
+
+def test_cache_reuses_answers_and_costs_nothing(files):
+    """같은 입력을 다시 채점하면 LLM을 안 부르고 저장한 답을 쓴다 → 같은 판정, 토큰 0."""
+    from judge.llm import CachedChat
+
+    ans, _, out = files
+    answers = load_answers(ans)
+    cache = out.with_name("c.jsonl")
+    first = FakeChat()
+    run(answers, out, CachedChat(first, cache), model="m")
+    assert len(first.calls) == 3
+
+    out2 = out.with_name("again.jsonl")
+    second = FakeChat()
+    run(answers, out2, CachedChat(second, cache), model="m")
+    assert second.calls == []  # 전부 캐시
+    a, b = load_done(out), load_done(out2)
+    assert [r["verdict"] for r in a] == [r["verdict"] for r in b]
+    assert all(r["m1"]["input_tokens"] == 0 and r["m1"]["cached"] == 1 for r in b)
+    assert summarize_m1(answers, b)["cost"]["cached_tries"] == 3
+
+
+def test_cache_keeps_retry_separate(files):
+    """판정 검사에 걸려 다시 물은 답은 따로 저장 → 다음 실행에서도 첫 답 · 둘째 답 순서 그대로."""
+    from judge.llm import CachedChat
+
+    ans, _, out = files
+    answers = load_answers(ans)[:1]
+    cache = out.with_name("c.jsonl")
+    run(answers, out, CachedChat(FakeChat({"공공기관 손실은?": ["엉망"]}), cache), model="m")
+    assert load_done(out)[0]["m1"]["tries"] == 2
+    again = FakeChat()
+    run(answers, out.with_name("2.jsonl"), CachedChat(again, cache), model="m")
+    r = load_done(out.with_name("2.jsonl"))[0]
+    assert again.calls == [] and r["m1"]["tries"] == 2 and r["verdict"] == "grounded"
+
+
+def test_cache_key_changes_with_model_settings(tmp_path):
+    from judge.llm import CachedChat
+
+    class Settings(FakeChat):
+        def __init__(self, effort):
+            super().__init__()
+            self.effort = effort
+
+        def settings(self):
+            return {"model": "gpt-5-mini", "reasoning_effort": self.effort}
+
+    msgs = build_messages("공공기관 손실은?", "g", "a", None)
+    a, b = Settings("minimal"), Settings("low")
+    CachedChat(a, tmp_path / "c.jsonl")(msgs, {})
+    CachedChat(b, tmp_path / "c.jsonl")(msgs, {})
+    assert len(a.calls) == 1 and len(b.calls) == 1  # 설정이 다르면 캐시를 같이 쓰지 않음
+
+
+def test_reasoning_effort_is_sent():
+    class Obj:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+
+    reply = Obj(choices=[Obj(message=Obj(content="{}"))], usage=Obj(prompt_tokens=1, completion_tokens=1))
+    client = RaisingClient(reply=reply)
+    chat = OpenAIChat("gpt-5-mini", client=client, temperature=None, reasoning_effort="minimal")
+    chat([], {})
+    assert client.kwargs["reasoning_effort"] == "minimal" and "temperature" not in client.kwargs
+    assert chat.settings() == {"model": "gpt-5-mini", "temperature": None, "reasoning_effort": "minimal"}

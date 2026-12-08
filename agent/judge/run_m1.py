@@ -21,7 +21,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from judge.llm import LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm
+from judge.llm import CachedChat, LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm
 from judge.run_m0 import answer_key, load_answers, load_labels, pair_labels, recall_precision, summarize
 
 MAX_CONSECUTIVE_FAILURES = 5
@@ -46,7 +46,8 @@ def to_row(answer: dict, verdict: dict, usage, *, model: str, price_in, price_ou
         "checks": {"page_hit": None, "refusal": v in ("missed", "unknown_ok")},
         "m1": {"model": model, "tries": usage.tries, "input_tokens": usage.input_tokens,
                "output_tokens": usage.output_tokens, "seconds": usage.seconds,
-               "cost_usd": usage.cost(price_in, price_out), "check_history": usage.history},
+               "cost_usd": usage.cost(price_in, price_out), "check_history": usage.history,
+               "cached": usage.cached, "cleared_missing_points": usage.cleared_missing_points},
     }
 
 
@@ -128,7 +129,10 @@ def summarize_m1(answers: list[dict], rows: list[dict], labels=None, slice_by: s
         "usd_total": round(sum(costs), 6) if costs and len(costs) == len(m) else None,
         "usd_per_answer": round(sum(costs) / len(costs), 6) if costs and len(costs) == len(m) else None,
         "models": dict(Counter(x["model"] for x in m)),
+        "cached_tries": sum(x.get("cached", 0) for x in m),  # 캐시에서 꺼냄 (돈 안 씀)
     }
+    # (b)안: partial이 아닌데 missingPoints를 채워서 코드가 비운 답 수 (LLM 버릇이 얼마나 나오는지)
+    out["cleared_missing_points"] = sum(1 for x in m if x.get("cleared_missing_points"))
     return out
 
 
@@ -163,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="LLM 안 부르고 첫 프롬프트와 글자 수만 출력")
     p.add_argument("--base-url", help="OpenAI 호환 서버 주소 (예: 로컬 Ollama http://<주소>:11434/v1)")
     p.add_argument("--timeout", type=float, default=60.0, help="LLM 한 번 기다리는 초 (로컬 모델은 길게)")
+    p.add_argument("--reasoning-effort", help="생각 단계 (예: gpt-5-mini는 minimal). temperature를 못 받는 모델용")
+    p.add_argument("--cache", type=Path, help="LLM 답 캐시 jsonl (기본: <out>.cache.jsonl). 같은 입력이면 다시 안 부름")
+    p.add_argument("--no-cache", action="store_true", help="캐시를 쓰지 않음")
     a = p.parse_args(argv)
 
     answers = load_answers(a.answers)[: a.limit]
@@ -179,7 +186,10 @@ def main(argv: list[str] | None = None) -> int:
     from dotenv import find_dotenv, load_dotenv
     load_dotenv(find_dotenv(usecwd=True))
     temperature = None if a.temperature.lower() == "none" else float(a.temperature)
-    chat = OpenAIChat(a.model, temperature=temperature, base_url=a.base_url, timeout=a.timeout)
+    chat = OpenAIChat(a.model, temperature=temperature, reasoning_effort=a.reasoning_effort,
+                      base_url=a.base_url, timeout=a.timeout)
+    if not a.no_cache:
+        chat = CachedChat(chat, a.cache or a.out.with_name(a.out.stem + ".cache.jsonl"))
     print(f"m1 · {a.model} · 답 {len(answers)}개 → {a.out}", flush=True)
     report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out)
     labels = load_labels(a.labels) if a.labels else None
