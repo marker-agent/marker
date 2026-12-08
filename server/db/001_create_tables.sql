@@ -6,9 +6,9 @@
 -- 설명은 docs/db.md
 -- =========================================================
 
--- ---------- 0. DB 설정 (실행 후 DB 재시작: docker restart marker-db) ----------
-ALTER SYSTEM SET shared_buffers = '1GB';
-ALTER SYSTEM SET maintenance_work_mem = '512MB';
+-- ---------- 0. DB 설정: 서버 크기마다 달라서 여기서는 실행 안 함 (docs/db.md "서버 설정") ----------
+-- ALTER SYSTEM SET shared_buffers = '1GB';
+-- ALTER SYSTEM SET maintenance_work_mem = '512MB';
 
 -- ---------- 1. 스키마 ----------
 CREATE SCHEMA chatbot;   -- 챗봇이 답할 때 씀
@@ -24,7 +24,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE markeradminister IN SCHEMA chatbot, marker
   GRANT USAGE, SELECT ON SEQUENCES TO team_rw;
 
 -- 팀원 공용 계정 (비밀번호는 여기 적지 말고 실행할 때만 바꿔 넣기)
-CREATE ROLE marker LOGIN PASSWORD '팀원용비밀번호' IN ROLE team_rw;
+-- 팀원 공용 계정: 아래 줄은 실행되지 않아요.
+-- 비밀번호를 직접 정해서 이 줄만 따로 실행하세요. 정한 비밀번호는 레포에 적지 마세요.
+-- CREATE ROLE marker LOGIN PASSWORD '여기에_비밀번호' IN ROLE team_rw;
 
 -- ---------- 3. chatbot 스키마 ----------
 CREATE TABLE chatbot.chunk (
@@ -161,7 +163,13 @@ CREATE TABLE marker.verdict (
     input_tokens      INT,
     output_tokens     INT,
     cost_usd          NUMERIC(10,6),
-    UNIQUE (judge_run_id, turn_id)                             -- 최종 판정만 저장
+    UNIQUE (judge_run_id, turn_id),                            -- 최종 판정만 저장
+    -- 판정이 비었다 = judge_failed가 있다 (양쪽 방향)
+    CONSTRAINT verdict_null_iff_failed
+      CHECK ((verdict IS NULL) = ('judge_failed' = ANY(flags))),
+    -- flags에는 data-format.md에 정한 값만
+    CONSTRAINT verdict_flags_allowed
+      CHECK (flags <@ ARRAY['not_in_bot_sources', 'judge_failed', 'no_answer']::text[])
 );
 
 CREATE TABLE marker.label (

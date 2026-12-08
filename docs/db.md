@@ -26,9 +26,10 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | 표 | 뜻 |
 | --- | --- |
 | `project` | 평가 한 건을 담는 묶음 (봇 · 문서 · 시험지). 사람마다, 평가 건마다 다름 |
-| `bot` | 평가할 봇의 한 버전. 이름(`name`) + 버전(`version`)으로 구분 |
+| `bot` | 평가할 봇의 한 버전. 이름(`name`) + 버전(`version`)으로 구분. 연결 설정(연결 방식 · 헤더 · 보내는 모양 · 받는 모양)은 `config` JSONB 한 칸에, 키 값은 `${이름}`만 ([003](../server/db/003_bot_config.sql)) |
 | `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음 |
-| `chunk` | MARKER가 직접 자른 문서 조각 + 임베딩 |
+| `chunk` | MARKER가 직접 자른 문서 조각 (본문만). 자르는 방법이 바뀌면 `chunk_version`을 올림 |
+| `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |
 | `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림 |
 | `run` | 봇 하나가 시험지 하나를 푼 1회 (답안지) |
@@ -64,6 +65,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `verdict.verdict` | `grounded` · `unknown_ok` · `clarified` · `partial` · `contradiction` · `hallucination` · `missed` · `duplicate`, 판정 실패면 NULL | judging.md "판정 검사" |
 | `verdict.judge` | `rule` · `jev` · `llm` (누가 최종 판정을 냈나) | data-format.md |
 | `verdict.score` | NULL 또는 0~1 | judging.md 코드 검사 표 |
+| `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요 | data-format.md |
 | `label.human_verdict` | `correct` · `partial` · `wrong` | data-format.md |
 | `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` | data-format.md |
 | `question_set.split` | `tune` · `test` | |
@@ -114,6 +116,8 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 - 검색할 때는 **모델 조건과 크기 변환을 꼭 붙여요.** 안 붙이면 색인을 안 쓰거나, 크기가 다른 조각끼리 비교하다 오류가 나요.
 - 차원이 2000을 넘는 모델은 `vector` 색인이 안 돼서 `halfvec`으로 색인을 만들어요.
 - 챗봇 조각은 같은 조각을 모델별로 따로 저장할 수 있게 PK가 `(chunk_version, id, embed_model)`이에요. 자르는 방법이 바뀌면 `chunk_version`을 2, 3 …으로 올려요.
+- MARKER 조각은 **본문(`chunk`)과 임베딩(`chunk_embedding`)을 나눠요** ([002](../server/db/002_chunk_embedding.sql)). 질문 · 판정 표가 `chunk.id`를 가리키고 있어서 조각 키는 그대로 두고, 임베딩만 모델마다 한 줄씩 넣어요. BM25만 쓰는 조각은 임베딩 줄이 없어요.
+- MARKER 조각 id에는 자르기 번호를 넣어서 겹치지 않게 해요 (예: `doc1-v2-p9-c3`).
 
 ## 8. 계정과 권한
 
@@ -137,6 +141,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 ## 10. 접속 · 백업 · 복구
 
 - **접속**: 허락한 IP에서만 돼요. 새 장소에서 접속이 안 되면 담당에게 공인 IP("내 IP 확인" 검색)를 DM으로 보내 주세요.
+- **서버 설정**: 지금 서버(메모리 8GB)는 `shared_buffers = 1GB`, `maintenance_work_mem = 512MB`예요. 서버 크기마다 달라서 표 만들기 SQL에는 넣지 않고 서버에서 따로 정해요 (`ALTER SYSTEM SET …` 후 DB 재시작). 작은 서버에 1GB를 주면 DB가 안 켜질 수 있어요.
 - **백업**: 매일 0시 · 12시 자동 (`pg_dump`), 7일 보관. 계정 정보도 따로 백업해요.
 - **복구**: 먼저 백업을 옆 DB(`marker_restore`)에 풀어서 확인하고, 필요한 표만 되돌려요. 전체 되돌리기는 팀에 알리고 해요.
 
