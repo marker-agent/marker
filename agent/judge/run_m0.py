@@ -163,22 +163,27 @@ def summarize(results: list[dict], labels: dict[tuple, str] | None = None) -> di
             "flags": dict(Counter(f for r in rs for f in r["flags"])),
         }
     if labels:
-        paired = pair_labels(results, labels)
+        # 모르는 사람 라벨(옛 이름 '틀림' · '거절' 등)은 여기서 한 번에 빼고, 아래 모든 숫자를 아는 라벨로만 센다 (#72).
+        # 전에는 재현율 · 정밀도만 뺐고 일치율 · 사람 점수에는 섞여서, 일치율이 깎이는데 불일치 목록엔 안 보였다.
+        all_paired = pair_labels(results, labels)
+        paired = [(r, h) for r, h in all_paired if h in GRADE_POINT]
+        unknown = Counter(f"사람 라벨 {h}" for _, h in all_paired if h not in GRADE_POINT)
         agree = [r["grade"] == h for r, h in paired]
         out["labels"] = {
             "n": len(paired),
+            "excluded": dict(unknown),
             "agreement": round(sum(agree) / len(agree), 3) if agree else None,
             "confusion": dict(Counter(f"사람 {h} → m0 {r['grade']}" for r, h in paired)),
-            "binary": recall_precision(paired),
+            "binary": recall_precision(all_paired),  # 재현율 · 정밀도는 #63 그대로: 스스로 빼고 excluded에 남김
         }
         for name in sorted({group_name(r.get("botName"), r["botVersion"]) for r, _ in paired}):
             ps = [(r, h) for r, h in paired if group_name(r.get("botName"), r["botVersion"]) == name]
             out["labels"][name] = {
-                "human_point": round(sum(GRADE_POINT.get(h, 0) for _, h in ps) / len(ps), 3),
+                "human_point": round(sum(GRADE_POINT[h] for _, h in ps) / len(ps), 3),
                 "m0_point": round(sum(GRADE_POINT[r["grade"]] for r, _ in ps) / len(ps), 3),
             }
         # 사람과 가장 크게 어긋난 줄 (정답↔오답이 먼저)
-        gap = lambda rh: abs(GRADE_POINT[rh[0]["grade"]] - GRADE_POINT.get(rh[1], 0))
+        gap = lambda rh: abs(GRADE_POINT[rh[0]["grade"]] - GRADE_POINT[rh[1]])
         out["labels"]["top_disagreements"] = [
             {"id": r["questionId"], "bot": r.get("botName"), "version": r["botVersion"], "human": h, "m0": r["grade"],
              "reason": r["reason"]}
@@ -202,6 +207,10 @@ def main() -> None:
             fp.write(json.dumps(r, ensure_ascii=False) + "\n")
     summary = summarize(results, load_labels(a.labels) if a.labels else None)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+    lab = summary.get("labels", {})
+    dropped = {**lab.get("binary", {}).get("excluded", {}), **lab.get("excluded", {})}  # 같은 줄을 두 번 세지 않게 키로 합침
+    if dropped:  # 계산에서 뺀 줄이 있으면 JSON 안쪽에만 두지 않고 눈에 띄게 (#72)
+        print(f"⚠️ 계산에서 {sum(dropped.values())}줄 뺌: {dropped}")
     print(f"저장: {a.out}")
 
 
