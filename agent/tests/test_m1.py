@@ -372,3 +372,11 @@ def test_reasoning_effort_is_sent():
     chat([], {})
     assert client.kwargs["reasoning_effort"] == "minimal" and "temperature" not in client.kwargs
     assert chat.settings() == {"model": "gpt-5-mini", "temperature": None, "reasoning_effort": "minimal"}
+
+
+def test_prompt_rule_refuse_then_answer():
+    """영동님 12/8: '자료에 없다' 뒤에 다른 걸 답하면 그 답을 채점, '없다'만이면 missed, 함정에서 지어내면 hallucination."""
+    system = build_messages("q", "g", "a", None)[0]["content"]
+    assert "그 뒤의 답을 정답과 비교해 채점" in system
+    assert "\"없다\"만 하고 끝났을 때만 missed" in system
+    assert "unknown_ok가 아니라 hallucination" in system
