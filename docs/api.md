@@ -62,7 +62,6 @@
 | GET | `/api/judge-runs/{judgeRunId}/report` | verdict, turn, question | ① 메인 (틀린 답 비율 · 종합 점수 · 유형별 표 · 틀린 질문 목록) + ② 요약 한 줄 |
 | GET | `/api/judge-runs/{judgeRunId}/turns/{turnId}` | turn, turn_source, verdict | 문항 상세: 봇 답 · 봇 근거 · 판정 · 이유 · 형광펜 근거(문서 · 쪽) · 빠진 내용 |
 | POST | `/api/judge-runs/{judgeRunId}/retry` | verdict | **채점 못 한 답만** 다시 채점 (연결 실패: 타임아웃 · 429 · 5xx) → `202` |
-| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨 (`correct` · `partial` · `wrong`) |
 
 ### D. 봇 · 모델 비교 (개발자 화면 포함)
 
@@ -71,6 +70,7 @@
 | POST | `/api/runs/{runId}/judge-runs` | judge_run, verdict | 저장된 답을 **다른 채점기(m 버전)로 다시 채점** (봇에 다시 안 물음) → `202` |
 | GET | `/api/compare?judgeRunIds=3,5,8` | verdict | 같은 시험지로 돈 채점끼리 비교 (봇 버전끼리, 채점기끼리) |
 | GET | `/api/judge-runs/{judgeRunId}/dev` | verdict, label | ③ 개발자 숫자: 답 하나당 채점 시간 · 비용, LLM으로 넘긴 비율, 판정 실패 개수. 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도 |
+| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨 (`correct` · `partial` · `wrong`). 개발자 화면에서만 받아요 (사용자는 정답을 몰라서 안 씀) |
 
 ## 3. 주고받는 모양 (주요한 것)
 
@@ -90,12 +90,13 @@
 
 - 키 값은 받지도 저장하지도 않아요. `${이름}`만 저장하고 실제 값은 서버 `.env`에 둬요.
 - `connector`: `http`(REST API) · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만.
+- `connector` · `headers` · `request` · `response`는 DB `bot.config`(JSONB) 한 칸에 저장해요. `endpoint`는 따로 칸이 있어요 (비우면 답을 파일로 받은 봇).
 
 **질문 만들기** `POST /api/projects/{projectId}/question-sets/generate`
 
 ```json
 { "name": "finance-auto-1", "documentIds": [1, 2], "count": 120,
-  "typeRatio": { "short": 50, "condition": 40, "trap": 30 }, "model": "gpt-4o-mini" }
+  "typeRatio": { "short": 50, "condition": 40, "trap": 30 }, "model": "gpt-5-mini" }
 ```
 
 **평가 시작** `POST /api/runs`
@@ -156,10 +157,8 @@
 
 ## 4. 아직 정할 것
 
-1. **봇 연결 설정 저장 위치**: DB `bot` 표에는 `endpoint`뿐이라 `connector` · `headers` · `request` · `response`를 담으려면 `bot.config JSONB` 칸이 필요해요 (넣는다면 003 SQL).
-2. **로그인 방식** (W2)
-3. **평가 시작 때 채점도 같이 시작할지** (이 초안은 같이 시작)
-4. **비교는 같은 시험지끼리만 허용할지**
-5. **화면 B "확정" 버튼의 뜻**: 사람 라벨 입력(`/labels`)인지, 따로 저장할 상태인지
-6. **형식별(문단 · 표 · 이미지) 지표**: 질문 표에 형식 칸이 아직 없어요. 필요해지는 주에 칸과 리포트 `byFormat`을 같이 추가
-7. **질문 만드는 모델 기본값**: MARKER 기본 LLM이 정해진 뒤 (team-context "아직 정할 것")
+1. **로그인 방식** (W2)
+2. **평가 시작 때 채점도 같이 시작할지** (이 초안은 같이 시작)
+3. **비교는 같은 시험지끼리만 허용할지**
+4. **형식별(문단 · 표 · 이미지) 지표**: 질문 표에 형식 칸이 아직 없어요. 필요해지는 주에 칸과 리포트 `byFormat`을 같이 추가
+5. **질문 만드는 모델 기본값**: MARKER 기본 LLM이 정해진 뒤 (team-context "아직 정할 것")
