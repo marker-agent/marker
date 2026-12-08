@@ -17,6 +17,7 @@ import argparse
 import ast
 import csv
 import json
+import math
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -41,9 +42,21 @@ VERDICT_TO_BINARY = {
 LABEL_TO_BINARY = {"정답": "맞음", "부분": "틀림", "오답": "틀림"}
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
+    """비율 k/n의 Wilson 95% 구간 [아래, 위]. n이 0이면 None.
+    문항이 적어서 숫자 하나만 보면 우연인지 모르니, 재현율 · 정밀도 옆에 같이 둔다 (영동님 요청)."""
+    if not n:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(0.0, center - half), 3), round(min(1.0, center + half), 3)]
+
+
 def binary_metrics(pairs: list[tuple[str, str]]) -> dict:
     """(사람, 채점기) 두 칸 판정 쌍으로 혼동행렬 · 재현율 · 정밀도를 낸다. 양성 = 틀림.
-    0으로 나누게 되면 None. 숫자 옆에 "몇 개 중 몇 개"를 같이 둔다."""
+    0으로 나누게 되면 None. 숫자 옆에 "몇 개 중 몇 개"와 Wilson 95% 구간(*_ci)을 같이 둔다."""
     tp = sum(h == "틀림" and j == "틀림" for h, j in pairs)
     fn = sum(h == "틀림" and j == "맞음" for h, j in pairs)
     fp = sum(h == "맞음" and j == "틀림" for h, j in pairs)
@@ -54,8 +67,10 @@ def binary_metrics(pairs: list[tuple[str, str]]) -> dict:
         "confusion": {"TP": tp, "FN": fn, "FP": fp, "TN": tn},
         "recall": ratio(tp, tp + fn),
         "recall_of": f"{tp}/{tp + fn}",        # 진짜 틀린 답 중 잡은 수
+        "recall_ci": wilson(tp, tp + fn),
         "precision": ratio(tp, tp + fp),
         "precision_of": f"{tp}/{tp + fp}",     # 틀렸다고 한 것 중 진짜 틀린 수
+        "precision_ci": wilson(tp, tp + fp),
         # "전부 틀림"으로 찍었을 때의 정밀도 (= 틀린 답 비율). 정밀도가 이보다 높아야 의미가 있다
         "all_wrong_precision": ratio(tp + fn, len(pairs)),
     }

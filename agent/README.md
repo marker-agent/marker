@@ -57,6 +57,8 @@ uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels 
 - `--temperature none`: temperature를 못 받는 모델일 때
 - 답 파일에 `context_type`(문단 · 표 · 이미지)이 있으면 요약 `labels.by_context_type`에 종류별 재현율 · 정밀도가 따로 나와요. 쉬운 문항이 전체 숫자를 부풀리는지 보는 용도예요
 - 마지막 줄에 "전부 틀림으로 찍었을 때 정밀도"를 같이 보여 줘요. 틀린 답이 많은 데이터에서는 이 기준선보다 높아야 의미가 있어요
+- 재현율 · 정밀도 옆에 **Wilson 95% 구간**(`recall_ci` · `precision_ci`)이 같이 나와요 (m0 요약도 같음). 문항이 적어서 숫자 하나만 보면 우연인지 몰라요
+- `--labels-note "Claude 재판정 (임시)"`: 사람 라벨이 아니면 출처를 적어 두세요. 요약 `labels_source`와 마지막 줄에 `⚠️ 라벨: …`로 나와요
 
 ## connect: 봇 연결
 

@@ -132,12 +132,30 @@ def summarize_m1(answers: list[dict], rows: list[dict], labels=None, slice_by: s
     return out
 
 
+def metrics_line(summary: dict) -> str | None:
+    """마지막에 찍는 한 줄: 재현율 · 정밀도 [Wilson 95% 구간] · 찍기 기준선 · 라벨 출처."""
+    b = summary.get("labels", {}).get("binary")
+    if not b or not b.get("n"):
+        return None
+    ci = lambda c: f" [{c[0]:.3f}~{c[1]:.3f}]" if c else ""
+    # 틀린 답이 많은 데이터는 "전부 틀림"으로 찍기만 해도 정밀도가 높게 나와서, 기준선을 옆에 같이 보여 줌
+    line = (f"재현율 {b['recall']}{ci(b.get('recall_ci'))} ({b['recall_of']})"
+            f" · 정밀도 {b['precision']}{ci(b.get('precision_ci'))} ({b['precision_of']})"
+            f" · 전부 틀림으로 찍었을 때 정밀도 {b['all_wrong_precision']}")
+    source = summary.get("labels_source")
+    if source and source != "사람 라벨":
+        line += f" · ⚠️ 라벨: {source}"
+    return line
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="MARKER m1 (LLM 채점만)")
     p.add_argument("--answers", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True, help="판정 jsonl (있으면 이어서 씀)")
     p.add_argument("--model", required=True, help="OpenAI 모델 이름 (팀이 정한 싼 모델)")
     p.add_argument("--labels", type=Path, help="사람 라벨 CSV (id, [bot,] version, label)")
+    p.add_argument("--labels-note", help="라벨 출처 (예: \"Claude 재판정 (임시)\"). 요약과 마지막 줄에 같이 적어서 "
+                                         "사람 라벨이 아닌 숫자를 공식 숫자로 오해하지 않게")
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만")
     p.add_argument("--temperature", default="0", help="기본 0. 못 받는 모델이면 none")
     p.add_argument("--price-in", type=float, help="입력 단가 USD / 100만 토큰 (주면 금액 기록)")
@@ -166,12 +184,12 @@ def main(argv: list[str] | None = None) -> int:
     report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out)
     labels = load_labels(a.labels) if a.labels else None
     summary = summarize_m1(answers, load_done(a.out), labels)
+    if labels:
+        summary["labels_source"] = a.labels_note or "사람 라벨"
     print(json.dumps({"this_run": report, "summary": summary}, ensure_ascii=False, indent=2))
-    b = summary.get("labels", {}).get("binary")
-    if b and b.get("n"):
-        # 틀린 답이 많은 데이터는 "전부 틀림"으로 찍기만 해도 정밀도가 높게 나와서, 기준선을 옆에 같이 보여 줌
-        print(f"재현율 {b['recall']} ({b['recall_of']}) · 정밀도 {b['precision']} ({b['precision_of']})"
-              f" · 전부 틀림으로 찍었을 때 정밀도 {b['all_wrong_precision']}")
+    line = metrics_line(summary)
+    if line:
+        print(line)
     if summary["not_judged"]:
         print(f"⚠️ 채점 못 함 {summary['not_judged']}개 (LLM 연결 실패). 다시 돌리면 그것만 채점해요")
     if summary["judge_failed"]:

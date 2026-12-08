@@ -268,3 +268,20 @@ def test_dry_run_does_not_call_llm(files, capsys):
     printed = capsys.readouterr().out
     assert "<bot_answer>3.2조원입니다.</bot_answer>" in printed and "답 3개" in printed
     assert not out.exists()
+
+
+def test_labels_note_marks_temporary_labels(files, capsys):
+    """사람 라벨이 아니면 요약 · 마지막 줄에 출처를 적고, 재현율 · 정밀도 옆에 Wilson 구간을 같이 보여 준다."""
+    from judge.run_m1 import metrics_line
+
+    ans, lab, out = files
+    answers = load_answers(ans)
+    run(answers, out, FakeChat(), model="m")
+    s = summarize_m1(answers, load_done(out), load_labels(lab))
+    b = s["labels"]["binary"]
+    assert b["recall_ci"] and b["precision_ci"]
+    assert "⚠️" not in metrics_line(s)  # 출처를 안 적으면 경고 없음
+    s["labels_source"] = "Claude 재판정 (임시)"
+    line = metrics_line(s)
+    assert "⚠️ 라벨: Claude 재판정 (임시)" in line and "[" in line
+    assert metrics_line({"labels": {}}) is None
