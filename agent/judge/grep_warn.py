@@ -5,7 +5,9 @@
 
 경고 두 가지
 - missing: 정답에 있는데 봇 답에 없음 → 빠뜨렸거나 다른 값을 말함
-- extra:   봇 답에만 있음            → 다른 값을 말했거나, 맞는 설명을 덧붙임 (그래서 "참고"로만 줌)
+- extra:   봇 답에만 있음            → missing이 있을 때만 같이 준다 (값이 바뀐 경우: "14일 없고 7일 있음")
+  missing 없이 extra만 있으면 맞는 설명을 덧붙인 경우가 많아 주지 않는다
+  (금융 120 임시 라벨: extra는 정답 답 42개 중 10개에 떴고, missing은 5개)
 
 가짜 경고 막기 (m0 rule.py에서 겪은 것)
 - 정답 끝 "(context 3)" · 줄 앞 목록 번호 "1." 지움 (rule.clean_gold · strip_list_marks)
@@ -84,12 +86,14 @@ def _one_side(a_text: str, a: _Facts, b_text: str, b: _Facts, q_text: str, q: _F
 
 
 def grep_warnings(gold: str, answer: str | None, question: str = "") -> list[GrepWarning]:
-    """정답과 봇 답을 대조한 경고 목록. missing이 먼저, 그다음 extra."""
+    """정답과 봇 답을 대조한 경고 목록. missing이 먼저, 그다음 extra (missing이 있을 때만)."""
     gold_t = clean_gold(gold or "")
     ans_t = strip_list_marks(answer or "")
     q_t = question or ""
     g, a, q = _facts(gold_t), _facts(ans_t), _facts(q_t)
     missing = [GrepWarning(MISSING, t) for t in _one_side(gold_t, g, ans_t, a, q_t, q)]
+    if not missing:
+        return []  # 정답 값을 다 말했으면, 봇 답에만 있는 값은 덧붙인 설명으로 보고 경고하지 않음
     extra = [GrepWarning(EXTRA, t) for t in _one_side(ans_t, a, gold_t, g, q_t, q)]
     return missing + extra
 
