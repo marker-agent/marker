@@ -1,0 +1,119 @@
+"""m2 숫자 정규화기 (#115) 테스트. 하윤님이 judge/numbers.py를 채우면 하나씩 통과해요.
+
+돌리기 (agent 폴더에서):  uv run pytest tests/test_numbers.py -q
+하나만 돌리기:             uv run pytest tests/test_numbers.py -q -k 띄어쓰기
+"""
+
+from decimal import Decimal
+
+import pytest
+
+from judge.numbers import Value, extract_values, missing_values
+
+억 = Decimal(10) ** 8
+조 = Decimal(10) ** 12
+
+
+def one(text):
+    """글에서 값이 딱 하나 나와야 할 때 그 값을 꺼낸다."""
+    values = extract_values(text)
+    assert len(values) == 1, f"{text!r}에서 값이 {len(values)}개 나왔어요: {values}"
+    return values[0]
+
+
+# ── 1단계: 기본 ───────────────────────────────────────────────
+
+
+def test_숫자가_없으면_빈_목록():
+    assert extract_values("자료에 나와 있지 않습니다.") == []
+
+
+def test_숫자와_단위():
+    assert one("90일") == Value(Decimal("90"), "일")
+    assert one("35개 기관") == Value(Decimal("35"), "개")
+
+
+def test_쉼표와_소수점():
+    assert one("1,096.3원") == Value(Decimal("1096.3"), "원")
+
+
+# ── 2단계: 띄어쓰기 · 큰 단위 ──────────────────────────────────
+
+
+@pytest.mark.parametrize("text", ["1,000억 원", "1000억원", "1,000 억원", "1천억원"])
+def test_띄어쓰기_쉼표가_달라도_같은_값(text):
+    assert one(text) == Value(1000 * 억, "원")
+
+
+def test_큰_단위_만_억_조():
+    assert one("200만 원") == Value(Decimal("2000000"), "원")
+    assert one("3.2조원") == Value(Decimal("3.2") * 조, "원")
+
+
+def test_원문_조각은_남겨_두되_비교에는_안_씀():
+    v = one("1,000억 원")
+    assert "1,000억" in v.text
+    assert v == Value(1000 * 억, "원", text="다른 글자")
+
+
+# ── 3단계: 단위 이름 · 음수 ────────────────────────────────────
+
+
+@pytest.mark.parametrize("text", ["14.7%", "14.7 %", "14.7퍼센트"])
+def test_퍼센트는_모두_같은_단위(text):
+    assert one(text) == Value(Decimal("14.7"), "%")
+
+
+def test_세모는_음수():
+    assert one("한전(△4.7조원)") == Value(Decimal("-4.7") * 조, "원")
+
+
+# ── 4단계: 다른 값은 다르게 ───────────────────────────────────
+
+
+def test_다른_값은_다르게():
+    assert one("200만") != one("2,000만")
+    assert one("3.5%") != one("35%")
+    assert one("3.5%") != one("3.5배")  # 값이 같아도 단위가 다르면 다름
+
+
+# ── 5단계: 한 문장에서 여러 개 ────────────────────────────────
+
+
+def test_여러_값을_순서대로():
+    text = "최저자본금은 시중은행 1,000억원, 지방은행과 인터넷은행은 250억원이 필요합니다."
+    assert extract_values(text) == [Value(1000 * 억, "원"), Value(250 * 억, "원")]
+
+
+def test_조와_억이_이어지면_더함():
+    assert one("3조 2천억 원") == Value(Decimal("3.2") * 조, "원")
+
+
+def test_숫자_없이_천억():
+    assert one("천억 원") == Value(1000 * 억, "원")
+
+
+# ── 6단계: grep 경고 재료 ─────────────────────────────────────
+
+
+def test_정답에만_있는_값():
+    gold = "시중은행은 1,000억원, 지방은행은 250억원이 필요합니다."
+    answer = "시중은행은 1천억 원이 필요합니다."
+    assert missing_values(gold, answer) == [Value(250 * 억, "원")]
+
+
+def test_다_있으면_빈_목록():
+    assert missing_values("부채비율 183.0%", "부채 비율은 183%입니다") == []
+
+
+def test_정답에_두_번_나와도_한_번만():
+    assert missing_values("4%, 그리고 다시 4%", "없음") == [Value(Decimal("4"), "%")]
+
+
+# ── 도전 (안 해도 돼요): 한글로 쓴 숫자 ────────────────────────
+
+
+@pytest.mark.skip(reason="도전 과제: 한글 수사(이백만 · 구십일). 시간 나면 skip을 지우고 해 보세요")
+def test_도전_한글_숫자():
+    assert one("이백만 원") == Value(Decimal("2000000"), "원")
+    assert one("구십일") == Value(Decimal("90"), "일")
