@@ -22,9 +22,29 @@
 
 from __future__ import annotations
 
-import re  # noqa: F401  (정규식을 쓸 거라 미리 넣어 둠)
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
+
+# ── 정규식 부품 ───────────────────────────────────────────────
+# 숫자: 1 · 1,000 · 1,096.3 · 3.2  (쉼표는 세 자리씩, 소수점은 있어도 없어도 됨)
+_NUM = r"\d+(?:,\d{3})*(?:\.\d+)?"
+
+# 큰 단위 한 조각: 1,000억 · 1 천억 · 1천억 · 천억 · 3.2조 · 200만
+#   숫자 없이 "천"으로 시작할 때는 바로 앞이 한글이 아니어야 함 ("삼천억"을 "천억"으로 잘못 읽지 않게)
+_BIG_PIECE = rf"(?:{_NUM}\s?(?:천\s?)?|(?<![가-힣])천\s?)[만억조]"
+
+# 수량 전체: 큰 단위 조각이 이어지거나(3조 2천억), 5천, 그냥 숫자
+_AMOUNT = rf"{_BIG_PIECE}(?:\s?{_BIG_PIECE})*|{_NUM}\s?천|{_NUM}"
+
+# 단위: 긴 것을 앞에 (정규식은 | 후보를 왼쪽부터 시도하니까 "개"가 "개월"보다 먼저 맞으면 안 됨)
+_UNIT = "퍼센트|%|개월|개소|개|명|곳|건|년도|년|월|일|시|분|층|점|배|위|차|호|쪽|회|세|km|㎡|원"
+
+VALUE_RE = re.compile(rf"(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<unit>{_UNIT}))?")
+
+_TOKEN_RE = re.compile(rf"{_NUM}|[천만억조]")
+_BIG = {"만": Decimal(10) ** 4, "억": Decimal(10) ** 8, "조": Decimal(10) ** 12}
+_UNIT_ALIAS = {"퍼센트": "%"}
 
 
 @dataclass(frozen=True)
@@ -44,20 +64,50 @@ class Value:
 def extract_values(text: str) -> list[Value]:
     """글에서 숫자 값을 순서대로 뽑는다. 숫자가 없으면 빈 목록.
 
-    TODO(하윤): 여기를 채워 주세요. 순서 추천
-      1. 숫자 + (큰 단위) + (단위)를 찾는 정규식 만들기 — rule.py의 NUM_RE · UNIT 참고
-      2. 찾은 조각에서 쉼표 · 띄어쓰기 빼고 Decimal로 바꾸기
-      3. 만 · 억 · 조를 곱하기 ("3조 2천억"처럼 이어지면 더하기)
-      4. 단위 이름 맞추기 (퍼센트 → %), △면 음수
+    방법: 정규식으로 "△ + 수량 + 단위" 조각을 찾고(VALUE_RE), 수량은 _to_decimal로 계산한다.
     """
-    raise NotImplementedError("하윤님이 채울 부분이에요 (#115)")
+    values = []
+    for m in VALUE_RE.finditer(text):
+        amount = _to_decimal(m.group("amount"))
+        if m.group("neg"):
+            amount = -amount
+        unit = m.group("unit") or ""
+        unit = _UNIT_ALIAS.get(unit, unit)
+        values.append(Value(amount, unit, m.group(0).strip()))
+    return values
 
 
 def missing_values(gold: str, answer: str) -> list[Value]:
     """정답(gold)에는 있는데 봇 답(answer)에는 없는 값. grep 경고의 재료.
 
-    TODO(하윤): extract_values를 다 만든 뒤에 채워 주세요.
-      힌트: 두 글에서 값을 뽑고, Value는 amount와 unit만 비교하니까(text는 안 봄) 집합처럼 비교할 수 있어요.
-      같은 값이 정답에 두 번 나오면 한 번만 돌려주세요.
+    같은 값이 정답에 두 번 나오면 한 번만, 정답에 나온 순서대로 돌려준다.
+    Value는 amount · unit만 비교하므로 "1,000억원"과 "1천억 원"은 같은 값이다.
     """
-    raise NotImplementedError("하윤님이 채울 부분이에요 (#115)")
+    in_answer = set(extract_values(answer))
+    missing = []
+    for v in extract_values(gold):
+        if v not in in_answer and v not in missing:
+            missing.append(v)
+    return missing
+
+
+def _to_decimal(amount_text: str) -> Decimal:
+    """'3조 2천억' 같은 수량 글자를 Decimal 하나로 계산한다.
+
+    글자를 숫자 · 천 · 만 · 억 · 조 토막으로 나눠 앞에서부터 읽는다.
+      cur     지금 읽은 숫자            (3조 2천억: 2)
+      section 만 아래 자리의 합(천 단위)  (3조 2천억: 2 × 1000 = 2000)
+      total   만 · 억 · 조로 마감한 합    (3조 2천억: 3조 + 2000억)
+    """
+    total = section = cur = Decimal(0)
+    has_cur = False
+    for tok in _TOKEN_RE.findall(amount_text):
+        if tok == "천":
+            section += (cur if has_cur else 1) * 1000  # 숫자 없이 "천"이면 1천
+            cur, has_cur = Decimal(0), False
+        elif tok in _BIG:
+            total += (section + cur) * _BIG[tok]
+            section, cur, has_cur = Decimal(0), Decimal(0), False
+        else:
+            cur, has_cur = Decimal(tok.replace(",", "")), True
+    return total + section + cur
