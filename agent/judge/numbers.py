@@ -40,7 +40,12 @@ _AMOUNT = rf"{_BIG_PIECE}(?:\s?{_BIG_PIECE})*|{_NUM}\s?천|{_NUM}"
 # 단위: 긴 것을 앞에 (정규식은 | 후보를 왼쪽부터 시도하니까 "개"가 "개월"보다 먼저 맞으면 안 됨)
 _UNIT = "퍼센트|%|개월|개소|개|명|곳|건|년도|년|월|일|시|분|층|점|배|위|차|호|쪽|회|세|km|㎡|원"
 
-VALUE_RE = re.compile(rf"(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<unit>{_UNIT}))?")
+# 시작 자리 막기
+#   (?<!\d)(?<!\d[.,])  숫자 중간에서 시작하지 않게 ("제18조"를 "8조"로, "1.5"를 "5"로 잡지 않게)
+#   (?<!제)(?<!제\s)     법 조항 "제8조" · "제 3항"은 값이 아님 (조 = 10^12로 읽으면 안 됨)
+_START = r"(?<!\d)(?<!\d[.,])(?<!제)(?<!제\s)"
+
+VALUE_RE = re.compile(rf"{_START}(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<unit>{_UNIT}))?")
 
 _TOKEN_RE = re.compile(rf"{_NUM}|[천만억조]")
 _BIG = {"만": Decimal(10) ** 4, "억": Decimal(10) ** 8, "조": Decimal(10) ** 12}
