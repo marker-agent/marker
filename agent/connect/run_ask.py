@@ -28,6 +28,8 @@ from pathlib import Path
 
 from connect.http_bot import BotBadResponseError, BotFatalError, BotGaveUpError, ask
 
+REPO_ENV = Path(__file__).resolve().parents[2] / ".env"  # agent/connect/run_ask.py → 레포 맨 위
+
 MAX_CONSECUTIVE_FAILURES = 5
 PASS_THROUGH = ("type", "gold_answer", "gold_source", "gold_pages")  # 질문 파일에서 답 파일로 옮겨 적는 칸
 
@@ -95,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, required=True, help="답 jsonl (있으면 이어서 씀)")
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     a = p.parse_args(argv)
+
+    from dotenv import load_dotenv
+    # 봇 설정의 ${이름}(외부 봇 키)을 레포 맨 위 .env에서 읽는다. 실행한 폴더와 상관없이 위치를 고정
+    # (find_dotenv는 agent/.env가 있으면 그걸 먼저 읽음). 이미 있는 환경변수는 덮어쓰지 않는다
+    load_dotenv(REPO_ENV)
 
     bot = load_bot(a.bot)
     questions = load_jsonl(a.questions)[: a.limit]
