@@ -100,6 +100,18 @@ def test_법_조항은_값이_아님():
     assert extract_values("제8조에 따라 1,000억원") == [Value(1000 * 억, "원")]
 
 
+@pytest.mark.parametrize("text", ["1만 2천 명", "1만 2000명", "1만2천명"])
+def test_만_뒤에_천이나_숫자가_이어지면_한_값(text):
+    # 영동님 리뷰(#120): "1만 2천 명"을 1만 · 2천명 두 값으로 읽었음
+    assert one(text) == Value(Decimal("12000"), "명")
+
+
+def test_범위는_이어_붙이지_않음():
+    assert extract_values("10만~20만 원") == [Value(Decimal("100000"), ""), Value(Decimal("200000"), "원")]
+    # 같은 단위가 다시 나오면 나열 (원래 30만으로 합쳐 읽던 것)
+    assert extract_values("10만 20만 원") == [Value(Decimal("100000"), ""), Value(Decimal("200000"), "원")]
+
+
 # ── 6단계: grep 경고 재료 ─────────────────────────────────────
 
 
@@ -124,3 +136,14 @@ def test_정답에_두_번_나와도_한_번만():
 def test_도전_한글_숫자():
     assert one("이백만 원") == Value(Decimal("2000000"), "원")
     assert one("구십일") == Value(Decimal("90"), "일")
+
+
+def test_한쪽에만_단위가_없으면_같은_값으로_봄():
+    # 영동님 리뷰(#120): "250억"과 "250억원"을 다르게 봤음. 단위가 한쪽에만 없으면 값만 비교
+    assert missing_values("250억원이 필요합니다", "250억이면 돼요") == []
+    assert missing_values("250억", "250억원") == []
+    assert missing_values("250억원, 다시 250억", "없음") == [Value(250 * 억, "원")]  # 같은 값은 한 번만
+
+
+def test_단위가_둘_다_있는데_다르면_여전히_다름():
+    assert missing_values("3.5% 올랐습니다", "3.5배 올랐습니다") == [Value(Decimal("3.5"), "%")]
