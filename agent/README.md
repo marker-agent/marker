@@ -42,7 +42,7 @@ uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels
 
 ### m1: LLM 채점만 (#94)
 
-질문 · 정답 · 봇 답만 LLM(OpenAI)에게 주고 판정해요. 문서 검색 · 코드 채점 규칙은 없어요 (검색은 m3부터).
+질문 · 정답 · 봇 답만 LLM(OpenAI)에게 주고 판정해요. 문서 검색 · 코드 채점 규칙은 없어요 (근거 검색은 m4부터).
 키는 레포 맨 위 `.env`의 `OPENAI_API_KEY`.
 
 ```bash

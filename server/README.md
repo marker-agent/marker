@@ -6,7 +6,7 @@
 
 ### 준비
 
-레포 맨 위 `.env`에 DB 접속 주소를 넣어요. 접속 정보는 DB 담당에게 Slack DM으로 받아요.
+레포 맨 위 `.env`에 DB 접속 주소를 넣어요. 접속 정보는 DB 담당에게 카카오톡 1:1로 받아요 (Slack은 DM도 안 돼요).
 
 ```
 DATABASE_URL=postgresql://<계정>:<비밀번호>@<서버 주소>:25432/marker?connect_timeout=10
