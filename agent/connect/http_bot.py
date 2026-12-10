@@ -176,9 +176,16 @@ def _parse(raw: bytes, response: dict | None = None) -> dict:
     answer = get_path(data, answer_path)
     if answer is _MISSING:
         raise BotBadResponseError(f"{answer_path} 칸이 없음: {str(data)[:100]}")
+    if not isinstance(answer, str):
+        # 목록 · dict · 숫자 · null을 그대로 저장하면 채점(rule.py의 .strip())에서 멈춘다.
+        # "choices.0.message"처럼 경로를 한 칸 덜 적은 실수도 여기서 잡힌다 (#102 리뷰). 이 질문만 실패로 적고 넘어감
+        raise BotBadResponseError(f"{answer_path}가 글자가 아님 ({type(answer).__name__}): {str(answer)[:100]}")
     optional = lambda key, default: (lambda v: None if v is _MISSING else v)(
         get_path(data, response.get(key, default)))
-    return {"answer": answer, "llm": optional("llm_path", "llm"), "sources": optional("sources_path", "sources")}
+    llm = optional("llm_path", "llm")
+    return {"answer": answer,
+            "llm": llm if isinstance(llm, str) else None,  # 선택 칸이라 글자가 아니면 실패 대신 비워 둠
+            "sources": optional("sources_path", "sources")}
 
 
 def ask(bot: dict, text: str, *, sleep=time.sleep, env=None) -> dict:

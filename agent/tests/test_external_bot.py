@@ -141,3 +141,24 @@ def test_dollar_brace_in_question_is_sent_as_text():
 def test_dollar_brace_in_template_still_filled():
     body, _ = build_request({"request": {"body": {"auth": "${SOME_BOT_KEY}", "q": "{question}"}}}, "질문", env=ENV)
     assert json.loads(body) == {"auth": "sk-test-123", "q": "질문"}
+
+
+@pytest.mark.parametrize("value", [["답"], {"content": "답"}, 3, None])
+def test_answer_not_text_is_bad_response(fake_bot, value):
+    # answer_path가 글자가 아닌 값을 가리키면 그 질문만 실패 (#102 리뷰 Important 2)
+    fb = fake_bot([(200, {"data": {"reply": value}})])
+    with pytest.raises(BotBadResponseError, match="글자가 아님"):
+        ask(external(fb), "q", sleep=NO_WAIT, env=ENV)
+
+
+def test_answer_path_one_step_short_is_caught(fake_bot):
+    # "choices.0.message.content" 대신 "choices.0.message"를 적은 실수
+    fb = fake_bot([(200, {"choices": [{"message": {"role": "assistant", "content": "답"}}]})])
+    bot = external(fb, response={"answer_path": "choices.0.message"})
+    with pytest.raises(BotBadResponseError):
+        ask(bot, "q", sleep=NO_WAIT, env=ENV)
+
+
+def test_llm_not_text_becomes_none(fake_bot):
+    fb = fake_bot([(200, {"data": {"reply": "답"}, "meta": {"model": {"name": "x"}}})])
+    assert ask(external(fb), "q", sleep=NO_WAIT, env=ENV)["llm"] is None
