@@ -13,14 +13,16 @@
 - 정답 끝 "(context 3)" · 줄 앞 목록 번호 "1." 지움 (rule.clean_gold · strip_list_marks)
 - 질문에 이미 있는 값은 뺌 (봇이 질문을 되풀이하지 않아도 빠뜨린 게 아님)
 - 날짜 · 시간은 숫자로 쪼개지 않고 날짜 · 시간끼리 비교 (rule.extract_facts · fact_in, 날짜는 연도 없어도 같음)
-- 숫자는 한쪽에만 단위가 없으면 값만 비교 (183.0% ≈ 183, rule.fact_in과 같은 규칙)
+- 숫자는 한쪽에만 단위가 없으면 값만 비교 (183.0% ≈ 183, numbers.same_value)
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 
-from judge.numbers import Value, extract_values
+from judge.numbers import Value, extract_values, same_value
 from judge.rule import DATE_RE, TIME_RE, clean_gold, extract_facts, fact_in, strip_list_marks
 
 MISSING, EXTRA = "missing", "extra"
@@ -33,6 +35,12 @@ LABEL = {
     MISSING: "정답에 있는데 봇 답에 없음",
     EXTRA: "봇 답에만 있음",
 }
+
+
+def grep_id() -> str:
+    """grep 경고 표시 (g-해시). 프롬프트에 붙는 안내 글이 바뀌면 달라져서, m2 판정이 섞이지 않게 한다."""
+    raw = json.dumps([PROMPT_HEAD, LABEL], ensure_ascii=False, sort_keys=True)
+    return "g-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
 
 
 @dataclass(frozen=True)
@@ -61,8 +69,8 @@ def _facts(text: str) -> _Facts:
 
 
 def _value_in(v: Value, values: list[Value]) -> bool:
-    """같은 값이 있나. 단위가 같거나, 한쪽에만 단위가 없으면 값만 본다."""
-    return any(v.amount == o.amount and (v.unit == o.unit or not v.unit or not o.unit) for o in values)
+    """같은 값이 있나 (numbers.same_value: 단위가 같거나, 한쪽에만 단위가 없으면 값만 본다)."""
+    return any(same_value(v, o) for o in values)
 
 
 def _date_in(f: dict, text: str, facts: _Facts) -> bool:
