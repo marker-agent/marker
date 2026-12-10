@@ -51,3 +51,20 @@ def test_confusion_order_is_ours():
     pairs = [("틀림", "틀림")] * 1 + [("틀림", "맞음")] * 2 + [("맞음", "틀림")] * 3 + [("맞음", "맞음")] * 4
     assert sklearn_confusion(pairs) == {"TP": 1, "FN": 2, "FP": 3, "TN": 4}
     assert binary_metrics(pairs)["confusion"] == {"TP": 1, "FN": 2, "FP": 3, "TN": 4}
+
+
+def test_wilson_interval_known_values():
+    """Wilson 95% 구간: m0.3 금융 결과로 확인한 값 (재현율 78/78, 정밀도 78/91)."""
+    from judge.run_m0 import wilson
+
+    assert wilson(78, 78) == [0.953, 1.0]
+    assert wilson(78, 91) == [0.771, 0.915]
+    assert wilson(0, 0) is None
+    lo, hi = wilson(1, 2)
+    assert lo < 0.5 < hi and 0 <= lo and hi <= 1
+
+
+def test_binary_metrics_has_ci():
+    pairs = [("틀림", "틀림")] * 78 + [("맞음", "틀림")] * 13
+    b = binary_metrics(pairs)
+    assert b["recall_ci"] == [0.953, 1.0] and b["precision_ci"] == [0.771, 0.915]

@@ -40,6 +40,35 @@ uv run python -m judge.run_m0 --answers ... --out ... --labels ../data/m0/labels
 - 요약은 `봇 이름 · 버전`마다 나와요 (예: `alvin777-max · v1-finance`). 봇 이름이 없는 예전 답 파일은 버전만으로 묶어요
 - `data/`는 git 제외. 시험용 28문항은 열지 않아요
 
+### m1: LLM 채점만 (#94)
+
+질문 · 정답 · 봇 답만 LLM(OpenAI)에게 주고 판정해요. 문서 검색 · 코드 채점 규칙은 없어요 (검색은 m3부터).
+키는 레포 맨 위 `.env`의 `OPENAI_API_KEY`.
+
+```bash
+uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../data/m1/m1-korag.jsonl --model <모델> --dry-run   # LLM 안 부르고 프롬프트 · 글자 수
+uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels ../data/m0/labels.csv --price-in <입력 단가> --price-out <출력 단가>
+```
+
+- LLM 판정은 `judge/check.py`(판정 검사)를 거쳐요. 두 번 다 걸리면 판정 실패(`verdict: null`, `judge_failed`)
+- **연결 실패**(타임아웃 · 429 · 5xx)는 판정으로 적지 않고 건너뛰어요 → 요약 `not_judged`(채점 못 함). 다시 돌리면 그것만 채점해요. 연달아 5문항 실패하면 멈춰요. 키 · 모델 이름 · 크레딧 부족은 바로 멈춰요
+- 판정은 한 줄씩 바로 저장해서, 멈춰도 앞 결과는 남아요
+- 답마다 `m1` 칸에 모델 · 시도 수 · 토큰 · 시간 · 금액(단가를 줬을 때, USD / 100만 토큰 기준)이 남고, 요약 `cost`에 합계와 답 하나당 값이 나와요
+- `--temperature none`: temperature를 못 받는 모델일 때
+- 답 파일에 `context_type`(문단 · 표 · 이미지)이 있으면 요약 `labels.by_context_type`에 종류별 재현율 · 정밀도가 따로 나와요. 쉬운 문항이 전체 숫자를 부풀리는지 보는 용도예요
+- 마지막 줄에 "전부 틀림으로 찍었을 때 정밀도"를 같이 보여 줘요. 틀린 답이 많은 데이터에서는 이 기준선보다 높아야 의미가 있어요
+- 재현율 · 정밀도 옆에 **Wilson 95% 구간**(`recall_ci` · `precision_ci`)이 같이 나와요 (m0 요약도 같음). 문항이 적어서 숫자 하나만 보면 우연인지 몰라요
+- `--labels-note "Claude 재판정 (임시)"`: 사람 라벨이 아니면 출처를 적어 두세요. 요약 `labels_source`와 마지막 줄에 `⚠️ 라벨: …`로 나와요
+- 판정이 `partial`이 아닌데 LLM이 `missingPoints`를 채우면 코드가 `[]`로 비워요 (판정 이름은 그대로, 영동님 12/8 결정). 비운 답 수는 요약 `cleared_missing_points`
+- **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort minimal` (생각 단계를 가장 낮게)
+- **캐시**: LLM 답을 `<out>.cache.jsonl`에 저장해요. 같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 다시 안 부르고 저장한 답을 써서, 같은 답에는 같은 판정이 나오고 돈도 안 들어요 (요약 `cost.cached_tries`). 끄려면 `--no-cache`, 다른 곳에 두려면 `--cache <경로>`
+
+```bash
+# 공식 (영동님 12/8): gpt-5-mini, 안 되면 gpt-4.1-mini
+uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../data/m1/m1-korag.jsonl \
+  --model gpt-5-mini --temperature none --reasoning-effort minimal --labels ../data/m0/labels.csv --limit 3
+```
+
 ## connect: 봇 연결
 
 질문 파일을 봇의 HTTP API(`POST /chat`)에 하나씩 묻고, 답을 [docs/data-format.md](../docs/data-format.md)의 "답" 모양으로 저장해요. 저장한 파일은 m0에 그대로 넣어 채점할 수 있어요.
