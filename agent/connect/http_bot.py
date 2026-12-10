@@ -132,9 +132,15 @@ def _fill_env(text: str, env) -> str:
 
 
 def _fill_body(value, text: str, env):
-    """request.body 틀에서 "{question}" 자리에 질문을, ${이름} 자리에 .env 값을 넣는다 (깊이 상관없이)."""
+    """request.body 틀에서 "{question}" 자리에 질문을, ${이름} 자리에 .env 값을 넣는다 (깊이 상관없이).
+
+    ${이름}은 틀에서 먼저 바꾸고 질문은 그 뒤에 글자 그대로 넣는다. 질문을 먼저 넣으면 질문 속 "${OPENAI_API_KEY}" 같은
+    글자까지 실제 키 값으로 바뀌어 외부 봇에게 가고, .env에 없는 이름이면 실행 전체가 멈춘다 (#102 리뷰).
+    """
     if isinstance(value, str):
-        return _fill_env(value.replace(QUESTION, text) if value != QUESTION else text, env)
+        if value == QUESTION:
+            return text  # 칸 전체가 질문 자리면 ${} 처리를 거치지 않는다
+        return _fill_env(value, env).replace(QUESTION, text)
     if isinstance(value, dict):
         return {k: _fill_body(v, text, env) for k, v in value.items()}
     if isinstance(value, list):

@@ -126,3 +126,18 @@ def test_run_ask_stops_when_key_missing(fake_bot, tmp_path, monkeypatch):
                   sleep=NO_WAIT)
     assert summary["stopped"].startswith("fatal") and "SOME_BOT_KEY" in summary["stopped"]
     assert fb.requests == []
+
+
+def test_dollar_brace_in_question_is_sent_as_text():
+    # 질문 속 ${이름}은 키 값으로 바꾸지 않고 글자 그대로 보낸다 (#102 리뷰 Important 1)
+    env = {"FAKE_SECRET": "s3cr3t-value"}
+    q = "셸에서 ${FAKE_SECRET} 쓰는 법? 요금이 ${PRICE}원인가요?"  # PRICE는 env에 없음 → 멈추면 안 됨
+    body, _ = build_request({"request": {"body": {"q": "{question}", "w": "질문: {question}"}}}, q, env=env)
+    sent = json.loads(body)
+    assert sent == {"q": q, "w": "질문: " + q}
+    assert "s3cr3t-value" not in body.decode("utf-8")
+
+
+def test_dollar_brace_in_template_still_filled():
+    body, _ = build_request({"request": {"body": {"auth": "${SOME_BOT_KEY}", "q": "{question}"}}}, "질문", env=ENV)
+    assert json.loads(body) == {"auth": "sk-test-123", "q": "질문"}
