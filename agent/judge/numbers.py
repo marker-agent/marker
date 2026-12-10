@@ -19,6 +19,7 @@
   - 조 → 억 → 만처럼 작아질 때만 잇는다. "10만 20만 원"은 나열이라 두 값
 - 단위 이름 통일: 퍼센트 → %
 - 보도자료의 △(감소 · 손실 표시)는 음수
+- 따옴표가 붙은 두 자리 연도는 2000년대 ('21년 = 2021년). 따옴표 없는 "21년"은 기간일 수 있어 그대로
 - 값이 같아도 단위가 다르면 다른 값 (3.5% ≠ 3.5배)
 - 단, 비교(same_value · missing_values)에서는 한쪽에만 단위가 없으면 값만 본다 ("250억" = "250억원")
 """
@@ -60,6 +61,7 @@ VALUE_RE = re.compile(rf"{_START}(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<
 _TOKEN_RE = re.compile(rf"{_NUM}|[천만억조]")
 _BIG = {"만": Decimal(10) ** 4, "억": Decimal(10) ** 8, "조": Decimal(10) ** 12}
 _UNIT_ALIAS = {"퍼센트": "%"}
+_YEAR_MARKS = "'’‘"  # 두 자리 연도 앞의 따옴표 ('21년 = 2021년)
 
 
 @dataclass(frozen=True)
@@ -88,7 +90,13 @@ def extract_values(text: str) -> list[Value]:
             amount = -amount
         unit = m.group("unit") or ""
         unit = _UNIT_ALIAS.get(unit, unit)
-        values.append(Value(amount, unit, m.group(0).strip()))
+        piece = m.group(0).strip()
+        # 보도자료의 "'21년" · "’23년도"는 2021년 · 2023년 (#146). 따옴표가 없는 "21년"은 "21년 동안"일 수 있어 그대로
+        if unit in ("년", "년도") and re.fullmatch(r"\d{2}", m.group("amount")) and m.start() > 0 \
+                and text[m.start() - 1] in _YEAR_MARKS:
+            amount += 2000
+            piece = text[m.start() - 1] + piece
+        values.append(Value(amount, unit, piece))
     return values
 
 

@@ -147,3 +147,22 @@ def test_한쪽에만_단위가_없으면_같은_값으로_봄():
 
 def test_단위가_둘_다_있는데_다르면_여전히_다름():
     assert missing_values("3.5% 올랐습니다", "3.5배 올랐습니다") == [Value(Decimal("3.5"), "%")]
+
+
+# ── 두 자리 연도 (#146) ───────────────────────────────────────
+
+
+@pytest.mark.parametrize("text, year", [("'21년", 2021), ("’23년", 2023), ("‘19년도", 2019)])
+def test_따옴표_두_자리_연도는_2000년대(text, year):
+    v = one(text)
+    assert v.amount == Decimal(year) and v.unit in ("년", "년도")
+    assert "'" in v.text or "’" in v.text or "‘" in v.text  # 원문 조각에 따옴표까지 남김
+
+
+@pytest.mark.parametrize("text", ["21년간 근무", "21년 동안", "그로부터 21년"])
+def test_따옴표_없는_두_자리는_그대로(text):
+    assert one(text) == Value(Decimal("21"), "년")
+
+
+def test_두_자리_연도와_네_자리_연도는_같은_값():
+    assert missing_values("2021년 기준 99개 기관", "'21년 기준 99개 기관") == []
