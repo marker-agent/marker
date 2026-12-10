@@ -435,13 +435,21 @@ def test_main_stops_with_message_on_mismatch(files, capsys):
 
 
 def test_empty_gold_is_not_judged_without_llm(tmp_path):
-    """정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점."""
+    """정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)도 정답이 있어야 해서 예외 없음."""
     rows = [dict(ANSWERS[0]), dict(ANSWERS[1], gold_answer="  "),
             {"id": "q4", "version": "v1", "type": "trap", "question": "해외 치료도 되나요?", "answer": "모르겠어요"}]
     out = tmp_path / "m1.jsonl"
     chat = FakeChat()
     report = run(rows, out, chat, model="m")
-    assert "주요 손실기관은?" not in chat.calls and "해외 치료도 되나요?" in chat.calls
-    assert report["no_gold"] == ["q2"] and report["judged"] == 2
+    assert chat.calls == ["공공기관 손실은?"]
+    assert report["no_gold"] == ["q2", "q4"] and report["judged"] == 1
     s = summarize_m1(rows, load_done(out))
-    assert s["not_judged"] == 1 and s["not_judged_no_gold"] == 1
+    assert s["not_judged"] == 2 and s["not_judged_no_gold"] == 2
+
+
+def test_trap_with_gold_is_judged(tmp_path):
+    row = {"id": "q4", "version": "v1", "type": "trap", "question": "해외 치료도 되나요?",
+           "gold_answer": "문서에 나와 있지 않습니다", "answer": "모르겠어요"}
+    chat = FakeChat()
+    run([row], tmp_path / "m1.jsonl", chat, model="m")
+    assert chat.calls == ["해외 치료도 되나요?"]
