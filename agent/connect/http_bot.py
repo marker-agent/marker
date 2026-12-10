@@ -2,19 +2,32 @@
 
 봇마다 다른 점(주소 · 질문 칸 이름 · 기다릴 시간)은 봇 설정(dict)에 적는다.
 
+외부 챗봇 API (#101): 봇 설정에 칸을 더하면 모양이 다른 API에도 붙는다. 없으면 우리 봇 모양 그대로.
+- headers: {"Authorization": "Bearer ${SOME_BOT_KEY}"}. ${이름}은 .env 값 (키를 설정 파일에 안 적음)
+- request.body: 보내는 모양 틀. "{question}" 자리에 질문 (예: {"query": "{question}", "user": "marker"})
+  없으면 {question_field: 질문} (question_field 기본 message)
+- response.answer_path · llm_path · sources_path: 답 · LLM 이름 · 근거가 있는 곳 (예: "data.reply",
+  "choices.0.message.content"). 없으면 answer · llm · sources
+
 봇이 아프거나 고장 났을 때:
 - 429 한도 · 5xx 붐빔 · 시간 초과 · 연결 끊김 → 기다렸다 다시 (기다리면 풀릴 수 있음)
 - 그 밖의 4xx (400 · 401 · 403 · 404 · 422 …) → BotFatalError, 바로 멈춤 (설정 · 키를 고쳐야 함)
-- 200인데 JSON이 아니거나 answer가 없음 → BotBadResponseError (봇 답이 이상함, 다시 묻지 않음)
+- 봇 설정의 ${이름}이 .env에 없음 → BotConfigError (BotFatalError의 한 종류), 묻기 전에 멈춤
+- 200인데 JSON이 아니거나 answer(또는 answer_path)가 없음 → BotBadResponseError (다시 묻지 않음)
 - 다시 묻기를 다 써도 안 되면 → BotGaveUpError
 """
 
 from __future__ import annotations
 
 import json
+import os
+import re
 import time
 import urllib.error
 import urllib.request
+
+ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")  # 봇 설정의 ${이름} → .env 값 (키를 설정 파일에 안 적게)
+QUESTION = "{question}"                                  # 봇 설정 request.body 안의 질문 자리
 
 # 근거 조각의 칸 이름이 봇마다 다르다. data-format 이름 → 봇이 쓸 수 있는 이름들 (앞에 있는 걸 먼저 찾음)
 # chunk_id: data-format PR #38 기준. 예전 이름 chunkId로 주는 봇도 받아 준다.
@@ -42,6 +55,14 @@ class BotFatalError(BotError):
         self.status = status
 
 
+class BotConfigError(BotFatalError):
+    """봇 설정 문제 (키 이름이 .env에 없음 등). 묻기 전에 멈춘다. 키 값은 메시지에 넣지 않는다."""
+
+    def __init__(self, detail: str):
+        BotError.__init__(self, f"봇 설정을 확인하세요: {detail}")
+        self.status = None
+
+
 class BotGaveUpError(BotError):
     """기다렸다 다시 묻기를 다 써도 실패. 이 질문만 실패로 적고 다음 질문으로 넘어가면 된다."""
 
@@ -57,7 +78,11 @@ class BotBadResponseError(BotError):
 def normalize_sources(raw) -> list[dict]:
     """봇이 준 근거 목록을 data-format 모양으로. 근거가 없으면 []. 봇이 안 준 칸은 빼 둔다."""
     out = []
-    for item in raw or []:
+    if not isinstance(raw, list):  # 외부 봇이 근거를 목록이 아닌 모양으로 주면 근거 없음으로
+        return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
         src = {}
         for key, names in SOURCE_KEYS.items():
             for name in names:
@@ -81,40 +106,116 @@ def _retry_after(headers) -> float | None:
         return None
 
 
-def _parse(raw: bytes) -> dict:
+_MISSING = object()
+
+
+def get_path(data, path: str):
+    """'data.reply' · 'choices.0.message.content'처럼 점으로 이은 길을 따라가 값을 꺼낸다. 없으면 _MISSING."""
+    cur = data
+    for part in path.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return _MISSING
+    return cur
+
+
+def _fill_env(text: str, env) -> str:
+    """'Bearer ${OPENAI_KEY}' → .env 값. 이름이 없으면 BotConfigError (값은 메시지에 안 넣음)."""
+    def sub(m):
+        if not env.get(m.group(1)):
+            raise BotConfigError(f"{m.group(1)}가 .env에 없어요 (봇 설정의 ${{{m.group(1)}}})")
+        return env[m.group(1)]
+    return ENV_RE.sub(sub, text)
+
+
+def _fill_body(value, text: str, env):
+    """request.body 틀에서 "{question}" 자리에 질문을, ${이름} 자리에 .env 값을 넣는다 (깊이 상관없이).
+
+    ${이름}은 틀에서 먼저 바꾸고 질문은 그 뒤에 글자 그대로 넣는다. 질문을 먼저 넣으면 질문 속 "${OPENAI_API_KEY}" 같은
+    글자까지 실제 키 값으로 바뀌어 외부 봇에게 가고, .env에 없는 이름이면 실행 전체가 멈춘다 (#102 리뷰).
+    """
+    if isinstance(value, str):
+        if value == QUESTION:
+            return text  # 칸 전체가 질문 자리면 ${} 처리를 거치지 않는다
+        return _fill_env(value, env).replace(QUESTION, text)
+    if isinstance(value, dict):
+        return {k: _fill_body(v, text, env) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fill_body(v, text, env) for v in value]
+    return value
+
+
+def build_request(bot: dict, text: str, env=None) -> tuple[bytes, dict]:
+    """봇 설정대로 보낼 본문과 헤더를 만든다.
+
+    - request.body가 있으면 그 틀을 쓴다 (외부 봇). 없으면 예전처럼 {question_field: 질문} (기본 message)
+    - headers의 ${이름}은 .env 값으로 바꾼다 (예: "Authorization": "Bearer ${SOME_BOT_KEY}")
+    """
+    env = os.environ if env is None else env
+    req = bot.get("request") or {}  # "request": null이어도 기본 모양으로
+    if "body" in req:
+        payload = _fill_body(req["body"], text, env)
+    else:
+        payload = {req.get("question_field", "message"): text}
+    headers = {"Content-Type": "application/json; charset=utf-8"}
+    headers.update({k: _fill_env(str(v), env) for k, v in (bot.get("headers") or {}).items()})
+    for k, v in headers.items():
+        try:  # HTTP 헤더는 latin-1만 됨. 한글이 있으면 보낼 때 UnicodeEncodeError로 실행이 죽으니 미리 설정 오류로
+            v.encode("latin-1")
+        except UnicodeEncodeError:
+            raise BotConfigError(f"헤더 {k} 값에 영어 · 숫자 · 기호가 아닌 글자가 있어요") from None  # 값은 키일 수 있어 안 넣음
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers
+
+
+def _parse(raw: bytes, response: dict | None = None) -> dict:
+    """봇 답을 {answer, llm, sources}로. 칸 위치는 봇 설정 response.*_path (없으면 answer · llm · sources)."""
+    response = response or {}
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise BotBadResponseError(f"JSON이 아님: {raw[:100]!r}") from e
-    if not isinstance(data, dict) or "answer" not in data:
-        raise BotBadResponseError(f"answer 칸이 없음: {str(data)[:100]}")
-    return data
+    answer_path = response.get("answer_path", "answer")
+    answer = get_path(data, answer_path)
+    if answer is _MISSING:
+        raise BotBadResponseError(f"{answer_path} 칸이 없음: {str(data)[:100]}")
+    if not isinstance(answer, str):
+        # 목록 · dict · 숫자 · null을 그대로 저장하면 채점(rule.py의 .strip())에서 멈춘다.
+        # "choices.0.message"처럼 경로를 한 칸 덜 적은 실수도 여기서 잡힌다 (#102 리뷰). 이 질문만 실패로 적고 넘어감
+        raise BotBadResponseError(f"{answer_path}가 글자가 아님 ({type(answer).__name__}): {str(answer)[:100]}")
+    optional = lambda key, default: (lambda v: None if v is _MISSING else v)(
+        get_path(data, response.get(key, default)))
+    llm = optional("llm_path", "llm")
+    return {"answer": answer,
+            "llm": llm if isinstance(llm, str) else None,  # 선택 칸이라 글자가 아니면 실패 대신 비워 둠
+            "sources": optional("sources_path", "sources")}
 
 
-def ask(bot: dict, text: str, *, sleep=time.sleep) -> dict:
+def ask(bot: dict, text: str, *, sleep=time.sleep, env=None) -> dict:
     """질문 하나를 봇에 보내고 {answer, llm, sources, latency_ms, attempts}를 돌려준다.
 
     sleep: 기다리는 함수. 테스트에서는 진짜로 기다리지 않게 바꿔 넣는다.
+    env: ${이름}을 찾을 곳 (기본 os.environ, 테스트에서 바꿔 넣음)
     """
-    field = bot.get("request", {}).get("question_field", "message")
-    body = json.dumps({field: text}, ensure_ascii=False).encode("utf-8")
+    body, headers = build_request(bot, text, env)  # 키 이름이 없으면 묻기 전에 BotConfigError
     max_attempts = bot.get("max_attempts", MAX_ATTEMPTS)
     base = bot.get("retry_base_sec", RETRY_BASE_SEC)
 
     last = ""
     for attempt in range(1, max_attempts + 1):
-        req = urllib.request.Request(bot["url"], data=body, method="POST",
-                                     headers={"Content-Type": "application/json; charset=utf-8"})
+        req = urllib.request.Request(bot["url"], data=body, method="POST", headers=headers)
         wait = None  # 봇이 기다릴 시간을 알려 주면 여기에
         t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=bot.get("timeout_sec", 120)) as resp:
                 raw = resp.read()
-            data = _parse(raw)  # 모양이 이상하면 BotBadResponseError (다시 묻지 않음)
+            data = _parse(raw, bot.get("response"))  # 모양이 이상하면 BotBadResponseError (다시 묻지 않음)
             return {
-                "answer": data.get("answer"),
-                "llm": data.get("llm"),  # 봇이 쓴 LLM (선택 칸, 안 주면 None)
-                "sources": normalize_sources(data.get("sources")),
+                "answer": data["answer"],
+                "llm": data["llm"],  # 봇이 쓴 LLM (선택 칸, 안 주면 None)
+                "sources": normalize_sources(data["sources"]),
                 "latency_ms": round((time.monotonic() - t0) * 1000),  # 성공한 마지막 시도만
                 "attempts": attempt,
             }
