@@ -6,6 +6,9 @@
     uv run python -m judge.run_m1 ... --price-in 0.1 --price-out 0.4   # 단가(USD / 100만 토큰)를 주면 금액도 적음
 
 - 판정은 한 줄씩 바로 저장한다. 멈춰도 앞 결과는 남고, 다시 돌리면 이미 채점한 답은 건너뛴다 (이어 하기)
+- 판정마다 모델 · 설정 · 프롬프트 표시(m1.setup)를 남긴다. 같은 --out에 이 중 하나라도 바꿔 돌리면
+  예전 점수를 그대로 쓰지 않도록 아무것도 안 하고 멈춘다 → 새 --out으로 돌리기 (#100 리뷰)
+- 정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점
 - 연결 실패(타임아웃 · 429 · 5xx)는 판정으로 적지 않고 건너뛴다 → 요약에 "채점 못 함 N개"
   연달아 max_consecutive_failures문항 실패하면 서버가 멈춘 걸로 보고 멈춘다
 - 판정 검사에 두 번 걸리면 판정 실패(verdict null, judge_failed)로 적는다 → 재현율 · 정밀도에서 빠지고 개수가 남음
@@ -21,7 +24,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from judge.llm import CachedChat, LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm
+from judge.llm import CachedChat, LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm, prompt_id
 from judge.run_m0 import answer_key, load_answers, load_labels, pair_labels, recall_precision, summarize
 
 MAX_CONSECUTIVE_FAILURES = 5
@@ -30,12 +33,46 @@ VERDICT_TO_GRADE = {"grounded": "정답", "unknown_ok": "정답", "clarified": "
                     "contradiction": "오답", "hallucination": "오답", "missed": "오답"}
 
 
+class SetupMismatch(Exception):
+    """--out에 다른 모델 · 설정 · 프롬프트로 채점한 판정이 있음. 이어 쓰면 예전 점수가 섞여서 멈춘다."""
+
+
+SETUP_NAMES = {"model": "모델", "prompt": "프롬프트"}  # 나머지 칸은 "설정(칸 이름)"
+
+
+def make_setup(model: str, chat=None, **extra) -> dict:
+    """판정에 남길 표시: 모델 · LLM 설정(temperature · reasoning_effort 등) · 프롬프트 표시."""
+    inner = getattr(chat, "chat", chat)  # CachedChat이면 안쪽
+    settings = inner.settings() if hasattr(inner, "settings") else {}
+    return {"model": model, **{k: v for k, v in settings.items() if k != "model"}, **extra, "prompt": prompt_id()}
+
+
+def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
+    """이미 있는 판정이 지금과 같은 표시로 채점됐는지. 다르면 SetupMismatch."""
+    for r in rows:
+        old = (r.get("m1") or {}).get("setup")
+        if old is None:
+            raise SetupMismatch(f"{out}에 모델 · 설정 · 프롬프트 표시가 없는 예전 판정이 있어요. 새 --out 파일로 돌려 주세요")
+        if old != setup:
+            keys = sorted(set(old) | set(setup), key=lambda k: (k != "model", k != "prompt", k))
+            diff = [k for k in keys if old.get(k) != setup.get(k)]
+            what = " · ".join(SETUP_NAMES.get(k, f"설정({k})") for k in diff)
+            detail = ", ".join(f"{k}: {old.get(k)!r} → {setup.get(k)!r}" for k in diff)
+            raise SetupMismatch(f"{out}에 다른 {what}(으)로 채점한 판정이 있어요 ({detail}). "
+                                "예전 점수가 섞이지 않게 멈춰요. 새 --out 파일로 돌려 주세요")
+
+
+def no_gold(a: dict) -> bool:
+    """정답 칸이 비었나. 함정 질문(trap)은 정답이 없는 게 정상이라 제외."""
+    return not (a.get("gold_answer") or "").strip() and a.get("type") != "trap"
+
+
 def ids(r: dict) -> tuple:
     """답 줄에서 (질문 번호, 봇 이름, 버전). 예전 korag 답(id · version)과 지금 답(questionId · botVersion) 둘 다."""
     return r.get("questionId", r.get("id")), r.get("botName"), r.get("botVersion", r.get("version"))
 
 
-def to_row(answer: dict, verdict: dict, usage, *, model: str, price_in, price_out) -> dict:
+def to_row(answer: dict, verdict: dict, usage, *, model: str, price_in, price_out, setup=None) -> dict:
     qid, bot, version = ids(answer)
     v = verdict["verdict"]
     return {
@@ -47,7 +84,8 @@ def to_row(answer: dict, verdict: dict, usage, *, model: str, price_in, price_ou
         "m1": {"model": model, "tries": usage.tries, "input_tokens": usage.input_tokens,
                "output_tokens": usage.output_tokens, "seconds": usage.seconds,
                "cost_usd": usage.cost(price_in, price_out), "check_history": usage.history,
-               "cached": usage.cached, "cleared_missing_points": usage.cleared_missing_points},
+               "cached": usage.cached, "cleared_missing_points": usage.cleared_missing_points,
+               "setup": setup},
     }
 
 
@@ -63,17 +101,27 @@ def row_key(r: dict) -> tuple:
 
 
 def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, price_out=None,
-        max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES) -> dict:
-    """채점하고 out에 한 줄씩 덧붙인다. 이번 실행 요약(dict)을 돌려준다."""
-    done = {row_key(r) for r in load_done(out)}
+        max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES, setup: dict | None = None) -> dict:
+    """채점하고 out에 한 줄씩 덧붙인다. 이번 실행 요약(dict)을 돌려준다.
+
+    setup: 판정에 남길 모델 · 설정 · 프롬프트 표시 (없으면 model · chat.settings() · 지금 프롬프트로 만든다).
+    out에 다른 표시로 채점한 판정이 있으면 아무것도 하지 않고 SetupMismatch.
+    """
+    setup = setup or make_setup(model, chat)
+    rows = load_done(out)
+    check_setup(rows, setup, out)
+    done = {row_key(r) for r in rows}
     todo = [a for a in answers if row_key(a) not in done]
     report = {"total": len(answers), "already": len(answers) - len(todo), "judged": 0, "judge_failed": 0,
-              "skipped": [], "stopped": None}
+              "skipped": [], "no_gold": [], "stopped": None}
     out.parent.mkdir(parents=True, exist_ok=True)
     streak = 0
     with out.open("a", encoding="utf-8") as fp:
         for a in todo:
             qid, _, _ = ids(a)
+            if no_gold(a):  # 정답이 없으면 비교할 기준이 없음 → LLM에 묻지 않고 채점 못 함
+                report["no_gold"].append(qid)
+                continue
             try:
                 verdict, usage = judge_llm(question_id=qid, question=a.get("question") or a.get("text") or "",
                                            gold=a.get("gold_answer") or "", answer=a.get("answer"),
@@ -89,7 +137,7 @@ def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, pric
                     break
                 continue
             streak = 0
-            row = to_row(a, verdict, usage, model=model, price_in=price_in, price_out=price_out)
+            row = to_row(a, verdict, usage, model=model, price_in=price_in, price_out=price_out, setup=setup)
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 멈춰도 여기까지는 남게
             report["judged"] += 1
@@ -108,7 +156,11 @@ def summarize_m1(answers: list[dict], rows: list[dict], labels=None, slice_by: s
     ok = [r for r in rows if r["verdict"] is not None]
     out = summarize(ok, labels) if ok else {"n": 0}
     out["judge_failed"] = len(rows) - len(ok)
-    out["not_judged"] = len(answers) - len(rows)  # 채점 못 함 (연결 실패로 건너뛴 것)
+    out["not_judged"] = len(answers) - len(rows)  # 채점 못 함 (연결 실패로 건너뜀 + 정답 칸이 빔)
+    judged_keys = {row_key(r) for r in rows}
+    out["not_judged_no_gold"] = sum(1 for a in answers if row_key(a) not in judged_keys and no_gold(a))
+    setups = {json.dumps(r["m1"].get("setup"), sort_keys=True, ensure_ascii=False) for r in rows}
+    out["setup"] = json.loads(setups.pop()) if len(setups) == 1 else sorted(setups)  # 하나여야 정상
     if labels:
         # 재현율 · 정밀도는 판정 실패까지 넣어서 다시 센다 → excluded에 "판정 실패(null)" 개수가 남음
         paired = pair_labels(rows, labels)
@@ -183,15 +235,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n답 {len(answers)}개 · 프롬프트 글자 합 {chars:,} (한 번 채점 기준, 출력 · 다시 묻기 제외)")
         return 0
 
+    temperature = None if a.temperature.lower() == "none" else float(a.temperature)
+    # 표시는 OpenAIChat.settings()와 같은 칸 + base_url. LLM 클라이언트를 만들기 전에 먼저 확인 (키 없이도 멈추게)
+    setup = {"model": a.model, "temperature": temperature, "reasoning_effort": a.reasoning_effort,
+             "base_url": a.base_url, "prompt": prompt_id()}
+    try:
+        check_setup(load_done(a.out), setup, a.out)
+    except SetupMismatch as e:
+        print(f"멈춤: {e}")
+        return 2
+
     from dotenv import find_dotenv, load_dotenv
     load_dotenv(find_dotenv(usecwd=True))
-    temperature = None if a.temperature.lower() == "none" else float(a.temperature)
     chat = OpenAIChat(a.model, temperature=temperature, reasoning_effort=a.reasoning_effort,
                       base_url=a.base_url, timeout=a.timeout)
     if not a.no_cache:
         chat = CachedChat(chat, a.cache or a.out.with_name(a.out.stem + ".cache.jsonl"))
     print(f"m1 · {a.model} · 답 {len(answers)}개 → {a.out}", flush=True)
-    report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out)
+    report = run(answers, a.out, chat, model=a.model, price_in=a.price_in, price_out=a.price_out, setup=setup)
     labels = load_labels(a.labels) if a.labels else None
     summary = summarize_m1(answers, load_done(a.out), labels)
     if labels:
@@ -201,7 +262,9 @@ def main(argv: list[str] | None = None) -> int:
     if line:
         print(line)
     if summary["not_judged"]:
-        print(f"⚠️ 채점 못 함 {summary['not_judged']}개 (LLM 연결 실패). 다시 돌리면 그것만 채점해요")
+        gold = summary["not_judged_no_gold"]
+        print(f"⚠️ 채점 못 함 {summary['not_judged']}개 (정답 칸이 빔 {gold}개 · LLM 연결 실패 "
+              f"{summary['not_judged'] - gold}개). 연결 실패는 다시 돌리면 그것만 채점해요")
     if summary["judge_failed"]:
         print(f"⚠️ 판정 실패 {summary['judge_failed']}개 (판정 검사 두 번 걸림, 재현율 · 정밀도에서 뺌)")
     print(f"저장: {a.out}")

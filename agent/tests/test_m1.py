@@ -10,7 +10,8 @@ import pytest
 from judge.llm import (LLMFatal, LLMUnavailable, OpenAIChat, Reply, allowed_verdicts, build_messages, judge_llm,
                        response_schema)
 from judge.run_m0 import load_answers, load_labels
-from judge.run_m1 import load_done, main, run, summarize_m1
+from judge import llm as llm_module
+from judge.run_m1 import SetupMismatch, load_done, main, run, summarize_m1
 
 # 예전 korag 형식(id · version) 2줄 + 지금 형식(questionId · botName · botVersion) 1줄
 ANSWERS = [
@@ -72,7 +73,8 @@ def test_e2e_answers_to_verdicts_and_summary(files):
     ans, lab, out = files
     answers = load_answers(ans)
     report = run(answers, out, FakeChat(), model="fake-mini", price_in=0.1, price_out=0.4)
-    assert report == {"total": 3, "already": 0, "judged": 3, "judge_failed": 0, "skipped": [], "stopped": None}
+    assert report == {"total": 3, "already": 0, "judged": 3, "judge_failed": 0, "skipped": [], "no_gold": [],
+                      "stopped": None}
 
     rows = load_done(out)
     assert [r["verdict"] for r in rows] == ["grounded", "partial", "contradiction"]
@@ -380,3 +382,66 @@ def test_prompt_rule_refuse_then_answer():
     assert "그 뒤의 답을 정답과 비교해 채점" in system
     assert "\"없다\"만 하고 끝났을 때만 missed" in system
     assert "unknown_ok가 아니라 hallucination" in system
+
+
+# ── 영동님 #100 리뷰 (12/10) ─────────────────────────────────────────
+
+
+def test_rows_record_setup(files):
+    """판정마다 모델 · 설정 · 프롬프트 표시를 남긴다."""
+    ans, _, out = files
+    run(load_answers(ans)[:1], out, FakeChat(), model="fake-mini")
+    setup = load_done(out)[0]["m1"]["setup"]
+    assert setup["model"] == "fake-mini" and setup["prompt"].startswith("p-")
+
+
+def test_rerun_with_different_model_stops(files):
+    """같은 --out에 모델을 바꿔 돌리면 예전 점수를 그대로 쓰지 않고 멈춘다."""
+    ans, _, out = files
+    answers = load_answers(ans)
+    run(answers[:1], out, FakeChat(), model="a")
+    chat = FakeChat()
+    with pytest.raises(SetupMismatch, match="모델"):
+        run(answers, out, chat, model="b")
+    assert chat.calls == [] and len(load_done(out)) == 1  # LLM도 안 부르고 파일도 그대로
+
+
+def test_rerun_with_different_prompt_stops(files, monkeypatch):
+    ans, _, out = files
+    answers = load_answers(ans)
+    run(answers[:1], out, FakeChat(), model="m")
+    monkeypatch.setattr(llm_module, "SYSTEM", llm_module.SYSTEM + "\n- 새 규칙")
+    with pytest.raises(SetupMismatch, match="프롬프트"):
+        run(answers, out, FakeChat(), model="m")
+
+
+def test_old_rows_without_setup_stop(files):
+    """설정 표시가 없는 예전 판정 파일에 이어 쓰지 않는다."""
+    ans, _, out = files
+    answers = load_answers(ans)
+    run(answers[:1], out, FakeChat(), model="m")
+    row = load_done(out)[0]
+    del row["m1"]["setup"]
+    out.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    with pytest.raises(SetupMismatch, match="표시가 없"):
+        run(answers, out, FakeChat(), model="m")
+
+
+def test_main_stops_with_message_on_mismatch(files, capsys):
+    ans, _, out = files
+    run(load_answers(ans)[:1], out, FakeChat(), model="a")
+    code = main(["--answers", str(ans), "--out", str(out), "--model", "b"])
+    assert code == 2 and "새 --out" in capsys.readouterr().out
+
+
+def test_empty_gold_is_not_judged_without_llm(tmp_path):
+    """정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점."""
+    rows = [dict(ANSWERS[0]), dict(ANSWERS[1], gold_answer="  "),
+            {"id": "q4", "version": "v1", "type": "trap", "question": "해외 치료도 되나요?", "answer": "모르겠어요"}]
+    out = tmp_path / "m1.jsonl"
+    chat = FakeChat()
+    report = run(rows, out, chat, model="m")
+    assert "주요 손실기관은?" not in chat.calls and "해외 치료도 되나요?" in chat.calls
+    assert report["no_gold"] == ["q2"] and report["judged"] == 2
+    s = summarize_m1(rows, load_done(out))
+    assert s["not_judged"] == 1 and s["not_judged_no_gold"] == 1

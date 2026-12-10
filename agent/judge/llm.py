@@ -106,6 +106,15 @@ def build_messages(question: str, gold: str, answer: str | None, question_type: 
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
+def prompt_id() -> str:
+    """지금 프롬프트의 표시 (p-해시 10자리). 시스템 프롬프트 · 질문 종류 안내 · 판정 이름 · 사용자 틀 · 스키마 중
+    하나라도 바뀌면 달라진다. 판정마다 남겨서, 프롬프트를 바꾼 뒤 예전 판정에 이어 쓰지 않게 한다 (#100 리뷰)."""
+    raw = json.dumps([SYSTEM, TYPE_NOTE, DEFAULT_TYPE_NOTE, list(LLM_VERDICTS),
+                      build_messages("{question}", "{gold}", "{answer}", None), response_schema(None)],
+                     ensure_ascii=False, sort_keys=True)
+    return "p-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
+
+
 class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
