@@ -98,11 +98,15 @@ def response_schema(question_type: str | None) -> dict:
     }
 
 
-def build_messages(question: str, gold: str, answer: str | None, question_type: str | None) -> list[dict]:
+def build_messages(question: str, gold: str, answer: str | None, question_type: str | None,
+                   warnings: str = "") -> list[dict]:
+    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트."""
     user = (f"<question>{question}</question>\n"
             f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
             f"<gold_answer>{gold}</gold_answer>\n"
             f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>")
+    if warnings:
+        user += "\n" + warnings
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -222,9 +226,12 @@ class Usage:
 
 
 def judge_llm(*, question_id, question: str, gold: str, answer: str | None, question_type: str | None,
-              chat: Callable[[list[dict], dict], Reply], clock=time.perf_counter) -> tuple[dict, Usage]:
-    """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다."""
-    messages = build_messages(question, gold, answer, question_type)
+              chat: Callable[[list[dict], dict], Reply], clock=time.perf_counter,
+              warnings: str = "") -> tuple[dict, Usage]:
+    """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다.
+
+    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트."""
+    messages = build_messages(question, gold, answer, question_type, warnings)
     fmt = response_schema(question_type)
     fixed = {"questionId": question_id, "judge": "llm", "score": None, "escalated": False,
              "evidenceChunkId": None, "flags": []}
