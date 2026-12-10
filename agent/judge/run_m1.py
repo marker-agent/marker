@@ -8,8 +8,7 @@
 - 판정은 한 줄씩 바로 저장한다. 멈춰도 앞 결과는 남고, 다시 돌리면 이미 채점한 답은 건너뛴다 (이어 하기)
 - 판정마다 모델 · 설정 · 프롬프트 표시(m1.setup)를 남긴다. 같은 --out에 이 중 하나라도 바꿔 돌리면
   예전 점수를 그대로 쓰지 않도록 아무것도 안 하고 멈춘다 → 새 --out으로 돌리기 (#100 리뷰)
-- 정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 정답지는 모든 문항이 채워져 있어야 정상이라
-  (함정 질문도 "문서에 나와 있지 않습니다"가 정답) 빈 칸은 데이터 오류로 본다
+- 정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점
 - 연결 실패(타임아웃 · 429 · 5xx)는 판정으로 적지 않고 건너뛴다 → 요약에 "채점 못 함 N개"
   연달아 max_consecutive_failures문항 실패하면 서버가 멈춘 걸로 보고 멈춘다
 - 판정 검사에 두 번 걸리면 판정 실패(verdict null, judge_failed)로 적는다 → 재현율 · 정밀도에서 빠지고 개수가 남음
@@ -64,8 +63,8 @@ def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
 
 
 def no_gold(a: dict) -> bool:
-    """정답 칸이 비었나. 함정 질문(trap)도 정답("문서에 나와 있지 않습니다")이 있어야 해서 예외 없음."""
-    return not (a.get("gold_answer") or "").strip()
+    """정답 칸이 비었나. 함정 질문(trap)은 정답이 없는 게 정상이라 제외."""
+    return not (a.get("gold_answer") or "").strip() and a.get("type") != "trap"
 
 
 def ids(r: dict) -> tuple:
