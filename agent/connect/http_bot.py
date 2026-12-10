@@ -155,13 +155,18 @@ def build_request(bot: dict, text: str, env=None) -> tuple[bytes, dict]:
     - headers의 ${이름}은 .env 값으로 바꾼다 (예: "Authorization": "Bearer ${SOME_BOT_KEY}")
     """
     env = os.environ if env is None else env
-    req = bot.get("request", {})
+    req = bot.get("request") or {}  # "request": null이어도 기본 모양으로
     if "body" in req:
         payload = _fill_body(req["body"], text, env)
     else:
         payload = {req.get("question_field", "message"): text}
     headers = {"Content-Type": "application/json; charset=utf-8"}
-    headers.update({k: _fill_env(str(v), env) for k, v in bot.get("headers", {}).items()})
+    headers.update({k: _fill_env(str(v), env) for k, v in (bot.get("headers") or {}).items()})
+    for k, v in headers.items():
+        try:  # HTTP 헤더는 latin-1만 됨. 한글이 있으면 보낼 때 UnicodeEncodeError로 실행이 죽으니 미리 설정 오류로
+            v.encode("latin-1")
+        except UnicodeEncodeError:
+            raise BotConfigError(f"헤더 {k} 값에 영어 · 숫자 · 기호가 아닌 글자가 있어요") from None  # 값은 키일 수 있어 안 넣음
     return json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers
 
 

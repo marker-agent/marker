@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from connect.http_bot import (BotBadResponseError, BotConfigError, BotFatalError, ask, build_request, get_path,
-                              normalize_sources)
+from connect.http_bot import (_MISSING, BotBadResponseError, BotConfigError, BotFatalError, ask, build_request,
+                              get_path, normalize_sources)
 from connect.run_ask import run
 
 NO_WAIT = lambda s: None
@@ -97,7 +97,7 @@ def test_optional_paths_missing_are_none(fake_bot):
 def test_get_path():
     data = {"a": {"b": [{"c": 1}]}}
     assert get_path(data, "a.b.0.c") == 1
-    assert get_path(data, "a.x") is not None and get_path(data, "a.b.5.c") is get_path(data, "a.x")  # 둘 다 없음
+    assert get_path(data, "a.x") is _MISSING and get_path(data, "a.b.5.c") is _MISSING  # 둘 다 없음
     assert get_path({"answer": None}, "answer") is None  # 칸은 있는데 값이 null이면 null
 
 
@@ -162,3 +162,21 @@ def test_answer_path_one_step_short_is_caught(fake_bot):
 def test_llm_not_text_becomes_none(fake_bot):
     fb = fake_bot([(200, {"data": {"reply": "답"}, "meta": {"model": {"name": "x"}}})])
     assert ask(external(fb), "q", sleep=NO_WAIT, env=ENV)["llm"] is None
+
+
+def test_korean_in_header_is_config_error():
+    with pytest.raises(BotConfigError, match="헤더 X-Team"):
+        build_request({"headers": {"X-Team": "마커"}}, "q", env={})
+
+
+def test_null_headers_and_request_use_defaults():
+    body, headers = build_request({"headers": None, "request": None}, "질문", env={})
+    assert json.loads(body) == {"message": "질문"}
+    assert headers == {"Content-Type": "application/json; charset=utf-8"}
+
+
+def test_run_ask_reads_repo_root_env():
+    from pathlib import Path
+
+    from connect.run_ask import REPO_ENV
+    assert REPO_ENV == Path(__file__).resolve().parents[2] / ".env"
