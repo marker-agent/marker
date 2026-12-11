@@ -17,6 +17,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 - **답은 한 번 받아 얼리고, 채점은 여러 번 해요.** 그래서 답을 받은 기록(`run`)과 채점한 기록(`judge_run`)을 나눴어요. MARKER 버전(m0, m1 …)을 비교할 때는 같은 답을 다시 채점해요.
 - **같은 질문을 여러 번 물을 때(흔들림 보기)는 한 `run` 안에서 `turn.attempt`(1, 2, 3)로 나눠요.** `seq`는 한 대화 안의 몇 번째 말(되묻기용)이라 섞지 않아요 ([004](../server/db/004_attempt_clarify.sql), 12/9 합의).
 - **판정은 최종 하나만 저장해요.** 판정 검사에 걸려 다시 시킨 판정, Jev → LLM 2단의 중간 값은 같은 줄의 `detail`(JSONB)에 남겨요.
+- **문서를 지우면 그 문서로 만든 시험지와 그 평가(답 · 판정 · 라벨)도 같이 지워요.** 문서를 지운다 = 그 평가를 다시 받겠다는 뜻이라서요. DB가 줄줄이 지우지 않고 서버가 순서대로 지워요 (순서는 [005](../server/db/005_kind_status_set_document.sql) 끝). 다른 시험지의 질문 · 판정이 그 문서 조각을 가리키면 질문 · 판정은 남기고 가리키는 칸만 비워요.
 - **재료만 저장하고, 합계 · 비율은 리포트를 띄울 때 SQL로 계산해요.** 합계를 따로 저장하면 다시 채점할 때 숫자가 서로 안 맞게 돼요.
 
 ## 3. 표 한 줄 설명
@@ -27,13 +28,14 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | --- | --- |
 | `project` | 평가 한 건을 담는 묶음 (봇 · 문서 · 시험지). 사람마다, 평가 건마다 다름 |
 | `bot` | 평가할 봇의 한 버전. 이름(`name`) + 버전(`version`)으로 구분. 연결 설정(연결 방식 · 헤더 · 보내는 모양 · 받는 모양)은 `config` JSONB 한 칸에, 키 값은 `${이름}`만 ([003](../server/db/003_bot_config.sql)) |
-| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음 |
+| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음. 처리 상태(`status`)가 `done`이어야 평가에 씀 |
 | `chunk` | MARKER가 직접 자른 문서 조각 (본문만). 자르는 방법이 바뀌면 `chunk_version`을 올림 |
 | `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |
+| `question_set_document` | 시험지를 어느 문서(여러 개 가능)로 만들었나. 문서를 지울 때 같이 지울 시험지를 찾는 데 씀 ([005](../server/db/005_kind_status_set_document.sql)) |
 | `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림. 애매한 질문은 되물으면 줄 조건(`clarify_with`)을 같이 둠 |
 | `run` | 봇 하나가 시험지 하나를 푼 1회 (답안지) |
-| `turn` | 봇과 주고받은 한 번. `attempt` = 같은 질문을 몇 번째로 물었나, `seq` = 그 대화 안 몇 번째 말 (1이 첫 질문, 2부터 되묻기 뒤 이어진 말) |
+| `turn` | 봇과 주고받은 한 번. `attempt` = 같은 질문을 몇 번째로 물었나, `seq` = 그 대화 안 몇 번째 말 (1이 첫 질문, 2부터 되묻기 뒤 이어진 말), `kind` = 첫 질문이 아닌 턴의 종류 (`clarify` 되묻기에 조건을 줌 · `followup` 꼬리질문) |
 | `turn_source` | 봇이 "이 조각 봤어요"라고 준 근거. 봇 쪽 조각이라 `chunk`와 FK 없음 |
 | `judge_run` | 답안지 하나를 MARKER 한 버전으로 채점한 1회 |
 | `verdict` | 질문 × attempt마다 최종 판정 한 줄 (되묻기가 있어도 대화 전체에 하나, `turn_id`는 그 대화의 `seq = 1` 턴). 중간 판정은 `detail`, 되묻기 횟수는 `clarify_count` |
@@ -67,6 +69,8 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `verdict.score` | NULL 또는 0~1 | judging.md 코드 검사 표 |
 | `verdict.clarify_count` | 0~3 (되묻기 횟수, 없으면 0) | data-format.md |
 | `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL | data-format.md |
+| `turn.kind` | `clarify` · `followup`, 첫 질문은 NULL | api.md |
+| `document.status` | `queued`(기본) · `running` · `done` · `failed` | api.md |
 | `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요 | data-format.md |
 | `label.human_verdict` | `correct` · `partial` · `wrong` | data-format.md |
 | `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` | data-format.md |
