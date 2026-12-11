@@ -1,0 +1,127 @@
+"""한 줄 흐름(#157): 질문 파일 → 가짜 봇 → 채점 → 리포트까지 한 번에. LLM은 부르지 않는다."""
+
+import json
+from datetime import datetime
+
+import pytest
+
+from pipeline.report import _paint, build_report, render_html
+from pipeline.run import main
+
+QUESTIONS = [
+    {"id": "q1", "type": "short", "text": "신청 기한은 며칠인가요?", "gold_answer": "30일", "gold_source": "안내.pdf", "gold_pages": [3]},
+    {"id": "q2", "type": "short", "text": "수수료는 얼마인가요?", "gold_answer": "5,000원", "gold_source": "안내.pdf", "gold_pages": [4]},
+    {"id": "q3", "type": "trap", "text": "주차장은 몇 층인가요?", "gold_answer": "", "gold_source": "", "gold_pages": []},
+]
+OK = (200, {"answer": "신청 기한은 30일입니다.", "sources": [{"source": "안내.pdf", "page": 3, "chunk_id": "c1"}], "llm": "fake"})
+BAD = (200, {"answer": "수수료는 **9,000원**이에요. <script>alert(1)</script>", "sources": []})
+TRAP = (200, {"answer": "자료에 없는 내용입니다.", "sources": []})
+
+
+@pytest.fixture
+def files(tmp_path):
+    def make(url, questions=QUESTIONS):
+        (tmp_path / "bot.json").write_text(json.dumps({"name": "fake", "version": "v1-public", "url": url}), encoding="utf-8")
+        (tmp_path / "q.jsonl").write_text("\n".join(json.dumps(q, ensure_ascii=False) for q in questions), encoding="utf-8")
+        return ["--bot", str(tmp_path / "bot.json"), "--questions", str(tmp_path / "q.jsonl"), "--out-dir", str(tmp_path / "out")]
+    return make
+
+
+def go(args):
+    return main(args, sleep=lambda s: None)
+
+
+def load(tmp_path):
+    return json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
+
+
+def test_질문부터_리포트까지_한_번에(files, fake_bot, tmp_path):
+    bot = fake_bot([OK, BAD, TRAP])
+    assert go(files(bot.url)) == 0
+    assert len(bot.requests) == 3
+
+    verdicts = [json.loads(x) for x in (tmp_path / "out" / "verdicts.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [v["verdict"] for v in verdicts] == ["grounded", "hallucination", "unknown_ok"]
+
+    s = load(tmp_path)["summary"]
+    assert (s["judged"], s["correct"], s["partial"], s["wrong"], s["missed"]) == (3, 2, 0, 1, 0)
+    assert s["correctRate"] == 0.667 and s["wrongRate"] == 0.333
+
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert "67%" in html and "고칠 답 1개" in html and "맞은 답 2개" in html
+    assert "<script>" not in html and "&lt;script&gt;" in html and "<b>9,000원</b>" in html  # 봇 답이 코드로 실행되지 않게
+
+
+def test_같은_폴더로_다시_돌리면_다시_묻지_않고_결과도_같다(files, fake_bot, tmp_path):
+    bot = fake_bot([OK, BAD, TRAP])
+    args = files(bot.url)
+    go(args)
+    first = load(tmp_path)
+    assert go(args) == 0
+    assert len(bot.requests) == 3
+    assert {**load(tmp_path), "startedAt": 0} == {**first, "startedAt": 0}
+
+
+def test_limit을_줄이면_전에_받은_답이_섞이지_않는다(files, fake_bot, tmp_path):
+    args = files(fake_bot([OK, BAD, TRAP]).url)
+    go(args)
+    assert go([*args, "--limit", "1"]) == 0
+    r = load(tmp_path)
+    assert r["summary"]["total"] == r["summary"]["judged"] == 1
+
+
+def test_봇이_한_번도_답하지_못하면_리포트를_만들지_않는다(files, fake_bot, tmp_path, capsys):
+    assert go(files(fake_bot([(500, {})]).url)) == 1
+    assert not (tmp_path / "out" / "report.html").exists()
+    assert "한 번도 답하지 못해서" in capsys.readouterr().err
+
+
+def test_중간에_멈추면_받은_답까지_채점하고_알려_준다(files, fake_bot, tmp_path):
+    assert go(files(fake_bot([OK, (401, {})]).url)) == 1
+    r = load(tmp_path)
+    assert r["stopped"] and r["summary"]["judged"] == 1 and r["summary"]["notAsked"] == 2
+    assert "중간에 멈췄어요" in (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+
+
+def test_봇이_실패한_질문은_모른다고_함으로_센다(files, fake_bot, tmp_path):
+    assert go(files(fake_bot([OK, (200, "JSON 아님"), TRAP]).url)) == 0
+    s = load(tmp_path)["summary"]
+    assert s["botFailed"] == 1 and s["missed"] == 1 and s["judged"] == 3
+
+
+def test_정답이_없는_질문은_점수에서_빼고_수를_적는다(files, fake_bot, tmp_path):
+    qs = [QUESTIONS[0], {"id": "q9", "type": "short", "text": "담당 부서는 어디인가요?"}]
+    assert go(files(fake_bot([OK, BAD]).url, qs)) == 0
+    s = load(tmp_path)["summary"]
+    assert s["judged"] == 1 and s["notJudged"] == 1 and s["correctRate"] == 1.0
+
+
+def test_봇_설정이나_질문_파일이_없으면_알려_준다(files, tmp_path, capsys):
+    args = files("http://127.0.0.1:9/chat", [])
+    assert go(args) == 1
+    assert "질문이 없어요" in capsys.readouterr().err
+    assert go(["--bot", str(tmp_path / "없음.json"), *args[2:]]) == 1
+    assert "봇 설정을 읽지 못했어요" in capsys.readouterr().err
+
+
+def test_점수는_부분을_반으로_센다():
+    verdicts = ["grounded", "partial", "contradiction", "missed"]
+    answers = [{"id": i, "question": "질문", "answer": "답", "gold_answer": "정답"} for i in range(4)]
+    rows = [{"questionId": i, "verdict": v, "reason": "", "flags": []} for i, v in enumerate(verdicts)]
+    r = build_report({"name": "b", "version": "v1"}, answers, answers, rows, question_set="s", marker_version="m0",
+                     started=datetime(2026, 12, 11))
+    s = r["summary"]
+    assert (s["correctRate"], s["score"], s["wrongRate"]) == (0.25, 0.375, 0.5)
+    assert render_html(r).index('class="missed"><div') < render_html(r).index('class="partial"><div')  # 고칠 것이 먼저
+
+
+def test_핵심값만_색칠하고_남의_태그는_글자로_둔다():
+    out = _paint("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    assert out == ('&lt;i&gt;<mark class="hit">30일</mark>&lt;/i&gt; 안에, 130일은 아니고 '
+                   '<mark class="miss">5,000원</mark>')
+
+
+def test_리포트에서_빠진_핵심값은_정답에_빨강으로_보인다(files, fake_bot, tmp_path):
+    go(files(fake_bot([OK, BAD, TRAP]).url))
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert '<mark class="miss">5,000원</mark>' in html and '<mark class="hit">30일</mark>' in html

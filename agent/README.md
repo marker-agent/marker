@@ -2,6 +2,20 @@
 
 기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
 
+## pipeline: 한 번에 돌리기 (#157)
+
+봇에 질문 → 답 저장 → 채점(m0) → 리포트를 **명령 하나로** 돌려요. 우리 서버 · DB · LLM 키가 없어도 돼요. 봇을 먼저 켜 두세요.
+
+```bash
+uv run python -m pipeline.run --bot connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3 --open
+```
+
+- 결과는 `data/runs/<봇>-<버전>-<시각>/`에 남아요: `answers.jsonl` · `verdicts.jsonl` · `report.json` · `report.html`
+- `--open`: 끝나면 리포트를 브라우저로 열어요
+- `--out-dir <폴더>`: 같은 폴더로 다시 돌리면 이미 받은 답은 다시 묻지 않고 이어서 해요
+- 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요
+- 채점은 아직 m0(규칙)만 돼요. 형광펜은 채점기가 틀린 위치를 알려 주는 버전부터 넣어요
+
 ## judge: 채점
 
 | 버전 | 파일 | 방식 |
