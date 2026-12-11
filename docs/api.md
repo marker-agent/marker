@@ -16,6 +16,7 @@
 | --- | --- |
 | 200 / 201 | 조회 성공 / 만들기 성공 |
 | 202 | 작업 큐에 넣음 (결과는 나중에) |
+| 204 | 지우기 성공 (돌려줄 내용 없음) |
 | 400 | 보낸 칸이 틀림 |
 | 401 / 403 | 로그인 안 함 / 권한 없음 |
 | 404 | 없는 id |
@@ -35,6 +36,8 @@
 | `nothing_to_judge` | 400 | 문서도 정답도 없이 평가를 시작하려고 함 |
 | `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함 |
 | `no_documents_not_confirmed` | 409 | 문서 없이 시작하는데 사용자가 확인하지 않음 |
+| `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
+| `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
 | `too_many_changes` | 409 | 봇과 채점기가 둘 다 달라서 비교할 수 없음 |
 
@@ -54,7 +57,7 @@
 | POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (파일 · URL) → `202` | 먼저 |
 | GET | `/api/projects/{projectId}/documents` | document | 문서 목록. 문서가 없으면 경고창을 띄우는 데 써요 | 먼저 |
 | GET | `/api/documents/{documentId}` | document, chunk | 문서 하나의 처리 상태. 아래 "문서 목록"의 한 줄과 같은 칸 | 먼저 |
-| DELETE | `/api/documents/{documentId}` | document, chunk | 문서 빼기. 이미 평가에 쓴 문서면 `409` | 먼저 |
+| DELETE | `/api/documents/{documentId}` | document, chunk, question_set, run | 문서 지우기. 그 문서로 만든 시험지와 평가도 같이 지워요 (아래 "문서 지우기") | 먼저 |
 | POST | `/api/projects/{projectId}/question-sets` | question_set, question | 시험지 올리기 (JSONL) | 먼저 |
 | POST | `/api/projects/{projectId}/question-sets/generate` | question_set, question | 문서로 질문 만들기 → `202` | 먼저 |
 | GET | `/api/question-sets/{questionSetId}/questions` | question | 시험지 질문 목록 | 먼저 |
@@ -68,6 +71,7 @@
 | GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 지금 상태 (맞음 · 틀림 · 채점 중 · 대기). 화면을 처음 열거나 다시 붙을 때 받아요 | 먼저 |
 | WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 먼저 |
 | POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (앞 판정을 덮어씀) → `202` | 먼저 |
+| DELETE | `/api/runs/{runId}` | run, turn, judge_run, verdict | 평가 하나만 지우기. 문서와 시험지는 남아요. 돌아가는 중이면 `409 run_in_progress` | 먼저 |
 | POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요 | 나중 |
 
 ### C. 채점 리포트
@@ -134,6 +138,28 @@
 - 처리는 시간이 걸려요 (PC의 CPU로 재 보니 100쪽에 약 4분, 스캔 문서는 더 걸려요). 화면은 `status`가 `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아요. 그래도 시작 요청이 오면 서버가 `409 documents_not_ready`를 돌려줘요.
 - `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 화면은 이 둘로 "60 / 158"처럼 얼마나 됐는지 보여 줘요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
 - `failed`면 그 문서를 빼거나 다시 올려야 시작할 수 있어요.
+
+### 문서 지우기 `DELETE /api/documents/{documentId}`
+
+문서를 잘못 올렸을 때 써요. 잘못된 문서로 낸 점수는 남겨도 믿을 수 없어서, **그 문서로 만든 시험지와 그 문서를 쓴 평가도 같이 지워요.**
+
+같이 지워질 것이 있으면 바로 지우지 않고 개수를 알려 줘요 (`409`):
+
+```json
+{ "error": { "code": "delete_not_confirmed", "message": "이 문서로 만든 시험지 1개와 평가 2개도 같이 지워져요" },
+  "willDelete": { "questionSets": 1, "runs": 2 } }
+```
+
+화면이 확인창을 띄우고, 사용자가 지우겠다고 하면 `?confirm=true`를 붙여 다시 보내요. 지우면 `204`예요.
+
+| 상황 | 어떻게 |
+| --- | --- |
+| 같이 지워질 것이 없음 | 확인 없이 바로 지워요 |
+| 여러 문서로 만든 시험지 · 평가 | 그중 하나만 지워도 시험지와 평가가 통째로 지워져요 |
+| 사용자가 직접 올린 시험지 | 시험지는 남기고 그 문서를 쓴 평가만 지워요 |
+| 그 문서를 쓰는 평가가 돌아가는 중 | `409 run_in_progress`. 끝난 뒤에 지울 수 있어요 |
+
+- 문서 내용이 바뀐 것이라면(예: 약관 개정) 옛 문서를 지우지 말고 새 문서를 올려 새 시험지를 만들어요. 그래야 지난 결과가 남아요.
 
 ### 시험지 올리기 `POST /api/projects/{projectId}/question-sets`
 
@@ -344,6 +370,8 @@
 | `highlights` | `verdict.detail`(JSONB)에 넣기 |
 | `kind` | `turn.is_followup`만으로는 되묻기와 꼬리 질문을 못 나눠요. 칸 추가 필요 |
 | 문서 `status` | `document`에 처리 상태 칸이 없어요. 칸 추가 필요 |
+| 시험지 ↔ 문서 | 문서를 지울 때 어느 시험지를 같이 지울지 알아야 해요. 시험지 하나를 문서 여러 개로 만들 수 있어서(`documentIds`) 칸 하나로는 안 되고, 둘을 잇는 표가 필요해요 |
+| 평가 ↔ 문서 | 그 평가가 어떤 문서를 썼는지. 위와 같은 이유로 필요해요 |
 
 ## 5. 나중에 만들 것
 
@@ -352,7 +380,7 @@
 | 무엇 | 언제 |
 | --- | --- |
 | 로그인 | 배포 전. 정해지면 `Authorization: Bearer <토큰>` |
-| 무료 횟수 (한 달 3번) 세기 · 남은 횟수 보여 주기 | 로그인이 생긴 뒤 |
+| 무료 횟수 (한 달 3번) 세기 · 남은 횟수 보여 주기 | 로그인이 생긴 뒤. 평가를 지워도 쓴 횟수는 돌아오지 않게 따로 세요 |
 | 무료 문서 쪽수 제한 (제안: 100쪽까지) | 로그인이 생긴 뒤 |
 | 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
 | 멈추기 · 이어 하기 | 첫 버전 다음 |
