@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from pipeline.report import build_report, render_html
+from pipeline.report import _paint, build_report, render_html
 from pipeline.run import main
 
 QUESTIONS = [
@@ -112,4 +112,16 @@ def test_점수는_부분을_반으로_센다():
                      started=datetime(2026, 12, 11))
     s = r["summary"]
     assert (s["correctRate"], s["score"], s["wrongRate"]) == (0.25, 0.375, 0.5)
-    assert render_html(r).index("모른다고 함</span>") < render_html(r).index("부분</span>")  # 고칠 것이 먼저
+    assert render_html(r).index('class="missed"><div') < render_html(r).index('class="partial"><div')  # 고칠 것이 먼저
+
+
+def test_핵심값만_색칠하고_남의_태그는_글자로_둔다():
+    out = _paint("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    assert out == ('&lt;i&gt;<mark class="hit">30일</mark>&lt;/i&gt; 안에, 130일은 아니고 '
+                   '<mark class="miss">5,000원</mark>')
+
+
+def test_리포트에서_빠진_핵심값은_정답에_빨강으로_보인다(files, fake_bot, tmp_path):
+    go(files(fake_bot([OK, BAD, TRAP]).url))
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert '<mark class="miss">5,000원</mark>' in html and '<mark class="hit">30일</mark>' in html

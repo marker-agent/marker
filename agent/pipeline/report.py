@@ -41,6 +41,9 @@ def build_report(bot: dict, questions: list[dict], answers: list[dict], verdicts
             "group": GROUP[v["verdict"]] if v else None,
             "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
             "flags": v["flags"] if v else [],
+            # 정답의 핵심값(숫자 · 날짜 · 기관명) 중 봇 답에 있는 것과 빠진 것. 리포트에서 색칠할 때 쓴다
+            "factsMatched": (v.get("checks") or {}).get("facts_matched", []) if v else [],
+            "factsMissing": (v.get("checks") or {}).get("facts_missing", []) if v else [],
             "expectedAnswer": a.get("gold_answer") or None,
             "expectedSource": {"source": a["gold_source"], "pages": a.get("gold_pages") or []} if a.get("gold_source") else None,
             "botSources": [{"source": s.get("source"), "page": s.get("page")} for s in a.get("sources") or []],
@@ -79,28 +82,38 @@ def build_report(bot: dict, questions: list[dict], answers: list[dict], verdicts
 # 봇 답과 질문은 남이 쓴 글이라 화면에 넣기 전에 모두 escape한다 (답에 <script>가 있어도 글자로만 보이게)
 
 CSS = """
-:root{--ink:#16181d;--mute:#666c78;--line:#dcdfe5;--bg:#f5f6f8;--card:#fff;--mark:#d8f55a}
+:root{--ink:#1a1d23;--mute:#5f6673;--line:#dfe2e8;--bg:#f4f5f8;--card:#fff;
+--correct:#12805c;--correct-bg:#d3f3e4;--partial:#b86200;--partial-bg:#ffe9b8;--wrong:#c02b2b;--wrong-bg:#ffd9d6;--missed:#5b47b8;--missed-bg:#e4dffb}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+main{max-width:1000px;margin:0 auto;padding:40px 20px 80px}
 h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:44px 0 12px}
 .sub,.note{color:var(--mute);font-size:14px;margin:0}
-.warn{border-left:4px solid var(--ink);background:var(--card);padding:12px 16px;margin:20px 0 0;font-size:15px}
-.score{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 40px;margin:28px 0 14px}
-.score b{font-size:64px;line-height:1;font-weight:700}
-.counts{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none}
-.counts strong{font-size:20px;margin-left:6px}
+.warn{background:var(--partial-bg);border-radius:6px;padding:12px 16px;margin:20px 0 0;font-size:15px}
+.score{margin:28px 0 10px}.score b{font-size:64px;line-height:1.1;font-weight:700}
+.bar{display:flex;gap:3px;height:22px;margin:0 0 12px}.bar i{border-radius:3px;min-width:6px}
+.counts{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0 0 14px;padding:0;list-style:none}
+.counts strong{font-size:22px;margin-left:6px}
+.correct{--c:var(--correct);--b:var(--correct-bg)}.partial{--c:var(--partial);--b:var(--partial-bg)}
+.wrong{--c:var(--wrong);--b:var(--wrong-bg)}.missed{--c:var(--missed);--b:var(--missed-bg)}.none{--c:var(--mute);--b:var(--line)}
+.bar i{background:var(--c)}.counts li{color:var(--c);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin:0 0 14px}
+mark{color:inherit;border-radius:3px;padding:1px 3px;font-weight:600}
+mark.hit{background:var(--correct-bg);color:#0b5c41}mark.miss{background:var(--wrong-bg);color:#9c1f1f}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
-th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute)}
-article{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin:0 0 14px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--c,var(--mute))}
+article{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin:0 0 16px}
 .top{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:14px;color:var(--mute)}
-.tag{color:var(--ink);font-weight:600;border:1px solid var(--ink);border-radius:6px;padding:1px 9px}
-.tag.wrong,.tag.missed{background:var(--ink);color:#fff}.tag.partial{background:var(--mark)}
-h3{font-size:17px;margin:10px 0 12px}
-dl{margin:0;display:grid;grid-template-columns:76px 1fr;gap:8px 14px}dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;white-space:pre-wrap}
-.src{display:block;color:var(--mute);font-size:14px}
+.tag{color:#fff;background:var(--c);font-weight:600;border-radius:6px;padding:2px 11px}
+h3{font-size:18px;margin:10px 0 10px}
+.why{background:var(--b);border-radius:6px;padding:9px 14px;margin:0 0 14px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+h4{font-size:14px;color:var(--mute);margin:0 0 4px;font-weight:600}
+.text{white-space:pre-wrap;font-size:15px}
+.src{color:var(--mute);font-size:13px;margin:8px 0 0}
 summary{cursor:pointer;font-size:19px;font-weight:700;margin:44px 0 12px}
-@media(max-width:560px){dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}.score b{font-size:52px}}
+@media(max-width:680px){.two{grid-template-columns:1fr}.score b{font-size:52px}th,td{padding:8px 6px}}
 """
 
 
@@ -108,28 +121,46 @@ def _pct(x: float | None) -> str:
     return "-" if x is None else f"{x:.0%}"
 
 
-def _answer(text: str) -> str:
-    """봇 답을 화면용으로. escape부터 하고 나서 **굵게** 표시만 살린다 (순서를 바꾸면 봇 답의 태그가 살아남)."""
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(text))
+def _paint(text: str, hit: list[str], miss: list[str]) -> str:
+    """글에서 핵심값을 찾아 색칠한다: 봇 답에 있는 것은 hit(초록), 빠진 것은 miss(빨강).
+    남이 쓴 글이라 조각마다 escape한 뒤에 우리 태그만 붙인다. 마지막에 **굵게** 표시도 살린다."""
+    kind = {**{w: "miss" for w in miss}, **{w: "hit" for w in hit}}
+    if kind:
+        words = "|".join(re.escape(w) for w in sorted(kind, key=len, reverse=True))
+        parts = re.split(rf"((?<![\d.,])(?:{words})(?!\d))", text)  # "30일"이 "130일" 안에서 칠해지지 않게
+    else:
+        parts = [text]
+    out = "".join(f'<mark class="{kind[p]}">{escape(p)}</mark>' if p in kind else escape(p) for p in parts)
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+
+
+def _source(items: list[tuple]) -> str:
+    """근거 문서와 쪽. 같은 쪽이 여러 번 나오면 한 번만."""
+    names = [escape(str(s)) + (f" {escape(str(p))}쪽" if p is not None else "") for s, p in dict.fromkeys(items)]
+    return f'<p class="src">근거: {" · ".join(names)}</p>' if names else ""
 
 
 def _card(t: dict) -> str:
     e = lambda x: escape(str(x))
-    rows = [("봇 답", _answer(t["answer"]) if t["answer"] else f"답을 받지 못함 ({e(t['error'])})" if t["error"] else "(빈 답)")]
-    gold = e(t["expectedAnswer"]) if t["expectedAnswer"] else "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"
-    if src := t["expectedSource"]:
-        pages = ", ".join(str(p) for p in src["pages"])
-        gold += f'<span class="src">{e(src["source"])}{f" {e(pages)}쪽" if pages else ""}</span>'
-    rows += [("정답", gold), ("판정 이유", e(t["reason"]))]
-    if t["botSources"]:
-        seen = dict.fromkeys((s["source"], s["page"]) for s in t["botSources"])  # 같은 쪽은 한 번만
-        rows.append(("봇 근거", "\n".join(e(s) + (f" {e(p)}쪽" if p is not None else "") for s, p in seen)))
-    if "not_in_bot_sources" in t["flags"]:
-        rows.append(("경고", "봇이 준 근거에 정답이 있는 쪽이 없어요. 찍어서 맞혔을 수 있어요"))
-    body = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
-    return (f'<article><div class="top"><span class="tag {t["group"] or "none"}">{GROUP_NAME[t["group"]]}</span>'
+    cls = t["group"] or "none"
+    hit, miss = t["factsMatched"], t["factsMissing"]
+    if t["answer"]:
+        answer = _paint(t["answer"], hit, [])
+    else:
+        answer = f"답을 받지 못함 ({e(t['error'])})" if t["error"] else "(빈 답)"
+    if t["expectedAnswer"]:
+        gold = _paint(t["expectedAnswer"], hit, miss)
+    else:
+        gold = "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"
+    src = t["expectedSource"]
+    gold_src = [(src["source"], ", ".join(map(str, src["pages"])) or None)] if src else []
+    warn = ('<p class="warn">봇이 준 근거에 정답이 있는 쪽이 없어요. 찍어서 맞혔을 수 있어요.</p>'
+            if "not_in_bot_sources" in t["flags"] else "")
+    return (f'<article class="{cls}"><div class="top"><span class="tag">{GROUP_NAME[t["group"]]}</span>'
             f'<span>{e(t["questionId"])}</span><span>{e(TYPE_NAME.get(t["type"], t["type"]))}</span></div>'
-            f'<h3>{e(t["question"])}</h3><dl>{body}</dl></article>')
+            f'<h3>{e(t["question"])}</h3><p class="why">{e(t["reason"])}</p><div class="two">'
+            f'<div><h4>봇 답</h4><div class="text">{answer}</div>{_source([(s["source"], s["page"]) for s in t["botSources"]])}</div>'
+            f'<div><h4>정답</h4><div class="text">{gold}</div>{_source(gold_src)}</div></div>{warn}</article>')
 
 
 def render_html(r: dict) -> str:
@@ -151,6 +182,10 @@ def render_html(r: dict) -> str:
     good = [t for t in turns if t["group"] == "correct"]
     skip = [t for t in turns if t["group"] is None]
     cards = lambda ts: "".join(map(_card, ts))
+    shown = ["correct", "partial", "wrong", "missed"]
+    bar = "".join(f'<i class="{g}" style="flex:{s[g]}"></i>' for g in shown if s[g])
+    counts = "".join(f'<li class="{g}">{GROUP_NAME[g]}<strong>{s[g]}</strong></li>' for g in shown)
+    heads = "".join(f'<th class="{g}">{GROUP_NAME[g]}</th>' for g in shown)
     types = "".join(f'<tr><td>{e(TYPE_NAME.get(b["type"], b["type"]))}</td><td>{b["total"]}</td><td>{b["correct"]}</td>'
                     f'<td>{b["partial"]}</td><td>{b["wrong"]}</td><td>{b["missed"]}</td></tr>' for b in r["byType"])
     return f"""<!DOCTYPE html>
@@ -159,12 +194,14 @@ def render_html(r: dict) -> str:
 <h1>{e(title)}</h1>
 <p class="sub">MARKER {e(r["markerVersion"])} · 시험지 {e(r["questionSet"])} · 질문 {s["total"]}개 · {e(r["startedAt"][:16].replace("T", " "))}</p>
 {"".join(f'<p class="warn">{w}</p>' for w in warn)}
-<div class="score"><div><p class="sub">정답률</p><b>{_pct(s["correctRate"])}</b></div>
-<ul class="counts"><li>맞음<strong>{s["correct"]}</strong></li><li>부분<strong>{s["partial"]}</strong></li><li>틀림<strong>{s["wrong"]}</strong></li><li>모른다고 함<strong>{s["missed"]}</strong></li></ul></div>
+<div class="score"><p class="sub">정답률</p><b>{_pct(s["correctRate"])}</b></div>
+<div class="bar" aria-hidden="true">{bar}</div>
+<ul class="counts">{counts}</ul>
 <p class="note">정답률은 채점한 {s["judged"]}개 중 맞은 답의 비율이에요. 규칙으로만 채점해서 판정이 틀릴 수 있으니, 고칠 답은 직접 확인해 주세요.</p>
 <h2>질문 종류별</h2>
-<table><tr><th>종류</th><th>채점</th><th>맞음</th><th>부분</th><th>틀림</th><th>모른다고 함</th></tr>{types}</table>
+<table><tr><th>종류</th><th>채점</th>{heads}</tr>{types}</table>
 <h2>고칠 답 {len(fix)}개</h2>
+<p class="key"><span><mark class="hit">초록</mark> 봇 답에도 있는 핵심값</span><span><mark class="miss">빨강</mark> 봇 답에 빠진 핵심값</span></p>
 {cards(fix) or '<p class="note">고칠 답이 없어요.</p>'}
 {f"<details><summary>맞은 답 {len(good)}개</summary>{cards(good)}</details>" if good else ""}
 {f"<details><summary>채점하지 않은 질문 {len(skip)}개</summary>{cards(skip)}</details>" if skip else ""}
