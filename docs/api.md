@@ -1,80 +1,116 @@
 # API 목록 (api.md)
 
-화면(React)과 MARKER 서버(FastAPI) 사이 약속이에요. 질문 · 답 · 판정 칸은 [data-format.md](data-format.md), 저장은 [db.md](db.md)를 따라요. 화면 A~D는 노션 "화면 설계서" 기준이에요.
+화면(React)과 MARKER 서버(FastAPI)가 **무엇을 주고받을지** 정한 약속이에요. 질문 · 답 · 판정 칸은 [data-format.md](data-format.md), 저장은 [db.md](db.md)를 따라요. 채점을 어떤 모델로 어떤 순서로 하는지는 여기 적지 않아요 ([judging.md](judging.md)).
 
 ## 1. 공통
 
-- 기본 주소 `/api`, JSON으로 주고받아요. 문서 업로드만 파일(`multipart/form-data`)이에요.
-- 칸 이름은 **camelCase** (data-format.md와 같게). DB는 snake_case라서 서버가 바꿔 줘요.
-- **오래 걸리는 일**(봇에 질문 · 채점 · 질문 만들기 · 문서 자르기)은 작업 큐로 보내요. 서버는 바로 `202`와 id를 돌려주고, 진행은 GET이나 WebSocket으로 봐요.
-- 실시간: WebSocket `/ws/runs/{runId}`
-- 로그인: W2에 정해요. 정해지면 `Authorization: Bearer <토큰>`.
-- 에러 모양
-
-```json
-{ "error": { "code": "bot_unreachable", "message": "봇 주소에 연결하지 못했어요" } }
-```
+- 기본 주소 `/api`, JSON으로 주고받아요. 문서 · 시험지 올리기만 파일(`multipart/form-data`)이에요.
+- 칸 이름은 **camelCase**예요. DB는 snake_case라서 서버가 바꿔 줘요.
+- **오래 걸리는 일**(봇에 질문 · 채점 · 질문 만들기 · 문서 처리)은 작업 큐로 보내요. 서버는 바로 `202`와 id를 돌려주고, 진행은 GET이나 WebSocket으로 봐요.
+- 실시간: WebSocket `/ws/runs/{runId}`. 끊겼다 다시 붙으면 GET으로 지금 상태를 먼저 받아요.
+- 목록은 배열을 그대로 돌려줘요. 없으면 빈 목록 `[]`, 값이 없는 칸은 `null`이에요.
+- 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`
+- 경고 (`warnings`): 평가는 되지만 결과가 제한될 때 붙어요. 지금은 `no_documents`(근거 문서 없이 평가함) 하나예요.
 
 | 상태 코드 | 언제 |
 | --- | --- |
 | 200 / 201 | 조회 성공 / 만들기 성공 |
 | 202 | 작업 큐에 넣음 (결과는 나중에) |
+| 204 | 지우기 성공 (돌려줄 내용 없음) |
 | 400 | 보낸 칸이 틀림 |
 | 401 / 403 | 로그인 안 함 / 권한 없음 |
 | 404 | 없는 id |
-| 409 | 이미 있음 (DB UNIQUE, 예: 같은 봇 이름 · 버전) |
+| 409 | 이미 있음, 또는 지금 상태에서 할 수 없음 |
 | 502 | 평가 대상 봇이 응답 안 함 · 에러 |
 
-- 진행 상태 값 (`run.status`, `judge_run.status`): `queued` · `running` · `done` · `failed`
+에러는 늘 이 모양이에요. 화면은 `code`로 나누고 `message`를 보여 줘요.
+
+```json
+{ "error": { "code": "bot_unreachable", "message": "봇 주소에 연결하지 못했어요" } }
+```
+
+| `code` | 상태 | 언제 |
+| --- | --- | --- |
+| `bot_unreachable` | 502 | 봇 주소에 연결하지 못함 |
+| `documents_required` | 400 | 문서 없이 질문을 만들려고 함 |
+| `nothing_to_judge` | 400 | 문서도 정답도 없이 평가를 시작하려고 함 |
+| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함 |
+| `no_documents_not_confirmed` | 409 | 문서 없이 시작하는데 사용자가 확인하지 않음 |
+| `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
+| `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
+| `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
+| `too_many_changes` | 409 | 봇과 채점기가 둘 다 달라서 비교할 수 없음 |
 
 ## 2. 목록
 
-### A. 봇 등록 (프로젝트 · 봇 · 문서 · 시험지)
+"나중"은 첫 화면에 없어도 되는 것이에요.
 
-| Method | URL | DB 표 | 설명 |
-| --- | --- | --- | --- |
-| POST | `/api/projects` | project | 프로젝트 만들기 |
-| GET | `/api/projects` | project | 프로젝트 목록 |
-| POST | `/api/projects/{projectId}/bots` | bot | 평가 대상 봇 등록 |
-| GET | `/api/projects/{projectId}/bots` | bot | 봇 목록 |
-| POST | `/api/bots/{botId}/test` | (저장 안 함) | 연결 시험: 질문 하나 보내 보고 받은 답을 그대로 보여 줌 |
-| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 등록 (파일 · URL). 자르기 · 임베딩은 뒤에서 → `202` |
-| GET | `/api/documents/{documentId}` | document, chunk | 문서 처리 상태 · 쪽 수 · 조각 개수 |
-| POST | `/api/projects/{projectId}/question-sets` | question_set, question | 시험지 올리기 (질문 JSON · JSONL) |
-| POST | `/api/projects/{projectId}/question-sets/generate` | question_set, question | MARKER가 문서로 질문 만들기 (개수 · 유형 비율 · 만드는 모델) → `202` |
-| GET | `/api/question-sets/{questionSetId}/questions` | question | 시험지 질문 목록 |
+### A. 내 봇 · 봇 등록
+
+| Method | URL | DB 표 | 설명 | 언제 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/projects` | project | 프로젝트 만들기 | 먼저 |
+| GET | `/api/projects` | project | 프로젝트 목록 | 먼저 |
+| POST | `/api/projects/{projectId}/bots` | bot | 봇 등록 | 먼저 |
+| GET | `/api/projects/{projectId}/bots` | bot | 봇 목록 | 먼저 |
+| POST | `/api/bots/{botId}/test` | (저장 안 함) | 연결 시험: 질문 하나를 보내고 받은 답을 그대로 보여 줌 | 먼저 |
+| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (파일 · URL) → `202` | 먼저 |
+| GET | `/api/projects/{projectId}/documents` | document | 문서 목록. 문서가 없으면 경고창을 띄우는 데 써요 | 먼저 |
+| GET | `/api/documents/{documentId}` | document, chunk | 문서 하나의 처리 상태. 아래 "문서 목록"의 한 줄과 같은 칸 | 먼저 |
+| DELETE | `/api/documents/{documentId}` | document, chunk, question_set, run | 문서 지우기. 그 문서로 만든 시험지와 평가도 같이 지워요 (아래 "문서 지우기") | 먼저 |
+| POST | `/api/projects/{projectId}/question-sets` | question_set, question | 시험지 올리기 (JSONL) | 먼저 |
+| POST | `/api/projects/{projectId}/question-sets/generate` | question_set, question | 문서로 질문 만들기 → `202` | 먼저 |
+| GET | `/api/question-sets/{questionSetId}/questions` | question | 시험지 질문 목록 | 먼저 |
 
 ### B. 실시간 테스트
 
-| Method | URL | DB 표 | 설명 |
-| --- | --- | --- | --- |
-| POST | `/api/runs` | run, judge_run | 평가 시작: 봇에 질문 → 답이 오는 대로 채점. `202` + `runId` · `judgeRunId` |
-| GET | `/api/runs/{runId}` | run, turn | 진행 상태 (몇 개 중 몇 개) |
-| WS | `/ws/runs/{runId}` | | 답 · 꼬리 질문 · 판정이 하나씩 올 때마다 보냄 |
-| POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (같은 채점 안에서 판정을 덮어씀, `UNIQUE(judge_run_id, turn_id)`) |
+| Method | URL | DB 표 | 설명 | 언제 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/runs` | run, judge_run | 평가 시작. 채점도 같이 시작해요 → `202` | 먼저 |
+| GET | `/api/runs/{runId}` | run, turn, verdict | 진행 상태와 화면 숫자 | 먼저 |
+| GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 지금 상태 (맞음 · 틀림 · 채점 중 · 대기). 화면을 처음 열거나 다시 붙을 때 받아요 | 먼저 |
+| WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 먼저 |
+| POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (앞 판정을 덮어씀) → `202` | 먼저 |
+| DELETE | `/api/runs/{runId}` | run, turn, judge_run, verdict | 평가 하나만 지우기. 문서와 시험지는 남아요. 돌아가는 중이면 `409 run_in_progress` | 먼저 |
+| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요 | 나중 |
 
-### C. 채점 리포트 (사용자용)
+### C. 채점 리포트
 
 리포트는 실행(run)이 아니라 **채점(judge_run)** 단위예요. 같은 답을 m0 · m1로 따로 채점하면 리포트도 둘이에요.
 
-| Method | URL | DB 표 | 설명 |
-| --- | --- | --- | --- |
-| GET | `/api/judge-runs/{judgeRunId}/report` | verdict, turn, question | ① 메인 (틀린 답 비율 · 종합 점수 · 유형별 표 · 틀린 질문 목록) + ② 요약 한 줄 |
-| GET | `/api/judge-runs/{judgeRunId}/turns/{turnId}` | turn, turn_source, verdict | 문항 상세: 봇 답 · 봇 근거 · 판정 · 이유 · 형광펜 근거(문서 · 쪽) · 빠진 내용 |
-| POST | `/api/judge-runs/{judgeRunId}/retry` | verdict | **채점 못 한 답만** 다시 채점 (연결 실패: 타임아웃 · 429 · 5xx) → `202` |
+| Method | URL | DB 표 | 설명 | 언제 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/judge-runs/{judgeRunId}/report` | verdict, turn, question | 점수 · 유형별 표 · 틀린 문항 목록 | 먼저 |
+| GET | `/api/judge-runs/{judgeRunId}/turns/{turnId}` | turn, turn_source, verdict | 문항 상세: 대화 전체 · 봇 근거 · 판정 · 이유 · 형광펜 | 먼저 |
+| POST | `/api/judge-runs/{judgeRunId}/retry` | verdict | **채점 못 한 답만** 다시 채점 → `202` | 먼저 |
 
-### D. 봇 · 모델 비교 (개발자 화면 포함)
+### D. 비교
 
-| Method | URL | DB 표 | 설명 |
-| --- | --- | --- | --- |
-| POST | `/api/runs/{runId}/judge-runs` | judge_run, verdict | 저장된 답을 **다른 채점기(m 버전)로 다시 채점** (봇에 다시 안 물음) → `202` |
-| GET | `/api/compare?judgeRunIds=3,5,8` | verdict | 같은 시험지로 돈 채점끼리 비교 (봇 버전끼리, 채점기끼리) |
-| GET | `/api/judge-runs/{judgeRunId}/dev` | verdict, label | ③ 개발자 숫자: 답 하나당 채점 시간 · 비용, LLM으로 넘긴 비율, 판정 실패 개수. 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도 |
-| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨 (`correct` · `partial` · `wrong`). 개발자 화면에서만 받아요 (사용자는 정답을 몰라서 안 씀) |
+| Method | URL | DB 표 | 설명 | 언제 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/projects/{projectId}/judge-runs` | judge_run, run | 지난 채점 목록. "내 봇" 표와 비교할 버전 고르기에 같이 써요 | 먼저 |
+| GET | `/api/compare?base={id}&target={id}` | verdict | 두 채점 비교 | 먼저 |
+| POST | `/api/runs/{runId}/judge-runs` | judge_run, verdict | 저장된 답을 다른 채점기로 다시 채점 (봇에 다시 안 물음) → `202` | 먼저 |
 
-## 3. 주고받는 모양 (주요한 것)
+**비교 규칙: 한 번에 하나만 달라야 해요.** 둘 다 바뀌면 점수가 왜 바뀌었는지 알 수 없어요.
 
-**봇 등록** `POST /api/projects/{projectId}/bots` (연결 칸은 봇 연결 어댑터 설정과 같아요, marker #102)
+| 비교 | 시험지 | 채점기 | 봇 답 | |
+| --- | --- | --- | --- | --- |
+| 봇을 고쳐서 나아졌나 | 같음 | 같음 | 다름 | ✅ |
+| 채점기를 고쳐서 나아졌나 | 같음 | 다름 | 같음 (같은 run) | ✅ |
+| 둘 다 바뀜 | 같음 | 다름 | 다름 | ❌ `too_many_changes` |
+| 시험지가 다름 | 다름 | | | ❌ `different_question_set` |
+
+### E. 개발자 화면
+
+| Method | URL | DB 표 | 설명 | 언제 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/judge-runs/{judgeRunId}/dev` | verdict, label | 시간 · 비용 · 판정 실패 수. 사람 라벨이 있으면 재현율 · 정밀도 | 나중 |
+| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨. 개발자 화면에서만 받아요 | 나중 |
+
+## 3. 주고받는 모양
+
+### 봇 등록 `POST /api/projects/{projectId}/bots`
 
 ```json
 {
@@ -89,76 +125,262 @@
 ```
 
 - 키 값은 받지도 저장하지도 않아요. `${이름}`만 저장하고 실제 값은 서버 `.env`에 둬요.
-- `connector`: `http`(REST API) · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만.
-- `connector` · `headers` · `request` · `response`는 DB `bot.config`(JSONB) 한 칸에 저장해요. `endpoint`는 따로 칸이 있어요 (비우면 답을 파일로 받은 봇).
+- `connector`: `http` · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만 돼요.
 
-**질문 만들기** `POST /api/projects/{projectId}/question-sets/generate`
+### 문서 목록 `GET /api/projects/{projectId}/documents`
 
 ```json
-{ "name": "finance-auto-1", "documentIds": [1, 2], "count": 120,
-  "typeRatio": { "short": 50, "condition": 40, "trap": 30 }, "model": "gpt-5-mini" }
+[ { "documentId": 1, "filename": "약관.pdf", "pages": 24, "status": "done", "chunks": 38, "chunksDone": 38 },
+  { "documentId": 2, "filename": "상품설명서.pdf", "pages": 100, "status": "running", "chunks": 158, "chunksDone": 60 } ]
 ```
 
-**평가 시작** `POST /api/runs`
+- 문서는 **올릴 때 한 번만** 처리해요 (글자 읽기 · 자르기 · 임베딩). 평가할 때마다 다시 하지 않아요.
+- 처리는 시간이 걸려요 (PC의 CPU로 재 보니 100쪽에 약 4분, 스캔 문서는 더 걸려요). 화면은 `status`가 `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아요. 그래도 시작 요청이 오면 서버가 `409 documents_not_ready`를 돌려줘요.
+- `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 화면은 이 둘로 "60 / 158"처럼 얼마나 됐는지 보여 줘요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
+- `failed`면 그 문서를 빼거나 다시 올려야 시작할 수 있어요.
+
+### 문서 지우기 `DELETE /api/documents/{documentId}`
+
+문서를 잘못 올렸을 때 써요. 잘못된 문서로 낸 점수는 남겨도 믿을 수 없어서, **그 문서로 만든 시험지와 그 문서를 쓴 평가도 같이 지워요.**
+
+같이 지워질 것이 있으면 바로 지우지 않고 개수를 알려 줘요 (`409`):
 
 ```json
-{ "botId": 2, "questionSetId": 1, "markerVersion": "m1" }
+{ "error": { "code": "delete_not_confirmed", "message": "이 문서로 만든 시험지 1개와 평가 2개도 같이 지워져요" },
+  "willDelete": { "questionSets": 1, "runs": 2 } }
+```
+
+화면이 확인창을 띄우고, 사용자가 지우겠다고 하면 `?confirm=true`를 붙여 다시 보내요. 지우면 `204`예요.
+
+| 상황 | 어떻게 |
+| --- | --- |
+| 같이 지워질 것이 없음 | 확인 없이 바로 지워요 |
+| 여러 문서로 만든 시험지 · 평가 | 그중 하나만 지워도 시험지와 평가가 통째로 지워져요 |
+| 사용자가 직접 올린 시험지 | 시험지는 남기고 그 문서를 쓴 평가만 지워요 |
+| 그 문서를 쓰는 평가가 돌아가는 중 | `409 run_in_progress`. 끝난 뒤에 지울 수 있어요 |
+
+- 문서 내용이 바뀐 것이라면(예: 약관 개정) 옛 문서를 지우지 말고 새 문서를 올려 새 시험지를 만들어요. 그래야 지난 결과가 남아요.
+
+### 시험지 올리기 `POST /api/projects/{projectId}/question-sets`
+
+- 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등).
+- 화면이 받을 때는 정답이 `expectedAnswer`예요 (DB `question.expected_answer`).
+
+```json
+{ "questionSetId": 1, "name": "finance-1", "total": 30, "withAnswer": 26 }
+```
+
+- `withAnswer`: 정답이 있는 질문 수. 함정 질문은 원래 정답이 비어 있어요.
+
+### 질문 만들기 `POST /api/projects/{projectId}/question-sets/generate`
+
+```json
+{ "name": "finance-auto-1", "documentIds": [1, 2], "count": 30,
+  "typeRatio": { "short": 40, "condition": 30, "trap": 20, "ambiguous": 10 } }
+```
+
+### 평가 시작 `POST /api/runs`
+
+```json
+{ "botId": 2, "questionSetId": 1, "markerVersion": "m1", "allowNoDocuments": false }
 ```
 
 → `202`
 
 ```json
-{ "runId": 3, "judgeRunId": 7, "status": "queued" }
+{ "runId": 3, "judgeRunId": 7, "status": "queued", "warnings": [] }
 ```
 
-**진행 상태** `GET /api/runs/{runId}`
+문서가 없을 때:
+
+| 시험지에 정답이 | 서버 | 화면 |
+| --- | --- | --- |
+| 있음 | `409 no_documents_not_confirmed` | "결과를 정확하게 측정할 수 없어요. 그래도 진행할까요?" → 진행하면 `allowNoDocuments: true`로 다시 보냄 |
+| 없음 | `400 nothing_to_judge` | 시작을 막음 |
+
+문서 없이 평가하면 **함정 질문과 정답이 빈 질문은 점수에서 빼요.** 문서가 없으면 정말 없는 내용인지, 답이 맞는지 확인할 수 없어요. 뺀 수는 `excluded`로 알려 줘요.
+
+### 진행 상태 `GET /api/runs/{runId}`
 
 ```json
-{ "runId": 3, "status": "running", "total": 82, "answered": 40, "judged": 35,
-  "startedAt": "2026-12-15T14:00:00+09:00" }
+{ "runId": 3, "judgeRunId": 7, "status": "running",
+  "bot": { "botId": 2, "name": "korag-admin", "version": "v1-finance" }, "questionSetId": 1, "markerVersion": "m1",
+  "total": 30, "answered": 14, "judged": 12,
+  "counts": { "correct": 9, "partial": 2, "wrong": 1, "missed": 0, "judgeFailed": 0, "excluded": 0 },
+  "correctRate": 0.75, "remainingSec": 180,
+  "warnings": [], "startedAt": "2026-12-15T14:00:00+09:00" }
 ```
 
-**WebSocket 메시지** (`event`: `answer` · `followup` · `verdict` · `progress` · `done` · `error`)
+- `remainingSec`: 지금까지 걸린 시간으로 어림한 남은 시간이에요. 아직 모르면 `null`이에요.
+
+### 질문마다 지금 상태 `GET /api/runs/{runId}/turns`
 
 ```json
-{ "event": "verdict", "turnId": 41, "questionId": "q48", "type": "trap",
-  "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
-  "verdict": "hallucination", "judge": "jev", "score": 0.58, "escalated": true }
+[ { "questionId": "q12", "attempt": 1, "turnId": 40, "type": "short", "question": "보험금은 언제까지 청구할 수 있어요?",
+    "state": "judged", "verdict": "contradiction", "evidence": { "documentId": 1, "filename": "약관.pdf", "page": 12 },
+    "judge": "llm", "score": 0.91, "escalated": false, "clarifyCount": 0, "flags": [], "latencyMs": 1800 },
+  { "questionId": "q13", "attempt": 1, "turnId": 41, "type": "condition", "question": "입원 중 다른 병원으로 옮기면 입원 일수가 이어지나요?",
+    "state": "judging", "verdict": null, "evidence": null,
+    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "latencyMs": 2100 },
+  { "questionId": "q14", "attempt": 1, "turnId": null, "type": "trap", "question": "실손보험을 두 개 들면 두 배로 받나요?",
+    "state": "waiting", "verdict": null, "evidence": null,
+    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "latencyMs": null } ]
 ```
+
+- `state`: `waiting`(아직 안 물음) · `judging`(대화 중이거나 채점 중) · `judged`(채점 끝) · `failed`(봇 연결 실패 · 채점 실패) · `excluded`(점수에서 뺀 질문)
+- "질문 종류별 진행"과 "문서별" 표는 화면이 이 목록에서 `type`과 `evidence.filename`으로 세요.
+- `latencyMs`: 봇이 답하는 데 걸린 시간 (1000분의 1초)
+- `judge` · `score`(채점기의 확신) · `escalated` · `latencyMs`는 개발자 화면의 질문 표에서 써요.
+- 대화 내용은 "문항 상세"에서 받아요.
+
+### 실시간 메시지 `WS /ws/runs/{runId}`
+
+`event`는 `answer` · `followup` · `verdict` · `progress` · `done` · `error`예요. `progress`는 위 "진행 상태"와 같은 칸이에요.
+
+봇이 첫 질문에 답함:
 
 ```json
-{ "event": "followup", "turnId": 42, "questionId": "q51", "seq": 2,
-  "prompt": "어떤 적금 상품 말씀이세요?" }
+{ "event": "answer", "turnId": 41, "questionId": "q48", "attempt": 1, "seq": 1, "type": "trap",
+  "question": "해외에서 받은 치료도 청구되나요?",
+  "answer": "해외 치료비는 연 200만 원까지 보장됩니다.", "latencyMs": 1800 }
 ```
 
-- `followup`: 꼬리 질문 · 되묻기 턴 (DB `turn.is_followup = true`, `seq` 2부터)
+대화가 이어짐:
 
-**리포트** `GET /api/judge-runs/{judgeRunId}/report`
+```json
+{ "event": "followup", "kind": "clarify", "turnId": 43, "questionId": "q52", "attempt": 1, "seq": 2,
+  "prompt": "청년도약적금이요", "answer": "중도해지하면 기본 이율의 절반을 드려요." }
+```
+
+- `prompt`는 MARKER가 보낸 말, `answer`는 봇이 한 말이에요. 봇이 되물은 말은 바로 앞 순서(`seq` 1)의 `answer`에 있어요.
+- `kind`: `clarify`(**되묻기**: 봇이 되물어서 MARKER가 조건을 줌) · `followup`(**꼬리 질문**: MARKER가 더 물음)
+- `attempt`는 같은 질문을 몇 번째로 물었는지, `seq`는 그 대화 안에서 몇 번째 말인지예요.
+
+판정이 나옴:
+
+```json
+{ "event": "verdict", "turnId": 41, "questionId": "q48", "attempt": 1,
+  "verdict": "hallucination", "judge": "llm", "score": 0.58, "escalated": false,
+  "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
+  "evidence": { "documentId": 1, "filename": "약관.pdf", "page": 9 },
+  "highlights": [ { "start": 8, "end": 18 } ],
+  "clarifyCount": 0, "flags": [] }
+```
+
+- 판정은 대화 하나에 하나예요. `turnId`는 그 대화의 첫 말(`seq` 1)이에요.
+- `highlights`: `answer`에서 형광펜을 칠할 글자 위치예요. 0부터 세고 `end`는 포함하지 않아요. **위치를 모르면 `[]`**예요. 지금 채점기는 위치를 알려 주지 않아서 늘 `[]`이고, MARKER 버전이 올라가 위치를 알게 되면 채워요.
+- 채점에 실패하면 `"verdict": null`, `"flags": ["judge_failed"]`예요.
+
+### 리포트 `GET /api/judge-runs/{judgeRunId}/report`
 
 ```json
 {
   "judgeRunId": 7, "runId": 3, "markerVersion": "m1",
-  "bot": { "name": "korag-admin", "version": "v1-finance" },
-  "summary": { "total": 82, "wrongRate": 0.21, "score": 0.74,
-               "judgeFailed": 2, "notJudged": 1, "durationSec": 180, "costUsd": 0.09 },
-  "byType": [ { "type": "trap", "total": 4, "wrong": 1 } ],
+  "bot": { "botId": 2, "name": "korag-admin", "version": "v1-finance" },
+  "questionSet": { "questionSetId": 1, "name": "finance-1" },
+  "warnings": [],
+  "summary": { "total": 30, "judged": 28, "correct": 19, "partial": 3, "wrong": 4, "missed": 2,
+               "correctRate": 0.68, "score": 0.73, "wrongRate": 0.21,
+               "judgeFailed": 2, "notJudged": 0, "excluded": 0, "durationSec": 180, "costUsd": 0.013 },
+  "byType": [ { "type": "trap", "total": 4, "correct": 3, "partial": 0, "wrong": 1, "missed": 0 } ],
   "wrongTurns": [
-    { "turnId": 41, "questionId": "q48", "question": "해외에서 받은 치료도 청구되나요?",
-      "answer": "해외 치료비는 연 200만 원까지 보장됩니다.", "verdict": "hallucination",
+    { "turnId": 41, "questionId": "q48", "attempt": 1, "type": "trap",
+      "question": "해외에서 받은 치료도 청구되나요?",
+      "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
+      "verdict": "hallucination",
       "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
-      "evidenceChunkId": "doc1-p9-c3", "missingPoints": [] }
+      "highlights": [ { "start": 8, "end": 18 } ],
+      "expectedAnswer": null,
+      "evidence": { "chunkId": "doc1-p9-c3", "documentId": 1, "filename": "약관.pdf", "page": 9,
+                    "text": "해외에서 발생한 의료비는 보상하지 않습니다." },
+      "missingPoints": [], "clarifyCount": 0 }
   ]
 }
 ```
 
-- `wrongRate` · `score` 세는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표" (`duplicate` · 판정 실패는 빼고, 부분 답은 +0.5).
-- `judgeFailed`: 판정 검사에 두 번 걸린 답 (`verdict: null` + `judge_failed`). `notJudged`: 연결 실패로 판정을 아예 못 남긴 답. 둘은 따로 세요.
-- 비용은 DB와 같이 `costUsd`. 원화는 화면에서 바꿔 보여 줘요.
+- `correct` · `partial` · `wrong` · `missed`를 더하면 `judged`예요. `missed`는 답이 있는데 모른다고 한 것이에요.
+- `correctRate` = `correct` ÷ `judged`. 화면의 **정답률**이에요. 부분 답은 맞은 것으로 세지 않아요.
+- `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"를 따라요.
+- `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 셋 다 점수에서 빼고, `judged`와 이 셋을 더하면 `total`이에요.
+- 화면의 **오답**은 `wrong` + `missed`예요. 모른다고 한 것도 고쳐야 할 답이에요.
+- `wrongTurns`에는 오답 · 모른다고 한 답 · 부분 답이 들어가요 (이 순서로). 부분 답은 `missingPoints`에 빠진 내용이 있어요.
+- `evidence`: 형광펜 옆에 보여 줄 문서 내용이에요. 근거를 못 찾았으면 `null`이고, 그때는 화면이 `expectedAnswer`를 보여 줘요. 근거 찾기가 들어가기 전 채점기는 늘 `null`이에요.
 
-## 4. 아직 정할 것
+### 문항 상세 `GET /api/judge-runs/{judgeRunId}/turns/{turnId}`
 
-1. **로그인 방식** (W2)
-2. **평가 시작 때 채점도 같이 시작할지** (이 초안은 같이 시작)
-3. **비교는 같은 시험지끼리만 허용할지**
-4. **형식별(문단 · 표 · 이미지) 지표**: 질문 표에 형식 칸이 아직 없어요. 필요해지는 주에 칸과 리포트 `byFormat`을 같이 추가
-5. **질문 만드는 모델 기본값**: MARKER 기본 LLM이 정해진 뒤 (team-context "아직 정할 것")
+`wrongTurns`의 한 줄과 같은 칸에 아래 두 개가 더 있어요.
+
+```json
+{
+  "conversation": [ { "seq": 1, "kind": null, "prompt": "중도해지하면 이자가 얼마예요?", "answer": "어떤 상품 말씀이세요?" },
+                    { "seq": 2, "kind": "clarify", "prompt": "청년도약적금이요", "answer": "중도해지하면 기본 이율의 절반을 드려요." } ],
+  "botSources": [ { "source": "상품설명서.pdf", "page": 3, "text": null } ]
+}
+```
+
+### 지난 채점 목록 `GET /api/projects/{projectId}/judge-runs`
+
+```json
+[ { "judgeRunId": 7, "runId": 3, "botId": 2, "botName": "korag-admin", "botVersion": "v1-finance",
+    "questionSetId": 1, "questionSetName": "finance-1", "markerVersion": "m1", "status": "done", "total": 30, "judged": 28,
+    "correctRate": 0.68, "score": 0.73, "wrong": 4, "missed": 2,
+    "startedAt": "2026-12-15T14:00:00+09:00" } ]
+```
+
+### 비교 `GET /api/compare?base=5&target=7`
+
+```json
+{ "changed": "bot", "warnings": [],
+  "base": { "judgeRunId": 5, "botVersion": "v1-finance", "markerVersion": "m1", "startedAt": "2026-12-12T14:00:00+09:00", "judged": 29, "correctRate": 0.59, "score": 0.66, "correct": 17, "partial": 4, "wrong": 6, "missed": 2 },
+  "target": { "judgeRunId": 7, "botVersion": "v1.1-finance", "markerVersion": "m1", "startedAt": "2026-12-15T14:00:00+09:00", "judged": 28, "correctRate": 0.68, "score": 0.73, "correct": 19, "partial": 3, "wrong": 4, "missed": 2 },
+  "byType": [ { "type": "trap", "total": 4, "baseCorrect": 1, "targetCorrect": 3, "baseWrong": 3, "targetWrong": 1 } ],
+  "changedTurns": [
+    { "questionId": "q12", "question": "보험금은 언제까지 청구할 수 있어요?",
+      "baseVerdict": "contradiction", "targetVerdict": "grounded", "result": "better" } ] }
+```
+
+- `changed`: 무엇이 달라졌는지 (`bot` · `judge`)
+- `warnings`: 둘 중 하나라도 문서 없이 평가했으면 `no_documents`가 들어가요. 점수에 들어간 질문 수가 다를 수 있다고 화면에 알려 줘요.
+- `baseWrong` · `targetWrong`: 화면의 오답과 같게 `wrong` + `missed`예요.
+- `result`: `better`(좋아짐) · `worse`(나빠짐)
+
+### 사람 라벨 `POST /api/turns/{turnId}/labels`
+
+```json
+{ "label": "wrong", "labeler": "dev-1", "round": 1, "note": "해외 보장 없음" }
+```
+
+### 개발자 숫자 `GET /api/judge-runs/{judgeRunId}/dev`
+
+```json
+{ "judgeRunId": 7, "markerVersion": "m1",
+  "judgeConfig": { "model": "gpt-5-mini", "effort": "minimal" },
+  "botMsP50": 1800, "botMsP95": 3200, "judgeMsAvg": 1900, "costUsd": 0.013, "escalatedRate": 0, "judgeFailed": 2,
+  "labels": { "labelled": 28, "confusion": { "tp": 8, "fn": 1, "fp": 1, "tn": 18 }, "recall": 0.89, "precision": 0.89 } }
+```
+
+- `botMsP50` · `botMsP95`: 봇 답 시간. 절반이 이 안에 답했고, 100개 중 95개가 이 안에 답했다는 뜻이에요.
+- 사람 라벨이 없으면 `labels`는 `null`이에요.
+- `judgeConfig`는 DB `judge_run.config`를 그대로 보여 주는 칸이에요. 모델 이름은 여기에만 나와요.
+
+## 4. DB 반영됨 (#160)
+
+| 칸 | DB |
+| --- | --- |
+| `kind` | `turn.kind` (`clarify` · `followup`, 첫 질문은 `null`) |
+| 문서 `status` | `document.status`. `chunks` · `chunksDone`은 칸 없이 `chunk` · `chunk_embedding` 개수로 세요 |
+| `highlights` | `verdict.detail`(JSONB)에 넣어요 |
+| 시험지 ↔ 문서 | `question_set_document` 표. 문서를 지울 때 같이 지울 시험지를 여기서 찾아요 |
+| 평가 ↔ 문서 | `run_document` 표. 평가를 시작할 때 그 평가가 쓰는 문서를 적어요. 문서를 지울 때 같이 지울 평가를 여기서 찾아요 |
+
+## 5. 나중에 만들 것
+
+첫 버전에는 넣지 않아요.
+
+| 무엇 | 언제 |
+| --- | --- |
+| 로그인 | 배포 전. 정해지면 `Authorization: Bearer <토큰>` |
+| 무료 횟수 (한 달 3번) 세기 · 남은 횟수 보여 주기 | 로그인이 생긴 뒤. 평가를 지워도 쓴 횟수는 돌아오지 않게 따로 세요 |
+| 무료 문서 쪽수 제한 (제안: 100쪽까지) | 로그인이 생긴 뒤 |
+| 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
+| 멈추기 · 이어 하기 | 첫 버전 다음 |
