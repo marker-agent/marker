@@ -1,6 +1,6 @@
 # API 목록 (api.md)
 
-화면(React)과 MARKER 서버(FastAPI)가 **무엇을 주고받을지** 정한 약속이에요. 질문 · 답 · 판정 칸은 [data-format.md](data-format.md), 저장은 [db.md](db.md)를 따라요. 채점을 어떤 모델로 어떤 순서로 하는지는 여기 적지 않아요 ([judging.md](judging.md)).
+화면(Next.js)과 MARKER 서버(FastAPI)가 **무엇을 주고받을지** 정한 약속이에요. 질문 · 답 · 판정 칸은 [data-format.md](data-format.md), 저장은 [db.md](db.md)를 따라요. 채점을 어떤 모델로 어떤 순서로 하는지는 여기 적지 않아요 ([judging.md](judging.md)).
 
 ## 1. 공통
 

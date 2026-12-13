@@ -76,4 +76,4 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 ## 앞으로
 
-기술 스택이 정해지면(W2) API 서버·작업자·화면도 `docker-compose.yml`에 추가해서, `docker compose up -d` 하나로 전부 뜨게 만들어요.
+API 서버 · 작업자 · 화면이 생기면 `docker-compose.yml`에 추가해서, `docker compose up -d` 하나로 전부 뜨게 만들어요.
