@@ -15,7 +15,7 @@
 
 ```mermaid
 flowchart LR
-    U[사용자] --> F["화면<br/>frontend/ (React)"]
+    U[사용자] --> F["화면<br/>frontend/ (Next.js)"]
     F -- "/api · /ws" --> S["서버<br/>server/ (FastAPI)"]
     S -- 일 맡기기 --> Q[("작업 큐<br/>Redis")]
     Q --> W[작업자]
@@ -73,5 +73,5 @@ flowchart LR
 ## 6. 아직 정할 것
 
 - 작업 큐 도구: Redis는 정했고, 작업자를 무엇으로 돌릴지는 안 정했어요 (유능한)
-- 질문 만들기 · 되묻기를 LangGraph로 짤지: 계획에는 있지만 아직 코드에는 안 써요 (김하윤)
+- LangGraph: m3부터 넣을 계획이에요. 지금 코드에는 아직 없어요 (김하윤)
 - 개발자용 `.marker.yml` 모양과 `marker ui`가 보여 줄 화면
