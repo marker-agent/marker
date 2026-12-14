@@ -354,7 +354,7 @@
 
 ```json
 { "judgeRunId": 7, "markerVersion": "m1",
-  "judgeConfig": { "model": "gpt-5-mini", "effort": "minimal" },
+  "judgeConfig": { "model": "gpt-5.4-mini", "effort": "low" },
   "botMsP50": 1800, "botMsP95": 3200, "judgeMsAvg": 1900, "costUsd": 0.013, "escalatedRate": 0, "judgeFailed": 2,
   "labels": { "labelled": 28, "confusion": { "tp": 8, "fn": 1, "fp": 1, "tn": 18 }, "recall": 0.89, "precision": 0.89 } }
 ```

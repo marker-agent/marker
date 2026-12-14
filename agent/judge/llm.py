@@ -98,11 +98,15 @@ def response_schema(question_type: str | None) -> dict:
     }
 
 
-def build_messages(question: str, gold: str, answer: str | None, question_type: str | None) -> list[dict]:
+def build_messages(question: str, gold: str, answer: str | None, question_type: str | None,
+                   warnings: str = "") -> list[dict]:
+    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트."""
     user = (f"<question>{question}</question>\n"
             f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
             f"<gold_answer>{gold}</gold_answer>\n"
             f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>")
+    if warnings:
+        user += "\n" + warnings
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -119,7 +123,7 @@ class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
     temperature=None이면 temperature를 보내지 않는다 (gpt-5 계열 등 일부 모델은 기본값만 받음).
-    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5-mini에 "minimal"). temperature 0을 못 쓰는
+    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5.4-mini에 "low"). temperature 0을 못 쓰는
     모델은 이걸 가장 낮게 두고, 같은 결과는 CachedChat으로 맞춘다 (영동님 12/8).
     base_url을 주면 OpenAI 호환 서버(예: 로컬 Ollama `http://<주소>:11434/v1`)에 붙는다. 키가 없으면 빈 키 대신 "local"."""
 
@@ -222,9 +226,12 @@ class Usage:
 
 
 def judge_llm(*, question_id, question: str, gold: str, answer: str | None, question_type: str | None,
-              chat: Callable[[list[dict], dict], Reply], clock=time.perf_counter) -> tuple[dict, Usage]:
-    """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다."""
-    messages = build_messages(question, gold, answer, question_type)
+              chat: Callable[[list[dict], dict], Reply], clock=time.perf_counter,
+              warnings: str = "") -> tuple[dict, Usage]:
+    """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다.
+
+    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트."""
+    messages = build_messages(question, gold, answer, question_type, warnings)
     fmt = response_schema(question_type)
     fixed = {"questionId": question_id, "judge": "llm", "score": None, "escalated": False,
              "evidenceChunkId": None, "flags": []}

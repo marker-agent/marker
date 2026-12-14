@@ -74,14 +74,32 @@ uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels 
 - 재현율 · 정밀도 옆에 **Wilson 95% 구간**(`recall_ci` · `precision_ci`)이 같이 나와요 (m0 요약도 같음). 문항이 적어서 숫자 하나만 보면 우연인지 몰라요
 - `--labels-note "Claude 재판정 (임시)"`: 사람 라벨이 아니면 출처를 적어 두세요. 요약 `labels_source`와 마지막 줄에 `⚠️ 라벨: …`로 나와요
 - 판정이 `partial`이 아닌데 LLM이 `missingPoints`를 채우면 코드가 `[]`로 비워요 (판정 이름은 그대로, 영동님 12/8 결정). 비운 답 수는 요약 `cleared_missing_points`
-- **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort minimal` (생각 단계를 가장 낮게)
+- **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort low` (생각 단계. 12/11 실험에서 minimal보다 low가 재현율 +3~4문항)
 - **캐시**: LLM 답을 `<out>.cache.jsonl`에 저장해요. 같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 다시 안 부르고 저장한 답을 써서, 같은 답에는 같은 판정이 나오고 돈도 안 들어요 (요약 `cost.cached_tries`). 끄려면 `--no-cache`, 다른 곳에 두려면 `--cache <경로>`
+- **심판 모델 (12/14)**: 원래 공식이던 gpt-5-mini가 12/11에 종료돼서(API 404) **gpt-5.4-mini · low**로 바꿨어요. 대체 후보 비교(korag 164, 사람 라벨 r4, m2, 각 2회): gpt-5.4-mini low 재현율 94.6% · 정밀도 81.5% · $0.24 / gpt-5.4-nano low 94.6% · 약 75% · $0.07 / gpt-4.1-mini 91~93% · 67% (바닥선 70% 아래) · $0.09
 
 ```bash
-# 공식 (영동님 12/8): gpt-5-mini, 안 되면 gpt-4.1-mini
+# 공식 (12/14): gpt-5.4-mini · low. 라벨은 r4
 uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../data/m1/m1-korag.jsonl \
-  --model gpt-5-mini --temperature none --reasoning-effort minimal --labels ../data/m0/labels.csv --limit 3
+  --model gpt-5.4-mini --temperature none --reasoning-effort low \
+  --labels ../data/labels/korag/labels-korag-r4.csv --price-in 0.75 --price-out 4.5 --limit 3
 ```
+
+### m2: m1 + 숫자 · 날짜 경고 (grep, #114)
+
+`--grep`을 붙이면 m2예요. 코드가 정답과 봇 답의 숫자 · 날짜 · 시간을 먼저 대조해서(`judge/grep_warn.py`, 숫자 비교는 `judge/numbers.py`) 어긋난 걸 경고로 프롬프트에 붙이고, 최종 판정은 LLM이 해요.
+
+- 경고 두 가지: `missing`(정답에 있는데 봇 답에 없음) · `extra`(봇 답에만 있음, **missing이 있을 때만** 줌. 맞는 설명을 덧붙인 경우가 많아서)
+- 경고가 없는 답은 m1과 프롬프트가 똑같아요 (캐시를 같이 쓰고, 차이는 경고 효과뿐)
+- 규칙(m0) 판정과 경고는 판정의 `detail`에 같이 남아요 (최종 판정에는 안 씀, m5 비교용)
+- 판정 표시(setup)에 `grep: g-해시`가 붙어요. 경고 규칙을 바꾸면 예전 결과 파일에 이어 쓰지 않고 멈춰요
+
+| gpt-5.4-mini · low, korag 162 (r4), 각 2회 | 재현율 | 정밀도 | 3단계 일치 | 흔들림 (두 회차 사이 3단계 / 이진) |
+| --- | --- | --- | --- | --- |
+| m1 | 94.6% · 92.9% | 84.1% · 77.6% | 132 · 125 | 12 / 8 |
+| m2 (`--grep`) | 94.6% · 94.6% | 81.5% · 81.5% | 131 · 131 | 6 / 4 |
+
+모델을 바꾼 뒤로 m1과 m2의 재현율 · 정밀도 차이는 흔들림 안이에요 (두 회차 모두 같은 쪽으로 바뀐 문항 0개). m2는 **판정이 덜 흔들려요** (두 회차 사이 바뀐 판정이 절반).
 
 ## connect: 봇 연결
 
