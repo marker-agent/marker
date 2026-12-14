@@ -12,6 +12,7 @@
 
 임베딩 모델은 밖에서 넣어요 (`embedder.encode(texts) -> 정규화된 벡터 배열`). 없으면 BM25만 써요.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,7 +32,7 @@ def char2(s: str) -> list[str]:
     for w in s.split():
         w = re.sub(r"[^\w]", "", w)
         if w:
-            out += [w[i:i + 2] for i in range(max(len(w) - 1, 1))]
+            out += [w[i : i + 2] for i in range(max(len(w) - 1, 1))]
     return out
 
 
@@ -54,7 +55,9 @@ class EvidenceIndex:
     def __init__(self, pages: list[dict], embedder=None, weight: float = WEIGHT):
         self.pages = [p for p in pages if p["text"].strip()]
         if not self.pages:
-            raise ValueError("글자가 있는 쪽이 하나도 없어요 (스캔 문서면 OCR이 먼저 필요해요)")
+            raise ValueError(
+                "글자가 있는 쪽이 하나도 없어요 (스캔 문서면 OCR이 먼저 필요해요)"
+            )
         self.weight = weight
         self.bm25 = BM25Okapi([char2(p["text"]) for p in self.pages])
         self.embedder = embedder
@@ -81,11 +84,19 @@ class EvidenceIndex:
         b = self.bm25_scores(query)
         if self.embedder is None:
             return b
-        return self.weight * _norm01(self.dense_scores(query)) + (1 - self.weight) * _norm01(b)
+        return self.weight * _norm01(self.dense_scores(query)) + (
+            1 - self.weight
+        ) * _norm01(b)
 
     def search(self, query: str, k: int = 5) -> list[dict]:
         """[{chunk_id, doc_id, source, page, text, score}] — 점수가 높은 순, 최대 k개."""
         s = self.scores(query)
         top = [int(i) for i in np.argsort(-s)[:k] if np.isfinite(s[i])]
-        return [{"chunk_id": chunk_id(self.pages[i]), **{f: self.pages[i][f] for f in ("doc_id", "source", "page", "text")},
-                 "score": round(float(s[i]), 4)} for i in top]
+        return [
+            {
+                "chunk_id": chunk_id(self.pages[i]),
+                **{f: self.pages[i][f] for f in ("doc_id", "source", "page", "text")},
+                "score": round(float(s[i]), 4),
+            }
+            for i in top
+        ]

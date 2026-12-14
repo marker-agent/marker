@@ -70,12 +70,19 @@ def test_목록_번호는_무시():
 def test_질문에_있는_숫자는_빼고_봄():
     # 봇이 질문의 "2025년"을 되풀이하지 않아도 빠뜨린 게 아니다
     q = "2025년 지원 금액은 얼마인가요?"
-    assert grep_warnings("2025년 지원 금액은 300만 원입니다.", "300만 원입니다.", question=q) == []
+    assert (
+        grep_warnings(
+            "2025년 지원 금액은 300만 원입니다.", "300만 원입니다.", question=q
+        )
+        == []
+    )
 
 
 def test_날짜는_날짜끼리_연도_없어도_같음():
     # "2025. 3. 2."를 2025 · 3 · 2 숫자 세 개로 쪼개 경고하지 않는다
-    assert grep_warnings("접수 마감은 2025. 3. 2.입니다.", "3월 2일까지 접수합니다.") == []
+    assert (
+        grep_warnings("접수 마감은 2025. 3. 2.입니다.", "3월 2일까지 접수합니다.") == []
+    )
 
 
 def test_다른_날짜는_경고():
@@ -86,8 +93,12 @@ def test_다른_날짜는_경고():
 
 
 def test_시간():
-    assert grep_warnings("운영 시간은 09:00~18:00입니다.", "09:00~18:00에 열어요.") == []
-    assert kinds(grep_warnings("운영 시간은 09:00~18:00입니다.", "09:00~17:00에 열어요.")) == [
+    assert (
+        grep_warnings("운영 시간은 09:00~18:00입니다.", "09:00~18:00에 열어요.") == []
+    )
+    assert kinds(
+        grep_warnings("운영 시간은 09:00~18:00입니다.", "09:00~17:00에 열어요.")
+    ) == [
         ("missing", "09:00~18:00"),
         ("extra", "09:00~17:00"),
     ]
@@ -115,7 +126,9 @@ def test_경고_없으면_프롬프트에_아무것도_안_붙임():
 
 
 def test_프롬프트_글():
-    text = format_for_prompt([GrepWarning("missing", "250억원"), GrepWarning("extra", "300억원")])
+    text = format_for_prompt(
+        [GrepWarning("missing", "250억원"), GrepWarning("extra", "300억원")]
+    )
     assert text.startswith("<grep_warnings>") and text.endswith("</grep_warnings>")
     assert "정답에 있는데 봇 답에 없음: 250억원" in text
     assert "봇 답에만 있음: 300억원" in text

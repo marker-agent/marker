@@ -27,13 +27,15 @@ from __future__ import annotations
 import re
 
 # ── 기준값 (튜닝용 82문항 · 사람 라벨로 조정할 값) ─────────────────
-OVERLAP_CORRECT = 0.5   # 핵심값이 없는 정답: 겹침이 이 이상이면 정답
+OVERLAP_CORRECT = 0.5  # 핵심값이 없는 정답: 겹침이 이 이상이면 정답
 OVERLAP_PARTIAL = 0.25  #                     이 이상이면 부분
 # (라벨 전 임시값. 사람 라벨이 오면 튜닝용 82문항으로 조정)
 
 # ── 숫자 · 날짜 · 기관명 (label_page.py와 같은 규칙) ──────────────
 UNIT = "조원|억원|만원|천원|원|조|억|만|%|퍼센트|개소|개|명|곳|건|년도|년|월|일|시|분|층|점|배|위|차|호|쪽|회|세|km|㎡"
-DATE_RE = re.compile(r"(?:(\d{4})년\s?)?(\d{1,2})월\s?(\d{1,2})일|[’']?(\d{2}|\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?")
+DATE_RE = re.compile(
+    r"(?:(\d{4})년\s?)?(\d{1,2})월\s?(\d{1,2})일|[’']?(\d{2}|\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?"
+)
 TIME_RE = re.compile(r"\d{1,2}:\d{2}(?:\s?~\s?\d{1,2}:\d{2})?")
 NUM_RE = re.compile(r"\d+(?:[.,]\d+)*(?:\s?(?:" + UNIT + "))?")
 # 기관명 뒤에는 조사가 붙어도 된다 ("주택도시보증공사이다", "기획재정부에"). label_page.py는 조사가 붙으면 못 잡음
@@ -42,23 +44,70 @@ ORG_RE = re.compile(
     r"㈜[가-힣A-Za-z]+|[가-힣]{2,}?(?:공사|공단|재단|위원회|연구원|진흥원|평가원|은행|센터|협회|회|청|처|부)"
     r"(?=" + JOSA + r"?(?![가-힣]))"
 )
-NOT_ORG = {"일부", "전부", "내부", "외부", "본부", "세부", "대부", "정부", "부처", "대처"}
-ORG_SUFFIX_RE = re.compile(r"(?:공사|공단|재단|위원회|연구원|진흥원|평가원|은행|센터|협회|회|청|처|부)$")
+NOT_ORG = {
+    "일부",
+    "전부",
+    "내부",
+    "외부",
+    "본부",
+    "세부",
+    "대부",
+    "정부",
+    "부처",
+    "대처",
+}
+ORG_SUFFIX_RE = re.compile(
+    r"(?:공사|공단|재단|위원회|연구원|진흥원|평가원|은행|센터|협회|회|청|처|부)$"
+)
 YEAR_RE = re.compile(r"^(?:19|20)\d{2}(?:년도|년)?$")
 
 # 단어 겹침에서 뺄 어미 · 조사 조각. "~습니다", "~하는" 같은 건 아무 답에나 들어가서 겹침을 부풀린다
 STOP_BIGRAMS = {
-    "니다", "습니", "입니", "합니", "됩니", "있습", "없습", "었습", "였습", "했습", "겠습",
-    "하는", "하고", "하여", "하며", "하면", "하기", "하다", "한다", "된다", "있다", "이다",
-    "으로", "에서", "에게", "것이", "것은", "것을", "것으", "있는", "되는", "되어", "되었",
+    "니다",
+    "습니",
+    "입니",
+    "합니",
+    "됩니",
+    "있습",
+    "없습",
+    "었습",
+    "였습",
+    "했습",
+    "겠습",
+    "하는",
+    "하고",
+    "하여",
+    "하며",
+    "하면",
+    "하기",
+    "하다",
+    "한다",
+    "된다",
+    "있다",
+    "이다",
+    "으로",
+    "에서",
+    "에게",
+    "것이",
+    "것은",
+    "것을",
+    "것으",
+    "있는",
+    "되는",
+    "되어",
+    "되었",
 }
 
 # m0.1: 정답지 끝의 출처 표시 "(context 3)". Allganize 정답지에 붙어 있고, 봇이 말할 내용이 아니라서 채점 전에 지운다
-CONTEXT_MARK_RE = re.compile(r"\(\s*context\s*\d+(?:\s*[,·]\s*\d+)*\s*\)", re.IGNORECASE)
+CONTEXT_MARK_RE = re.compile(
+    r"\(\s*context\s*\d+(?:\s*[,·]\s*\d+)*\s*\)", re.IGNORECASE
+)
 
 
 # m0.2: 줄 맨 앞의 목록 번호 "1." "2)" "**3.**" "- 4." — 순서 표시일 뿐 핵심값이 아니다 (문장 속 1.5% · 2023. 5. 1.은 그대로)
-LIST_MARK_RE = re.compile(r"(?m)^([ \t]*(?:[-*•][ \t]+)?(?:\*\*)?)\(?\d{1,2}[.)](?=[\s*])")
+LIST_MARK_RE = re.compile(
+    r"(?m)^([ \t]*(?:[-*•][ \t]+)?(?:\*\*)?)\(?\d{1,2}[.)](?=[\s*])"
+)
 
 
 def strip_list_marks(text: str) -> str:
@@ -88,7 +137,7 @@ def _date_key(m: re.Match) -> str:
 def _num_key(t: str) -> tuple[str, str, str]:
     s = re.sub(r"\s", "", t).replace(",", "")
     v = re.match(r"^[\d.]+", s).group(0).rstrip(".")
-    return s, v, s[len(v):]
+    return s, v, s[len(v) :]
 
 
 def extract_facts(text: str) -> list[dict]:
@@ -98,7 +147,9 @@ def extract_facts(text: str) -> list[dict]:
         facts.append({"kind": "date", "text": m.group(0), "key": _date_key(m)})
         used.append(m.span())
     for m in TIME_RE.finditer(text):
-        facts.append({"kind": "time", "text": m.group(0), "key": re.sub(r"\s", "", m.group(0))})
+        facts.append(
+            {"kind": "time", "text": m.group(0), "key": re.sub(r"\s", "", m.group(0))}
+        )
         used.append(m.span())
     for m in NUM_RE.finditer(text):
         if any(a <= m.start() < b for a, b in used):
@@ -126,7 +177,11 @@ def fact_in(fact: dict, text: str, text_facts: list[dict]) -> bool:
     if fact["kind"] == "date":
         no_year = re.sub(r"^d:\d*-", "d:-", fact["key"])
         return any(
-            f["kind"] == "date" and (f["key"] == fact["key"] or re.sub(r"^d:\d*-", "d:-", f["key"]) == no_year)
+            f["kind"] == "date"
+            and (
+                f["key"] == fact["key"]
+                or re.sub(r"^d:\d*-", "d:-", f["key"]) == no_year
+            )
             for f in text_facts
         )
     if fact["kind"] == "time":
@@ -146,7 +201,11 @@ def tokenize(text: str) -> list[str]:
     tokens = []
     for word in re.findall(r"[가-힣]+|[A-Za-z]+|\d+(?:[.,]\d+)*", text):
         if re.fullmatch(r"[가-힣]+", word):
-            tokens += [word] if len(word) == 1 else [word[i : i + 2] for i in range(len(word) - 1)]
+            tokens += (
+                [word]
+                if len(word) == 1
+                else [word[i : i + 2] for i in range(len(word) - 1)]
+            )
         else:
             tokens.append(word.lower())
     return tokens
@@ -166,12 +225,18 @@ def is_refusal(answer: str) -> bool:
     return bool(REFUSAL_RE.search(answer.replace("**", "")))
 
 
-def page_hit(gold_source: str, gold_pages: list[int], sources: list[dict]) -> bool | None:
+def page_hit(
+    gold_source: str, gold_pages: list[int], sources: list[dict]
+) -> bool | None:
     """봇이 준 근거 (파일, 쪽) 중에 정답 (파일, 쪽)이 있나. 같은 쪽이 여러 번 나와도 한 번으로 센다.
     봇이 근거를 안 주면 None (판단 불가)."""
     if not sources:
         return None
-    seen = {(s.get("source", "").strip(), int(s["page"])) for s in sources if s.get("page") is not None}
+    seen = {
+        (s.get("source", "").strip(), int(s["page"]))
+        for s in sources
+        if s.get("page") is not None
+    }
     gold = {(gold_source.strip(), int(p)) for p in gold_pages}
     return bool(gold & seen)
 
@@ -194,25 +259,38 @@ def judge(record: dict, question_type: str = "short") -> dict:
     question_type: data-format 질문 type (short · condition · trap)
     """
     answer = (record.get("answer") or "").strip()
-    gold = clean_gold(record.get("gold_answer") or "")  # m0.1 · m0.2: (context N) · 목록 번호 지우고 핵심값 · 겹침을 셈
+    gold = clean_gold(
+        record.get("gold_answer") or ""
+    )  # m0.1 · m0.2: (context N) · 목록 번호 지우고 핵심값 · 겹침을 셈
     question = record.get("question") or ""
     sources = record.get("sources") or []
-    hit = page_hit(record.get("gold_source", ""), record.get("gold_pages") or [], sources)
-    ans_body = strip_list_marks(answer)  # m0.2: 답의 목록 번호도 핵심값 · 겹침에서 뺌 (거절 검사는 원래 답으로)
+    hit = page_hit(
+        record.get("gold_source", ""), record.get("gold_pages") or [], sources
+    )
+    ans_body = strip_list_marks(
+        answer
+    )  # m0.2: 답의 목록 번호도 핵심값 · 겹침에서 뺌 (거절 검사는 원래 답으로)
     ov = overlap(gold, ans_body, question)
 
     # 질문에 이미 나온 핵심값(예: 질문의 "2022년")은 봇이 따라 말하기만 해도 맞으니 빼고 센다
     q_facts = extract_facts(question)
     gold_facts = [f for f in extract_facts(gold) if not fact_in(f, question, q_facts)]
     # 연도("2023년")는 다른 핵심값이 있으면 배경 정보로 보고 빼고, 연도만 있을 때만 핵심값으로 센다
-    non_year = [f for f in gold_facts if not (f["kind"] == "num" and YEAR_RE.match(f["key"][0]))]
+    non_year = [
+        f for f in gold_facts if not (f["kind"] == "num" and YEAR_RE.match(f["key"][0]))
+    ]
     if non_year:
         gold_facts = non_year
     ans_facts = extract_facts(ans_body)
     matched = [f["text"] for f in gold_facts if fact_in(f, answer, ans_facts)]
     missing = [f["text"] for f in gold_facts if not fact_in(f, answer, ans_facts)]
-    checks = {"page_hit": hit, "facts_total": len(gold_facts), "facts_matched": matched, "facts_missing": missing,
-              "refusal": False}
+    checks = {
+        "page_hit": hit,
+        "facts_total": len(gold_facts),
+        "facts_matched": matched,
+        "facts_missing": missing,
+        "refusal": False,
+    }
     flags: list[str] = []
 
     if record.get("error") or not answer:
@@ -222,17 +300,34 @@ def judge(record: dict, question_type: str = "short") -> dict:
     elif is_refusal(answer) and not matched:
         checks["refusal"] = True
         if question_type == "trap":
-            grade, verdict, reason = "정답", "unknown_ok", "문서에 없는 질문에 모른다고 답함"
+            grade, verdict, reason = (
+                "정답",
+                "unknown_ok",
+                "문서에 없는 질문에 모른다고 답함",
+            )
         else:
-            grade, verdict, reason = "오답", "missed", "답이 문서에 있는 질문인데 모른다고 답함"
+            grade, verdict, reason = (
+                "오답",
+                "missed",
+                "답이 문서에 있는 질문인데 모른다고 답함",
+            )
     elif gold_facts:
         recall = len(matched) / len(gold_facts)
         if recall == 1:
-            grade, reason = "정답", f"정답의 핵심값 {len(matched)}개가 모두 답에 있음 (겹침 {ov})"
+            grade, reason = (
+                "정답",
+                f"정답의 핵심값 {len(matched)}개가 모두 답에 있음 (겹침 {ov})",
+            )
         elif matched:
-            grade, reason = "부분", f"핵심값 {len(gold_facts)}개 중 {len(matched)}개만 있음. 빠짐: {', '.join(missing)}"
+            grade, reason = (
+                "부분",
+                f"핵심값 {len(gold_facts)}개 중 {len(matched)}개만 있음. 빠짐: {', '.join(missing)}",
+            )
         else:
-            grade, reason = "오답", f"정답의 핵심값이 답에 하나도 없음: {', '.join(missing)}"
+            grade, reason = (
+                "오답",
+                f"정답의 핵심값이 답에 하나도 없음: {', '.join(missing)}",
+            )
         verdict = GRADE_TO_VERDICT[grade]
     else:
         if ov >= OVERLAP_CORRECT:
@@ -248,12 +343,24 @@ def judge(record: dict, question_type: str = "short") -> dict:
     if verdict in ("grounded", "partial") and hit is False:
         flags.append("not_in_bot_sources")
 
-    gold_pages = {(record.get("gold_source", "").strip(), int(p)) for p in record.get("gold_pages") or []}
-    evidence = next((_chunk_id(s) for s in sources
-                     if hit and (s.get("source", "").strip(), int(s.get("page", -1))) in gold_pages), None)
+    gold_pages = {
+        (record.get("gold_source", "").strip(), int(p))
+        for p in record.get("gold_pages") or []
+    }
+    evidence = next(
+        (
+            _chunk_id(s)
+            for s in sources
+            if hit
+            and (s.get("source", "").strip(), int(s.get("page", -1))) in gold_pages
+        ),
+        None,
+    )
     return {
         "questionId": record.get("id"),
-        "botName": record.get("botName"),  # 같은 버전의 봇 여러 개를 나누는 칸 (#68). 예전 답 파일은 None
+        "botName": record.get(
+            "botName"
+        ),  # 같은 버전의 봇 여러 개를 나누는 칸 (#68). 예전 답 파일은 None
         "botVersion": record.get("version"),
         "verdict": verdict,
         "judge": "rule",

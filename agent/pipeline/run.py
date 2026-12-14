@@ -27,9 +27,11 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-from connect.run_ask import REPO_ENV, load_bot, load_jsonl, run as ask_all
+from connect.run_ask import REPO_ENV, load_bot, load_jsonl
+from connect.run_ask import run as ask_all
 from judge.rule import judge
 from judge.run_m0 import load_answers
+
 from pipeline.report import build_report, render_html
 
 MARKER_VERSION = "m0"
@@ -43,41 +45,72 @@ def default_out_dir(bot: dict, now: datetime) -> Path:
 
 def can_judge(answer: dict) -> bool:
     """정답이 없으면 맞춰 볼 것이 없어 채점하지 않는다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점한다."""
-    return answer.get("type") == "trap" or bool((answer.get("gold_answer") or "").strip())
+    return answer.get("type") == "trap" or bool(
+        (answer.get("gold_answer") or "").strip()
+    )
 
 
-def run_pipeline(bot: dict, questions: list[dict], out_dir: Path, *, question_set: str, sleep=time.sleep) -> dict:
+def run_pipeline(
+    bot: dict,
+    questions: list[dict],
+    out_dir: Path,
+    *,
+    question_set: str,
+    sleep=time.sleep,
+) -> dict:
     """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다."""
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
     asked = ask_all(bot, questions, out_dir / "answers.jsonl", sleep=sleep)
 
     # 같은 폴더에 다른 봇이나 이번에 안 고른 질문의 답이 있어도 섞이지 않게, 이번 것만 질문 순서대로 고른다
-    saved = {str(a["id"]): a for a in load_answers(out_dir / "answers.jsonl")
-             if a.get("botName") == bot["name"] and a["version"] == bot["version"]}
+    saved = {
+        str(a["id"]): a
+        for a in load_answers(out_dir / "answers.jsonl")
+        if a.get("botName") == bot["name"] and a["version"] == bot["version"]
+    }
     answers = [saved[str(q["id"])] for q in questions if str(q["id"]) in saved]
     verdicts = [judge(a, a.get("type") or "short") for a in answers if can_judge(a)]
     with open(out_dir / "verdicts.jsonl", "w", encoding="utf-8") as fp:
         fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in verdicts)
 
-    report = build_report(bot, questions, answers, verdicts, question_set=question_set,
-                          marker_version=MARKER_VERSION, started=started, stopped=asked["stopped"])
+    report = build_report(
+        bot,
+        questions,
+        answers,
+        verdicts,
+        question_set=question_set,
+        marker_version=MARKER_VERSION,
+        started=started,
+        stopped=asked["stopped"],
+    )
     if any(not a.get("error") for a in answers):
-        (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        (out_dir / "report.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         (out_dir / "report.html").write_text(render_html(report), encoding="utf-8")
     return report
 
 
 def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
-    p = argparse.ArgumentParser(description="MARKER: 봇에 질문 → 채점 → 리포트를 한 번에")
-    p.add_argument("--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)")
+    p = argparse.ArgumentParser(
+        description="MARKER: 봇에 질문 → 채점 → 리포트를 한 번에"
+    )
+    p.add_argument(
+        "--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)"
+    )
     p.add_argument("--questions", type=Path, required=True, help="질문 jsonl")
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
-    p.add_argument("--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)")
-    p.add_argument("--open", action="store_true", help="끝나면 리포트를 브라우저로 열기")
+    p.add_argument(
+        "--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)"
+    )
+    p.add_argument(
+        "--open", action="store_true", help="끝나면 리포트를 브라우저로 열기"
+    )
     a = p.parse_args(argv)
 
     from dotenv import load_dotenv
+
     load_dotenv(REPO_ENV)  # 봇 설정의 ${이름}을 .env에서 읽는다 (run_ask와 같음)
 
     try:
@@ -91,19 +124,29 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
         return 1
 
     out_dir = a.out_dir or default_out_dir(bot, datetime.now())
-    print(f"[1/3] {bot['name']} · {bot['version']}에 질문 {len(questions)}개 묻는 중", flush=True)
-    report = run_pipeline(bot, questions, out_dir, question_set=a.questions.stem, sleep=sleep)
+    print(
+        f"[1/3] {bot['name']} · {bot['version']}에 질문 {len(questions)}개 묻는 중",
+        flush=True,
+    )
+    report = run_pipeline(
+        bot, questions, out_dir, question_set=a.questions.stem, sleep=sleep
+    )
     s = report["summary"]
 
     if report["stopped"]:
         print(f"⚠️ 중간에 멈췄어요: {report['stopped']}", file=sys.stderr)
     html = out_dir / "report.html"
     if s["answered"] == 0:
-        print(f"봇이 한 번도 답하지 못해서 리포트를 만들지 않았어요. 봇이 켜져 있는지 확인해 주세요: {bot['url']}", file=sys.stderr)
+        print(
+            f"봇이 한 번도 답하지 못해서 리포트를 만들지 않았어요. 봇이 켜져 있는지 확인해 주세요: {bot['url']}",
+            file=sys.stderr,
+        )
         return 1
     rate = "-" if s["correctRate"] is None else f"{s['correctRate']:.0%}"
-    print(f"[2/3] 채점({report['markerVersion']}) {s['judged']}개: 맞음 {s['correct']} · 부분 {s['partial']} · "
-          f"틀림 {s['wrong']} · 모른다고 함 {s['missed']} (정답률 {rate})")
+    print(
+        f"[2/3] 채점({report['markerVersion']}) {s['judged']}개: 맞음 {s['correct']} · 부분 {s['partial']} · "
+        f"틀림 {s['wrong']} · 모른다고 함 {s['missed']} (정답률 {rate})"
+    )
     print(f"[3/3] 리포트: {html}")
     if a.open:
         webbrowser.open(html.resolve().as_uri())
