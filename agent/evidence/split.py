@@ -7,6 +7,7 @@ langchain `RecursiveCharacterTextSplitter`(기본 설정)와 같은 결과를 �
 자르는 순서: 빈 줄("\\n\\n") → 줄바꿈("\\n") → 띄어쓰기(" ") → 글자 하나("").
 큰 단위로 먼저 나눠 보고, 그래도 긴 덩어리만 더 작은 단위로 다시 나눠요.
 """
+
 from __future__ import annotations
 
 import re
@@ -52,14 +53,16 @@ def _merge(splits: list[str], size: int, overlap: int) -> list[str]:
     return docs
 
 
-def split_text(text: str, size: int = 500, overlap: int = 50, separators: list[str] = SEPARATORS) -> list[str]:
+def split_text(
+    text: str, size: int = 500, overlap: int = 50, separators: list[str] = SEPARATORS
+) -> list[str]:
     sep, rest = separators[-1], []
     for i, s in enumerate(separators):
         if not s:
             sep = s
             break
         if s in text:
-            sep, rest = s, separators[i + 1:]
+            sep, rest = s, separators[i + 1 :]
             break
     out, good = [], []
     for s in _split_keep(text, sep):

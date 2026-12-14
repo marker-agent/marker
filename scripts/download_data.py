@@ -45,7 +45,9 @@ def token() -> str | None:
 
 
 def get(url: str, tok: str | None) -> bytes:
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}"} if tok else {})
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {tok}"} if tok else {}
+    )
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.read()
@@ -60,8 +62,14 @@ def get(url: str, tok: str | None) -> bytes:
 
 def list_pdfs(genre: str, tok: str | None) -> list[str]:
     """저장소 안의 PDF 경로 목록 (pdfs/ 폴더든 맨 위든)."""
-    tree = json.loads(get(f"{HF}/api/datasets/{repo_id(genre)}/tree/main?recursive=true", tok))
-    return sorted(f["path"] for f in tree if f.get("type") == "file" and f["path"].lower().endswith(".pdf"))
+    tree = json.loads(
+        get(f"{HF}/api/datasets/{repo_id(genre)}/tree/main?recursive=true", tok)
+    )
+    return sorted(
+        f["path"]
+        for f in tree
+        if f.get("type") == "file" and f["path"].lower().endswith(".pdf")
+    )
 
 
 def file_url(genre: str, path: str) -> str:
@@ -101,7 +109,10 @@ def download(genre: str, tok: str | None) -> None:
     folder = OUT / genre
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "documents.csv").write_bytes(get(file_url(genre, "documents.csv"), tok))
-    want = {r["file_name"]: r.get("sha256", "") for r in read_documents(folder / "documents.csv")}
+    want = {
+        r["file_name"]: r.get("sha256", "")
+        for r in read_documents(folder / "documents.csv")
+    }
     for path in list_pdfs(genre, tok):
         name = path.rsplit("/", 1)[-1]
         dest = folder / name
@@ -112,8 +123,12 @@ def download(genre: str, tok: str | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="시험 대상 문서를 팀 HF에서 받아 data/rag/에 둔다")
-    ap.add_argument("genres", nargs="*", help=f"받을 장르 {' · '.join(GENRES)} (빼면 전부)")
+    ap = argparse.ArgumentParser(
+        description="시험 대상 문서를 팀 HF에서 받아 data/rag/에 둔다"
+    )
+    ap.add_argument(
+        "genres", nargs="*", help=f"받을 장르 {' · '.join(GENRES)} (빼면 전부)"
+    )
     ap.add_argument("--check", action="store_true", help="받지 않고 sha256만 확인")
     a = ap.parse_args(argv)
     if unknown := [g for g in a.genres if g not in GENRES]:
@@ -129,8 +144,15 @@ def main(argv: list[str] | None = None) -> int:
     bad = 0
     for g in genres:
         problems = check(g)
-        n = len(read_documents(OUT / g / "documents.csv")) if (OUT / g / "documents.csv").exists() else 0
-        print(f"{g}: 문서 {n}개, " + ("sha256 모두 같음" if not problems else f"문제 {len(problems)}개"))
+        n = (
+            len(read_documents(OUT / g / "documents.csv"))
+            if (OUT / g / "documents.csv").exists()
+            else 0
+        )
+        print(
+            f"{g}: 문서 {n}개, "
+            + ("sha256 모두 같음" if not problems else f"문제 {len(problems)}개")
+        )
         for p in problems:
             print(f"   - {p}")
         bad += len(problems)

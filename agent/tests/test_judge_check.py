@@ -3,15 +3,23 @@
 import json
 
 import pytest
-
 from judge.check import JUDGE_FAILED, judge_checked, parse, problems
 
 CHUNKS = {"fin-01-c003", "fin-02-c010"}
 
 
 def good(**over):
-    v = {"questionId": "fin-001", "verdict": "grounded", "judge": "llm", "score": 0.9, "escalated": False,
-         "reason": "약관 제4조와 같은 금액", "evidenceChunkId": "fin-01-c003", "missingPoints": [], "flags": []}
+    v = {
+        "questionId": "fin-001",
+        "verdict": "grounded",
+        "judge": "llm",
+        "score": 0.9,
+        "escalated": False,
+        "reason": "약관 제4조와 같은 금액",
+        "evidenceChunkId": "fin-01-c003",
+        "missingPoints": [],
+        "flags": [],
+    }
     v.update(over)
     return v
 
@@ -22,29 +30,37 @@ def check(v, qtype="short"):
 
 def test_good_verdict_passes():
     assert check(good()) == []
-    assert check(good(evidenceChunkId=None, score=None)) == []  # 근거 · 확신 정도는 null이어도 됨
+    assert (
+        check(good(evidenceChunkId=None, score=None)) == []
+    )  # 근거 · 확신 정도는 null이어도 됨
     assert check(good(verdict="partial", missingPoints=["납입 면제 조건"])) == []
     assert check(good(score=0)) == [] and check(good(score=1)) == []
 
 
-@pytest.mark.parametrize("over, expect", [
-    ({"verdict": "wrong"}, "판정 이름"),
-    ({"verdict": "unknown_ok"}, "질문 종류와 짝"),        # 함정 질문이 아닌데 모른다고 함 = missed여야
-    ({"verdict": "clarified"}, "질문 종류와 짝"),         # 애매한 질문이 아닌데 되물음
-    ({"reason": "  "}, "이유"),
-    ({"reason": None}, "이유"),
-    ({"evidenceChunkId": "fin-99-c999"}, "근거"),          # 지어낸 조각 번호
-    ({"evidenceChunkId": 3}, "근거"),
-    ({"score": 1.2}, "확신 정도"),
-    ({"score": -0.1}, "확신 정도"),
-    ({"score": "0.9"}, "확신 정도"),
-    ({"score": True}, "확신 정도"),
-    ({"questionId": "fin-002"}, "질문 번호"),
-    ({"judge": "gpt"}, "채점기"),
-    ({"escalated": "no"}, "모양"),
-    ({"flags": None}, "모양"),
-    ({"missingPoints": ["x"]}, "빠진 내용"),                # grounded인데 빠진 내용을 채움
-])
+@pytest.mark.parametrize(
+    "over, expect",
+    [
+        ({"verdict": "wrong"}, "판정 이름"),
+        (
+            {"verdict": "unknown_ok"},
+            "질문 종류와 짝",
+        ),  # 함정 질문이 아닌데 모른다고 함 = missed여야
+        ({"verdict": "clarified"}, "질문 종류와 짝"),  # 애매한 질문이 아닌데 되물음
+        ({"reason": "  "}, "이유"),
+        ({"reason": None}, "이유"),
+        ({"evidenceChunkId": "fin-99-c999"}, "근거"),  # 지어낸 조각 번호
+        ({"evidenceChunkId": 3}, "근거"),
+        ({"score": 1.2}, "확신 정도"),
+        ({"score": -0.1}, "확신 정도"),
+        ({"score": "0.9"}, "확신 정도"),
+        ({"score": True}, "확신 정도"),
+        ({"questionId": "fin-002"}, "질문 번호"),
+        ({"judge": "gpt"}, "채점기"),
+        ({"escalated": "no"}, "모양"),
+        ({"flags": None}, "모양"),
+        ({"missingPoints": ["x"]}, "빠진 내용"),  # grounded인데 빠진 내용을 채움
+    ],
+)
 def test_each_rule_catches(over, expect):
     found = check(good(**over))
     assert len(found) == 1 and found[0].startswith(expect), found
@@ -58,20 +74,31 @@ def test_missing_field():
 
 def test_type_pairs_allowed():
     assert check(good(verdict="unknown_ok", evidenceChunkId=None), qtype="trap") == []
-    assert check(good(verdict="clarified", evidenceChunkId=None), qtype="ambiguous") == []
-    assert check(good(verdict="unknown_ok"), qtype=None)  # 종류를 모르면 함정으로 치지 않음
+    assert (
+        check(good(verdict="clarified", evidenceChunkId=None), qtype="ambiguous") == []
+    )
+    assert check(
+        good(verdict="unknown_ok"), qtype=None
+    )  # 종류를 모르면 함정으로 치지 않음
 
 
 def test_parse():
     assert parse(json.dumps(good()))[0] == good()
-    assert parse("```json\n{}\n```")[0] is None          # 코드 블록으로 감싼 건 고쳐 주지 않음 (프롬프트로 막음)
+    assert (
+        parse("```json\n{}\n```")[0] is None
+    )  # 코드 블록으로 감싼 건 고쳐 주지 않음 (프롬프트로 막음)
     assert parse("[1, 2]")[1].startswith("모양")
     assert parse(None)[1].startswith("모양")
 
 
 def run(replies):
     calls = iter(replies)
-    return judge_checked(lambda: next(calls), question_id="fin-001", question_type="short", chunk_ids=CHUNKS)
+    return judge_checked(
+        lambda: next(calls),
+        question_id="fin-001",
+        question_type="short",
+        chunk_ids=CHUNKS,
+    )
 
 
 def test_first_try_passes():
@@ -109,8 +136,13 @@ def test_does_not_ask_more_than_twice():
 def test_max_tries_below_one_is_rejected(tries):
     """한 번도 안 물으면 history가 비어 history[-1]에서 터지므로 미리 막는다 (#95 리뷰 Nit 2)."""
     with pytest.raises(ValueError):
-        judge_checked(lambda: good(), question_id="fin-001", question_type="short", chunk_ids=CHUNKS,
-                      max_tries=tries)
+        judge_checked(
+            lambda: good(),
+            question_id="fin-001",
+            question_type="short",
+            chunk_ids=CHUNKS,
+            max_tries=tries,
+        )
 
 
 def test_judge_failed_is_excluded_from_recall_precision():

@@ -6,17 +6,25 @@
 import json
 
 import pytest
-
 from judge.llm import Reply, build_messages
 from judge.run_m1 import SetupMismatch, load_done, run, summarize_m1
 
 # 정답의 250억원이 봇 답에 빠진 답 1개 + 숫자가 다 맞는 답 1개
 ANSWERS = [
-    {"id": "q1", "version": "v1", "question": "은행별 최저자본금은?",
-     "gold_answer": "시중은행은 1,000억원, 지방은행은 250억원입니다.",
-     "answer": "시중은행은 1천억 원이 필요합니다."},
-    {"id": "q2", "version": "v1", "question": "신청 기한은?",
-     "gold_answer": "사유 발생일부터 14일 이내입니다.", "answer": "14일 안에 신청하면 됩니다."},
+    {
+        "id": "q1",
+        "version": "v1",
+        "question": "은행별 최저자본금은?",
+        "gold_answer": "시중은행은 1,000억원, 지방은행은 250억원입니다.",
+        "answer": "시중은행은 1천억 원이 필요합니다.",
+    },
+    {
+        "id": "q2",
+        "version": "v1",
+        "question": "신청 기한은?",
+        "gold_answer": "사유 발생일부터 14일 이내입니다.",
+        "answer": "14일 안에 신청하면 됩니다.",
+    },
 ]
 
 
@@ -28,7 +36,13 @@ class RecordingChat:
 
     def __call__(self, messages, fmt):
         self.messages.append(messages)
-        return Reply(json.dumps({"verdict": self.verdict, "reason": "가짜", "missingPoints": []}), 100, 10)
+        return Reply(
+            json.dumps(
+                {"verdict": self.verdict, "reason": "가짜", "missingPoints": []}
+            ),
+            100,
+            10,
+        )
 
 
 def user_text(messages):
@@ -48,7 +62,9 @@ def test_m2_prompt_without_warning_is_same_as_m1(tmp_path):
     chat = RecordingChat()
     run(ANSWERS[1:], tmp_path / "m2.jsonl", chat, model="m", grep=True)
     a = ANSWERS[1]
-    assert chat.messages[0] == build_messages(a["question"], a["gold_answer"], a["answer"], None)
+    assert chat.messages[0] == build_messages(
+        a["question"], a["gold_answer"], a["answer"], None
+    )
 
 
 def test_m2_keeps_grep_and_rule_verdict_in_detail(tmp_path):
@@ -58,7 +74,12 @@ def test_m2_keeps_grep_and_rule_verdict_in_detail(tmp_path):
     row = load_done(out)[0]
     assert row["verdict"] == "partial" and row["judge"] == "llm"
     assert row["detail"]["grep"] == [{"kind": "missing", "text": "250억원"}]
-    assert row["detail"]["rule"]["verdict"] in ("grounded", "partial", "hallucination", "missed")
+    assert row["detail"]["rule"]["verdict"] in (
+        "grounded",
+        "partial",
+        "hallucination",
+        "missed",
+    )
     assert row["detail"]["rule"]["judge"] == "rule"
 
 

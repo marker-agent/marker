@@ -39,7 +39,9 @@ _HEAD = rf"(?:{_NUM}\s?(?:천\s?)?|(?<![가-힣])천\s?)"
 
 # 큰 단위 조각을 잇는 법: 조 → 억 → 만처럼 작아지는 순서일 때만 한 값 (3조 2천억 · 3억 5천만)
 #   "10만 20만"처럼 같은 단위가 다시 나오면 나열이라 따로 읽는다
-_BIG_RE = rf"{_HEAD}조(?:\s?{_HEAD}억)?(?:\s?{_HEAD}만)?|{_HEAD}억(?:\s?{_HEAD}만)?|{_HEAD}만"
+_BIG_RE = (
+    rf"{_HEAD}조(?:\s?{_HEAD}억)?(?:\s?{_HEAD}만)?|{_HEAD}억(?:\s?{_HEAD}만)?|{_HEAD}만"
+)
 
 # 단위: 긴 것을 앞에 (정규식은 | 후보를 왼쪽부터 시도하니까 "개"가 "개월"보다 먼저 맞으면 안 됨)
 _UNIT = "퍼센트|%|개월|개소|개|명|곳|건|년도|년|월|일|시|분|층|점|배|위|차|호|쪽|회|세|km|㎡|원"
@@ -56,7 +58,9 @@ _AMOUNT = rf"(?:{_BIG_RE})(?:\s?(?:{_TAIL}))?|{_NUM}\s?천|{_NUM}"
 #   (?<!제)(?<!제\s)     법 조항 "제8조" · "제 3항"은 값이 아님 (조 = 10^12로 읽으면 안 됨)
 _START = r"(?<!\d)(?<!\d[.,])(?<!제)(?<!제\s)"
 
-VALUE_RE = re.compile(rf"{_START}(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<unit>{_UNIT}))?")
+VALUE_RE = re.compile(
+    rf"{_START}(?P<neg>△\s?)?(?P<amount>{_AMOUNT})(?:\s?(?P<unit>{_UNIT}))?"
+)
 
 _TOKEN_RE = re.compile(rf"{_NUM}|[천만억조]")
 _BIG = {"만": Decimal(10) ** 4, "억": Decimal(10) ** 8, "조": Decimal(10) ** 12}
@@ -92,8 +96,12 @@ def extract_values(text: str) -> list[Value]:
         unit = _UNIT_ALIAS.get(unit, unit)
         piece = m.group(0).strip()
         # 보도자료의 "'21년" · "’23년도"는 2021년 · 2023년 (#146). 따옴표가 없는 "21년"은 "21년 동안"일 수 있어 그대로
-        if unit in ("년", "년도") and re.fullmatch(r"\d{2}", m.group("amount")) and m.start() > 0 \
-                and text[m.start() - 1] in _YEAR_MARKS:
+        if (
+            unit in ("년", "년도")
+            and re.fullmatch(r"\d{2}", m.group("amount"))
+            and m.start() > 0
+            and text[m.start() - 1] in _YEAR_MARKS
+        ):
             amount += 2000
             piece = text[m.start() - 1] + piece
         values.append(Value(amount, unit, piece))
@@ -115,7 +123,9 @@ def missing_values(gold: str, answer: str) -> list[Value]:
     in_answer = extract_values(answer)
     missing: list[Value] = []
     for v in extract_values(gold):
-        if any(same_value(v, o) for o in in_answer) or any(same_value(v, o) for o in missing):
+        if any(same_value(v, o) for o in in_answer) or any(
+            same_value(v, o) for o in missing
+        ):
             continue
         missing.append(v)
     return missing

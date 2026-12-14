@@ -7,7 +7,6 @@
 from decimal import Decimal
 
 import pytest
-
 from judge.numbers import Value, extract_values, missing_values
 
 억 = Decimal(10) ** 8
@@ -81,7 +80,9 @@ def test_다른_값은_다르게():
 
 
 def test_여러_값을_순서대로():
-    text = "최저자본금은 시중은행 1,000억원, 지방은행과 인터넷은행은 250억원이 필요합니다."
+    text = (
+        "최저자본금은 시중은행 1,000억원, 지방은행과 인터넷은행은 250억원이 필요합니다."
+    )
     assert extract_values(text) == [Value(1000 * 억, "원"), Value(250 * 억, "원")]
 
 
@@ -107,9 +108,15 @@ def test_만_뒤에_천이나_숫자가_이어지면_한_값(text):
 
 
 def test_범위는_이어_붙이지_않음():
-    assert extract_values("10만~20만 원") == [Value(Decimal("100000"), ""), Value(Decimal("200000"), "원")]
+    assert extract_values("10만~20만 원") == [
+        Value(Decimal("100000"), ""),
+        Value(Decimal("200000"), "원"),
+    ]
     # 같은 단위가 다시 나오면 나열 (원래 30만으로 합쳐 읽던 것)
-    assert extract_values("10만 20만 원") == [Value(Decimal("100000"), ""), Value(Decimal("200000"), "원")]
+    assert extract_values("10만 20만 원") == [
+        Value(Decimal("100000"), ""),
+        Value(Decimal("200000"), "원"),
+    ]
 
 
 # ── 6단계: grep 경고 재료 ─────────────────────────────────────
@@ -132,7 +139,9 @@ def test_정답에_두_번_나와도_한_번만():
 # ── 도전 (안 해도 돼요): 한글로 쓴 숫자 ────────────────────────
 
 
-@pytest.mark.skip(reason="도전 과제: 한글 수사(이백만 · 구십일). 시간 나면 skip을 지우고 해 보세요")
+@pytest.mark.skip(
+    reason="도전 과제: 한글 수사(이백만 · 구십일). 시간 나면 skip을 지우고 해 보세요"
+)
 def test_도전_한글_숫자():
     assert one("이백만 원") == Value(Decimal("2000000"), "원")
     assert one("구십일") == Value(Decimal("90"), "일")
@@ -142,21 +151,29 @@ def test_한쪽에만_단위가_없으면_같은_값으로_봄():
     # 영동님 리뷰(#120): "250억"과 "250억원"을 다르게 봤음. 단위가 한쪽에만 없으면 값만 비교
     assert missing_values("250억원이 필요합니다", "250억이면 돼요") == []
     assert missing_values("250억", "250억원") == []
-    assert missing_values("250억원, 다시 250억", "없음") == [Value(250 * 억, "원")]  # 같은 값은 한 번만
+    assert missing_values("250억원, 다시 250억", "없음") == [
+        Value(250 * 억, "원")
+    ]  # 같은 값은 한 번만
 
 
 def test_단위가_둘_다_있는데_다르면_여전히_다름():
-    assert missing_values("3.5% 올랐습니다", "3.5배 올랐습니다") == [Value(Decimal("3.5"), "%")]
+    assert missing_values("3.5% 올랐습니다", "3.5배 올랐습니다") == [
+        Value(Decimal("3.5"), "%")
+    ]
 
 
 # ── 두 자리 연도 (#146) ───────────────────────────────────────
 
 
-@pytest.mark.parametrize("text, year", [("'21년", 2021), ("’23년", 2023), ("‘19년도", 2019)])
+@pytest.mark.parametrize(
+    "text, year", [("'21년", 2021), ("’23년", 2023), ("‘19년도", 2019)]
+)
 def test_따옴표_두_자리_연도는_2000년대(text, year):
     v = one(text)
     assert v.amount == Decimal(year) and v.unit in ("년", "년도")
-    assert "'" in v.text or "’" in v.text or "‘" in v.text  # 원문 조각에 따옴표까지 남김
+    assert (
+        "'" in v.text or "’" in v.text or "‘" in v.text
+    )  # 원문 조각에 따옴표까지 남김
 
 
 @pytest.mark.parametrize("text", ["21년간 근무", "21년 동안", "그로부터 21년"])

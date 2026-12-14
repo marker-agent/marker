@@ -21,12 +21,32 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Collection
 
-VERDICTS = ("grounded", "unknown_ok", "clarified", "partial",
-            "contradiction", "hallucination", "missed", "duplicate")
+VERDICTS = (
+    "grounded",
+    "unknown_ok",
+    "clarified",
+    "partial",
+    "contradiction",
+    "hallucination",
+    "missed",
+    "duplicate",
+)
 JUDGES = ("rule", "jev", "llm")
-FIELDS = ("questionId", "verdict", "judge", "score", "escalated",
-          "reason", "evidenceChunkId", "missingPoints", "flags")
-ONLY_FOR_TYPE = {"unknown_ok": "trap", "clarified": "ambiguous"}  # 이 판정은 이 질문 종류에만
+FIELDS = (
+    "questionId",
+    "verdict",
+    "judge",
+    "score",
+    "escalated",
+    "reason",
+    "evidenceChunkId",
+    "missingPoints",
+    "flags",
+)
+ONLY_FOR_TYPE = {
+    "unknown_ok": "trap",
+    "clarified": "ambiguous",
+}  # 이 판정은 이 질문 종류에만
 MAX_TRIES = 2  # 처음 1번 + 다시 1번
 JUDGE_FAILED = "judge_failed"
 
@@ -54,8 +74,9 @@ def parse(raw) -> tuple[dict | None, str | None]:
     return value, None
 
 
-def problems(verdict: dict, *, question_id, question_type: str | None,
-             chunk_ids: Collection[str]) -> list[str]:
+def problems(
+    verdict: dict, *, question_id, question_type: str | None, chunk_ids: Collection[str]
+) -> list[str]:
     """판정 하나를 검사해서 걸린 이유 목록을 돌려준다. 빈 목록이면 통과."""
     missing = [k for k in FIELDS if k not in verdict]
     if missing:
@@ -64,11 +85,15 @@ def problems(verdict: dict, *, question_id, question_type: str | None,
     out = []
     v = verdict["verdict"]
     if str(verdict["questionId"]) != str(question_id):
-        out.append(f"질문 번호: {verdict['questionId']!r} (채점하던 질문은 {question_id!r})")
+        out.append(
+            f"질문 번호: {verdict['questionId']!r} (채점하던 질문은 {question_id!r})"
+        )
     if v not in VERDICTS:
         out.append(f"판정 이름: {v!r}는 8가지에 없음")
     elif v in ONLY_FOR_TYPE and question_type != ONLY_FOR_TYPE[v]:
-        out.append(f"질문 종류와 짝: {v}는 {ONLY_FOR_TYPE[v]} 질문에만 (이 질문은 {question_type})")
+        out.append(
+            f"질문 종류와 짝: {v}는 {ONLY_FOR_TYPE[v]} 질문에만 (이 질문은 {question_type})"
+        )
     if verdict["judge"] not in JUDGES:
         out.append(f"채점기: judge {verdict['judge']!r}는 {list(JUDGES)}에 없음")
     if not isinstance(verdict["reason"], str) or not verdict["reason"].strip():
@@ -106,8 +131,14 @@ def failed(question_id, reasons: list[str], judge: str = "llm") -> dict:
     }
 
 
-def judge_checked(ask: Callable[[], object], *, question_id, question_type: str | None,
-                  chunk_ids: Collection[str], max_tries: int = MAX_TRIES) -> tuple[dict, list[list[str]]]:
+def judge_checked(
+    ask: Callable[[], object],
+    *,
+    question_id,
+    question_type: str | None,
+    chunk_ids: Collection[str],
+    max_tries: int = MAX_TRIES,
+) -> tuple[dict, list[list[str]]]:
     """ask()로 판정을 받아 검사한다. 걸리면 다시 묻고, 끝까지 걸리면 판정 실패.
 
     돌려주는 것: (판정, 시도마다 걸린 이유 목록). 기록 · 리포트에서 몇 번 만에 통과했는지 볼 수 있게.
@@ -117,8 +148,16 @@ def judge_checked(ask: Callable[[], object], *, question_id, question_type: str 
     history: list[list[str]] = []
     for _ in range(max_tries):
         verdict, err = parse(ask())
-        found = [err] if err else problems(verdict, question_id=question_id,
-                                           question_type=question_type, chunk_ids=chunk_ids)
+        found = (
+            [err]
+            if err
+            else problems(
+                verdict,
+                question_id=question_id,
+                question_type=question_type,
+                chunk_ids=chunk_ids,
+            )
+        )
         history.append(found)
         if not found:
             return verdict, history

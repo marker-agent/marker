@@ -23,7 +23,14 @@ import json
 from dataclasses import dataclass
 
 from judge.numbers import Value, extract_values, same_value
-from judge.rule import DATE_RE, TIME_RE, clean_gold, extract_facts, fact_in, strip_list_marks
+from judge.rule import (
+    DATE_RE,
+    TIME_RE,
+    clean_gold,
+    extract_facts,
+    fact_in,
+    strip_list_marks,
+)
 
 MISSING, EXTRA = "missing", "extra"
 
@@ -57,8 +64,8 @@ class GrepWarning:
 class _Facts:
     """글 하나에서 뽑은 대조 재료."""
 
-    values: list[Value]       # 숫자 (날짜 · 시간 부분은 빼고)
-    dates: list[dict]         # rule.extract_facts의 date · time 항목
+    values: list[Value]  # 숫자 (날짜 · 시간 부분은 빼고)
+    dates: list[dict]  # rule.extract_facts의 date · time 항목
 
 
 def _facts(text: str) -> _Facts:
@@ -77,7 +84,9 @@ def _date_in(f: dict, text: str, facts: _Facts) -> bool:
     return fact_in(f, text, facts.dates)
 
 
-def _one_side(a_text: str, a: _Facts, b_text: str, b: _Facts, q_text: str, q: _Facts) -> list[str]:
+def _one_side(
+    a_text: str, a: _Facts, b_text: str, b: _Facts, q_text: str, q: _Facts
+) -> list[str]:
     """a에는 있는데 b에도 질문에도 없는 값의 글 조각 (a에 나온 순서, 같은 값은 한 번)."""
     out: list[str] = []
     seen: list[Value] = []
@@ -93,7 +102,9 @@ def _one_side(a_text: str, a: _Facts, b_text: str, b: _Facts, q_text: str, q: _F
     return out
 
 
-def grep_warnings(gold: str, answer: str | None, question: str = "") -> list[GrepWarning]:
+def grep_warnings(
+    gold: str, answer: str | None, question: str = ""
+) -> list[GrepWarning]:
     """정답과 봇 답을 대조한 경고 목록. missing이 먼저, 그다음 extra (missing이 있을 때만)."""
     gold_t = clean_gold(gold or "")
     ans_t = strip_list_marks(answer or "")
@@ -111,4 +122,10 @@ def format_for_prompt(warnings: list[GrepWarning]) -> str:
     if not warnings:
         return ""
     lines = [f"- {LABEL[w.kind]}: {w.text}" for w in warnings]
-    return "<grep_warnings>\n" + PROMPT_HEAD + "\n" + "\n".join(lines) + "\n</grep_warnings>"
+    return (
+        "<grep_warnings>\n"
+        + PROMPT_HEAD
+        + "\n"
+        + "\n".join(lines)
+        + "\n</grep_warnings>"
+    )

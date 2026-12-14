@@ -21,6 +21,7 @@ pypdf에서 OCR 표시가 되는 범위 (그림의 쪽 위 위치 · 크기를 �
   - 반복 그림 빼기: 안 됨
 걸린 쪽은 OCR 글을 원래 글 뒤에 '덧붙일' 예정이에요 (바꿔치기 아님). OCR 붙이기는 m3.1.
 """
+
 from __future__ import annotations
 
 import os
@@ -45,10 +46,13 @@ def available_engine() -> str:
     want = os.environ.get("MARKER_PDF_ENGINE")
     if want:
         if want not in ENGINES:
-            raise ValueError(f"MARKER_PDF_ENGINE은 {' · '.join(ENGINES)} 중 하나여야 해요: {want!r}")
+            raise ValueError(
+                f"MARKER_PDF_ENGINE은 {' · '.join(ENGINES)} 중 하나여야 해요: {want!r}"
+            )
         return want
     try:
         import pymupdf  # noqa: F401
+
         return "pymupdf"
     except ImportError:
         return "pypdf"
@@ -80,7 +84,7 @@ def decide(st: dict) -> dict:
 
 
 def parse_pages(spec: str | None) -> set[int]:
-    """"49-57,60" → {49, ..., 57, 60}. 문서 목록의 rag_exclude_pages 칸 모양."""
+    """ "49-57,60" → {49, ..., 57, 60}. 문서 목록의 rag_exclude_pages 칸 모양."""
     out = set()
     for part in filter(None, (spec or "").split(",")):
         a, _, b = part.strip().partition("-")
@@ -90,24 +94,38 @@ def parse_pages(spec: str | None) -> set[int]:
 
 # ── PyMuPDF (선택 설치) ──────────────────────────────────────
 
+
 def _pymupdf_pages(path: Path):
     import pymupdf
 
     with pymupdf.open(path) as doc:
-        cnt = Counter(h for p in doc for h in {i["digest"] for i in p.get_image_info(hashes=True)})
+        cnt = Counter(
+            h for p in doc for h in {i["digest"] for i in p.get_image_info(hashes=True)}
+        )
         repeated = {h for h, n in cnt.items() if n >= REPEAT}
         for pg in doc:
             text = pg.get_text()
             area = pg.rect.width * pg.rect.height or 1
-            imgs = [pymupdf.Rect(i["bbox"]) & pg.rect for i in pg.get_image_info(hashes=True)
-                    if i["digest"] not in repeated]
+            imgs = [
+                pymupdf.Rect(i["bbox"]) & pg.rect
+                for i in pg.get_image_info(hashes=True)
+                if i["digest"] not in repeated
+            ]
             img_area = sum(abs(r) for r in imgs) / area
             biggest = max((abs(r) for r in imgs), default=0) / area
-            yield text, {**text_stats(text), "image_ratio": round(min(img_area, 1.0), 3),
-                         "biggest_image": round(biggest, 3), "has_image": bool(imgs)}
+            yield (
+                text,
+                {
+                    **text_stats(text),
+                    "image_ratio": round(min(img_area, 1.0), 3),
+                    "biggest_image": round(biggest, 3),
+                    "has_image": bool(imgs),
+                },
+            )
 
 
 # ── pypdf (기본) ──────────────────────────────────────────────
+
 
 def _pypdf_has_image(page) -> bool:
     """쪽에 그림(XObject Image)이 있나. 그림을 풀지 않고 자원 목록만 본다."""
@@ -115,7 +133,10 @@ def _pypdf_has_image(page) -> bool:
         xobjs = page["/Resources"].get_object().get("/XObject")
         if not xobjs:
             return False
-        return any(x.get_object().get("/Subtype") == "/Image" for x in xobjs.get_object().values())
+        return any(
+            x.get_object().get("/Subtype") == "/Image"
+            for x in xobjs.get_object().values()
+        )
     except Exception:  # 자원 모양이 이상한 PDF도 글은 읽어야 하니 그림 없음으로
         return False
 
@@ -125,12 +146,23 @@ def _pypdf_pages(path: Path):
 
     for pg in PdfReader(path).pages:
         text = pg.extract_text() or ""
-        yield text, {**text_stats(text), "image_ratio": None, "biggest_image": None,
-                     "has_image": _pypdf_has_image(pg)}
+        yield (
+            text,
+            {
+                **text_stats(text),
+                "image_ratio": None,
+                "biggest_image": None,
+                "has_image": _pypdf_has_image(pg),
+            },
+        )
 
 
-def read_pdf(path: str | Path, doc_id: str | None = None, exclude: set[int] = frozenset(),
-             engine: str | None = None) -> list[dict]:
+def read_pdf(
+    path: str | Path,
+    doc_id: str | None = None,
+    exclude: set[int] = frozenset(),
+    engine: str | None = None,
+) -> list[dict]:
     """[{doc_id, source, page, text, scan, engine}] — page는 1부터. exclude 쪽은 뺌.
     engine: pymupdf · pypdf. 없으면 available_engine() (PyMuPDF가 있으면 그것, 없으면 pypdf)."""
     path = Path(path)
@@ -141,6 +173,14 @@ def read_pdf(path: str | Path, doc_id: str | None = None, exclude: set[int] = fr
     for i, (text, st) in enumerate(pages, 1):
         if i in exclude:
             continue
-        out.append({"doc_id": doc_id, "source": path.name, "page": i, "text": text,
-                    "scan": decide(st), "engine": engine})
+        out.append(
+            {
+                "doc_id": doc_id,
+                "source": path.name,
+                "page": i,
+                "text": text,
+                "scan": decide(st),
+                "engine": engine,
+            }
+        )
     return out
