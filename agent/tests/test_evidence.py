@@ -1,11 +1,13 @@
 """근거 검색 테스트. 진짜 임베딩 모델 · LLM은 부르지 않아요 (가짜 임베딩)."""
 
+import importlib.util
+from pathlib import Path
+
 import numpy as np
-import pymupdf
 import pytest
 
 from evidence.index import EvidenceIndex, char2, chunk_id
-from evidence.reader import decide, parse_pages, read_pdf
+from evidence.reader import available_engine, decide, parse_pages, read_pdf
 from evidence.split import split_text
 
 
@@ -117,15 +119,50 @@ def test_decide_rules():
     assert r["image_rich"] and not r["needs_ocr"]
 
 
-def test_read_pdf(tmp_path):
-    f = tmp_path / "doc.pdf"
-    with pymupdf.open() as d:
-        for t in ["Loan limit is 200 million won. " * 5, "", "Interest rate starts at 1.5 percent. " * 5]:
-            d.new_page().insert_text((72, 72), t)
-        d.save(f)
-    pages = read_pdf(f, exclude={2})
-    assert [p["page"] for p in pages] == [1, 3]
-    assert pages[0]["doc_id"] == "doc" and "200 million" in pages[0]["text"]
-    assert not pages[0]["scan"]["needs_ocr"]
-    blank = read_pdf(f)[1]
-    assert blank["scan"]["reason"] == ["글자 층 없음"]
+SAMPLE = Path(__file__).parent / "fixtures" / "scan-sample.pdf"  # 1 글자 · 2 빈 쪽 · 3 쪽 전체 그림 + 짧은 글 · 4 긴 글 + 작은 로고
+HAS_PYMUPDF = importlib.util.find_spec("pymupdf") is not None
+
+
+def test_decide_rules_without_image_size():
+    """pypdf는 그림 크기를 모름 (image_ratio · biggest_image = None): 규칙 1 · 3은 그대로, 규칙 2는 추정, 규칙 4는 안 됨."""
+    st = lambda **kw: {"chars": 1000, "image_ratio": None, "biggest_image": None, "broken_ratio": 0.0, "has_image": False} | kw
+    assert decide(st(chars=10))["reason"] == ["글자 층 없음"]
+    assert decide(st(chars=200, has_image=True))["reason"] == ["쪽 전체 그림(추정)"]
+    assert not decide(st(chars=2000, has_image=True))["needs_ocr"]
+    assert decide(st(broken_ratio=0.3))["reason"] == ["글자 층 깨짐"]
+    assert decide(st(has_image=True))["image_rich"] is False
+
+
+@pytest.mark.parametrize("engine", ["pypdf", pytest.param("pymupdf", marks=pytest.mark.skipif(
+    not HAS_PYMUPDF, reason="PyMuPDF는 선택 설치 (uv sync --extra pymupdf)"))])
+def test_read_pdf_same_shape_for_both_engines(engine):
+    pages = read_pdf(SAMPLE, exclude={2}, engine=engine)
+    assert [p["page"] for p in pages] == [1, 3, 4]
+    assert all(set(p) == {"doc_id", "source", "page", "text", "scan", "engine"} and p["engine"] == engine for p in pages)
+    assert pages[0]["doc_id"] == "scan-sample" and "200 million" in pages[0]["text"]
+    assert not pages[0]["scan"]["needs_ocr"] and not pages[2]["scan"]["needs_ocr"]  # 글자 쪽 · 긴 글 + 작은 로고
+    assert read_pdf(SAMPLE, engine=engine)[1]["scan"]["reason"] == ["글자 층 없음"]  # 빈 쪽
+    chart = pages[1]["scan"]
+    if engine == "pymupdf":
+        assert chart["reason"] == ["쪽 전체 그림"] and chart["image_rich"] and chart["biggest_image"] == 1.0
+    else:
+        assert chart["reason"] == ["쪽 전체 그림(추정)"] and not chart["image_rich"] and chart["biggest_image"] is None
+
+
+def test_engine_falls_back_to_pypdf_and_can_be_forced(monkeypatch):
+    import builtins
+    real_import = builtins.__import__
+
+    def no_pymupdf(name, *a, **kw):
+        if name == "pymupdf":
+            raise ImportError("선택 설치 안 함")
+        return real_import(name, *a, **kw)
+
+    monkeypatch.delenv("MARKER_PDF_ENGINE", raising=False)
+    monkeypatch.setattr(builtins, "__import__", no_pymupdf)
+    assert available_engine() == "pypdf"
+    monkeypatch.setenv("MARKER_PDF_ENGINE", "pypdf")
+    assert available_engine() == "pypdf"
+    monkeypatch.setenv("MARKER_PDF_ENGINE", "fitz")
+    with pytest.raises(ValueError):
+        available_engine()
