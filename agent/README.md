@@ -16,6 +16,20 @@ uv run python -m pipeline.run --bot connect/bots/v1-alvin777-max.json --question
 - 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요
 - 채점은 아직 m0(규칙)만 돼요. 형광펜은 채점기가 틀린 위치를 알려 주는 버전부터 넣어요
 
+### 되묻기까지 보기 (m4, #170)
+
+```bash
+uv run python -m pipeline.run --bot connect/bots/v-public-temp1.json --questions <질문.jsonl> --clarify --open
+```
+
+- 질문 하나를 **대화 하나**로 물어요. 봇이 조건을 되물으면 질문 파일의 `clarifyWith`를 한 번에 주고, 같은 대화(`session_id`)로 이어서 물어요. 조건 칸이 없는 질문이면 "질문에 조건이 다 있어요"
+- 되물었는지는 **MARKER가 LLM으로 판단**해요 (기본 `gpt-5.4-mini` low, `--clarify-model`로 바꿈). 외부 봇은 답 종류 표시를 안 주니까요. 봇이 주는 표시(`meta.status` 등)는 기록만 해요. 판단은 `answers.clarify-cache.jsonl`에 남아서 다시 돌려도 같아요
+- 되묻기는 3번까지. 4번째도 되물으면 멈추고 `missed`
+- 판정: 애매한 질문에 되물은 뒤 맞게 답함 → `clarified`, 일부만 · 틀림은 그대로 `partial` · `hallucination`. 판정마다 `clarifyCount`
+- 답 파일에 `turns`(대화 모든 줄) · `clarifyCount` · `clarifyExhausted` · `sessionId`가 붙어요 ([data-format.md](../docs/data-format.md) "답")
+- 봇 설정: 대화 번호 칸 이름이 다르면 `request.session_field`, 틀을 쓰는 외부 봇은 `request.body`에 `"{session_id}"`
+- `--clarify` 없이 돌리면 예전처럼 한 번만 물어요 (애매한 질문은 리포트에 경고)
+
 ## judge: 채점
 
 | 버전 | 파일 | 방식 |
