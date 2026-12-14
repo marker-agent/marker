@@ -1,0 +1,83 @@
+{
+  "judgeRunId": 7,
+  "runId": 3,
+  "markerVersion": "m1",
+  "bot": { "botId": 2, "name": "demo-bot", "version": "v1-demo" },
+  "questionSet": { "questionSetId": 1, "name": "demo-set-1" },
+  "warnings": [],
+  "summary": {
+    "total": 30,
+    "judged": 28,
+    "correct": 19,
+    "partial": 3,
+    "wrong": 4,
+    "missed": 2,
+    "correctRate": 0.68,
+    "score": 0.73,
+    "wrongRate": 0.21,
+    "judgeFailed": 2,
+    "notJudged": 0,
+    "excluded": 0,
+    "durationSec": 180,
+    "costUsd": 0.013
+  },
+  "byType": [
+    { "type": "short", "total": 12, "correct": 9, "partial": 1, "wrong": 1, "missed": 1 },
+    { "type": "condition", "total": 8, "correct": 5, "partial": 1, "wrong": 1, "missed": 0 },
+    { "type": "trap", "total": 5, "correct": 3, "partial": 0, "wrong": 1, "missed": 0 },
+    { "type": "ambiguous", "total": 3, "correct": 2, "partial": 1, "wrong": 0, "missed": 0 }
+  ],
+  "wrongTurns": [
+    {
+      "turnId": 41,
+      "questionId": "q08",
+      "attempt": 1,
+      "type": "trap",
+      "question": "도서관 노트북은 집에 가져갈 수 있나요?",
+      "answer": "네, 노트북은 3일까지 집에 빌려 갈 수 있어요.",
+      "verdict": "hallucination",
+      "reason": "이용 안내에는 노트북을 관내에서만 쓸 수 있다고 적혀 있음",
+      "highlights": [],
+      "expectedAnswer": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c1",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "노트북은 관내에서만 이용할 수 있으며 외부 반출은 할 수 없습니다."
+      },
+      "missingPoints": [],
+      "clarifyCount": 0
+    },
+    {
+      "turnId": 44,
+      "questionId": "q15",
+      "attempt": 1,
+      "type": "short",
+      "question": "책은 한 번에 몇 권까지 빌릴 수 있어요?",
+      "answer": "잘 모르겠어요. 도서관에 직접 문의해 주세요.",
+      "verdict": "missed",
+      "reason": "문서에 5권이라고 나와 있는데 모른다고 답함",
+      "highlights": [],
+      "expectedAnswer": "한 번에 5권까지 빌릴 수 있어요.",
+      "evidence": null,
+      "missingPoints": [],
+      "clarifyCount": 0
+    },
+    {
+      "turnId": 47,
+      "questionId": "q21",
+      "attempt": 1,
+      "type": "condition",
+      "question": "연체하면 어떻게 되나요?",
+      "answer": "연체한 날만큼 대출이 정지돼요.",
+      "verdict": "partial",
+      "reason": "대출 정지는 맞지만 예약 취소 내용이 빠짐",
+      "highlights": [],
+      "expectedAnswer": "연체한 날만큼 대출이 정지되고, 걸어 둔 예약도 취소돼요.",
+      "evidence": null,
+      "missingPoints": ["걸어 둔 예약 취소"],
+      "clarifyCount": 0
+    }
+  ]
+}
