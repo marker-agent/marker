@@ -123,7 +123,7 @@ class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
     temperature=None이면 temperature를 보내지 않는다 (gpt-5 계열 등 일부 모델은 기본값만 받음).
-    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5-mini에 "minimal"). temperature 0을 못 쓰는
+    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5.4-mini에 "low"). temperature 0을 못 쓰는
     모델은 이걸 가장 낮게 두고, 같은 결과는 CachedChat으로 맞춘다 (영동님 12/8).
     base_url을 주면 OpenAI 호환 서버(예: 로컬 Ollama `http://<주소>:11434/v1`)에 붙는다. 키가 없으면 빈 키 대신 "local"."""
 

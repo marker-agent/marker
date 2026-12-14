@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="LLM 안 부르고 첫 프롬프트와 글자 수만 출력")
     p.add_argument("--base-url", help="OpenAI 호환 서버 주소 (예: 로컬 Ollama http://<주소>:11434/v1)")
     p.add_argument("--timeout", type=float, default=60.0, help="LLM 한 번 기다리는 초 (로컬 모델은 길게)")
-    p.add_argument("--reasoning-effort", help="생각 단계 (예: gpt-5-mini는 minimal). temperature를 못 받는 모델용")
+    p.add_argument("--reasoning-effort", help="생각 단계 (예: gpt-5.4-mini는 low). temperature를 못 받는 모델용")
     p.add_argument("--cache", type=Path, help="LLM 답 캐시 jsonl (기본: <out>.cache.jsonl). 같은 입력이면 다시 안 부름")
     p.add_argument("--no-cache", action="store_true", help="캐시를 쓰지 않음")
     p.add_argument("--grep", action="store_true", help="m2: grep 경고를 프롬프트에 붙이고 규칙 판정을 detail에 남김")
