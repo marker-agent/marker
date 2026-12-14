@@ -159,3 +159,41 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 | 질문 5개가 연달아 실패 | 전체 멈춤 (키 오류를 500으로 돌려주는 봇도 있어서) |
 
 봇 설정에서 `timeout_sec` · `max_attempts` · `retry_base_sec`로 바꿀 수 있어요. 리랭커를 쓰는 느린 봇은 `timeout_sec`을 늘려요.
+
+## evidence: 근거 검색 (#93)
+
+문서를 쪽마다 읽고, 검색어(질문 · 정답 · 봇이 한 말)의 근거가 있을 **쪽**을 찾아요. 채점기가 근거를 보고 판정하게 하는 바탕이에요 (채점기 연결은 다음 작업).
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `evidence/reader.py` | PDF → 쪽마다 글. 엔진은 **pypdf 기본**, PyMuPDF가 설치돼 있으면 자동으로 PyMuPDF (`MARKER_PDF_ENGINE=pypdf`로 고정 가능). 결과 모양은 같고 `engine` 칸에 어느 엔진인지 남아요. 그림 · 스캔 쪽은 OCR이 필요하다고 `scan` 칸에 표시 (규칙 v4, LLM 없음. OCR 붙이기는 m3.1) |
+| `evidence/index.py` | 글자 2개 + BM25Okapi, 임베딩(500자 조각 → 쪽마다 가장 높은 점수), 둘을 0.5 : 0.5로 섞어 찾기 |
+| `evidence/embed.py` | 임베딩 모델 (기본 `dragonkue/BGE-m3-ko`). 조각 벡터는 저장해 두고 다시 씀 |
+| `evidence/split.py` | 500자 조각 자르기 (langchain과 같은 결과, 라이브러리 없이) |
+| `evidence/search.py` | 명령 하나로 찾아 보기 |
+
+```bash
+uv sync --extra embed      # 임베딩까지 쓸 때만 (sentence-transformers + torch, 무거움)
+uv sync --extra pymupdf    # PDF 읽기를 PyMuPDF로 (약 11배 빠름, AGPL-3.0)
+uv run python -m evidence.search --pdf ../data/docs "질문" -k 3
+uv run python -m evidence.search --pdf ../data/docs --no-embed "질문"   # BM25만
+```
+
+- 결과: `[{chunk_id, doc_id, source, page, text, score}]`. `chunk_id`는 `<문서 id>-p<쪽>`이고 판정의 `evidenceChunkId`에 들어갈 MARKER 조각 번호예요
+- 왜 이 조합인지 (12/13 실험, 팀 튜닝 시험지 144문항, 전체/최저 장르)
+
+| 검색 | 질문만으로 정답 쪽 5위 안 | 봇이 덧붙인 말의 근거 5위 안 | 그 근거가 1위 |
+| --- | --- | --- | --- |
+| BM25만 | .847 / .750 | .821 / .714 | .410 |
+| **BM25 + BGE-m3-ko (지금 코드)** | **.924 / .833** | **.846 / .727** | **.538** |
+
+- 임베딩 없이도 돌아가요(BM25만). GPU가 없으면 임베딩이 느려요 (시험 문서 2,286쪽: GPU 약 2분, 노트북 CPU 1~2시간)
+- **PDF 엔진 (12/14 조영동 결정)**: 기본 pypdf(BSD), PyMuPDF(AGPL-3.0)는 선택 설치이고 우리 서버(사용자용)가 써요. 위 점수는 PyMuPDF 글로 잰 거라 pypdf 점수는 다시 잴 예정이에요
+- **pypdf에서 OCR 표시가 되는 범위**: pypdf는 그림의 쪽 위 위치 · 크기를 몰라요
+  | 규칙 | PyMuPDF | pypdf |
+  | --- | --- | --- |
+  | 1. 글자 층 없음 (50자 미만) | ✅ | ✅ |
+  | 2. 쪽 전체 그림 + 글자 300자 미만 | ✅ (가장 큰 그림 90% 이상) | 추정 (그림이 하나라도 있으면, `쪽 전체 그림(추정)`) |
+  | 3. 글자 층 깨짐 | ✅ | ✅ |
+  | 4. 그림이 많은 쪽 (`image_rich`, 차트 속 숫자) | ✅ | ❌ 늘 False |
+  | 로고처럼 반복되는 그림 빼기 | ✅ | ❌ |
