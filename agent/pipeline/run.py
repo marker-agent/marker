@@ -27,7 +27,8 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-from connect.run_ask import REPO_ENV, load_bot, load_jsonl, run as ask_all
+from connect.run_ask import CLARIFY_MODEL, REPO_ENV, load_bot, load_jsonl, make_classifier, run as ask_all
+from judge.dialogue import apply_clarify
 from judge.rule import judge
 from judge.run_m0 import load_answers
 from pipeline.report import build_report, render_html
@@ -46,17 +47,20 @@ def can_judge(answer: dict) -> bool:
     return answer.get("type") == "trap" or bool((answer.get("gold_answer") or "").strip())
 
 
-def run_pipeline(bot: dict, questions: list[dict], out_dir: Path, *, question_set: str, sleep=time.sleep) -> dict:
-    """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다."""
+def run_pipeline(bot: dict, questions: list[dict], out_dir: Path, *, question_set: str, sleep=time.sleep,
+                 classify=None) -> dict:
+    """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다.
+
+    classify: 되묻기 판단 함수 (m4, #170). 주면 질문마다 대화로 묻고, 판정에 되묻기 규칙(judge/dialogue.py)을 입힌다."""
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
-    asked = ask_all(bot, questions, out_dir / "answers.jsonl", sleep=sleep)
+    asked = ask_all(bot, questions, out_dir / "answers.jsonl", sleep=sleep, classify=classify)
 
     # 같은 폴더에 다른 봇이나 이번에 안 고른 질문의 답이 있어도 섞이지 않게, 이번 것만 질문 순서대로 고른다
     saved = {str(a["id"]): a for a in load_answers(out_dir / "answers.jsonl")
              if a.get("botName") == bot["name"] and a["version"] == bot["version"]}
     answers = [saved[str(q["id"])] for q in questions if str(q["id"]) in saved]
-    verdicts = [judge(a, a.get("type") or "short") for a in answers if can_judge(a)]
+    verdicts = [apply_clarify(judge(a, a.get("type") or "short"), a) for a in answers if can_judge(a)]
     with open(out_dir / "verdicts.jsonl", "w", encoding="utf-8") as fp:
         fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in verdicts)
 
@@ -75,6 +79,9 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     p.add_argument("--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)")
     p.add_argument("--open", action="store_true", help="끝나면 리포트를 브라우저로 열기")
+    p.add_argument("--clarify", action="store_true",
+                   help="m4 되묻기: 대화로 묻고 봇이 되물으면 clarifyWith를 줌 (되묻기 판단에 OpenAI 키 필요)")
+    p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
     a = p.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -92,7 +99,8 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
 
     out_dir = a.out_dir or default_out_dir(bot, datetime.now())
     print(f"[1/3] {bot['name']} · {bot['version']}에 질문 {len(questions)}개 묻는 중", flush=True)
-    report = run_pipeline(bot, questions, out_dir, question_set=a.questions.stem, sleep=sleep)
+    classify = make_classifier(a.clarify_model, out_dir / "answers.jsonl") if a.clarify else None
+    report = run_pipeline(bot, questions, out_dir, question_set=a.questions.stem, sleep=sleep, classify=classify)
     s = report["summary"]
 
     if report["stopped"]:

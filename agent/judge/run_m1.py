@@ -24,6 +24,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from judge.dialogue import apply_clarify
 from judge.llm import CachedChat, LLMFatal, LLMUnavailable, OpenAIChat, build_messages, judge_llm, prompt_id
 from judge.run_m0 import answer_key, load_answers, load_labels, pair_labels, recall_precision, summarize
 
@@ -138,6 +139,7 @@ def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, pric
                 continue
             streak = 0
             row = to_row(a, verdict, usage, model=model, price_in=price_in, price_out=price_out, setup=setup)
+            row = apply_clarify(row, a)  # m4 되묻기 (#170): 대화로 받은 답이면 clarifyCount · clarified · missed 규칙
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 멈춰도 여기까지는 남게
             report["judged"] += 1
