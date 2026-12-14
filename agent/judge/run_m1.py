@@ -63,6 +63,15 @@ def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
                                 "예전 점수가 섞이지 않게 멈춰요. 새 --out 파일로 돌려 주세요")
 
 
+def clarified_with(a: dict) -> str | None:
+    """대화로 물었고 봇이 되물었으면, MARKER가 준 조건(마지막 되묻기 다음 MARKER 말). 아니면 None (m4, #170)."""
+    turns = a.get("turns") or []
+    if not a.get("clarifyCount") or a.get("clarifyExhausted"):
+        return None
+    given = [t["text"] for t in turns if t.get("role") == "marker" and t.get("seq", 0) > 1]
+    return given[-1] if given else None
+
+
 def no_gold(a: dict) -> bool:
     """정답 칸이 비었나. 함정 질문(trap)은 정답이 없는 게 정상이라 제외."""
     return not (a.get("gold_answer") or "").strip() and a.get("type") != "trap"
@@ -126,7 +135,8 @@ def run(answers: list[dict], out: Path, chat, *, model: str, price_in=None, pric
             try:
                 verdict, usage = judge_llm(question_id=qid, question=a.get("question") or a.get("text") or "",
                                            gold=a.get("gold_answer") or "", answer=a.get("answer"),
-                                           question_type=a.get("type"), chat=chat)
+                                           question_type=a.get("type"), chat=chat,
+                                           clarified_with=clarified_with(a))
             except LLMFatal as e:
                 report["stopped"] = f"멈춤: {e}"
                 break

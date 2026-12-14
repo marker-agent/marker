@@ -155,3 +155,55 @@ def test_without_clarify_flag_nothing_changes(fake_bot, tmp_path):
     report = build_report(bot_conf(bot.url), [AMBIGUOUS], [{**row, "id": "q1"}], [], question_set="t",
                           marker_version="m0", started=datetime.now().astimezone())
     assert "대화 없이 한 번만 물어서" in render_html(report)
+
+
+# ── LLM 심판(m1)과 되묻기 (#173 리뷰: 한 번만 물었는데 clarified가 나옴, 공공 W1-38 · 39) ──
+
+class VerdictChat:
+    """받은 프롬프트를 남기고, 스키마가 허락하면 정해 둔 판정을 돌려준다 (예전 버릇: 되묻기만 해도 clarified)."""
+
+    def __init__(self, verdict):
+        self.verdict, self.calls = verdict, []
+
+    def __call__(self, messages, fmt):
+        self.calls.append((messages, fmt))
+        allowed = fmt["json_schema"]["schema"]["properties"]["verdict"]["enum"]
+        v = self.verdict if self.verdict in allowed else "missed"
+        return Reply(json.dumps({"verdict": v, "reason": "가짜", "missingPoints": []}), 10, 5)
+
+
+def test_llm_cannot_pick_clarified_and_prompt_follows_data_format():
+    from judge.llm import SYSTEM, build_messages, response_schema
+    assert "clarified" not in response_schema("ambiguous")["json_schema"]["schema"]["properties"]["verdict"]["enum"]
+    assert "clarified:" not in SYSTEM and "되묻기만 하고 답을 하지 않았으면 missed" in SYSTEM
+    plain = build_messages("q", "g", "a", "ambiguous")[1]["content"]
+    assert "<clarification>" not in plain
+    after = build_messages("q", "g", "a", "ambiguous", "360mL 소주병이요")[1]["content"]
+    assert '<clarification>챗봇이 조건을 되물어서 "360mL 소주병이요"' in after
+
+
+def test_single_ask_where_bot_only_asks_back_is_not_clarified(tmp_path):
+    """한 번만 물었을 때(대화 없음) 봇이 되묻기만 하면 clarified가 아니다 (data-format: 조건 받은 뒤 맞게 답해야)."""
+    from judge.run_m1 import load_done, run
+    answer = {"id": "q1", "version": "v1", "type": "ambiguous", "question": AMBIGUOUS["text"],
+              "gold_answer": AMBIGUOUS["gold_answer"], "answer": "어떤 적금 상품을 말씀하시는 건가요?"}
+    chat = VerdictChat("clarified")  # 예전처럼 LLM이 clarified를 고르려 해도
+    out = tmp_path / "m1.jsonl"
+    run([answer], out, chat, model="m")
+    (messages, _), = chat.calls
+    assert "<clarification>" not in messages[1]["content"]
+    assert load_done(out)[0]["verdict"] == "missed"
+
+
+def test_dialogue_answer_gets_condition_note_and_becomes_clarified(fake_bot, tmp_path):
+    """대화로 물어 되묻고 → 조건 받고 → 맞게 답하면, LLM은 조건을 안내받고 grounded → 코드가 clarified로."""
+    from judge.run_m1 import load_done, run
+    bot = fake_bot([ASK_BACK, ANSWER])
+    ask_all(bot_conf(bot.url), [AMBIGUOUS], tmp_path / "a.jsonl", sleep=no_sleep, classify=ends_with_question)
+    row = json.loads((tmp_path / "a.jsonl").read_text(encoding="utf-8"))
+    chat = VerdictChat("grounded")
+    run([row], tmp_path / "m1.jsonl", chat, model="m")
+    (messages, _), = chat.calls
+    assert '"청년도약적금이요"이라고 알려 준 뒤의 마지막 답' in messages[1]["content"]
+    v = load_done(tmp_path / "m1.jsonl")[0]
+    assert v["verdict"] == "clarified" and v["clarifyCount"] == 1
