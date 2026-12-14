@@ -328,11 +328,11 @@ def test_judge_llm_measures_time():
 REQ = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
 
 
-def status_error(cls, status, code=None):
+def status_error(cls, status, code=None, message="x"):
     body = (
-        {"code": code, "message": "x"} if code else None
+        {"code": code, "message": message} if code else None
     )  # SDK는 error 안쪽 객체를 body로 넘김
-    return cls("x", response=httpx.Response(status, request=REQ), body=body)
+    return cls(message, response=httpx.Response(status, request=REQ), body=body)
 
 
 class RaisingClient:
@@ -359,6 +359,14 @@ class RaisingClient:
             status_error(openai.RateLimitError, 429, code="insufficient_quota"),
             LLMFatal,
         ),  # 크레딧 부족은 기다려도 안 됨
+        (
+            status_error(
+                openai.RateLimitError,
+                429,
+                message="Error code: 429 - You have no credits remaining.",
+            ),
+            LLMFatal,
+        ),  # code 없이 글로만 오는 크레딧 부족 (12/14 · 12/15)
         (status_error(openai.AuthenticationError, 401), LLMFatal),
         (status_error(openai.NotFoundError, 404), LLMFatal),
         (status_error(openai.BadRequestError, 400), LLMFatal),

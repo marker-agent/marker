@@ -209,7 +209,11 @@ class OpenAIChat:
         try:
             resp = self.client.chat.completions.create(**kwargs)
         except openai.RateLimitError as e:
-            if getattr(e, "code", None) == "insufficient_quota":
+            # 크레딧 부족은 기다려도 안 됨. code가 insufficient_quota가 아니고 글로만 오는 경우도 있음 (12/14 "no credits remaining")
+            if (
+                getattr(e, "code", None) == "insufficient_quota"
+                or "credits remaining" in str(e).lower()
+            ):
                 raise LLMFatal(f"크레딧이 부족해요: {e}") from e
             raise LLMUnavailable(f"429 한도: {e}") from e
         except (
