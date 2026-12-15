@@ -41,9 +41,9 @@
 
 DB·작업 큐는 도커로 한 번에 띄웁니다: `docker compose up -d` → 자세한 건 [docs/setup.md](docs/setup.md)
 
-- PDF 읽기 기본은 **pypdf**예요 (BSD, MIT 배포와 맞음)
-- 더 빠른 **PyMuPDF**(약 11배)를 쓰고 싶으면 `uv sync --extra pymupdf`. 설치돼 있으면 자동으로 PyMuPDF를 써요. AGPL-3.0이라 라이선스 조건은 각자 확인해 주세요
-- 근거 검색 점수는 PyMuPDF 기준으로 쟀고, pypdf 점수는 다시 잴 예정이에요
+- PDF 읽기 기본은 **PyMuPDF**예요. 표를 행 · 열 제목이 붙은 표로 읽어서 표 질문에 강해요 (#184, 12/15 실험)
+- PyMuPDF는 **AGPL-3.0**이에요. 배포하거나 외부 사용자용 서비스로 내면 소스 공개 조건이 있으니 확인해 주세요
+- BSD인 **pypdf**로 바꾸려면 `MARKER_PDF_ENGINE=pypdf` (표 구조 없음)
 
 ## 함께 일하는 법
 

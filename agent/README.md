@@ -166,15 +166,15 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `evidence/reader.py` | PDF → 쪽마다 글. 엔진은 **pypdf 기본**, PyMuPDF가 설치돼 있으면 자동으로 PyMuPDF (`MARKER_PDF_ENGINE=pypdf`로 고정 가능). 결과 모양은 같고 `engine` 칸에 어느 엔진인지 남아요. 그림 · 스캔 쪽은 OCR이 필요하다고 `scan` 칸에 표시 (규칙 v4, LLM 없음. OCR 붙이기는 m3.1) |
+| `evidence/reader.py` | PDF → 쪽마다 글. 엔진은 **PyMuPDF 기본** (`MARKER_PDF_ENGINE=pypdf`로 바꿀 수 있음). 표가 있는 쪽은 표를 행 · 열 제목이 붙은 마크다운 표로 넣어요 (`evidence/tables.py`). 결과 모양은 같고 `engine` 칸에 어느 엔진인지 남아요. 그림 · 스캔 쪽은 OCR이 필요하다고 `scan` 칸에 표시 (규칙 v4, LLM 없음. OCR 붙이기는 m3.1) |
 | `evidence/index.py` | 글자 2개 + BM25Okapi, 임베딩(500자 조각 → 쪽마다 가장 높은 점수), 둘을 0.5 : 0.5로 섞어 찾기 |
 | `evidence/embed.py` | 임베딩 모델 (기본 `dragonkue/BGE-m3-ko`). 조각 벡터는 저장해 두고 다시 씀 |
+| `evidence/tables.py` | PyMuPDF 표 → 마크다운 표. 합친 칸을 칸 좌표로 채우고, 여러 줄 열 제목은 "위 · 아래"로 합치고, 표 제목(표 안 제목 줄 또는 바로 위 1~2줄)을 붙여요 |
 | `evidence/split.py` | 500자 조각 자르기 (langchain과 같은 결과, 라이브러리 없이) |
 | `evidence/search.py` | 명령 하나로 찾아 보기 |
 
 ```bash
 uv sync --extra embed      # 임베딩까지 쓸 때만 (sentence-transformers + torch, 무거움)
-uv sync --extra pymupdf    # PDF 읽기를 PyMuPDF로 (약 11배 빠름, AGPL-3.0)
 uv run python -m evidence.search --pdf ../data/docs "질문" -k 3
 uv run python -m evidence.search --pdf ../data/docs --no-embed "질문"   # BM25만
 ```
@@ -188,8 +188,12 @@ uv run python -m evidence.search --pdf ../data/docs --no-embed "질문"   # BM25
 | **BM25 + BGE-m3-ko (지금 코드)** | **.924 / .833** | **.846 / .727** | **.538** |
 
 - 임베딩 없이도 돌아가요(BM25만). GPU가 없으면 임베딩이 느려요 (시험 문서 2,286쪽: GPU 약 2분, 노트북 CPU 1~2시간)
-- **PDF 엔진 (12/14 조영동 결정)**: 기본 pypdf(BSD), PyMuPDF(AGPL-3.0)는 선택 설치이고 우리 서버(사용자용)가 써요. 위 점수는 PyMuPDF 글로 잰 거라 pypdf 점수는 다시 잴 예정이에요
-- **pypdf에서 OCR 표시가 되는 범위**: pypdf는 그림의 쪽 위 위치 · 크기를 몰라요
+- **PDF 엔진 (#184, 12/15)**: 기본 PyMuPDF(AGPL-3.0) + 표 구조화. 12/14에는 기본 pypdf였는데, 표 질문 실험으로 바꿨어요
+  - 어려운 표 질문 30개 × 3회 (튜닝용 문서 8개, 500자 조각 검색): PyMuPDF 표 83/90 · pypdf 77 · pdfplumber 74 · VLM 73 · docling 50
+  - 표가 줄글로 풀리면 조각에서 "45 이하"가 야간 값인지 주간 값인지 열 제목과 떨어져요
+  - 위 근거 검색 점수(144문항)는 표 구조화 뒤에도 같아요 (BM25만: 질문 쪽@5 .847 → .847)
+  - 읽는 시간: 표 찾기 때문에 쪽당 약 0.3초 (시험 문서 2,286쪽 약 12분, pypdf는 1분). 쪽 글은 한 번 읽고 저장해서 다시 써요
+- **pypdf로 바꿨을 때 OCR 표시가 되는 범위**: pypdf는 그림의 쪽 위 위치 · 크기를 몰라요
   | 규칙 | PyMuPDF | pypdf |
   | --- | --- | --- |
   | 1. 글자 층 없음 (50자 미만) | ✅ | ✅ |
