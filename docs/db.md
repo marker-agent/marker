@@ -72,7 +72,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL | data-format.md |
 | `turn.kind` | `clarify` · `followup`, 첫 질문은 NULL | api.md |
 | `document.status` | `queued`(기본) · `running` · `done` · `failed` | api.md |
-| `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요 | data-format.md |
+| `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` · 경고 딱지 `style_issue` · `off_question` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요. 경고 딱지는 점수와 따로예요 ([008](../server/db/008_flags_style_off.sql)) | data-format.md |
 | `label.human_verdict` | `correct` · `partial` · `wrong` | data-format.md |
 | `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` | data-format.md |
 | `question_set.split` | `tune` · `test` | |
