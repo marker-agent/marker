@@ -88,14 +88,32 @@ uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels 
 - 재현율 · 정밀도 옆에 **Wilson 95% 구간**(`recall_ci` · `precision_ci`)이 같이 나와요 (m0 요약도 같음). 문항이 적어서 숫자 하나만 보면 우연인지 몰라요
 - `--labels-note "Claude 재판정 (임시)"`: 사람 라벨이 아니면 출처를 적어 두세요. 요약 `labels_source`와 마지막 줄에 `⚠️ 라벨: …`로 나와요
 - 판정이 `partial`이 아닌데 LLM이 `missingPoints`를 채우면 코드가 `[]`로 비워요 (판정 이름은 그대로, 영동님 12/8 결정). 비운 답 수는 요약 `cleared_missing_points`
-- **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort minimal` (생각 단계를 가장 낮게)
+- **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort low` (생각 단계. 12/11 실험에서 minimal보다 low가 재현율 +3~4문항)
 - **캐시**: LLM 답을 `<out>.cache.jsonl`에 저장해요. 같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 다시 안 부르고 저장한 답을 써서, 같은 답에는 같은 판정이 나오고 돈도 안 들어요 (요약 `cost.cached_tries`). 끄려면 `--no-cache`, 다른 곳에 두려면 `--cache <경로>`
+- **심판 모델 (12/14)**: 원래 공식이던 gpt-5-mini가 12/11에 종료돼서(API 404) **gpt-5.4-mini · low**로 바꿨어요. 대체 후보 비교(korag 164, 사람 라벨 r4, m2, 각 2회): gpt-5.4-mini low 재현율 94.6% · 정밀도 81.5% · $0.24 / gpt-5.4-nano low 94.6% · 약 75% · $0.07 / gpt-4.1-mini 91~93% · 67% (바닥선 70% 아래) · $0.09
 
 ```bash
-# 공식 (영동님 12/8): gpt-5-mini, 안 되면 gpt-4.1-mini
+# 공식 (12/14): gpt-5.4-mini · low. 라벨은 r4
 uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../data/m1/m1-korag.jsonl \
-  --model gpt-5-mini --temperature none --reasoning-effort minimal --labels ../data/m0/labels.csv --limit 3
+  --model gpt-5.4-mini --temperature none --reasoning-effort low \
+  --labels ../data/labels/korag/labels-korag-r4.csv --price-in 0.75 --price-out 4.5 --limit 3
 ```
+
+### m2: m1 + 숫자 · 날짜 경고 (grep, #114)
+
+`--grep`을 붙이면 m2예요. 코드가 정답과 봇 답의 숫자 · 날짜 · 시간을 먼저 대조해서(`judge/grep_warn.py`, 숫자 비교는 `judge/numbers.py`) 어긋난 걸 경고로 프롬프트에 붙이고, 최종 판정은 LLM이 해요.
+
+- 경고 두 가지: `missing`(정답에 있는데 봇 답에 없음) · `extra`(봇 답에만 있음, **missing이 있을 때만** 줌. 맞는 설명을 덧붙인 경우가 많아서)
+- 경고가 없는 답은 m1과 프롬프트가 똑같아요 (캐시를 같이 쓰고, 차이는 경고 효과뿐)
+- 규칙(m0) 판정과 경고는 판정의 `detail`에 같이 남아요 (최종 판정에는 안 씀, m5 비교용)
+- 판정 표시(setup)에 `grep: g-해시`가 붙어요. 경고 규칙을 바꾸면 예전 결과 파일에 이어 쓰지 않고 멈춰요
+
+| gpt-5.4-mini · low, korag 162 (r4), 각 2회 | 재현율 | 정밀도 | 3단계 일치 | 흔들림 (두 회차 사이 3단계 / 이진) |
+| --- | --- | --- | --- | --- |
+| m1 | 94.6% · 92.9% | 84.1% · 77.6% | 132 · 125 | 12 / 8 |
+| m2 (`--grep`) | 94.6% · 94.6% | 81.5% · 81.5% | 131 · 131 | 6 / 4 |
+
+모델을 바꾼 뒤로 m1과 m2의 재현율 · 정밀도 차이는 흔들림 안이에요 (두 회차 모두 같은 쪽으로 바뀐 문항 0개). m2는 **판정이 덜 흔들려요** (두 회차 사이 바뀐 판정이 절반).
 
 ## connect: 봇 연결
 
@@ -155,3 +173,41 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 | 질문 5개가 연달아 실패 | 전체 멈춤 (키 오류를 500으로 돌려주는 봇도 있어서) |
 
 봇 설정에서 `timeout_sec` · `max_attempts` · `retry_base_sec`로 바꿀 수 있어요. 리랭커를 쓰는 느린 봇은 `timeout_sec`을 늘려요.
+
+## evidence: 근거 검색 (#93)
+
+문서를 쪽마다 읽고, 검색어(질문 · 정답 · 봇이 한 말)의 근거가 있을 **쪽**을 찾아요. 채점기가 근거를 보고 판정하게 하는 바탕이에요 (채점기 연결은 다음 작업).
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `evidence/reader.py` | PDF → 쪽마다 글. 엔진은 **pypdf 기본**, PyMuPDF가 설치돼 있으면 자동으로 PyMuPDF (`MARKER_PDF_ENGINE=pypdf`로 고정 가능). 결과 모양은 같고 `engine` 칸에 어느 엔진인지 남아요. 그림 · 스캔 쪽은 OCR이 필요하다고 `scan` 칸에 표시 (규칙 v4, LLM 없음. OCR 붙이기는 m3.1) |
+| `evidence/index.py` | 글자 2개 + BM25Okapi, 임베딩(500자 조각 → 쪽마다 가장 높은 점수), 둘을 0.5 : 0.5로 섞어 찾기 |
+| `evidence/embed.py` | 임베딩 모델 (기본 `dragonkue/BGE-m3-ko`). 조각 벡터는 저장해 두고 다시 씀 |
+| `evidence/split.py` | 500자 조각 자르기 (langchain과 같은 결과, 라이브러리 없이) |
+| `evidence/search.py` | 명령 하나로 찾아 보기 |
+
+```bash
+uv sync --extra embed      # 임베딩까지 쓸 때만 (sentence-transformers + torch, 무거움)
+uv sync --extra pymupdf    # PDF 읽기를 PyMuPDF로 (약 11배 빠름, AGPL-3.0)
+uv run python -m evidence.search --pdf ../data/docs "질문" -k 3
+uv run python -m evidence.search --pdf ../data/docs --no-embed "질문"   # BM25만
+```
+
+- 결과: `[{chunk_id, doc_id, source, page, text, score}]`. `chunk_id`는 `<문서 id>-p<쪽>`이고 판정의 `evidenceChunkId`에 들어갈 MARKER 조각 번호예요
+- 왜 이 조합인지 (12/13 실험, 팀 튜닝 시험지 144문항, 전체/최저 장르)
+
+| 검색 | 질문만으로 정답 쪽 5위 안 | 봇이 덧붙인 말의 근거 5위 안 | 그 근거가 1위 |
+| --- | --- | --- | --- |
+| BM25만 | .847 / .750 | .821 / .714 | .410 |
+| **BM25 + BGE-m3-ko (지금 코드)** | **.924 / .833** | **.846 / .727** | **.538** |
+
+- 임베딩 없이도 돌아가요(BM25만). GPU가 없으면 임베딩이 느려요 (시험 문서 2,286쪽: GPU 약 2분, 노트북 CPU 1~2시간)
+- **PDF 엔진 (12/14 조영동 결정)**: 기본 pypdf(BSD), PyMuPDF(AGPL-3.0)는 선택 설치이고 우리 서버(사용자용)가 써요. 위 점수는 PyMuPDF 글로 잰 거라 pypdf 점수는 다시 잴 예정이에요
+- **pypdf에서 OCR 표시가 되는 범위**: pypdf는 그림의 쪽 위 위치 · 크기를 몰라요
+  | 규칙 | PyMuPDF | pypdf |
+  | --- | --- | --- |
+  | 1. 글자 층 없음 (50자 미만) | ✅ | ✅ |
+  | 2. 쪽 전체 그림 + 글자 300자 미만 | ✅ (가장 큰 그림 90% 이상) | 추정 (그림이 하나라도 있으면, `쪽 전체 그림(추정)`) |
+  | 3. 글자 층 깨짐 | ✅ | ✅ |
+  | 4. 그림이 많은 쪽 (`image_rich`, 차트 속 숫자) | ✅ | ❌ 늘 False |
+  | 로고처럼 반복되는 그림 빼기 | ✅ | ❌ |

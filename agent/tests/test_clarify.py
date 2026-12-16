@@ -313,7 +313,9 @@ def test_llm_cannot_pick_clarified_and_prompt_follows_data_format():
     )
     plain = build_messages("q", "g", "a", "ambiguous")[1]["content"]
     assert "<clarification>" not in plain
-    after = build_messages("q", "g", "a", "ambiguous", "360mL 소주병이요")[1]["content"]
+    after = build_messages(
+        "q", "g", "a", "ambiguous", clarified_with="360mL 소주병이요"
+    )[1]["content"]
     assert '<clarification>챗봇이 조건을 되물어서 "360mL 소주병이요"' in after
 
 

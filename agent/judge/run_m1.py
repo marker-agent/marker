@@ -1,4 +1,6 @@
 """m1: 저장된 챗봇 답을 LLM으로만 채점하고 요약한다 (문서 검색 없음, #94).
+m2 (--grep, #114): m1 심판에 grep 경고(정답 · 봇 답 숫자 · 날짜 대조)를 붙이고, 규칙(m0) 판정도 detail에 남긴다.
+  최종 판정은 여전히 LLM. 경고가 없는 답은 m1과 프롬프트가 똑같다 (캐시를 같이 씀, 차이는 경고 효과뿐).
 
 실행 (agent 폴더에서, 키는 레포 맨 위 .env의 OPENAI_API_KEY):
     uv run python -m judge.run_m1 --answers <답.jsonl> --out <m1.jsonl> --model <모델> [--labels <labels.csv>]
@@ -24,7 +26,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from judge import rule
 from judge.dialogue import apply_clarify
+from judge.grep_warn import format_for_prompt, grep_id, grep_warnings
 from judge.llm import (
     CachedChat,
     LLMFatal,
@@ -60,19 +64,28 @@ class SetupMismatch(Exception):
     """--out에 다른 모델 · 설정 · 프롬프트로 채점한 판정이 있음. 이어 쓰면 예전 점수가 섞여서 멈춘다."""
 
 
-SETUP_NAMES = {"model": "모델", "prompt": "프롬프트"}  # 나머지 칸은 "설정(칸 이름)"
+SETUP_NAMES = {
+    "model": "모델",
+    "prompt": "프롬프트",
+    "grep": "grep 경고(m2)",
+}  # 나머지 칸은 "설정(칸 이름)"
 
 
-def make_setup(model: str, chat=None, **extra) -> dict:
-    """판정에 남길 표시: 모델 · LLM 설정(temperature · reasoning_effort 등) · 프롬프트 표시."""
+def make_setup(model: str, chat=None, *, grep: bool = False, **extra) -> dict:
+    """판정에 남길 표시: 모델 · LLM 설정(temperature · reasoning_effort 등) · 프롬프트 표시 · m2면 grep 경고 표시."""
     inner = getattr(chat, "chat", chat)  # CachedChat이면 안쪽
     settings = inner.settings() if hasattr(inner, "settings") else {}
-    return {
+    setup = {
         "model": model,
         **{k: v for k, v in settings.items() if k != "model"},
         **extra,
         "prompt": prompt_id(),
     }
+    if (
+        grep
+    ):  # m1 표시는 그대로 두려고 m2일 때만 칸을 넣는다 (m1 결과 파일에 이어 쓸 수 있게)
+        setup["grep"] = grep_id()
+    return setup
 
 
 def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
@@ -165,6 +178,18 @@ def row_key(r: dict) -> tuple:
     return answer_key(qid, bot, version)
 
 
+def rule_detail(a: dict) -> dict:
+    """규칙(m0 rule.py) 판정을 detail에 남길 모양으로. 최종 판정에는 안 씀 (m4 [규칙 → LLM] 비교용)."""
+    r = rule.judge(a, a.get("type") or "short")
+    return {
+        "judge": "rule",
+        "verdict": r["verdict"],
+        "grade": r.get("grade"),
+        "reason": r.get("reason"),
+        "facts_missing": (r.get("checks") or {}).get("facts_missing"),
+    }
+
+
 def run(
     answers: list[dict],
     out: Path,
@@ -175,13 +200,14 @@ def run(
     price_out=None,
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
     setup: dict | None = None,
+    grep: bool = False,
 ) -> dict:
     """채점하고 out에 한 줄씩 덧붙인다. 이번 실행 요약(dict)을 돌려준다.
 
     setup: 판정에 남길 모델 · 설정 · 프롬프트 표시 (없으면 model · chat.settings() · 지금 프롬프트로 만든다).
     out에 다른 표시로 채점한 판정이 있으면 아무것도 하지 않고 SetupMismatch.
     """
-    setup = setup or make_setup(model, chat)
+    setup = setup or make_setup(model, chat, grep=grep)
     rows = load_done(out)
     check_setup(rows, setup, out)
     done = {row_key(r) for r in rows}
@@ -205,14 +231,21 @@ def run(
             ):  # 정답이 없으면 비교할 기준이 없음 → LLM에 묻지 않고 채점 못 함
                 report["no_gold"].append(qid)
                 continue
+            question = a.get("question") or a.get("text") or ""
+            warnings = (
+                grep_warnings(a.get("gold_answer") or "", a.get("answer"), question)
+                if grep
+                else []
+            )
             try:
                 verdict, usage = judge_llm(
                     question_id=qid,
-                    question=a.get("question") or a.get("text") or "",
+                    question=question,
                     gold=a.get("gold_answer") or "",
                     answer=a.get("answer"),
                     question_type=a.get("type"),
                     chat=chat,
+                    warnings=format_for_prompt(warnings),
                     clarified_with=clarified_with(a),
                 )
             except LLMFatal as e:
@@ -237,6 +270,11 @@ def run(
                 price_out=price_out,
                 setup=setup,
             )
+            if grep:  # m2: 중간 결과는 detail에 (DB verdict.detail JSONB, data-format "DB 저장")
+                row["detail"] = {
+                    "grep": [w.to_dict() for w in warnings],
+                    "rule": rule_detail(a),
+                }
             row = apply_clarify(
                 row, a
             )  # m4 되묻기 (#170): 대화로 받은 답이면 clarifyCount · clarified · missed 규칙
@@ -307,6 +345,15 @@ def summarize_m1(
         "models": dict(Counter(x["model"] for x in m)),
         "cached_tries": sum(x.get("cached", 0) for x in m),  # 캐시에서 꺼냄 (돈 안 씀)
     }
+    details = [r["detail"] for r in rows if "detail" in r]
+    if details:  # m2: grep 경고가 붙은 답 수
+        kinds = [w["kind"] for d in details for w in d["grep"]]
+        out["grep"] = {
+            "answers": len(details),
+            "with_warning": sum(1 for d in details if d["grep"]),
+            "missing": kinds.count("missing"),
+            "extra": kinds.count("extra"),
+        }
     # (b)안: partial이 아닌데 missingPoints를 채워서 코드가 비운 답 수 (LLM 버릇이 얼마나 나오는지)
     out["cleared_missing_points"] = sum(1 for x in m if x.get("cleared_missing_points"))
     return out
@@ -370,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--reasoning-effort",
-        help="생각 단계 (예: gpt-5-mini는 minimal). temperature를 못 받는 모델용",
+        help="생각 단계 (예: gpt-5.4-mini는 low). temperature를 못 받는 모델용",
     )
     p.add_argument(
         "--cache",
@@ -378,16 +425,36 @@ def main(argv: list[str] | None = None) -> int:
         help="LLM 답 캐시 jsonl (기본: <out>.cache.jsonl). 같은 입력이면 다시 안 부름",
     )
     p.add_argument("--no-cache", action="store_true", help="캐시를 쓰지 않음")
+    p.add_argument(
+        "--grep",
+        action="store_true",
+        help="m2: grep 경고를 프롬프트에 붙이고 규칙 판정을 detail에 남김",
+    )
     a = p.parse_args(argv)
 
     answers = load_answers(a.answers)[: a.limit]
     if a.dry_run:
+
+        def warn(x):
+            return (
+                format_for_prompt(
+                    grep_warnings(
+                        x.get("gold_answer") or "",
+                        x.get("answer"),
+                        x.get("question") or "",
+                    )
+                )
+                if a.grep
+                else ""
+            )
+
         first = answers[0]
         msgs = build_messages(
             first.get("question") or "",
             first.get("gold_answer") or "",
             first.get("answer"),
             first.get("type"),
+            warn(first),
         )
         print(msgs[0]["content"], "\n---\n", msgs[1]["content"], sep="")
         chars = sum(
@@ -398,6 +465,7 @@ def main(argv: list[str] | None = None) -> int:
                 x.get("gold_answer") or "",
                 x.get("answer"),
                 x.get("type"),
+                warn(x),
             )
         )
         print(
@@ -414,6 +482,8 @@ def main(argv: list[str] | None = None) -> int:
         "base_url": a.base_url,
         "prompt": prompt_id(),
     }
+    if a.grep:
+        setup["grep"] = grep_id()
     try:
         check_setup(load_done(a.out), setup, a.out)
     except SetupMismatch as e:
@@ -432,7 +502,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not a.no_cache:
         chat = CachedChat(chat, a.cache or a.out.with_name(a.out.stem + ".cache.jsonl"))
-    print(f"m1 · {a.model} · 답 {len(answers)}개 → {a.out}", flush=True)
+    print(
+        f"{'m2 (grep 경고)' if a.grep else 'm1'} · {a.model} · 답 {len(answers)}개 → {a.out}",
+        flush=True,
+    )
     report = run(
         answers,
         a.out,
@@ -441,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
         price_in=a.price_in,
         price_out=a.price_out,
         setup=setup,
+        grep=a.grep,
     )
     labels = load_labels(a.labels) if a.labels else None
     summary = summarize_m1(answers, load_done(a.out), labels)

@@ -123,15 +123,19 @@ def build_messages(
     gold: str,
     answer: str | None,
     question_type: str | None,
+    warnings: str = "",
     clarified_with: str | None = None,
 ) -> list[dict]:
-    """clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
+    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트.
+    clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
     user = (
         f"<question>{question}</question>\n"
         f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
         f"<gold_answer>{gold}</gold_answer>\n"
         f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>"
     )
+    if warnings:
+        user += "\n" + warnings
     if clarified_with:
         user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
@@ -160,7 +164,7 @@ class OpenAIChat:
     """OpenAI 채팅 호출 하나. 기다렸다 다시 묻기는 SDK(max_retries)가 한다.
 
     temperature=None이면 temperature를 보내지 않는다 (gpt-5 계열 등 일부 모델은 기본값만 받음).
-    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5-mini에 "minimal"). temperature 0을 못 쓰는
+    reasoning_effort를 주면 생각 단계를 그만큼만 쓴다 (예: gpt-5.4-mini에 "low"). temperature 0을 못 쓰는
     모델은 이걸 가장 낮게 두고, 같은 결과는 CachedChat으로 맞춘다 (영동님 12/8).
     base_url을 주면 OpenAI 호환 서버(예: 로컬 Ollama `http://<주소>:11434/v1`)에 붙는다. 키가 없으면 빈 키 대신 "local"."""
 
@@ -318,12 +322,16 @@ def judge_llm(
     question_type: str | None,
     chat: Callable[[list[dict], dict], Reply],
     clock=time.perf_counter,
+    warnings: str = "",
     clarified_with: str | None = None,
 ) -> tuple[dict, Usage]:
     """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다.
 
+    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트.
     clarified_with: 대화에서 봇이 되물어 준 조건 (m4). 있으면 "그 조건에 대한 답"으로 채점하게 안내한다."""
-    messages = build_messages(question, gold, answer, question_type, clarified_with)
+    messages = build_messages(
+        question, gold, answer, question_type, warnings, clarified_with
+    )
     fmt = response_schema(question_type)
     fixed = {
         "questionId": question_id,
