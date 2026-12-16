@@ -1,6 +1,25 @@
 # server
 
-기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
+MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (ORM 없음).
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `main.py` | 앱 만들기, `/api` 라우터 붙이기, 시작 · 종료 때 DB 연결 풀 열고 닫기 |
+| `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
+| `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
+| `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
+| `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
+
+## 서버 실행 (레포 맨 위에서)
+
+1. `uv sync` (처음 한 번)
+2. 레포 맨 위 `.env`에 `DATABASE_URL` 넣기 (아래 "준비")
+3. `uv run uvicorn server.main:app --reload`
+4. 브라우저로 확인
+   - http://127.0.0.1:8000/health → `{"status": "ok", "db": "ok"}`. DB에 못 붙으면 `503`과 `{"status": "error", "db": "down"}`
+   - http://127.0.0.1:8000/docs → API 목록
+
+테스트: `uv run pytest server/tests -q` (실제 DB 없이 돌아요)
 
 ## DB에 데이터 넣기
 
