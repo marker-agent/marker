@@ -19,6 +19,9 @@ embed = [
 pymupdf = [
     "pymupdf>=2.2",
 ]
+ui = [
+    "pywebview>=6.2.1",
+]
 
 [dependency-groups]
 dev = [
