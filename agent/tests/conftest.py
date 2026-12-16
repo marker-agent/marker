@@ -29,7 +29,7 @@ class FakeBot:
     def __init__(self, replies):
         self.replies = list(replies)
         self.requests = []  # 봇이 받은 요청 본문 (테스트에서 확인용)
-        self.headers = []   # 봇이 받은 요청 헤더 (키 · 인증 확인용)
+        self.headers = []  # 봇이 받은 요청 헤더 (키 · 인증 확인용)
         bot = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -40,7 +40,11 @@ class FakeBot:
                 reply = bot.replies.pop(0) if len(bot.replies) > 1 else bot.replies[0]
                 status, body, opts = (*reply, {}) if len(reply) == 2 else reply
                 time.sleep(opts.get("delay", 0))
-                data = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)
+                data = (
+                    body
+                    if isinstance(body, str)
+                    else json.dumps(body, ensure_ascii=False)
+                )
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 for name, value in opts.get("headers", {}).items():
@@ -54,7 +58,11 @@ class FakeBot:
         self.server = _QuietServer(("127.0.0.1", 0), Handler)  # 0 = 빈 포트 아무거나
         self.url = f"http://127.0.0.1:{self.server.server_port}/chat"
         # poll_interval: 끌 때 이만큼마다 확인한다. 기본 0.5초면 테스트마다 끄는 데 0.5초씩 걸려서 줄임
-        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+        threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.02},
+            daemon=True,
+        ).start()
 
     def stop(self):
         self.server.shutdown()

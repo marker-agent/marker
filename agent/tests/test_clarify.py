@@ -14,13 +14,35 @@ from judge.llm import Reply
 from pipeline.report import build_report, render_html
 from pipeline.run import run_pipeline
 
-AMBIGUOUS = {"id": "q1", "type": "ambiguous", "text": "중도해지하면 이자가 얼마예요?", "clarifyWith": "청년도약적금이요",
-             "gold_answer": "청년도약적금은 중도해지하면 연 2% 이자를 줍니다.", "gold_source": "적금.pdf", "gold_pages": [3]}
-PLAIN = {"id": "q2", "type": "short", "text": "신청 기한은 며칠인가요?", "gold_answer": "30일",
-         "gold_source": "안내.pdf", "gold_pages": [3]}
+AMBIGUOUS = {
+    "id": "q1",
+    "type": "ambiguous",
+    "text": "중도해지하면 이자가 얼마예요?",
+    "clarifyWith": "청년도약적금이요",
+    "gold_answer": "청년도약적금은 중도해지하면 연 2% 이자를 줍니다.",
+    "gold_source": "적금.pdf",
+    "gold_pages": [3],
+}
+PLAIN = {
+    "id": "q2",
+    "type": "short",
+    "text": "신청 기한은 며칠인가요?",
+    "gold_answer": "30일",
+    "gold_source": "안내.pdf",
+    "gold_pages": [3],
+}
 
-ASK_BACK = (200, {"answer": "어떤 적금 상품을 말씀하시는 건가요?", "meta": {"status": "clarify"}})
-ANSWER = (200, {"answer": "청년도약적금은 중도해지하면 연 2% 이자를 줘요.", "meta": {"status": "answer"}})
+ASK_BACK = (
+    200,
+    {"answer": "어떤 적금 상품을 말씀하시는 건가요?", "meta": {"status": "clarify"}},
+)
+ANSWER = (
+    200,
+    {
+        "answer": "청년도약적금은 중도해지하면 연 2% 이자를 줘요.",
+        "meta": {"status": "answer"},
+    },
+)
 ASK_AGAIN = (200, {"answer": "가입 기간은 몇 년인가요?"})
 
 
@@ -39,6 +61,7 @@ def no_sleep(s):
 
 # ── 대화 이어 가기 (봇 연결) ─────────────────────────────────
 
+
 def test_session_id_goes_in_default_field_only_when_given():
     body, _ = build_request({"url": "x"}, "질문", env={}, session_id="s1")
     assert json.loads(body) == {"message": "질문", "session_id": "s1"}
@@ -47,9 +70,22 @@ def test_session_id_goes_in_default_field_only_when_given():
 
 
 def test_session_id_in_external_bot_template():
-    bot = {"url": "x", "request": {"body": {"q": "{question}", "conv": "{session_id}", "tag": "m-{session_id}"},
-                                   "session_field": "ignored"}}
-    assert json.loads(build_request(bot, "질문", env={}, session_id="s1")[0]) == {"q": "질문", "conv": "s1", "tag": "m-s1"}
+    bot = {
+        "url": "x",
+        "request": {
+            "body": {
+                "q": "{question}",
+                "conv": "{session_id}",
+                "tag": "m-{session_id}",
+            },
+            "session_field": "ignored",
+        },
+    }
+    assert json.loads(build_request(bot, "질문", env={}, session_id="s1")[0]) == {
+        "q": "질문",
+        "conv": "s1",
+        "tag": "m-s1",
+    }
     assert json.loads(build_request(bot, "질문", env={})[0])["conv"] is None
 
 
@@ -62,33 +98,62 @@ def test_bot_status_is_recorded_when_bot_gives_it(fake_bot):
 
 # ── 대화 (converse) ────────────────────────────────────────
 
+
 def test_bot_asks_back_then_marker_gives_clarify_with_in_same_session(fake_bot):
     bot = fake_bot([ASK_BACK, ANSWER])
-    got = converse(bot_conf(bot.url), AMBIGUOUS, classify=ends_with_question, sleep=no_sleep, new_session=lambda: "s1")
-    assert [r["message"] for r in bot.requests] == [AMBIGUOUS["text"], "청년도약적금이요"]
+    got = converse(
+        bot_conf(bot.url),
+        AMBIGUOUS,
+        classify=ends_with_question,
+        sleep=no_sleep,
+        new_session=lambda: "s1",
+    )
+    assert [r["message"] for r in bot.requests] == [
+        AMBIGUOUS["text"],
+        "청년도약적금이요",
+    ]
     assert {r["session_id"] for r in bot.requests} == {"s1"}
-    assert got["answer"] == ANSWER[1]["answer"] and got["clarifyCount"] == 1 and not got["clarifyExhausted"]
-    assert [(t["seq"], t["role"]) for t in got["turns"]] == [(1, "marker"), (2, "bot"), (3, "marker"), (4, "bot")]
-    assert got["turns"][1]["clarify"] is True and got["turns"][1]["botStatus"] == "clarify"  # 봇 표시는 기록만
+    assert (
+        got["answer"] == ANSWER[1]["answer"]
+        and got["clarifyCount"] == 1
+        and not got["clarifyExhausted"]
+    )
+    assert [(t["seq"], t["role"]) for t in got["turns"]] == [
+        (1, "marker"),
+        (2, "bot"),
+        (3, "marker"),
+        (4, "bot"),
+    ]
+    assert (
+        got["turns"][1]["clarify"] is True and got["turns"][1]["botStatus"] == "clarify"
+    )  # 봇 표시는 기록만
     assert got["turns"][3]["clarify"] is False
 
 
 def test_question_without_condition_gets_fixed_reply(fake_bot):
     bot = fake_bot([ASK_BACK, (200, {"answer": "30일이에요."})])
-    got = converse(bot_conf(bot.url), PLAIN, classify=ends_with_question, sleep=no_sleep)
+    got = converse(
+        bot_conf(bot.url), PLAIN, classify=ends_with_question, sleep=no_sleep
+    )
     assert bot.requests[1]["message"] == NO_CONDITION and got["clarifyCount"] == 1
 
 
 def test_no_clarification_means_one_turn(fake_bot):
     bot = fake_bot([(200, {"answer": "30일이에요."})])
-    got = converse(bot_conf(bot.url), PLAIN, classify=ends_with_question, sleep=no_sleep)
-    assert len(bot.requests) == 1 and got["clarifyCount"] == 0 and len(got["turns"]) == 2
+    got = converse(
+        bot_conf(bot.url), PLAIN, classify=ends_with_question, sleep=no_sleep
+    )
+    assert (
+        len(bot.requests) == 1 and got["clarifyCount"] == 0 and len(got["turns"]) == 2
+    )
 
 
 def test_stop_after_three_clarifications(fake_bot):
     """되묻기는 3번까지 받는다. 4번째도 되물으면 더 답하지 않고 멈춘다 (채점에서 missed)."""
     bot = fake_bot([ASK_BACK, ASK_AGAIN])
-    got = converse(bot_conf(bot.url), AMBIGUOUS, classify=ends_with_question, sleep=no_sleep)
+    got = converse(
+        bot_conf(bot.url), AMBIGUOUS, classify=ends_with_question, sleep=no_sleep
+    )
     assert len(bot.requests) == 1 + MAX_CLARIFY
     assert got["clarifyCount"] == MAX_CLARIFY and got["clarifyExhausted"] is True
     assert sum(t["role"] == "bot" for t in got["turns"]) == 4
@@ -106,41 +171,90 @@ def test_classifier_reads_llm_json_and_is_safe_on_garbage():
     chat = Chat(json.dumps({"asks_condition": True, "reason": "상품을 물음"}))
     assert LLMClassifier(chat)("질문", "어떤 상품이요?") == (True, "상품을 물음")
     assert "<bot_reply>어떤 상품이요?</bot_reply>" in chat.messages[1]["content"]
-    assert LLMClassifier(Chat("JSON 아님"))("질문", "답")[0] is False  # 못 읽으면 되묻기 아님 → 대화를 끌지 않음
+    assert (
+        LLMClassifier(Chat("JSON 아님"))("질문", "답")[0] is False
+    )  # 못 읽으면 되묻기 아님 → 대화를 끌지 않음
     assert LLMClassifier(Chat("x"))("질문", "  ") == (False, "빈 답")
 
 
 # ── 판정 규칙 (apply_clarify) ──────────────────────────────
 
+
 def test_apply_clarify_rules():
-    dialog = {"type": "ambiguous", "turns": [{}], "clarifyCount": 1, "clarifyExhausted": False}
-    assert apply_clarify({"verdict": "grounded"}, dialog) == {"verdict": "clarified", "clarifyCount": 1}
-    assert apply_clarify({"verdict": "partial"}, dialog)["verdict"] == "partial"  # 되물은 것만으로는 맞음이 아님
-    gone = apply_clarify({"verdict": "hallucination", "grade": "오답"}, {**dialog, "clarifyCount": 3, "clarifyExhausted": True})
-    assert gone["verdict"] == "missed" and gone["grade"] == "오답" and gone["clarifyCount"] == 3
-    assert apply_clarify({"verdict": "clarified"}, {**dialog, "clarifyCount": 0})["verdict"] == "grounded"
-    assert apply_clarify({"verdict": "grounded"}, {"type": "short"}) == {"verdict": "grounded", "clarifyCount": 0}
+    dialog = {
+        "type": "ambiguous",
+        "turns": [{}],
+        "clarifyCount": 1,
+        "clarifyExhausted": False,
+    }
+    assert apply_clarify({"verdict": "grounded"}, dialog) == {
+        "verdict": "clarified",
+        "clarifyCount": 1,
+    }
+    assert (
+        apply_clarify({"verdict": "partial"}, dialog)["verdict"] == "partial"
+    )  # 되물은 것만으로는 맞음이 아님
+    gone = apply_clarify(
+        {"verdict": "hallucination", "grade": "오답"},
+        {**dialog, "clarifyCount": 3, "clarifyExhausted": True},
+    )
+    assert (
+        gone["verdict"] == "missed"
+        and gone["grade"] == "오답"
+        and gone["clarifyCount"] == 3
+    )
+    assert (
+        apply_clarify({"verdict": "clarified"}, {**dialog, "clarifyCount": 0})[
+            "verdict"
+        ]
+        == "grounded"
+    )
+    assert apply_clarify({"verdict": "grounded"}, {"type": "short"}) == {
+        "verdict": "grounded",
+        "clarifyCount": 0,
+    }
 
 
 # ── 질문 → 대화 → 판정 → 리포트 (E2E) ──────────────────────
 
+
 def test_e2e_ambiguous_question_clarified_and_shown_in_report(fake_bot, tmp_path):
     bot = fake_bot([ASK_BACK, ANSWER])
-    report = run_pipeline(bot_conf(bot.url), [AMBIGUOUS], tmp_path, question_set="t", sleep=no_sleep,
-                          classify=ends_with_question)
+    report = run_pipeline(
+        bot_conf(bot.url),
+        [AMBIGUOUS],
+        tmp_path,
+        question_set="t",
+        sleep=no_sleep,
+        classify=ends_with_question,
+    )
     answer = json.loads((tmp_path / "answers.jsonl").read_text(encoding="utf-8"))
-    assert answer["clarifyWith"] == "청년도약적금이요" and answer["clarifyCount"] == 1 and len(answer["turns"]) == 4
+    assert (
+        answer["clarifyWith"] == "청년도약적금이요"
+        and answer["clarifyCount"] == 1
+        and len(answer["turns"]) == 4
+    )
     verdict = json.loads((tmp_path / "verdicts.jsonl").read_text(encoding="utf-8"))
     assert verdict["verdict"] == "clarified" and verdict["clarifyCount"] == 1
     assert report["summary"]["correct"] == 1
     html = (tmp_path / "report.html").read_text(encoding="utf-8")
-    assert "되묻기 1번 · 대화 보기" in html and "어떤 적금 상품을 말씀하시는 건가요?" in html
+    assert (
+        "되묻기 1번 · 대화 보기" in html
+        and "어떤 적금 상품을 말씀하시는 건가요?" in html
+    )
     assert "대화 없이 한 번만 물어서" not in html
 
 
 def test_e2e_bot_that_never_answers_is_missed(fake_bot, tmp_path):
     bot = fake_bot([ASK_BACK, ASK_AGAIN])
-    run_pipeline(bot_conf(bot.url), [AMBIGUOUS], tmp_path, question_set="t", sleep=no_sleep, classify=ends_with_question)
+    run_pipeline(
+        bot_conf(bot.url),
+        [AMBIGUOUS],
+        tmp_path,
+        question_set="t",
+        sleep=no_sleep,
+        classify=ends_with_question,
+    )
     verdict = json.loads((tmp_path / "verdicts.jsonl").read_text(encoding="utf-8"))
     assert verdict["verdict"] == "missed" and verdict["clarifyCount"] == 3
 
@@ -148,16 +262,26 @@ def test_e2e_bot_that_never_answers_is_missed(fake_bot, tmp_path):
 def test_without_clarify_flag_nothing_changes(fake_bot, tmp_path):
     """--clarify 없이 돌리면 예전처럼 한 번만 묻고, 애매한 질문은 리포트에 경고를 남긴다."""
     bot = fake_bot([ASK_BACK])
-    summary = ask_all(bot_conf(bot.url), [AMBIGUOUS], tmp_path / "a.jsonl", sleep=no_sleep)
+    summary = ask_all(
+        bot_conf(bot.url), [AMBIGUOUS], tmp_path / "a.jsonl", sleep=no_sleep
+    )
     assert summary["ok"] == 1 and "session_id" not in bot.requests[0]
     row = json.loads((tmp_path / "a.jsonl").read_text(encoding="utf-8"))
     assert "turns" not in row
-    report = build_report(bot_conf(bot.url), [AMBIGUOUS], [{**row, "id": "q1"}], [], question_set="t",
-                          marker_version="m0", started=datetime.now().astimezone())
+    report = build_report(
+        bot_conf(bot.url),
+        [AMBIGUOUS],
+        [{**row, "id": "q1"}],
+        [],
+        question_set="t",
+        marker_version="m0",
+        started=datetime.now().astimezone(),
+    )
     assert "대화 없이 한 번만 물어서" in render_html(report)
 
 
 # ── LLM 심판(m1)과 되묻기 (#173 리뷰: 한 번만 물었는데 clarified가 나옴, 공공 W1-38 · 39) ──
+
 
 class VerdictChat:
     """받은 프롬프트를 남기고, 스키마가 허락하면 정해 둔 판정을 돌려준다 (예전 버릇: 되묻기만 해도 clarified)."""
@@ -169,13 +293,24 @@ class VerdictChat:
         self.calls.append((messages, fmt))
         allowed = fmt["json_schema"]["schema"]["properties"]["verdict"]["enum"]
         v = self.verdict if self.verdict in allowed else "missed"
-        return Reply(json.dumps({"verdict": v, "reason": "가짜", "missingPoints": []}), 10, 5)
+        return Reply(
+            json.dumps({"verdict": v, "reason": "가짜", "missingPoints": []}), 10, 5
+        )
 
 
 def test_llm_cannot_pick_clarified_and_prompt_follows_data_format():
     from judge.llm import SYSTEM, build_messages, response_schema
-    assert "clarified" not in response_schema("ambiguous")["json_schema"]["schema"]["properties"]["verdict"]["enum"]
-    assert "clarified:" not in SYSTEM and "되묻기만 하고 답을 하지 않았으면 missed" in SYSTEM
+
+    assert (
+        "clarified"
+        not in response_schema("ambiguous")["json_schema"]["schema"]["properties"][
+            "verdict"
+        ]["enum"]
+    )
+    assert (
+        "clarified:" not in SYSTEM
+        and "되묻기만 하고 답을 하지 않았으면 missed" in SYSTEM
+    )
     plain = build_messages("q", "g", "a", "ambiguous")[1]["content"]
     assert "<clarification>" not in plain
     after = build_messages("q", "g", "a", "ambiguous", "360mL 소주병이요")[1]["content"]
@@ -185,12 +320,19 @@ def test_llm_cannot_pick_clarified_and_prompt_follows_data_format():
 def test_single_ask_where_bot_only_asks_back_is_not_clarified(tmp_path):
     """한 번만 물었을 때(대화 없음) 봇이 되묻기만 하면 clarified가 아니다 (data-format: 조건 받은 뒤 맞게 답해야)."""
     from judge.run_m1 import load_done, run
-    answer = {"id": "q1", "version": "v1", "type": "ambiguous", "question": AMBIGUOUS["text"],
-              "gold_answer": AMBIGUOUS["gold_answer"], "answer": "어떤 적금 상품을 말씀하시는 건가요?"}
+
+    answer = {
+        "id": "q1",
+        "version": "v1",
+        "type": "ambiguous",
+        "question": AMBIGUOUS["text"],
+        "gold_answer": AMBIGUOUS["gold_answer"],
+        "answer": "어떤 적금 상품을 말씀하시는 건가요?",
+    }
     chat = VerdictChat("clarified")  # 예전처럼 LLM이 clarified를 고르려 해도
     out = tmp_path / "m1.jsonl"
     run([answer], out, chat, model="m")
-    (messages, _), = chat.calls
+    ((messages, _),) = chat.calls
     assert "<clarification>" not in messages[1]["content"]
     assert load_done(out)[0]["verdict"] == "missed"
 
@@ -198,12 +340,19 @@ def test_single_ask_where_bot_only_asks_back_is_not_clarified(tmp_path):
 def test_dialogue_answer_gets_condition_note_and_becomes_clarified(fake_bot, tmp_path):
     """대화로 물어 되묻고 → 조건 받고 → 맞게 답하면, LLM은 조건을 안내받고 grounded → 코드가 clarified로."""
     from judge.run_m1 import load_done, run
+
     bot = fake_bot([ASK_BACK, ANSWER])
-    ask_all(bot_conf(bot.url), [AMBIGUOUS], tmp_path / "a.jsonl", sleep=no_sleep, classify=ends_with_question)
+    ask_all(
+        bot_conf(bot.url),
+        [AMBIGUOUS],
+        tmp_path / "a.jsonl",
+        sleep=no_sleep,
+        classify=ends_with_question,
+    )
     row = json.loads((tmp_path / "a.jsonl").read_text(encoding="utf-8"))
     chat = VerdictChat("grounded")
     run([row], tmp_path / "m1.jsonl", chat, model="m")
-    (messages, _), = chat.calls
+    ((messages, _),) = chat.calls
     assert '"청년도약적금이요"이라고 알려 준 뒤의 마지막 답' in messages[1]["content"]
     v = load_done(tmp_path / "m1.jsonl")[0]
     assert v["verdict"] == "clarified" and v["clarifyCount"] == 1

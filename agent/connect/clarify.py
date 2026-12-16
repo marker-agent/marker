@@ -43,7 +43,10 @@ CLASSIFY_SCHEMA = {
         "strict": True,
         "schema": {
             "type": "object",
-            "properties": {"asks_condition": {"type": "boolean"}, "reason": {"type": "string"}},
+            "properties": {
+                "asks_condition": {"type": "boolean"},
+                "reason": {"type": "string"},
+            },
             "required": ["asks_condition", "reason"],
             "additionalProperties": False,
         },
@@ -52,13 +55,21 @@ CLASSIFY_SCHEMA = {
 
 
 def classify_messages(question: str, reply: str) -> list[dict]:
-    return [{"role": "system", "content": CLASSIFY_SYSTEM},
-            {"role": "user", "content": f"<question>{question}</question>\n<bot_reply>{reply}</bot_reply>"}]
+    return [
+        {"role": "system", "content": CLASSIFY_SYSTEM},
+        {
+            "role": "user",
+            "content": f"<question>{question}</question>\n<bot_reply>{reply}</bot_reply>",
+        },
+    ]
 
 
 def classifier_id() -> str:
     """되묻기 판단 프롬프트의 표시 (c-해시). 답 파일에 남겨서 판단 기준이 바뀐 걸 알 수 있게."""
-    raw = json.dumps([CLASSIFY_SYSTEM, classify_messages("{q}", "{r}"), CLASSIFY_SCHEMA], ensure_ascii=False)
+    raw = json.dumps(
+        [CLASSIFY_SYSTEM, classify_messages("{q}", "{r}"), CLASSIFY_SCHEMA],
+        ensure_ascii=False,
+    )
     return "c-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
 
 
@@ -84,8 +95,15 @@ class LLMClassifier:
             return False, f"판단 실패: {r.text[:80]}"
 
 
-def converse(bot: dict, question: dict, *, classify: Callable[[str, str], tuple[bool, str]],
-             sleep=time.sleep, new_session=lambda: uuid.uuid4().hex, ask_fn=ask) -> dict:
+def converse(
+    bot: dict,
+    question: dict,
+    *,
+    classify: Callable[[str, str], tuple[bool, str]],
+    sleep=time.sleep,
+    new_session=lambda: uuid.uuid4().hex,
+    ask_fn=ask,
+) -> dict:
     """질문 하나로 대화를 하고, 마지막 봇 답(채점할 답)과 대화 기록을 돌려준다.
 
     결과: ask()와 같은 칸(answer · llm · sources · botStatus) + sessionId · turns · clarifyCount · clarifyExhausted
@@ -100,8 +118,16 @@ def converse(bot: dict, question: dict, *, classify: Callable[[str, str], tuple[
     count, exhausted = 0, False
     while True:
         asks, reason = classify(text, got["answer"])
-        turns.append({"seq": len(turns) + 1, "role": "bot", "text": got["answer"], "clarify": asks,
-                      "clarifyReason": reason, **({"botStatus": got["botStatus"]} if "botStatus" in got else {})})
+        turns.append(
+            {
+                "seq": len(turns) + 1,
+                "role": "bot",
+                "text": got["answer"],
+                "clarify": asks,
+                "clarifyReason": reason,
+                **({"botStatus": got["botStatus"]} if "botStatus" in got else {}),
+            }
+        )
         if not asks:
             break
         if count == MAX_CLARIFY:  # 4번째 되묻기: 더 답하지 않고 멈춤 → 채점에서 missed
@@ -113,5 +139,12 @@ def converse(bot: dict, question: dict, *, classify: Callable[[str, str], tuple[
         got = ask_fn(bot, reply, sleep=sleep, session_id=sid)
         latency += got.get("latency_ms", 0)
         attempts += got.get("attempts", 1)
-    return {**got, "latency_ms": latency, "attempts": attempts, "sessionId": sid, "turns": turns,
-            "clarifyCount": count, "clarifyExhausted": exhausted}
+    return {
+        **got,
+        "latency_ms": latency,
+        "attempts": attempts,
+        "sessionId": sid,
+        "turns": turns,
+        "clarifyCount": count,
+        "clarifyExhausted": exhausted,
+    }

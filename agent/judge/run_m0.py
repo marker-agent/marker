@@ -31,12 +31,12 @@ GRADE_POINT = {"정답": 1.0, "부분": 0.5, "오답": 0.0}
 # 표에 없는 판정은 계산에서 빠지는데, 말없이 빠지지 않게 recall_precision()이 뺀 개수를 같이 낸다.
 VERDICT_TO_BINARY = {
     "grounded": "맞음",
-    "unknown_ok": "맞음",       # 함정 질문에 거절 = 맞음
-    "clarified": "맞음",        # 애매한 질문에 되물음 = 맞음 (data-format.md: 사람 라벨 정답)
-    "partial": "틀림",          # 재현율 · 정밀도 계산에서만 틀림
+    "unknown_ok": "맞음",  # 함정 질문에 거절 = 맞음
+    "clarified": "맞음",  # 애매한 질문에 되물음 = 맞음 (data-format.md: 사람 라벨 정답)
+    "partial": "틀림",  # 재현율 · 정밀도 계산에서만 틀림
     "hallucination": "틀림",
     "contradiction": "틀림",
-    "missed": "틀림",           # 답이 있는데 거절 = 틀림
+    "missed": "틀림",  # 답이 있는데 거절 = 틀림
     # duplicate는 빼고 계산
 }
 LABEL_TO_BINARY = {"정답": "맞음", "부분": "틀림", "오답": "틀림"}
@@ -66,10 +66,10 @@ def binary_metrics(pairs: list[tuple[str, str]]) -> dict:
         "n": len(pairs),
         "confusion": {"TP": tp, "FN": fn, "FP": fp, "TN": tn},
         "recall": ratio(tp, tp + fn),
-        "recall_of": f"{tp}/{tp + fn}",        # 진짜 틀린 답 중 잡은 수
+        "recall_of": f"{tp}/{tp + fn}",  # 진짜 틀린 답 중 잡은 수
         "recall_ci": wilson(tp, tp + fn),
         "precision": ratio(tp, tp + fp),
-        "precision_of": f"{tp}/{tp + fp}",     # 틀렸다고 한 것 중 진짜 틀린 수
+        "precision_of": f"{tp}/{tp + fp}",  # 틀렸다고 한 것 중 진짜 틀린 수
         "precision_ci": wilson(tp, tp + fp),
         # "전부 틀림"으로 찍었을 때의 정밀도 (= 틀린 답 비율). 정밀도가 이보다 높아야 의미가 있다
         "all_wrong_precision": ratio(tp + fn, len(pairs)),
@@ -91,7 +91,9 @@ def recall_precision(paired: list[tuple[dict, str]]) -> dict:
             rows.append((r, LABEL_TO_BINARY[h], VERDICT_TO_BINARY[v]))
     out = binary_metrics([(h, j) for _, h, j in rows])
     out["excluded"] = dict(excluded)
-    out["without_refusal"] = binary_metrics([(h, j) for r, h, j in rows if not r["checks"].get("refusal")])
+    out["without_refusal"] = binary_metrics(
+        [(h, j) for r, h, j in rows if not r["checks"].get("refusal")]
+    )
     return out
 
 
@@ -135,11 +137,18 @@ def load_answers(path: Path) -> list[dict]:
 
 def load_labels(path: Path) -> dict[tuple, str]:
     with open(path, encoding="utf-8-sig", newline="") as fp:
-        return {answer_key(r["id"], (r.get("bot") or "").strip() or None, r["version"]): r["label"].strip()
-                for r in csv.DictReader(fp) if r.get("label")}
+        return {
+            answer_key(r["id"], (r.get("bot") or "").strip() or None, r["version"]): r[
+                "label"
+            ].strip()
+            for r in csv.DictReader(fp)
+            if r.get("label")
+        }
 
 
-def pair_labels(results: list[dict], labels: dict[tuple, str]) -> list[tuple[dict, str]]:
+def pair_labels(
+    results: list[dict], labels: dict[tuple, str]
+) -> list[tuple[dict, str]]:
     """판정과 사람 라벨을 짝짓는다.
 
     - 라벨에 bot 칸이 있으면 (질문, 봇, 버전)으로
@@ -159,16 +168,24 @@ def pair_labels(results: list[dict], labels: dict[tuple, str]) -> list[tuple[dic
     mixed = {k: sorted(b, key=str) for k, b in bots.items() if len(b) > 1}
     if mixed:
         (qid, ver), names = next(iter(mixed.items()))
-        raise ValueError(f"라벨에 bot 칸이 없는데 같은 버전({ver})의 봇이 여럿이에요: {names} (예: 질문 {qid}). "
-                         "라벨 CSV에 bot 칸을 넣어 주세요 (id, bot, version, label)")
+        raise ValueError(
+            f"라벨에 bot 칸이 없는데 같은 버전({ver})의 봇이 여럿이에요: {names} (예: 질문 {qid}). "
+            "라벨 CSV에 bot 칸을 넣어 주세요 (id, bot, version, label)"
+        )
     return [(r, labels[key(r)]) for r in results if key(r) in labels]
 
 
 def summarize(results: list[dict], labels: dict[tuple, str] | None = None) -> dict:
     out: dict = {"n": len(results)}
-    for name in sorted({group_name(r.get("botName"), r["botVersion"]) for r in results}):
-        rs = [r for r in results if group_name(r.get("botName"), r["botVersion"]) == name]
-        hits = [r["checks"]["page_hit"] for r in rs if r["checks"]["page_hit"] is not None]
+    for name in sorted(
+        {group_name(r.get("botName"), r["botVersion"]) for r in results}
+    ):
+        rs = [
+            r for r in results if group_name(r.get("botName"), r["botVersion"]) == name
+        ]
+        hits = [
+            r["checks"]["page_hit"] for r in rs if r["checks"]["page_hit"] is not None
+        ]
         out[name] = {
             "n": len(rs),
             "grade": dict(Counter(r["grade"] for r in rs)),
@@ -182,27 +199,48 @@ def summarize(results: list[dict], labels: dict[tuple, str] | None = None) -> di
         # 전에는 재현율 · 정밀도만 뺐고 일치율 · 사람 점수에는 섞여서, 일치율이 깎이는데 불일치 목록엔 안 보였다.
         all_paired = pair_labels(results, labels)
         paired = [(r, h) for r, h in all_paired if h in GRADE_POINT]
-        unknown = Counter(f"사람 라벨 {h}" for _, h in all_paired if h not in GRADE_POINT)
+        unknown = Counter(
+            f"사람 라벨 {h}" for _, h in all_paired if h not in GRADE_POINT
+        )
         agree = [r["grade"] == h for r, h in paired]
         out["labels"] = {
             "n": len(paired),
             "excluded": dict(unknown),
             "agreement": round(sum(agree) / len(agree), 3) if agree else None,
-            "confusion": dict(Counter(f"사람 {h} → m0 {r['grade']}" for r, h in paired)),
-            "binary": recall_precision(all_paired),  # 재현율 · 정밀도는 #63 그대로: 스스로 빼고 excluded에 남김
+            "confusion": dict(
+                Counter(f"사람 {h} → m0 {r['grade']}" for r, h in paired)
+            ),
+            "binary": recall_precision(
+                all_paired
+            ),  # 재현율 · 정밀도는 #63 그대로: 스스로 빼고 excluded에 남김
         }
-        for name in sorted({group_name(r.get("botName"), r["botVersion"]) for r, _ in paired}):
-            ps = [(r, h) for r, h in paired if group_name(r.get("botName"), r["botVersion"]) == name]
+        for name in sorted(
+            {group_name(r.get("botName"), r["botVersion"]) for r, _ in paired}
+        ):
+            ps = [
+                (r, h)
+                for r, h in paired
+                if group_name(r.get("botName"), r["botVersion"]) == name
+            ]
             out["labels"][name] = {
                 "human_point": round(sum(GRADE_POINT[h] for _, h in ps) / len(ps), 3),
-                "m0_point": round(sum(GRADE_POINT[r["grade"]] for r, _ in ps) / len(ps), 3),
+                "m0_point": round(
+                    sum(GRADE_POINT[r["grade"]] for r, _ in ps) / len(ps), 3
+                ),
             }
         # 사람과 가장 크게 어긋난 줄 (정답↔오답이 먼저)
         gap = lambda rh: abs(GRADE_POINT[rh[0]["grade"]] - GRADE_POINT[rh[1]])
         out["labels"]["top_disagreements"] = [
-            {"id": r["questionId"], "bot": r.get("botName"), "version": r["botVersion"], "human": h, "m0": r["grade"],
-             "reason": r["reason"]}
-            for r, h in sorted(paired, key=gap, reverse=True)[:10] if gap((r, h)) > 0
+            {
+                "id": r["questionId"],
+                "bot": r.get("botName"),
+                "version": r["botVersion"],
+                "human": h,
+                "m0": r["grade"],
+                "reason": r["reason"],
+            }
+            for r, h in sorted(paired, key=gap, reverse=True)[:10]
+            if gap((r, h)) > 0
         ]
     return out
 
@@ -223,7 +261,10 @@ def main() -> None:
     summary = summarize(results, load_labels(a.labels) if a.labels else None)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     lab = summary.get("labels", {})
-    dropped = {**lab.get("binary", {}).get("excluded", {}), **lab.get("excluded", {})}  # 같은 줄을 두 번 세지 않게 키로 합침
+    dropped = {
+        **lab.get("binary", {}).get("excluded", {}),
+        **lab.get("excluded", {}),
+    }  # 같은 줄을 두 번 세지 않게 키로 합침
     if dropped:  # 계산에서 뺀 줄이 있으면 JSON 안쪽에만 두지 않고 눈에 띄게 (#72)
         print(f"⚠️ 계산에서 {sum(dropped.values())}줄 뺌: {dropped}")
     print(f"저장: {a.out}")

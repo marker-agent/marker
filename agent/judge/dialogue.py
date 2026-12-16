@@ -24,7 +24,11 @@ def apply_clarify(verdict: dict, answer: dict) -> dict:
         v.update({"verdict": "missed", "reason": EXHAUSTED_REASON, "missingPoints": []})
         if "grade" in v:
             v["grade"] = "오답"
-    elif answer.get("type") == "ambiguous" and count > 0 and v.get("verdict") == "grounded":
+    elif (
+        answer.get("type") == "ambiguous"
+        and count > 0
+        and v.get("verdict") == "grounded"
+    ):
         v["verdict"] = "clarified"
     elif count == 0 and v.get("verdict") == "clarified":
         v["verdict"] = "grounded"

@@ -14,44 +14,86 @@ from datetime import datetime
 from html import escape
 
 GROUP = {
-    "grounded": "correct", "unknown_ok": "correct", "clarified": "correct",
+    "grounded": "correct",
+    "unknown_ok": "correct",
+    "clarified": "correct",
     "partial": "partial",
-    "contradiction": "wrong", "hallucination": "wrong",
+    "contradiction": "wrong",
+    "hallucination": "wrong",
     "missed": "missed",
 }
-GROUP_NAME = {"wrong": "틀림", "missed": "모른다고 함", "partial": "부분", "correct": "맞음", None: "채점 안 함"}
+GROUP_NAME = {
+    "wrong": "틀림",
+    "missed": "모른다고 함",
+    "partial": "부분",
+    "correct": "맞음",
+    None: "채점 안 함",
+}
 ORDER = ["wrong", "missed", "partial", "correct", None]  # 고칠 것이 먼저 보이게
-TYPE_NAME = {"short": "짧은 질문", "condition": "조건 붙은 질문", "trap": "문서에 없는 질문", "ambiguous": "애매한 질문"}
+TYPE_NAME = {
+    "short": "짧은 질문",
+    "condition": "조건 붙은 질문",
+    "trap": "문서에 없는 질문",
+    "ambiguous": "애매한 질문",
+}
 
 
 def _count(groups: list[str]) -> dict:
     return {g: groups.count(g) for g in ("correct", "partial", "wrong", "missed")}
 
 
-def build_report(bot: dict, questions: list[dict], answers: list[dict], verdicts: list[dict], *,
-                 question_set: str, marker_version: str, started: datetime, stopped: str | None = None) -> dict:
+def build_report(
+    bot: dict,
+    questions: list[dict],
+    answers: list[dict],
+    verdicts: list[dict],
+    *,
+    question_set: str,
+    marker_version: str,
+    started: datetime,
+    stopped: str | None = None,
+) -> dict:
     by_id = {str(v["questionId"]): v for v in verdicts}
     turns = []
     for a in answers:
         v = by_id.get(str(a["id"]))
-        turns.append({
-            "questionId": a["id"], "type": a.get("type") or "short", "question": a["question"],
-            "answer": a.get("answer"), "error": a.get("error"),
-            "verdict": v["verdict"] if v else None,
-            "group": GROUP[v["verdict"]] if v else None,
-            "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
-            "flags": v["flags"] if v else [],
-            # 정답의 핵심값(숫자 · 날짜 · 기관명) 중 봇 답에 있는 것과 빠진 것. 리포트에서 색칠할 때 쓴다
-            "factsMatched": (v.get("checks") or {}).get("facts_matched", []) if v else [],
-            "factsMissing": (v.get("checks") or {}).get("facts_missing", []) if v else [],
-            "expectedAnswer": a.get("gold_answer") or None,
-            "expectedSource": {"source": a["gold_source"], "pages": a.get("gold_pages") or []} if a.get("gold_source") else None,
-            "botSources": [{"source": s.get("source"), "page": s.get("page")} for s in a.get("sources") or []],
-            "latencyMs": a.get("latency_ms"),
-            # m4 되묻기 (#170): 대화로 물었으면 대화 모든 줄. 한 번만 물었으면 None
-            "dialogue": [{"role": x["role"], "text": x["text"]} for x in a["turns"]] if a.get("turns") else None,
-            "clarifyCount": a.get("clarifyCount", 0),
-        })
+        turns.append(
+            {
+                "questionId": a["id"],
+                "type": a.get("type") or "short",
+                "question": a["question"],
+                "answer": a.get("answer"),
+                "error": a.get("error"),
+                "verdict": v["verdict"] if v else None,
+                "group": GROUP[v["verdict"]] if v else None,
+                "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
+                "flags": v["flags"] if v else [],
+                # 정답의 핵심값(숫자 · 날짜 · 기관명) 중 봇 답에 있는 것과 빠진 것. 리포트에서 색칠할 때 쓴다
+                "factsMatched": (v.get("checks") or {}).get("facts_matched", [])
+                if v
+                else [],
+                "factsMissing": (v.get("checks") or {}).get("facts_missing", [])
+                if v
+                else [],
+                "expectedAnswer": a.get("gold_answer") or None,
+                "expectedSource": {
+                    "source": a["gold_source"],
+                    "pages": a.get("gold_pages") or [],
+                }
+                if a.get("gold_source")
+                else None,
+                "botSources": [
+                    {"source": s.get("source"), "page": s.get("page")}
+                    for s in a.get("sources") or []
+                ],
+                "latencyMs": a.get("latency_ms"),
+                # m4 되묻기 (#170): 대화로 물었으면 대화 모든 줄. 한 번만 물었으면 None
+                "dialogue": [{"role": x["role"], "text": x["text"]} for x in a["turns"]]
+                if a.get("turns")
+                else None,
+                "clarifyCount": a.get("clarifyCount", 0),
+            }
+        )
 
     groups = [t["group"] for t in turns if t["group"]]
     n, c = len(groups), _count(groups)
@@ -67,16 +109,23 @@ def build_report(bot: dict, questions: list[dict], answers: list[dict], verdicts
         "summary": {
             "total": len(questions),
             "answered": sum(not a.get("error") for a in answers),
-            "judged": n, **c,
+            "judged": n,
+            **c,
             "correctRate": ratio(c["correct"]),
             "score": ratio(c["correct"] + c["partial"] * 0.5),
             "wrongRate": ratio(c["wrong"] + c["missed"]),
             "botFailed": sum(bool(a.get("error")) for a in answers),
-            "notJudged": len(turns) - n,                # 정답이 없어서 채점 못 함
+            "notJudged": len(turns) - n,  # 정답이 없어서 채점 못 함
             "notAsked": len(questions) - len(answers),  # 중간에 멈춰서 못 물음
         },
-        "byType": [{"type": t, "total": sum(x["type"] == t and x["group"] is not None for x in turns),
-                    **_count([x["group"] for x in turns if x["type"] == t])} for t in types],
+        "byType": [
+            {
+                "type": t,
+                "total": sum(x["type"] == t and x["group"] is not None for x in turns),
+                **_count([x["group"] for x in turns if x["type"] == t]),
+            }
+            for t in types
+        ],
         "turns": turns,
     }
 
@@ -131,16 +180,24 @@ def _paint(text: str, hit: list[str], miss: list[str]) -> str:
     kind = {**{w: "miss" for w in miss}, **{w: "hit" for w in hit}}
     if kind:
         words = "|".join(re.escape(w) for w in sorted(kind, key=len, reverse=True))
-        parts = re.split(rf"((?<![\d.,])(?:{words})(?!\d))", text)  # "30일"이 "130일" 안에서 칠해지지 않게
+        parts = re.split(
+            rf"((?<![\d.,])(?:{words})(?!\d))", text
+        )  # "30일"이 "130일" 안에서 칠해지지 않게
     else:
         parts = [text]
-    out = "".join(f'<mark class="{kind[p]}">{escape(p)}</mark>' if p in kind else escape(p) for p in parts)
+    out = "".join(
+        f'<mark class="{kind[p]}">{escape(p)}</mark>' if p in kind else escape(p)
+        for p in parts
+    )
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
 
 
 def _source(items: list[tuple]) -> str:
     """근거 문서와 쪽. 같은 쪽이 여러 번 나오면 한 번만."""
-    names = [escape(str(s)) + (f" {escape(str(p))}쪽" if p is not None else "") for s, p in dict.fromkeys(items)]
+    names = [
+        escape(str(s)) + (f" {escape(str(p))}쪽" if p is not None else "")
+        for s, p in dict.fromkeys(items)
+    ]
     return f'<p class="src">근거: {" · ".join(names)}</p>' if names else ""
 
 
@@ -155,38 +212,62 @@ def _card(t: dict) -> str:
     if t["expectedAnswer"]:
         gold = _paint(t["expectedAnswer"], hit, miss)
     else:
-        gold = "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"
+        gold = (
+            "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"
+        )
     src = t["expectedSource"]
-    gold_src = [(src["source"], ", ".join(map(str, src["pages"])) or None)] if src else []
-    warn = ('<p class="warn">봇이 준 근거에 정답이 있는 쪽이 없어요. 찍어서 맞혔을 수 있어요.</p>'
-            if "not_in_bot_sources" in t["flags"] else "")
+    gold_src = (
+        [(src["source"], ", ".join(map(str, src["pages"])) or None)] if src else []
+    )
+    warn = (
+        '<p class="warn">봇이 준 근거에 정답이 있는 쪽이 없어요. 찍어서 맞혔을 수 있어요.</p>'
+        if "not_in_bot_sources" in t["flags"]
+        else ""
+    )
     talk = ""
-    if t.get("dialogue") and len(t["dialogue"]) > 2:  # 되물음이 있었던 대화만 보여 줌 (마지막 봇 답은 아래 '봇 답' 칸)
+    if (
+        t.get("dialogue") and len(t["dialogue"]) > 2
+    ):  # 되물음이 있었던 대화만 보여 줌 (마지막 봇 답은 아래 '봇 답' 칸)
         who = {"marker": "MARKER", "bot": "봇"}
-        lines = "".join(f'<li><b>{who.get(x["role"], x["role"])}</b> {e(x["text"])}</li>' for x in t["dialogue"][:-1])
+        lines = "".join(
+            f"<li><b>{who.get(x['role'], x['role'])}</b> {e(x['text'])}</li>"
+            for x in t["dialogue"][:-1]
+        )
         talk = f'<details class="talk"><summary>되묻기 {t["clarifyCount"]}번 · 대화 보기</summary><ol>{lines}</ol></details>'
-    return (f'<article class="{cls}"><div class="top"><span class="tag">{GROUP_NAME[t["group"]]}</span>'
-            f'<span>{e(t["questionId"])}</span><span>{e(TYPE_NAME.get(t["type"], t["type"]))}</span></div>'
-            f'<h3>{e(t["question"])}</h3><p class="why">{e(t["reason"])}</p>{talk}<div class="two">'
-            f'<div><h4>봇 답</h4><div class="text">{answer}</div>{_source([(s["source"], s["page"]) for s in t["botSources"]])}</div>'
-            f'<div><h4>정답</h4><div class="text">{gold}</div>{_source(gold_src)}</div></div>{warn}</article>')
+    return (
+        f'<article class="{cls}"><div class="top"><span class="tag">{GROUP_NAME[t["group"]]}</span>'
+        f"<span>{e(t['questionId'])}</span><span>{e(TYPE_NAME.get(t['type'], t['type']))}</span></div>"
+        f'<h3>{e(t["question"])}</h3><p class="why">{e(t["reason"])}</p>{talk}<div class="two">'
+        f'<div><h4>봇 답</h4><div class="text">{answer}</div>{_source([(s["source"], s["page"]) for s in t["botSources"]])}</div>'
+        f'<div><h4>정답</h4><div class="text">{gold}</div>{_source(gold_src)}</div></div>{warn}</article>'
+    )
 
 
 def render_html(r: dict) -> str:
     e = lambda x: escape(str(x))
     s = r["summary"]
-    title = f'{r["bot"]["name"]} · {r["bot"]["version"]}'
+    title = f"{r['bot']['name']} · {r['bot']['version']}"
     warn = []
     if r["stopped"]:
-        warn.append(f'중간에 멈췄어요. 질문 {s["notAsked"]}개는 묻지 못했어요. ({e(r["stopped"])})')
+        warn.append(
+            f"중간에 멈췄어요. 질문 {s['notAsked']}개는 묻지 못했어요. ({e(r['stopped'])})"
+        )
     if s["botFailed"]:
-        warn.append(f'봇이 질문 {s["botFailed"]}개에 답하지 못했어요. "모른다고 함"으로 셌어요.')
+        warn.append(
+            f'봇이 질문 {s["botFailed"]}개에 답하지 못했어요. "모른다고 함"으로 셌어요.'
+        )
     if s["notJudged"]:
-        warn.append(f'질문 {s["notJudged"]}개는 정답이 없어서 채점하지 못했어요. 점수에서 뺐어요.')
-    ambiguous = sum(t["type"] == "ambiguous" and not t.get("dialogue") for t in r["turns"])
+        warn.append(
+            f"질문 {s['notJudged']}개는 정답이 없어서 채점하지 못했어요. 점수에서 뺐어요."
+        )
+    ambiguous = sum(
+        t["type"] == "ambiguous" and not t.get("dialogue") for t in r["turns"]
+    )
     if ambiguous:  # 대화로 묻지 않은(--clarify 없이 돌린) 애매한 질문만
-        warn.append(f"애매한 질문 {ambiguous}개는 대화 없이 한 번만 물어서, 되묻기는 채점하지 못하고 정답과 글자만 맞춰 봤어요."
-                    " 되묻기까지 보려면 --clarify로 돌려 주세요.")
+        warn.append(
+            f"애매한 질문 {ambiguous}개는 대화 없이 한 번만 물어서, 되묻기는 채점하지 못하고 정답과 글자만 맞춰 봤어요."
+            " 되묻기까지 보려면 --clarify로 돌려 주세요."
+        )
     turns = sorted(r["turns"], key=lambda t: ORDER.index(t["group"]))
     fix = [t for t in turns if t["group"] in ("wrong", "missed", "partial")]
     good = [t for t in turns if t["group"] == "correct"]
@@ -194,10 +275,15 @@ def render_html(r: dict) -> str:
     cards = lambda ts: "".join(map(_card, ts))
     shown = ["correct", "partial", "wrong", "missed"]
     bar = "".join(f'<i class="{g}" style="flex:{s[g]}"></i>' for g in shown if s[g])
-    counts = "".join(f'<li class="{g}">{GROUP_NAME[g]}<strong>{s[g]}</strong></li>' for g in shown)
+    counts = "".join(
+        f'<li class="{g}">{GROUP_NAME[g]}<strong>{s[g]}</strong></li>' for g in shown
+    )
     heads = "".join(f'<th class="{g}">{GROUP_NAME[g]}</th>' for g in shown)
-    types = "".join(f'<tr><td>{e(TYPE_NAME.get(b["type"], b["type"]))}</td><td>{b["total"]}</td><td>{b["correct"]}</td>'
-                    f'<td>{b["partial"]}</td><td>{b["wrong"]}</td><td>{b["missed"]}</td></tr>' for b in r["byType"])
+    types = "".join(
+        f"<tr><td>{e(TYPE_NAME.get(b['type'], b['type']))}</td><td>{b['total']}</td><td>{b['correct']}</td>"
+        f"<td>{b['partial']}</td><td>{b['wrong']}</td><td>{b['missed']}</td></tr>"
+        for b in r["byType"]
+    )
     return f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} 채점 리포트</title><style>{CSS}</style></head><body><main>
