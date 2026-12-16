@@ -18,8 +18,15 @@ PAGES = [
 ]
 
 
-def point(text, quote, cid="PUB-D08-p21", cond=""):
-    return {"text": text, "condition": cond, "quote": quote, "chunkId": cid}
+def point(text, quote, cid="PUB-D08-p21", cond="", essential=True, basis="direct"):
+    return {
+        "text": text,
+        "condition": cond,
+        "quote": quote,
+        "chunkId": cid,
+        "essential": essential,
+        "basis": basis,
+    }
 
 
 class Fixed:
@@ -60,6 +67,7 @@ def test_make_expected_verifies_quotes():
         {
             "answerable": True,
             "needsClarification": False,
+            "answer": "45 이하예요.",
             "points": [
                 point(
                     "공장 야간 기준은 45 이하",
@@ -79,6 +87,7 @@ def test_made_up_quote_is_asked_again_then_marked():
     bad = {
         "answerable": True,
         "needsClarification": False,
+        "answer": "45 이하예요.",
         "points": [point("야간 40 이하", "야간 40 이하")],
         "note": "",
     }
@@ -93,12 +102,14 @@ def test_retry_can_fix_quote():
     bad = {
         "answerable": True,
         "needsClarification": False,
+        "answer": "45 이하예요.",
         "points": [point("야간 45", "공장 야간 45")],
         "note": "",
     }
     good = {
         "answerable": True,
         "needsClarification": False,
+        "answer": "45 이하예요.",
         "points": [point("야간 45", "공장 | 55 이하 | 45 이하")],
         "note": "",
     }
@@ -106,13 +117,86 @@ def test_retry_can_fix_quote():
     assert exp["points"][0]["verified"] and usage["tries"] == 2
 
 
-def test_not_answerable_means_no_points():
-    """함정 질문: 문서에 답이 없으면 answerable=false, points는 비움 (LLM이 뭘 적어도)."""
+def test_not_answerable_drops_direct_points():
+    """함정 질문: 직접 근거가 없으면 answerable=false, 직접(direct) point는 버림 → 남는 게 없으면 answer도 비움."""
     reply = {
         "answerable": False,
         "needsClarification": False,
+        "answer": "45 이하예요.",
         "points": [point("x", "공장")],
         "note": "문서에 없음",
     }
     exp, _ = make_expected("공연 예매 취소 수수료는?", PAGES, Fixed(reply))
-    assert exp["answerable"] is False and exp["points"] == []
+    assert exp["answerable"] is False and exp["points"] == [] and exp["answer"] == ""
+
+
+def test_quote_with_several_parts_needs_every_part():
+    """값과 조건이 다른 문장이면 ' … '로 이어 붙임 → 조각마다 원문에 있어야 함."""
+    page = PAGES[1]["text"] + " 다만 야간에는 별도 기준을 따릅니다."
+    assert quote_found("작업 시간을 조정하도록 … 야간에는 별도 기준", page)
+    assert not quote_found("작업 시간을 조정하도록 … 주말에는 금지", page)
+
+
+def test_inferred_points_are_kept_when_not_answerable():
+    """직접 근거는 없지만 여러 문장을 합친 추론은 버리지 않고 '추론'으로 남김 (12/16 T-FIN-W1-34)."""
+    reply = {
+        "answerable": False,
+        "needsClarification": False,
+        "answer": "문서에 직접 나오지는 않지만, 공장 야간 기준은 45 이하로 보여요.",
+        "points": [
+            point("공장 야간 45 이하", "공장 | 55 이하 | 45 이하", basis="inferred")
+        ],
+        "note": "추론",
+    }
+    exp, _ = make_expected("학교 옆 공장 밤 소음은?", PAGES, Fixed(reply))
+    assert exp["answerable"] is False
+    assert [p["basis"] for p in exp["points"]] == ["inferred"] and exp[
+        "answer"
+    ].startswith("문서에 직접")
+
+
+def test_widen_pages_when_no_direct_answer():
+    """직접 근거를 못 찾으면 근거 쪽을 넓혀 한 번 더 (검색이 정답 쪽을 놓친 경우, 12/16 T-FIN-W1-05)."""
+    none = {
+        "answerable": False,
+        "needsClarification": False,
+        "answer": "",
+        "points": [],
+        "note": "없음",
+    }
+    found = {
+        "answerable": True,
+        "needsClarification": False,
+        "answer": "작업 시간을 조정하라는 명령을 받을 수 있어요.",
+        "points": [
+            point("작업 시간 조정 명령", "작업 시간을 조정하도록", cid="PUB-D08-p22")
+        ],
+        "note": "",
+    }
+    chat = Fixed(none, found)
+    asked = []
+
+    def widen(question, pages):
+        asked.append([p["chunk_id"] for p in pages])
+        return PAGES[1:]
+
+    exp, usage = make_expected("공사장 소음 명령은?", PAGES[:1], chat, widen=widen)
+    assert usage["widened"] and usage["tries"] == 2 and asked == [["PUB-D08-p21"]]
+    assert exp["answerable"] and exp["points"][0]["verified"]
+    assert (
+        "PUB-D08-p22" in chat.seen[1][1]["content"]
+    )  # 넓힌 쪽이 두 번째 질문에 들어감
+
+
+def test_no_widen_when_answerable():
+    reply = {
+        "answerable": True,
+        "needsClarification": False,
+        "answer": "45 이하예요.",
+        "points": [point("야간 45", "공장 | 55 이하 | 45 이하")],
+        "note": "",
+    }
+    exp, usage = make_expected(
+        "공장 밤 소음은?", PAGES, Fixed(reply), widen=lambda q, p: 1 / 0
+    )
+    assert not usage["widened"] and usage["tries"] == 1
