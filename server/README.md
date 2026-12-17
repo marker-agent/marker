@@ -8,6 +8,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
 | `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
+| `sql/` | 표를 만들고 바꾸는 SQL (번호 순서대로, 001~). 설명은 [docs/db.md](../docs/db.md) |
 | `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
 
 ## 서버 실행 (레포 맨 위에서)
