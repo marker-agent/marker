@@ -108,7 +108,8 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 - 봇이 하는 행동은 MARKER가 채점할 행동과 짝이 맞아야 합니다. 4개 장르의 봇을 합치면 "모른다고 말하기" · "되묻기" · "근거 번호" · "표 읽기"가 한 번씩은 나와야 m3 이후를 시험할 수 있습니다.
 - 한 봇 안에서 전후를 비교할 때는 **한 가지만** 바꾸고 같은 시험지로 봅니다.
 - **MARKER는 버전마다 한 가지만 바꿉니다** (m1 → m1.1 …). 저장해 둔 챗봇 답을 고정하고 재현율 · 정밀도로 앞 버전과 비교합니다 ("MARKER 채점기 지표"). m0는 m0.3에서 멈췄습니다.
-- **봇 이름 (12/15 회의)**: `v-<장르>-<두 자리 번호>`로 부릅니다 (예: `v-public-01`, `v-finance-01`). 번호는 그 장르에서 나온 순서입니다. 예전 이름(`v1-<아이디>`, `v2-finance`)은 그대로 둡니다. 아래는 12/5 규칙: `v<번호>-<장르>` (예: `v1-finance`, `v1.2-finance`, `v2-public`). 장르는 영어 소문자로 문서 metadata `domain`과 같게 씁니다 (finance · public · education · commerce · law). 같은 버전이라도 장르(색인)가 다르면 다른 시험이라 이름으로 나눕니다. 봇이 여러 개면 봇 이름은 버전에 넣지 않고 따로 적습니다 (답 · 결과 파일에 봇 이름 칸). 폴더 구조(`v1-<아이디>/`)는 나중에 정리합니다. **v 번호는 나온 순서입니다 (12/10).** 봇을 새로 낼 때마다 하나씩 올리고, 번호가 크다고 성능이 더 좋다는 뜻이 아닙니다.
+- **봇 이름 (12/17)**: `v-<기능>-<두 자리 번호>`로 부릅니다. 기능은 그 봇이 일부러 틀리게 만든 MARKER 특징이고, 장르는 이름에 넣지 않습니다 (기능 점검 목적). 기능이 둘 이상이면 원인이 되는 기능으로 짓습니다. 아래 "이름 바뀐 내역" 표를 보세요.
+- **봇 이름 (12/15 회의, 12/17에 바뀜)**: `v-<장르>-<두 자리 번호>`로 부릅니다 (예: `v-public-01`, `v-finance-01`). 번호는 그 장르에서 나온 순서입니다. 예전 이름(`v1-<아이디>`, `v2-finance`)은 그대로 둡니다. 아래는 12/5 규칙: `v<번호>-<장르>` (예: `v1-finance`, `v1.2-finance`, `v2-public`). 장르는 영어 소문자로 문서 metadata `domain`과 같게 씁니다 (finance · public · education · commerce · law). 같은 버전이라도 장르(색인)가 다르면 다른 시험이라 이름으로 나눕니다. 봇이 여러 개면 봇 이름은 버전에 넣지 않고 따로 적습니다 (답 · 결과 파일에 봇 이름 칸). 폴더 구조(`v1-<아이디>/`)는 나중에 정리합니다. **v 번호는 나온 순서입니다 (12/10).** 봇을 새로 낼 때마다 하나씩 올리고, 번호가 크다고 성능이 더 좋다는 뜻이 아닙니다.
 
 **만든 봇** (장건웅이 봇을 낼 때마다 이 표를 고칩니다. 자세한 건 봇 README)
 
@@ -116,9 +117,20 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 
 | 봇 | 장르 | 답변 LLM | 특징 번호 | 한 줄 |
 | --- | --- | --- | --- | --- |
-| [v-public-01](https://github.com/marker-agent/marker-bots/tree/dev/v-public-01) | 공공 | `gemini-3.5-flash-lite` | 7 | 하이브리드 검색 + 리랭커, 근거 번호 · 모른다 · 되묻기 · 앞 대화 기억 |
-| [v-public-02](https://github.com/marker-agent/marker-bots/tree/dev/v-public-02) | 공공 | `gemini-3.5-flash-lite` | 1 | 숫자 · 예/아니요만 뽑고 계산은 코드, 아주 짧은 답 |
-| [v-education-01](https://github.com/marker-agent/marker-bots/tree/dev/v-education-01) | 교육 | `gpt-4o-mini` (요약은 로컬 `gemma4:e2b`) | 6, 2 | Map-Reduce: 조각 12개를 하나씩 요약해 모아 길게 답함, 지어낸 주장 · 엉뚱한 학교급 근거가 섞임 |
+| [v-supreme-01](https://github.com/marker-agent/marker-bots/tree/dev/v-supreme-01) | 공공 | `gemini-3.5-flash-lite` | 모범생 기준 + 7 | 하이브리드 검색 + 리랭커, 근거 번호 · 모른다 · 되묻기 · 앞 대화 기억 |
+| [v-numeric-01](https://github.com/marker-agent/marker-bots/tree/dev/v-numeric-01) | 공공 | `gemini-3.5-flash-lite` | 1 | 숫자 · 예/아니요만 뽑고 계산은 코드, 아주 짧은 답 |
+| [v-verbose-01](https://github.com/marker-agent/marker-bots/tree/dev/v-verbose-01) | 교육 | `gpt-4o-mini` (요약은 로컬 `gemma4:e2b`) | 6, 2 | Map-Reduce: 조각 12개를 하나씩 요약해 모아 길게 답함, 지어낸 주장 · 엉뚱한 학교급 근거가 섞임 |
+
+**이름 바뀐 내역 (12/17)**
+
+| 새 이름 | 기능 | 처음 이름 | 12/15 이름 | 상태 |
+| --- | --- | --- | --- | --- |
+| v-supreme-01 | 모범생 기준 + 7 | v-public-temp1 | v-public-01 | 있음 |
+| v-numeric-01 | 1 | v-public-temp2 | v-public-02 | 있음 |
+| v-verbose-01 | 6 + 2 | - | v-education-01 | 있음 ([#87](https://github.com/marker-agent/marker-bots/pull/87)) |
+| v-table-01 | 3 | - | v-commerce-01 | 색인 PR [#91](https://github.com/marker-agent/marker-bots/pull/91) 진행 중 |
+| v-overconfident-01 | 4 + 5 | - | (계획만 있었던 v-finance-01, A) | 새로 만듦 |
+| v-paraphrase-01 | 8 | - | (계획만 있었던 v-finance-02, D) | 새로 만듦 |
 
 | MARKER | 무엇 |
 | --- | --- |
