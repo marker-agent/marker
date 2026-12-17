@@ -9,7 +9,15 @@
 
 from __future__ import annotations
 
+import re
+
 SUPPORTED_CONNECTORS = ("http",)
+
+# 봇 설정의 ${이름}은 이 글자로 시작하는 이름만 허용한다 (예: ${BOT_KORAG_KEY}).
+# 사용자가 헤더에 ${OPENAI_API_KEY}를 적고 주소를 자기 서버로 하면 서버 .env의 키가 새어 나가서 막는다.
+ALLOWED_ENV_PREFIX = "BOT_"
+# 엔진이 바꾸는 모양(${이름})보다 넓게 잡는다: ${...}는 무엇이든 검사 대상
+_ENV_REF_RE = re.compile(r"\$\{([^}]*)\}")
 
 # api.md "봇 등록"의 response 칸(camelCase) → 엔진 칸(snake_case)
 _RESPONSE_KEYS = {
@@ -29,6 +37,39 @@ class BotNotConnectable(ValueError):
     """이 봇은 엔진으로 물을 수 없음 (주소 없음 · 아직 안 되는 연결 방식)."""
 
 
+class BotEnvNotAllowed(ValueError):
+    """봇 설정에 허용 안 된 ${이름}이 있음. names에는 이름만 (값은 절대 안 넣음)."""
+
+    def __init__(self, names: list[str]):
+        super().__init__(f"허용 안 된 이름: {', '.join(names)}")
+        self.names = names
+
+
+def _strings(value):
+    """dict · list 안의 모든 글자(키 포함)를 꺼낸다."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(k)
+            yield from _strings(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v)
+
+
+def env_names_not_allowed(bot: dict) -> list[str]:
+    """엔진에 넘길 봇 설정 전체(주소 · 헤더 · 본문 …)에서 ALLOWED_ENV_PREFIX로 시작하지 않는 ${이름}들."""
+    names = {m.group(1) for text in _strings(bot) for m in _ENV_REF_RE.finditer(text)}
+    return sorted(n for n in names if not n.startswith(ALLOWED_ENV_PREFIX))
+
+
+def check_env_names(bot: dict) -> None:
+    bad = env_names_not_allowed(bot)
+    if bad:
+        raise BotEnvNotAllowed(bad)
+
+
 def bot_to_engine(
     name: str, version: str, endpoint: str | None, config: dict | None
 ) -> dict:
@@ -36,6 +77,7 @@ def bot_to_engine(
 
     config는 api.md "봇 등록" 모양(connector · headers · request · response)이다.
     키 값은 ${이름}으로만 들어 있고, 실제 값은 엔진이 .env에서 채운다.
+    ${이름}이 ALLOWED_ENV_PREFIX(BOT_)로 시작하지 않으면 BotEnvNotAllowed.
     """
     config = config or {}
     if not endpoint:
@@ -71,6 +113,7 @@ def bot_to_engine(
         value = config.get(camel, config.get(snake))
         if value is not None:
             bot[snake] = value
+    check_env_names(bot)
     return bot
 
 

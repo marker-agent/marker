@@ -37,6 +37,7 @@ class FakeStore:
         self.save_error = save_error
         self.saved = None
         self.failed = []
+        self.reasons = []
 
     def start(self, run_id):
         return self.job if run_id == self.job.run_id else None
@@ -46,8 +47,9 @@ class FakeStore:
             raise self.save_error
         self.saved = results
 
-    def fail(self, run_id):
+    def fail(self, run_id, reason=None):
         self.failed.append(run_id)
+        self.reasons.append(reason)
 
 
 def write(out, name, rows):
@@ -172,6 +174,7 @@ def test_engine_error_marks_failed_without_leaking(tmp_path, caplog):
 
     assert evaluation.evaluate(1, store, boom, workdir=tmp_path) == "failed"
     assert store.failed == [1] and store.saved is None
+    assert store.reasons == ["error: OSError"]
     assert "secret-host" not in caplog.text
     assert "OSError" in caplog.text
 
@@ -186,6 +189,32 @@ def test_bot_without_endpoint_fails(tmp_path):
 
     assert evaluation.evaluate(1, store, run, workdir=tmp_path) == "failed"
     assert called == [] and store.failed == [1]
+    assert store.reasons == ["bot_not_connectable"]
+
+
+def test_bot_env_not_allowed_fails_before_engine(tmp_path, monkeypatch, caplog):
+    """큐에 들어간 뒤 봇 설정이 바뀌었어도 작업자가 엔진 전에 막는다 (서버 .env 키 새는 것 방지)."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
+    store = FakeStore()
+    store.job.bot["config"] = {"headers": {"Authorization": "Bearer ${OPENAI_API_KEY}"}}
+    called = []
+
+    def run(*a, **k):
+        called.append(1)
+
+    assert evaluation.evaluate(1, store, run, workdir=tmp_path) == "failed"
+    assert called == []
+    assert store.failed == [1] and store.reasons == ["bot_config_env_not_allowed"]
+    assert "sk-secret-value" not in caplog.text
+
+
+def test_bot_env_allowed_prefix_runs(tmp_path):
+    store = FakeStore()
+    store.job.bot["config"] = {"headers": {"Authorization": "Bearer ${BOT_KEY}"}}
+    seen = {}
+    run = fake_engine([answer("q1", "t")], [verdict("q1")], seen=seen)
+    assert evaluation.evaluate(1, store, run, workdir=tmp_path) == "done"
+    assert seen["bot"]["headers"] == {"Authorization": "Bearer ${BOT_KEY}"}
 
 
 def test_save_error_marks_failed(tmp_path):

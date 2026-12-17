@@ -13,6 +13,9 @@ AGENT_DIR = Path(__file__).resolve().parent.parent / "agent"
 
 # 지금 엔진이 채점할 수 있는 버전. 버전 고르기는 엔진이 지원해야 해서 아직 m0 하나
 SUPPORTED_MARKER_VERSIONS = ("m0",)
+# POST /api/runs에서 markerVersion을 안 보내면 쓰는 버전 (12/17: 사용자는 채점기 버전을 고르지 않고,
+# 웹은 최종 버전만 씀). 최종 채점기가 나오면 여기를 m6로 바꾸는 자리
+DEFAULT_MARKER_VERSION = "m0"
 
 
 def _load():

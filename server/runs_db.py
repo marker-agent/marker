@@ -5,10 +5,16 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from server.evaluation import Job, Results
+
+# running인 채로 이보다 오래 지나면 작업자가 죽은 것으로 보고 failed로 바꾼다
+STALE_RUNNING_AFTER = timedelta(hours=2)
+STALE_REASON = "stale_running"  # judge_run.config.fail_reason에 적는 값
 
 # ---------- API (POST /api/runs · GET /api/runs/{runId}) ----------
 
@@ -47,17 +53,44 @@ def create_run(
     return run_id, judge_run_id
 
 
-def mark_failed(conn, run_id: int) -> None:
-    """run과 그 채점들을 failed로 (끝난 시각도 적음)."""
+def mark_failed(conn, run_id: int, reason: str | None = None) -> None:
+    """run과 그 채점들을 failed로 (끝난 시각도 적음).
+
+    실패 이유는 run에 칸이 없어서 judge_run.config의 fail_reason에 짧게 적는다 (표 구조는 안 바꿈).
+    reason에는 에러 원문 · 접속 정보를 넣지 않는다.
+    """
     conn.execute(
         "UPDATE marker.run SET status = 'failed', finished_at = now() WHERE id = %s",
         (run_id,),
     )
     conn.execute(
-        "UPDATE marker.judge_run SET status = 'failed', finished_at = now() "
+        "UPDATE marker.judge_run SET status = 'failed', finished_at = now(), "
+        "config = config || %s "
         "WHERE run_id = %s AND status IN ('queued', 'running')",
-        (run_id,),
+        (Jsonb({"fail_reason": reason} if reason else {}), run_id),
     )
+
+
+def fail_stale_runs(conn, run_id: int | None = None) -> list[int]:
+    """running인 채로 STALE_RUNNING_AFTER보다 오래된 run(과 그 채점)을 failed로. 바꾼 run id들.
+
+    작업자가 죽거나 꺼져서 끝을 못 적은 평가를 정리한다. run_id를 주면 그 평가 하나만 본다.
+    """
+    rows = conn.execute(
+        "UPDATE marker.run SET status = 'failed', finished_at = now() "
+        "WHERE status = 'running' AND started_at < now() - %s "
+        "AND (%s::bigint IS NULL OR id = %s) RETURNING id",
+        (STALE_RUNNING_AFTER, run_id, run_id),
+    ).fetchall()
+    ids = [r[0] for r in rows]
+    if ids:
+        conn.execute(
+            "UPDATE marker.judge_run SET status = 'failed', finished_at = now(), "
+            "config = config || %s "
+            "WHERE run_id = ANY(%s) AND status IN ('queued', 'running')",
+            (Jsonb({"fail_reason": STALE_REASON}), ids),
+        )
+    return ids
 
 
 def run_progress(conn, run_id: int) -> dict | None:
@@ -93,11 +126,14 @@ class PgStore:
         self._connect = connect  # () -> psycopg 연결 (with로 닫힘 · 커밋)
 
     def start(self, run_id: int) -> Job | None:
-        """queued인 run을 running으로 바꾸고 봇 · 질문을 읽는다. 이 바꿈은 바로 커밋한다."""
+        """queued인 run을 running으로 바꾸고 봇 · 질문을 읽는다. 이 바꿈은 바로 커밋한다.
+
+        started_at은 큐에 넣은 시각이 아니라 작업자가 집은 시각으로 다시 찍는다.
+        """
         with self._connect() as conn:
             cur = conn.cursor(row_factory=dict_row)
             run = cur.execute(
-                "UPDATE marker.run SET status = 'running' "
+                "UPDATE marker.run SET status = 'running', started_at = now() "
                 "WHERE id = %s AND status = 'queued' "
                 "RETURNING id, bot_id, question_set_id",
                 (run_id,),
@@ -105,7 +141,7 @@ class PgStore:
             if run is None:
                 return None
             jr = cur.execute(
-                "UPDATE marker.judge_run SET status = 'running' "
+                "UPDATE marker.judge_run SET status = 'running', started_at = now() "
                 "WHERE id = (SELECT min(id) FROM marker.judge_run WHERE run_id = %s) "
                 "RETURNING id",
                 (run_id,),
@@ -211,6 +247,10 @@ class PgStore:
                 (results.status, job.judge_run_id),
             )
 
-    def fail(self, run_id: int) -> None:
+    def fail(self, run_id: int, reason: str | None = None) -> None:
         with self._connect() as conn:
-            mark_failed(conn, run_id)
+            mark_failed(conn, run_id, reason)
+
+    def fail_stale(self) -> list[int]:
+        with self._connect() as conn:
+            return fail_stale_runs(conn)

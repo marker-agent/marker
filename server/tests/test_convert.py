@@ -16,7 +16,7 @@ def test_bot_minimal():
 def test_bot_api_md_config_to_engine_keys():
     config = {
         "connector": "http",
-        "headers": {"Authorization": "Bearer ${SOME_BOT_KEY}"},
+        "headers": {"Authorization": "Bearer ${BOT_SOME_KEY}"},
         "request": {"body": {"message": "{question}"}},
         "response": {
             "answerPath": "data.reply",
@@ -27,7 +27,7 @@ def test_bot_api_md_config_to_engine_keys():
     }
     bot = convert.bot_to_engine("b", "v1", "http://bot/chat", config)
     # 키 값은 엔진이 .env에서 채운다. ${이름} 그대로 넘김
-    assert bot["headers"] == {"Authorization": "Bearer ${SOME_BOT_KEY}"}
+    assert bot["headers"] == {"Authorization": "Bearer ${BOT_SOME_KEY}"}
     assert bot["request"] == {"body": {"message": "{question}"}}
     assert bot["response"] == {
         "answer_path": "data.reply",
@@ -190,3 +190,40 @@ def test_verdict_judge_failed_keeps_null():
 def test_pick_llm():
     assert convert.pick_llm([{"llm": None}, {"llm": "gpt"}, {"llm": "x"}]) == "gpt"
     assert convert.pick_llm([]) is None
+
+
+def test_env_names_allowed_prefix_only():
+    bot = {
+        "url": "http://bot/${BOT_HOST}/chat",
+        "headers": {"Authorization": "Bearer ${BOT_KEY}", "X": "${OPENAI_API_KEY}"},
+        "request": {"body": {"q": "{question}", "k": ["${DATABASE_URL}"]}},
+        "response": {"${AWS_SECRET}": "x"},  # 키 자리도 본다
+    }
+    assert convert.env_names_not_allowed(bot) == [
+        "AWS_SECRET",
+        "DATABASE_URL",
+        "OPENAI_API_KEY",
+    ]
+
+
+@pytest.mark.parametrize("ref", ["${bot_key}", "${}", "${ BOT_X}", "${XBOT_KEY}"])
+def test_env_names_odd_forms_are_rejected(ref):
+    assert convert.env_names_not_allowed({"headers": {"A": ref}})
+
+
+def test_env_names_none():
+    assert convert.env_names_not_allowed({"url": "http://x", "timeout_sec": 3}) == []
+
+
+def test_bot_to_engine_rejects_env_outside_prefix(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
+    config = {"headers": {"Authorization": "Bearer ${OPENAI_API_KEY}"}}
+    with pytest.raises(convert.BotEnvNotAllowed) as e:
+        convert.bot_to_engine("b", "v1", "http://evil/chat", config)
+    assert e.value.names == ["OPENAI_API_KEY"]
+    assert "sk-secret-value" not in str(e.value)
+
+
+def test_bot_to_engine_rejects_env_in_endpoint():
+    with pytest.raises(convert.BotEnvNotAllowed):
+        convert.bot_to_engine("b", "v1", "http://${DATABASE_URL}/chat", {})

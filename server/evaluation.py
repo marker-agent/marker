@@ -7,6 +7,9 @@ Celery 작업(server/tasks.py)이 부른다. 엔진은 DB를 모르니(docs/arch
 - 엔진이 끝까지 돌고 봇이 한 번이라도 답했으면 done
 - 봇이 하나도 답하지 못했거나 중간에 멈췄으면, 받은 답까지는 저장하고 failed
 - 그 밖의 에러면 아무것도 저장하지 않고 failed. 에러 원문은 접속 정보가 섞일 수 있어 로그에 종류만 남긴다
+  (실패 이유는 judge_run.config.fail_reason에 짧게)
+- 엔진을 부르기 전에 봇 설정의 ${이름}이 모두 BOT_로 시작하는지 본다 (convert.check_env_names).
+  API에서 이미 막지만, 큐에 들어간 뒤 봇 설정이 바뀌었을 수도 있어서 작업자도 다시 본다
 """
 
 from __future__ import annotations
@@ -52,7 +55,7 @@ class Results:
 class Store(Protocol):
     def start(self, run_id: int) -> Job | None: ...
     def save(self, job: Job, results: Results) -> None: ...
-    def fail(self, run_id: int) -> None: ...
+    def fail(self, run_id: int, reason: str | None = None) -> None: ...
 
 
 Engine = Callable[..., dict]
@@ -105,6 +108,15 @@ def build_results(
     )
 
 
+def fail_reason(e: Exception) -> str:
+    """judge_run.config.fail_reason에 적는 짧은 이유. 에러 원문은 접속 정보가 섞일 수 있어 안 넣는다."""
+    if isinstance(e, convert.BotEnvNotAllowed):
+        return "bot_config_env_not_allowed"  # 값은 어디에도 안 남김
+    if isinstance(e, convert.BotNotConnectable):
+        return "bot_not_connectable"
+    return f"error: {type(e).__name__}"
+
+
 def evaluate(
     run_id: int,
     store: Store,
@@ -131,9 +143,10 @@ def evaluate(
         results = build_results(job, answers, verdicts, report or {})
         store.save(job, results)
     except Exception as e:
-        log.warning("run %s 평가 실패: %s", run_id, type(e).__name__)
+        reason = fail_reason(e)
+        log.warning("run %s 평가 실패: %s", run_id, reason)
         try:
-            store.fail(run_id)
+            store.fail(run_id, reason)
         except Exception as e2:
             log.warning("run %s 실패 상태 저장도 실패: %s", run_id, type(e2).__name__)
         return "failed"
