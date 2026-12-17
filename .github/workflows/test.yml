@@ -25,3 +25,5 @@ jobs:
       - name: agent 테스트
         working-directory: agent
         run: uv run pytest -q
+      - name: server 테스트
+        run: uv run pytest server/tests -q

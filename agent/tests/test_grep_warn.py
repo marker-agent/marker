@@ -133,3 +133,19 @@ def test_프롬프트_글():
     assert "정답에 있는데 봇 답에 없음: 250억원" in text
     assert "봇 답에만 있음: 300억원" in text
     assert "참고" in text  # 판정은 LLM이 직접 한다는 안내
+
+
+def test_영업일과_일은_다른_값으로_경고():
+    # #191: "30영업일"을 30으로 읽어 "30일"과 같다고 보면 틀린 답을 놓침
+    assert kinds(
+        grep_warnings("처리 기한은 30일입니다.", "처리 기한은 30영업일입니다.")
+    ) == [
+        ("missing", "30일"),
+        ("extra", "30영업일"),
+    ]
+    assert grep_warnings("처리 기한은 30영업일", "30영업일 안에 처리돼요") == []
+
+
+def test_점_날짜와_한글_날짜는_같은_날짜():
+    assert grep_warnings("2026년 3월 1일부터 시행", "2026.3.1부터 시행돼요") == []
+    assert grep_warnings("2026. 3. 1.부터 시행", "2026년 3월 1일부터예요") == []
