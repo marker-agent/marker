@@ -1,0 +1,192 @@
+"""DB 줄 ↔ 엔진 모양 바꾸기 (server/convert.py). 순수 함수라 DB 없이 돈다."""
+
+import pytest
+
+from server import convert
+
+
+def test_bot_minimal():
+    assert convert.bot_to_engine("korag-admin", "v1", "http://bot/chat", {}) == {
+        "name": "korag-admin",
+        "version": "v1",
+        "url": "http://bot/chat",
+    }
+
+
+def test_bot_api_md_config_to_engine_keys():
+    config = {
+        "connector": "http",
+        "headers": {"Authorization": "Bearer ${SOME_BOT_KEY}"},
+        "request": {"body": {"message": "{question}"}},
+        "response": {
+            "answerPath": "data.reply",
+            "llmPath": "llm",
+            "sourcesPath": "src",
+        },
+        "timeoutSec": 30,
+    }
+    bot = convert.bot_to_engine("b", "v1", "http://bot/chat", config)
+    # 키 값은 엔진이 .env에서 채운다. ${이름} 그대로 넘김
+    assert bot["headers"] == {"Authorization": "Bearer ${SOME_BOT_KEY}"}
+    assert bot["request"] == {"body": {"message": "{question}"}}
+    assert bot["response"] == {
+        "answer_path": "data.reply",
+        "llm_path": "llm",
+        "sources_path": "src",
+    }
+    assert bot["timeout_sec"] == 30
+
+
+def test_bot_question_field():
+    bot = convert.bot_to_engine(
+        "b", "v1", "http://x", {"request": {"questionField": "query"}}
+    )
+    assert bot["request"] == {"question_field": "query"}
+
+
+@pytest.mark.parametrize(
+    "endpoint, config",
+    [(None, {}), ("", {}), ("http://x", {"connector": "web"})],
+)
+def test_bot_not_connectable(endpoint, config):
+    with pytest.raises(convert.BotNotConnectable):
+        convert.bot_to_engine("b", "v1", endpoint, config)
+
+
+def test_question_to_engine():
+    row = {
+        "id": 7,
+        "code": "q48",
+        "type": "trap",
+        "text": "해외 치료도 되나요?",
+        "expected_answer": None,
+        "gold_source": None,
+        "gold_pages": None,
+        "clarify_with": None,
+    }
+    assert convert.question_to_engine(row) == {
+        "id": "q48",
+        "type": "trap",
+        "text": "해외 치료도 되나요?",
+        "gold_answer": "",
+        "gold_source": "",
+        "gold_pages": [],
+    }
+
+
+def test_question_ambiguous_keeps_clarify():
+    row = {
+        "code": "q52",
+        "type": "ambiguous",
+        "text": "이자가 얼마예요?",
+        "expected_answer": "3%",
+        "gold_source": "안내.pdf",
+        "gold_pages": [3, 4],
+        "clarify_with": "청년도약적금이요",
+    }
+    q = convert.question_to_engine(row)
+    assert q["gold_pages"] == [3, 4]
+    assert q["clarifyWith"] == "청년도약적금이요"
+
+
+def test_answer_to_turn_ok():
+    a = {
+        "questionId": "q1",
+        "question": "기한은?",
+        "answer": "30일",
+        "latency_ms": 1800,
+    }
+    assert convert.answer_to_turn(a) == {
+        "attempt": 1,
+        "seq": 1,
+        "kind": None,
+        "prompt": "기한은?",
+        "answer": "30일",
+        "latency_ms": 1800,
+        "error": None,
+    }
+
+
+def test_answer_to_turn_error_and_old_seconds():
+    t = convert.answer_to_turn(
+        {"question": "q", "answer": None, "seconds": 1.25, "error": "x" * 500}
+    )
+    assert t["latency_ms"] == 1250
+    assert len(t["error"]) == 300
+
+
+def test_sources_to_rows():
+    a = {
+        "sources": [
+            {
+                "source": "약관.pdf",
+                "page": "7",
+                "chunk_id": "f07-p7-c1",
+                "text": "본문",
+            },
+            {"source": "b.pdf", "chunkId": "old"},
+            "이상한 값",
+        ]
+    }
+    assert convert.sources_to_rows(a) == [
+        {
+            "rank": 1,
+            "source": "약관.pdf",
+            "page": 7,
+            "bot_chunk_ref": "f07-p7-c1",
+            "text": "본문",
+        },
+        {
+            "rank": 2,
+            "source": "b.pdf",
+            "page": None,
+            "bot_chunk_ref": "old",
+            "text": None,
+        },
+    ]
+    assert convert.sources_to_rows({"sources": None}) == []
+    assert convert.sources_to_rows({"sources": "x"}) == []
+
+
+def m0(verdict, **kw):
+    v = {
+        "questionId": "q1",
+        "verdict": verdict,
+        "judge": "rule",
+        "score": None,
+        "escalated": False,
+        "reason": "이유",
+        "evidenceChunkId": "f07-p7-c1",
+        "grade": "부분",
+        "overlap": 0.5,
+        "flags": [],
+        "checks": {"facts_missing": ["5,000원"], "page_hit": True},
+    }
+    v.update(kw)
+    return v
+
+
+def test_verdict_partial_missing_points_and_bot_chunk_in_detail():
+    row = convert.verdict_to_row(m0("partial"))
+    assert row["missing_points"] == ["5,000원"]
+    assert row["evidence_chunk_id"] is None  # MARKER 조각 id 칸. 봇 번호는 넣지 않음
+    assert row["detail"]["bot_evidence_chunk_id"] == "f07-p7-c1"
+    assert row["detail"]["checks"]["page_hit"] is True
+    assert row["clarify_count"] == 0
+    assert row["escalated"] is False
+
+
+def test_verdict_not_partial_has_no_missing_points():
+    row = convert.verdict_to_row(m0("grounded", flags=["not_in_bot_sources"]))
+    assert row["missing_points"] is None
+    assert row["flags"] == ["not_in_bot_sources"]
+
+
+def test_verdict_judge_failed_keeps_null():
+    row = convert.verdict_to_row(m0(None, flags=["judge_failed"]))
+    assert row["verdict"] is None and row["flags"] == ["judge_failed"]
+
+
+def test_pick_llm():
+    assert convert.pick_llm([{"llm": None}, {"llm": "gpt"}, {"llm": "x"}]) == "gpt"
+    assert convert.pick_llm([]) is None

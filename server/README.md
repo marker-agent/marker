@@ -8,9 +8,13 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
 | `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
 | `worker.py` | Celery 앱 (작업 큐). broker · backend 모두 Redis (`REDIS_URL`) |
-| `tasks.py` | Celery 작업. 지금은 연결 확인용 가짜 작업 `ping`만 있음 |
+| `tasks.py` | Celery 작업. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 |
+| `evaluation.py` | 평가 흐름: DB에서 봇 · 질문 읽기 → 엔진(`agent/`) 실행 → 결과 저장. DB 일과 엔진은 밖에서 넣음 |
+| `engine.py` | 엔진(`agent/pipeline/run.py`의 `run_pipeline`)을 고치지 않고 불러 씀. 지원 채점기 버전(`m0`) |
+| `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
+| `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
-| `routes/tasks.py` | 작업 큐 연결 확인용 **임시** 주소 (`/api/tasks/...`) |
+| `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
 | `sql/` | 표를 만들고 바꾸는 SQL (번호 순서대로, 001~). 설명은 [docs/db.md](../docs/db.md) |
 | `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
 
@@ -25,12 +29,11 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 
 테스트: `uv run pytest server/tests -q` (실제 DB · Redis 없이 돌아요)
 
-## 작업 큐 (Celery + Redis)
+## 평가 돌리기 (Celery + Redis)
 
-오래 걸리는 일(평가 실행 등)은 서버가 직접 하지 않고 작업 큐에 넘겨요. 작업자(worker)가 Redis에서 일을 꺼내 처리해요.
-지금은 **연결 확인용 가짜 작업 `ping`만** 있어요. 평가 실행 · DB 저장 같은 진짜 작업은 다음 단계예요.
+평가(봇에 질문 → 채점 → 저장)는 오래 걸려서 서버가 직접 하지 않고 작업 큐에 넘겨요. 작업자(worker)가 Redis에서 일을 꺼내 처리해요.
 
-준비: Redis 켜기 (`docker compose up -d`), 레포 맨 위 `.env`에 `REDIS_URL` (없으면 `redis://localhost:26379/0`을 써요)
+준비: Redis 켜기 (`docker compose up -d`), 레포 맨 위 `.env`에 `DATABASE_URL` · `REDIS_URL` (`REDIS_URL`이 없으면 `redis://localhost:26379/0`을 써요). 봇 설정의 `${이름}`(봇 키)도 같은 `.env`에서 읽어요.
 
 터미널 두 개를 열어요 (둘 다 레포 맨 위에서).
 
@@ -40,19 +43,30 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | 2 | `uv run celery -A server.worker worker --pool=solo --loglevel=info` | 작업자 |
 
 - **윈도는 `--pool=solo`가 꼭 필요해요.** Celery 기본 풀은 윈도에서 작업을 받기만 하고 처리하지 못해요.
-- 작업 코드(`server/tasks.py`)를 고치면 작업자를 껐다 켜야 해요 (`--reload`는 API 서버에만 걸려요).
+- 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 껐다 켜야 해요 (`--reload`는 API 서버에만 걸려요).
 
 확인: http://127.0.0.1:8000/docs 에서
 
-1. `POST /api/tasks/ping` (seconds=3) → `202` `{"taskId": "..."}`
-2. `GET /api/tasks/{taskId}` → `status`가 `PENDING` → `STARTED` → 3초 뒤 `SUCCESS`, `result`는 `{"pong": true, "slept": 3}`
+1. `POST /api/runs` `{"botId": 2, "questionSetId": 1, "markerVersion": "m0"}` → `202` `{"runId", "judgeRunId", "status": "queued", "warnings": []}`
+2. `GET /api/runs/{runId}` → `status`가 `queued` → `running` → `done`(또는 `failed`). `total`(질문 수) · `answered`(답 수) · `judged`(판정 수) · `startedAt` · `finishedAt`
 
-| 주소 | 답 |
-| --- | --- |
-| `POST /api/tasks/ping?seconds=3` | 작업을 넘기고 바로 `202` `{"taskId"}`. seconds는 0~60. Redis가 꺼져 있으면 `503` |
-| `GET /api/tasks/{taskId}` | `{"taskId", "status", "result"}`. status는 `PENDING` · `STARTED` · `SUCCESS` · `FAILURE`. 모르는 taskId도 `PENDING`이에요 |
+평가 흐름 (작업자):
 
-이 두 주소는 **연결 확인용 임시**예요. 진짜 작업이 생기면 바꾸거나 지워요 ([docs/api.md](../docs/api.md)에는 아직 안 올렸어요).
+1. run · judge_run → `running`
+2. DB 봇 줄(`endpoint` · `config`)로 엔진 봇 설정, 질문 줄로 엔진 질문을 만들어 임시 폴더에서 `run_pipeline` 실행 (질문 전부 묻기 → m0 채점)
+3. 결과를 **한 트랜잭션으로** 저장: turn(attempt 1 · seq 1) · turn_source · verdict · run.llm · run_document(시험지를 만든 문서가 있을 때만)
+4. 봇이 한 번이라도 답했고 끝까지 돌았으면 `done`. 하나도 못 답했거나 중간에 멈췄으면 받은 답까지 저장하고 `failed`. 그 밖의 에러면 저장 없이 `failed` (에러 원문은 응답에 안 넣고, 로그에는 에러 종류만)
+
+| 에러 `code` | 상태 | 언제 |
+| --- | --- | --- |
+| `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
+| `marker_version_not_supported` | 400 | 지금 엔진이 못 하는 채점기 버전 (지금은 `m0`만) |
+| `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트 |
+| `bot_not_connectable` | 400 | 봇 주소(`endpoint`)가 없거나 아직 안 되는 연결 방식 (`http`만 돼요) |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 없는 id |
+| `db_unavailable` · `queue_unavailable` | 503 | DB · Redis에 못 붙음 (작업을 못 넘기면 만든 run은 `failed`) |
+
+아직 안 하는 것: WebSocket 실시간 진행, 문서 확인(`no_documents_not_confirmed` 등), 채점기 버전 고르기.
 
 ## DB에 데이터 넣기
 

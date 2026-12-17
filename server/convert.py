@@ -1,0 +1,175 @@
+"""DB 줄 ↔ 엔진(agent/) 모양 바꾸기. DB를 부르지 않는 순수 함수만 둔다 (테스트하기 쉽게).
+
+칸 이름 대응은 docs/data-format.md · docs/db.md 기준이다.
+- DB bot 줄 → 엔진 봇 설정 dict (agent/connect/http_bot.py가 읽는 모양)
+- DB question 줄 → 엔진 질문 dict (agent/connect/run_ask.py가 읽는 모양)
+- 엔진 답(answers.jsonl 한 줄) → turn · turn_source 칸
+- 엔진 판정(verdicts.jsonl 한 줄) → verdict 칸
+"""
+
+from __future__ import annotations
+
+SUPPORTED_CONNECTORS = ("http",)
+
+# api.md "봇 등록"의 response 칸(camelCase) → 엔진 칸(snake_case)
+_RESPONSE_KEYS = {
+    "answerPath": "answer_path",
+    "llmPath": "llm_path",
+    "sourcesPath": "sources_path",
+}
+# 봇 설정에 있으면 그대로 넘기는 칸 (camelCase로 적어도 받아 줌)
+_TUNING_KEYS = {
+    "timeoutSec": "timeout_sec",
+    "maxAttempts": "max_attempts",
+    "retryBaseSec": "retry_base_sec",
+}
+
+
+class BotNotConnectable(ValueError):
+    """이 봇은 엔진으로 물을 수 없음 (주소 없음 · 아직 안 되는 연결 방식)."""
+
+
+def bot_to_engine(
+    name: str, version: str, endpoint: str | None, config: dict | None
+) -> dict:
+    """DB bot 줄(name, version, endpoint, config JSONB) → 엔진 봇 설정 dict.
+
+    config는 api.md "봇 등록" 모양(connector · headers · request · response)이다.
+    키 값은 ${이름}으로만 들어 있고, 실제 값은 엔진이 .env에서 채운다.
+    """
+    config = config or {}
+    if not endpoint:
+        raise BotNotConnectable("봇 주소(endpoint)가 없음")
+    connector = config.get("connector") or "http"
+    if connector not in SUPPORTED_CONNECTORS:
+        raise BotNotConnectable(f"아직 안 되는 연결 방식: {connector}")
+
+    bot: dict = {"name": name, "version": version, "url": endpoint}
+    if config.get("headers"):
+        bot["headers"] = dict(config["headers"])
+
+    request = config.get("request") or {}
+    req: dict = {}
+    if "body" in request:
+        req["body"] = request["body"]
+    field = request.get("questionField") or request.get("question_field")
+    if field:
+        req["question_field"] = field
+    if req:
+        bot["request"] = req
+
+    response = config.get("response") or {}
+    resp = {}
+    for camel, snake in _RESPONSE_KEYS.items():
+        value = response.get(camel) or response.get(snake)
+        if value:
+            resp[snake] = value
+    if resp:
+        bot["response"] = resp
+
+    for camel, snake in _TUNING_KEYS.items():
+        value = config.get(camel, config.get(snake))
+        if value is not None:
+            bot[snake] = value
+    return bot
+
+
+def question_to_engine(row: dict) -> dict:
+    """DB question 줄 → 엔진 질문 dict. id는 질문 코드(q48)를 쓴다 (DB id가 아님).
+
+    row: {code, type, text, expected_answer, gold_source, gold_pages, clarify_with}
+    """
+    q = {
+        "id": row["code"],
+        "type": row.get("type") or "short",
+        "text": row["text"],
+        "gold_answer": row.get("expected_answer") or "",
+        "gold_source": row.get("gold_source") or "",
+        "gold_pages": list(row.get("gold_pages") or []),
+    }
+    if row.get("clarify_with"):
+        q["clarifyWith"] = row["clarify_with"]
+    return q
+
+
+def _int_or_none(value) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def answer_to_turn(answer: dict) -> dict:
+    """엔진 답 한 줄 → turn 칸. 한 번만 묻고(attempt 1) 대화가 이어지지 않으니(seq 1) kind는 NULL."""
+    latency = answer.get("latency_ms")
+    if latency is None and answer.get("seconds") is not None:  # 예전 답 파일
+        latency = round(answer["seconds"] * 1000)
+    error = answer.get("error")
+    return {
+        "attempt": 1,
+        "seq": 1,
+        "kind": None,
+        "prompt": answer.get("question"),
+        "answer": answer.get("answer"),
+        "latency_ms": _int_or_none(latency),
+        "error": str(error)[:300] if error else None,
+    }
+
+
+def source_to_row(source: dict, rank: int) -> dict:
+    """봇 근거 하나 → turn_source 칸. 봇 조각 번호는 bot_chunk_ref에 그대로 (data-format "답")."""
+    return {
+        "rank": rank,
+        "source": source.get("source"),
+        "page": _int_or_none(source.get("page")),
+        "bot_chunk_ref": source.get("chunk_id") or source.get("chunkId"),
+        "text": source.get("text"),
+    }
+
+
+def sources_to_rows(answer: dict) -> list[dict]:
+    sources = answer.get("sources") or []
+    if not isinstance(sources, list):
+        return []
+    return [
+        source_to_row(s, rank)
+        for rank, s in enumerate(sources, start=1)
+        if isinstance(s, dict)
+    ]
+
+
+def verdict_to_row(v: dict) -> dict:
+    """엔진 판정 한 줄 → verdict 칸.
+
+    - evidence_chunk_id는 MARKER 조각 id 칸이라 비운다. m0가 넣는 봇 조각 번호는 detail.bot_evidence_chunk_id에
+    - partial일 때만 빠진 내용(checks.facts_missing)을 missing_points에
+    """
+    checks = v.get("checks") or {}
+    verdict = v.get("verdict")
+    missing = v.get("missingPoints")
+    if verdict == "partial":
+        missing = missing or checks.get("facts_missing") or []
+    else:
+        missing = None
+    return {
+        "verdict": verdict,
+        "judge": v["judge"],
+        "score": v.get("score"),
+        "escalated": bool(v.get("escalated", False)),
+        "reason": v.get("reason"),
+        "evidence_chunk_id": None,
+        "flags": list(v.get("flags") or []),
+        "missing_points": missing,
+        "clarify_count": int(v.get("clarifyCount") or 0),
+        "detail": {
+            "grade": v.get("grade"),
+            "overlap": v.get("overlap"),
+            "checks": checks,
+            "bot_evidence_chunk_id": v.get("evidenceChunkId"),
+        },
+    }
+
+
+def pick_llm(answers: list[dict]) -> str | None:
+    """run.llm: 봇이 알려 준 LLM 이름 (처음 나온 것). 안 줬으면 None."""
+    return next((a["llm"] for a in answers if a.get("llm")), None)

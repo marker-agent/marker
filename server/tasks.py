@@ -1,15 +1,26 @@
 """Celery 작업 모음.
 
-지금은 연결 확인용 가짜 작업(ping)만 있다. 평가 실행 · DB 저장 같은 진짜 작업은 다음 단계에서 넣는다.
+- run_evaluation(run_id): 평가 하나를 뒤에서 끝까지 (server/evaluation.py)
 """
 
-import time
+import psycopg
 
+from server import engine
+from server.config import get_settings
+from server.evaluation import evaluate
+from server.runs_db import PgStore
 from server.worker import app
 
 
-@app.task(name="marker.ping")
-def ping(seconds: int = 3) -> dict:
-    """연결 확인용 가짜 작업: seconds초 쉬고 끝난다."""
-    time.sleep(seconds)
-    return {"pong": True, "slept": seconds}
+def _connect():
+    url = get_settings().database_url
+    if not url:
+        raise RuntimeError("DATABASE_URL 없음")
+    return psycopg.connect(url)
+
+
+@app.task(name="marker.run_evaluation")
+def run_evaluation(run_id: int) -> dict:
+    """봇에 질문 → 채점 → DB 저장. 상태는 DB(run · judge_run)에 남기고, 결과로는 상태만 돌려준다."""
+    status = evaluate(run_id, PgStore(_connect), engine.run_pipeline)
+    return {"runId": run_id, "status": status}
