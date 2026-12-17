@@ -128,3 +128,59 @@ def test_expected_and_pages_are_shown_but_gold_is_not():
         == 2
     )
     assert v["verdict"] == "grounded"
+
+
+# ── m4 연결: 되묻기로 받은 질문자 조건 (12/17) ──────────────────────────
+BRANCHES = {
+    "answerable": True,
+    "needsClarification": True,
+    "answer": "조건에 따라 달라요",
+    "points": [
+        {
+            "text": "2017년 이후 400ml 미만 100원",
+            "condition": "2017년 이후 · 190~400ml",
+            "essential": True,
+            "basis": "direct",
+        },
+        {
+            "text": "2016년 이전 1,000ml 이상 100~300원",
+            "condition": "2016년 이전 · 1,000ml 이상",
+            "essential": True,
+            "basis": "direct",
+        },
+    ],
+}
+
+
+def test_pick_condition_takes_first_essential_branch_of_ambiguous_question():
+    from judge.grade import pick_condition
+
+    assert pick_condition(BRANCHES) == "2017년 이후 · 190~400ml"
+    assert pick_condition(EXP) is None  # 애매 질문이 아니면 줄 조건 없음
+
+
+def test_branch_not_matching_asker_condition_is_not_essential():
+    # 질문자 갈래는 맞고, 다른 갈래 값이 다름 → 예전엔 contradiction, 이젠 grounded
+    assert (
+        decide(BRANCHES, facts(["covered", "different"]))["verdict"] == "contradiction"
+    )
+    assert (
+        decide(BRANCHES, facts(["covered", "not_applicable"]))["verdict"] == "grounded"
+    )
+    assert decide(BRANCHES, facts(["missing", "not_applicable"]))["verdict"] == "missed"
+
+
+def test_clarified_condition_goes_into_prompt_and_schema_only_when_given():
+    from judge.grade import build_messages, response_schema
+
+    plain = build_messages("빈병 보증금은?", BRANCHES, "100원", PAGES)
+    told = build_messages(
+        "빈병 보증금은?", BRANCHES, "100원", PAGES, clarified_with="360ml 소주병, 올해"
+    )
+    assert "<clarification>" not in plain[1]["content"]  # 예전 요청 그대로 (캐시 유지)
+    assert '"360ml 소주병, 올해"' in told[1]["content"]
+    enum = lambda s: s["json_schema"]["schema"]["properties"]["coverage"]["items"][
+        "enum"
+    ]
+    assert "not_applicable" not in enum(response_schema(2))
+    assert "not_applicable" in enum(response_schema(2, allow_na=True))

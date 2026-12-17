@@ -59,7 +59,27 @@ STATUSES = [
 ]
 
 
-def response_schema(n_points: int) -> dict:
+# 되묻기로 질문자 조건을 받았을 때만 사용자 메시지에 붙는 안내 (m4 연결, 12/17).
+# 이 조건에 해당하지 않는 갈래는 not_applicable → 필수에서 빠짐 (judging.md "되묻기 조건의 경우가 맞으면 정답")
+CLARIFY_NOTE = (
+    '<clarification>질문자가 조건을 "{condition}"(이)라고 알려 줬습니다. <expected> 항목 중 condition이 이 조건에 '
+    "해당하지 않는 갈래는 coverage를 not_applicable로 두세요. 조건이 없는 항목과 이 조건에 해당하는 갈래만 확인합니다."
+    "</clarification>"
+)
+
+
+def pick_condition(expected: dict) -> str | None:
+    """시험지에 되묻기 조건(clarifyWith)이 없을 때 MARKER가 봇에게 줄 조건을 모범 답 갈래에서 고름.
+    애매 질문(needsClarification)이면 필수 항목 중 조건이 붙은 첫 갈래. 아니면 None (줄 조건 없음)."""
+    if not expected.get("needsClarification"):
+        return None
+    for p in expected.get("points", []):
+        if p.get("condition") and p.get("essential", True):
+            return p["condition"]
+    return None
+
+
+def response_schema(n_points: int, allow_na: bool = False) -> dict:
     claim = {
         "type": "object",
         "properties": {
@@ -74,7 +94,12 @@ def response_schema(n_points: int) -> dict:
     }
     cov = {
         "type": "array",
-        "items": {"type": "string", "enum": ["covered", "different", "missing"]},
+        "items": {
+            "type": "string",
+            # not_applicable은 질문자 조건을 받았을 때만 (그 밖엔 스키마 그대로 → 예전 캐시 그대로)
+            "enum": ["covered", "different", "missing"]
+            + (["not_applicable"] if allow_na else []),
+        },
         "minItems": n_points,
         "maxItems": n_points,
     }
@@ -113,8 +138,13 @@ def expected_block(expected: dict) -> str:
 
 
 def build_messages(
-    question: str, expected: dict, answer: str, pages: list[dict]
+    question: str,
+    expected: dict,
+    answer: str,
+    pages: list[dict],
+    clarified_with: str | None = None,
 ) -> list[dict]:
+    """clarified_with: 되묻기로 받은 질문자 조건 (m4). 있으면 그 조건이 아닌 갈래는 not_applicable."""
     body = "\n".join(
         f'<page id="{p["chunk_id"]}">\n{p["text"][:PAGE_MAX]}\n</page>' for p in pages
     )
@@ -122,6 +152,8 @@ def build_messages(
         f"<question>{question}</question>\n<expected>\n{expected_block(expected)}\n</expected>\n"
         f"<bot_answer>{answer or '(답 없음)'}</bot_answer>\n{body}"
     )
+    if clarified_with:
+        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -148,7 +180,13 @@ def decide(expected: dict, facts: dict) -> dict:
     points = expected.get("points", [])
     cov = facts.get("coverage", [])
     claims = facts.get("claims", [])
-    ess = [i for i, p in enumerate(points) if p.get("essential", True)]
+    # 질문자 조건에 해당하지 않는 갈래(not_applicable)는 필수에서 뺀다 (m4 되묻기 뒤)
+    ess = [
+        i
+        for i, p in enumerate(points)
+        if p.get("essential", True)
+        and not (i < len(cov) and cov[i] == "not_applicable")
+    ]
     st = {c["status"] for c in claims}
     flags = []
     if "not_in_doc" in st:
@@ -200,10 +238,15 @@ def grade_answer(
     answer: str,
     pages: list[dict],
     chat: Callable[[list[dict], dict], Reply],
+    clarified_with: str | None = None,
 ) -> tuple[dict, dict]:
-    """→ (verdict {verdict, missingPoints, flags, reason, coverage, claims}, usage)."""
-    msgs = build_messages(question, expected, answer, pages)
-    r = chat(msgs, response_schema(len(expected.get("points", []))))
+    """→ (verdict {verdict, missingPoints, flags, reason, coverage, claims}, usage).
+    clarified_with: 되묻기로 받은 질문자 조건 (m4). 없으면 예전과 같은 요청 (캐시 그대로)."""
+    msgs = build_messages(question, expected, answer, pages, clarified_with)
+    r = chat(
+        msgs,
+        response_schema(len(expected.get("points", [])), allow_na=bool(clarified_with)),
+    )
     facts = json.loads(r.text)
     facts["claims"] = check_claims(facts.get("claims", []), pages)
     v = decide(expected, facts)
