@@ -74,4 +74,6 @@ flowchart LR
 
 - 작업 큐 도구: Redis는 정했고, 작업자를 무엇으로 돌릴지는 안 정했어요 (유능한)
 - LangGraph: m3부터 넣을 계획이에요. 지금 코드에는 아직 없어요 (김하윤)
-- 개발자용 `.marker.yml` 모양과 `marker ui`가 보여 줄 화면
+- 개발자용 `.marker.yml` 모양 (`marker init` · `marker run`을 만들 때 정함)
+
+`marker ui` 화면은 정했어요 (12/17, #220): 서버 없이 판정 파일(`verdicts.jsonl`)을 읽어 그리고, 키 값은 안 보이고(있음/없음만), 부분은 틀림 쪽으로 세고, `127.0.0.1`에서만 띄워요. 판정 JSON 모양([data-format.md](data-format.md))이 개발자와의 약속이에요.
