@@ -184,3 +184,35 @@ def test_clarified_condition_goes_into_prompt_and_schema_only_when_given():
     ]
     assert "not_applicable" not in enum(response_schema(2))
     assert "not_applicable" in enum(response_schema(2, allow_na=True))
+
+
+# ── m3.2.4: 필수 = 질문이 직접 물은 답 (12/17) ─────────────────────────
+def test_only_points_that_answer_the_question_are_essential():
+    e = {
+        "answerable": True,
+        "answer": "30일 이내예요.",
+        "points": [
+            {
+                "text": "제출 기한 30일 이내",
+                "condition": "",
+                "essential": True,
+                "answers_question": True,
+                "basis": "direct",
+            },
+            {
+                "text": "전담 대상물인 경우",
+                "condition": "",
+                "essential": True,
+                "answers_question": False,
+                "basis": "direct",
+            },
+        ],
+    }
+    # 짧은 답 봇: 값만 말하고 조건 point는 빠짐 → 예전(essential)엔 partial, 이젠 grounded
+    assert decide(e, facts(["covered", "missing"]))["verdict"] == "grounded"
+    assert decide(e, facts(["missing", "covered"]))["verdict"] == "missed"
+    assert decide(e, facts(["different", "covered"]))["verdict"] == "contradiction"
+
+
+def test_old_expected_without_answers_question_keeps_essential_rule():
+    assert decide(EXP, facts(["missing", "covered"]))["verdict"] == "missed"

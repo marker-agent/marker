@@ -6,6 +6,7 @@
 버전: v3 (12/16) — 근거 종류(직접/추론) · 필수/있으면 좋음 · 예/아니요는 예/아니요 질문만 · 답은 필수 항목에 ·
 인용에 조건까지 · 애매 질문은 갈래 요약 · 직접 근거 못 찾으면 근거 넓혀 한 번 더 (하윤 채점 결과 data/m3/goldless/RESULT.md)
 v3.1 (12/16) — 규정에 질문의 경우를 대입하는 것은 direct (v3이 '서빙 직원'을 추론으로 봐서 답 없음으로 판정한 것 고침)
+v3.4 (12/17, MARKER m3.2.4) — point마다 answers_question(질문이 직접 물은 답인가). 채점은 이게 true인 point만 필수로 (짧은 답 봇 헛경보)
 v3.3 (12/17) — 애매 질문(needsClarification)이면 근거를 넓혀 갈래를 다시 모음 (BRANCH_NOTE). SYSTEM은 v3.2 그대로
 v3.2 (12/16, MARKER m3.2.1) — essential을 하윤 채점 가이드로 좁힘: 질문이 직접 물은 답 + "빠지면 잘못 행동하나" (m3.2 헛경보 원인)
 
@@ -54,6 +55,8 @@ SYSTEM = """당신은 챗봇 답을 채점하기 전에 '모범 답안'을 만�
     - false 예: 당연한 전제("주택에는 소화기를 둬야 함"), 배경 설명 · 정의, 처벌 · 과태료 안내, 절차 안내,
       묻는 사람에게 해당하지 않는 예외("서빙 직원도 건강진단?"에 "완전 포장 식품만 운반하는 사람은 제외"),
       드문 예외 · 완화 규정("보도 폭 2m, 다만 지형상 불가능하면 1.2m")
+  - answers_question: 이 point가 **질문이 직접 물은 답 그 자체**(값 · 이름 · 예/아니요)면 true, 조건 · 이유 · 예외 · 절차 · 설명이면 false.
+    질문 하나에 보통 1개, 질문이 여러 가지를 물었으면 물은 것마다 1개. 조건에 따라 갈리는 질문은 갈래마다 그 갈래의 답 point가 true.
   - 값이 특정 조건에서만 성립하면(지역 · 시간대 · 대상 · 기간 · 예외) condition에 그 조건을 쓰세요. 질문의 답을 바꾸는 예외나 단서(다만 ~이면 ~)도 point로 넣으세요.
   - basis: 원문 규정이 질문의 경우를 **포함하면** "direct"입니다. 질문의 대상 · 경우가 원문 규정의 대상 · 범위에 들어가는 것을 확인하는 것(예: 원문 "판매하는 일에 직접 종사하는 종업원은 건강진단을 받아야 함" → 질문 "서빙 직원도 받아야 하나요?")은 추론이 아니라 direct입니다.
     원문에 없는 **새 결론**을 여러 문장을 합쳐 만들거나(예: "자격이 개인별 + 1인 1계좌" → "부부가 각각 가입 가능"), 원문 값으로 **계산**한 결과면 "inferred"입니다.
@@ -76,9 +79,18 @@ def response_schema() -> dict:
             "quote": {"type": "string"},
             "chunkId": {"type": "string"},
             "essential": {"type": "boolean"},
+            "answers_question": {"type": "boolean"},
             "basis": {"type": "string", "enum": ["direct", "inferred"]},
         },
-        "required": ["text", "condition", "quote", "chunkId", "essential", "basis"],
+        "required": [
+            "text",
+            "condition",
+            "quote",
+            "chunkId",
+            "essential",
+            "answers_question",
+            "basis",
+        ],
         "additionalProperties": False,
     }
     return {

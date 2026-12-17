@@ -130,7 +130,10 @@ def expected_block(expected: dict) -> str:
         f"모범 답: {expected.get('answer') or '(없음)'}",
     ]
     for i, p in enumerate(expected.get("points", []), 1):
-        tag = "필수" if p.get("essential", True) else "있으면 좋음"
+        if "answers_question" in p:  # v3.4 모범 답 (m3.2.4)
+            tag = "필수 · 질문의 답" if p["answers_question"] else "있으면 좋음"
+        else:  # 예전 모범 답은 글자 그대로 (예전 채점 캐시 유지)
+            tag = "필수" if p.get("essential", True) else "있으면 좋음"
         cond = f" [조건: {p['condition']}]" if p.get("condition") else ""
         basis = " (추론)" if p.get("basis") == "inferred" else ""
         lines.append(f"P{i} ({tag}){basis}: {p['text']}{cond}")
@@ -180,12 +183,17 @@ def decide(expected: dict, facts: dict) -> dict:
     points = expected.get("points", [])
     cov = facts.get("coverage", [])
     claims = facts.get("claims", [])
-    # 질문자 조건에 해당하지 않는 갈래(not_applicable)는 필수에서 뺀다 (m4 되묻기 뒤)
+    # 필수 = 질문이 직접 물은 답(answers_question) point (m3.2.4, 12/17). 조건 · 이유 · 예외는 빠져도 감점 안 함.
+    # 모범 답에 이 칸이 없으면(v3.3 이전) 예전처럼 essential. 질문자 조건에 해당하지 않는 갈래(not_applicable)는 뺀다 (m4)
+    core = (
+        "answers_question"
+        if any("answers_question" in p for p in points)
+        else "essential"
+    )
     ess = [
         i
         for i, p in enumerate(points)
-        if p.get("essential", True)
-        and not (i < len(cov) and cov[i] == "not_applicable")
+        if p.get(core, True) and not (i < len(cov) and cov[i] == "not_applicable")
     ]
     st = {c["status"] for c in claims}
     flags = []
