@@ -6,6 +6,7 @@
 버전: v3 (12/16) — 근거 종류(직접/추론) · 필수/있으면 좋음 · 예/아니요는 예/아니요 질문만 · 답은 필수 항목에 ·
 인용에 조건까지 · 애매 질문은 갈래 요약 · 직접 근거 못 찾으면 근거 넓혀 한 번 더 (하윤 채점 결과 data/m3/goldless/RESULT.md)
 v3.1 (12/16) — 규정에 질문의 경우를 대입하는 것은 direct (v3이 '서빙 직원'을 추론으로 봐서 답 없음으로 판정한 것 고침)
+v3.3 (12/17) — 애매 질문(needsClarification)이면 근거를 넓혀 갈래를 다시 모음 (BRANCH_NOTE). SYSTEM은 v3.2 그대로
 v3.2 (12/16, MARKER m3.2.1) — essential을 하윤 채점 가이드로 좁힘: 질문이 직접 물은 답 + "빠지면 잘못 행동하나" (m3.2 헛경보 원인)
 
 결과 (expected)
@@ -107,6 +108,13 @@ def response_schema() -> dict:
     }
 
 
+# 애매 질문에서 갈래를 다시 모을 때 사용자 메시지 끝에 붙이는 안내 (v3.3)
+BRANCH_NOTE = (
+    "<branches>이 질문은 조건에 따라 답이 갈립니다. 위 문서 쪽들에서 질문에 해당할 수 있는 경우(대상 · 시설 · 기간 · 지역 등)를 "
+    "빠짐없이 찾아, 갈래마다 condition을 달아 points에 넣으세요. 처음 보이는 몇 갈래만 쓰지 말고 모든 쪽을 확인하세요.</branches>"
+)
+
+
 def build_messages(question: str, pages: list[dict]) -> list[dict]:
     """pages: [{chunk_id, text}] (근거 찾기 결과). 봇 답은 받지 않는다."""
     body = "\n".join(
@@ -178,8 +186,10 @@ def make_expected(
         got["points"] = check_quotes(got.get("points", []), pg)
         return r.text, got
 
-    def build(pg):
+    def build(pg, note=""):
         messages = build_messages(question, pg)
+        if note:
+            messages[-1]["content"] += "\n" + note
         text, got = ask(messages, pg)
         bad = [p["quote"] for p in got["points"] if not p["verified"]]
         if bad:
@@ -209,6 +219,18 @@ def make_expected(
         if extra:
             usage["widened"] = True
             got = build(pages + extra)
+    elif got.get("needsClarification") and widen is not None:
+        # v3.3 (12/17 영동 T-PUB-W1-39): 애매 질문은 갈래가 여러 쪽에 흩어져 있어서, 직접 근거가 일부 있어도
+        # 처음 찾은 쪽에 없는 갈래가 빠짐 → 넓혀서 갈래를 다시 모음. 보통 질문은 그대로라 캐시 · 비용 그대로
+        extra = [
+            p
+            for p in widen(question, pages)
+            if p["chunk_id"] not in {x["chunk_id"] for x in pages}
+        ]
+        if extra:
+            usage["widened"] = True
+            usage["branches"] = True
+            got = build(pages + extra, BRANCH_NOTE)
     if not got.get("answerable"):
         # 직접 근거가 없으면 추론 point만 남김 (추론은 버리지 않고 '추론'으로 표시해 둠, 12/16 하윤)
         got["points"] = [p for p in got["points"] if p.get("basis") == "inferred"]
