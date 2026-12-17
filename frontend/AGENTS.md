@@ -46,6 +46,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 화면을 만들거나 고쳤으면 PR 전에 아래를 봐요. 못 본 칸은 PR "어떻게 확인했나요"에 "안 봄"으로 적어요.
 
+**언제: 커밋이나 푸시할 때 한 번만.** 화면을 조금씩 고치는 동안에는 매번 돌리지 않아요(테스트 · 스크린샷 · 측정 포함). 고치는 중에는 화면을 실시간으로 보며 맞추고, 다 끝나면 한 번에 확인해요.
+
 **속도 · 캐시** (배포 뒤에 보는 칸은 배포 때)
 - [ ] HTTP/2 · HTTP/3로 나가는지 (서버 · CDN 설정, 배포 때)
 - [ ] `Cache-Control`이 파일마다 맞는지: 이름에 해시가 붙은 정적 파일은 길게, HTML · API는 짧게 또는 `no-cache`
