@@ -122,6 +122,10 @@ def run(
                 row.update(
                     {"answer": None, "llm": None, "sources": [], "error": str(e)[:300]}
                 )
+                if getattr(
+                    e, "turns", None
+                ):  # 대화 중간에 실패해도 거기까지의 대화는 남김 (#219)
+                    row.update({"turns": e.turns, "sessionId": e.session_id})
                 summary["failed"] += 1
                 streak += 1
             # m0(judge/run_m0.py)가 읽는 칸

@@ -193,6 +193,59 @@ def test_stop_after_three_clarifications(fake_bot):
     assert sum(t["role"] == "bot" for t in got["turns"]) == 4
 
 
+def test_each_bot_turn_keeps_its_own_latency_and_sources(fake_bot):
+    """봇을 한 번 부른 값(시간 · 근거)은 그 봇 줄에 남는다 (DB turn 한 줄마다 latency_ms · turn_source, #219)."""
+    first = (
+        200,
+        {
+            "answer": "어떤 적금 상품을 말씀하시는 건가요?",
+            "sources": [{"source": "적금.pdf", "page": 1}],
+        },
+    )
+    last = (
+        200,
+        {
+            "answer": "연 2% 이자를 줘요.",
+            "sources": [{"source": "적금.pdf", "page": 3}],
+        },
+    )
+    bot = fake_bot([first, last])
+    got = converse(
+        bot_conf(bot.url), AMBIGUOUS, classify=ends_with_question, sleep=no_sleep
+    )
+    bots = [t for t in got["turns"] if t["role"] == "bot"]
+    assert [b["sources"][0]["page"] for b in bots] == [1, 3]
+    assert all(
+        isinstance(b["latency_ms"], int | float) and b["latency_ms"] >= 0 for b in bots
+    )
+    assert got["latency_ms"] == sum(
+        b["latency_ms"] for b in bots
+    )  # 맨 위는 대화 전체 합 그대로
+    assert all("latency_ms" not in t for t in got["turns"] if t["role"] == "marker")
+
+
+def test_bot_failure_mid_dialogue_keeps_turns_so_far(fake_bot, tmp_path):
+    """되묻기 뒤 봇이 실패해도 그 질문 줄에 거기까지의 대화와 실패한 봇 줄(error)이 남는다 (#219)."""
+    bot = fake_bot([ASK_BACK, (500, {"error": "down"})])
+    ask_all(
+        bot_conf(bot.url),
+        [AMBIGUOUS],
+        tmp_path / "a.jsonl",
+        sleep=no_sleep,
+        classify=ends_with_question,
+    )
+    row = json.loads((tmp_path / "a.jsonl").read_text(encoding="utf-8"))
+    assert row["error"] and row["answer"] is None and row["sessionId"]
+    assert [(t["seq"], t["role"]) for t in row["turns"]] == [
+        (1, "marker"),
+        (2, "bot"),
+        (3, "marker"),
+        (4, "bot"),
+    ]
+    assert row["turns"][3]["text"] is None and row["turns"][3]["error"]
+    assert len(row["turns"]) % 2 == 0  # 두 줄씩 짝지을 수 있음
+
+
 def test_classifier_reads_llm_json_and_is_safe_on_garbage():
     class Chat:
         def __init__(self, text):

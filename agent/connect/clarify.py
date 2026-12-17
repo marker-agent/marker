@@ -20,7 +20,7 @@ from collections.abc import Callable
 
 from prompts import load
 
-from connect.http_bot import ask
+from connect.http_bot import BotError, ask
 
 MAX_CLARIFY = 3
 NO_CONDITION = "질문에 조건이 다 있어요"
@@ -105,7 +105,9 @@ def converse(
           latency_ms · attempts는 대화 전체 합
     condition_for: 시험지에 clarifyWith가 없을 때 줄 조건을 고르는 함수 (정답지 없는 판정, 12/17).
           예: 원문으로 만든 모범 답(m3.1)의 갈래 중 하나 → judge.grade.pick_condition. None이면 "조건이 다 있어요"
-    봇 오류(BotError)는 그대로 올린다 (run_ask가 그 질문을 실패로 적음).
+    봇 오류(BotError)는 그대로 올린다 (run_ask가 그 질문을 실패로 적음). 올리기 전에 실패한 봇 줄(error)까지의
+    turns와 sessionId를 예외의 turns · session_id에 붙인다.
+    봇 줄마다 latency_ms · sources를 남긴다 (봇을 한 번 부른 값. 맨 위 latency_ms는 대화 전체 합, sources는 마지막 답).
     """
     exam = (question.get("clarifyWith") or "").strip()
     chosen, source = exam, ("exam" if exam else None)
@@ -113,7 +115,25 @@ def converse(
     text = question.get("text") or question.get("question") or ""
     sid = new_session()
     turns = [{"seq": 1, "role": "marker", "text": text}]
-    got = ask_fn(bot, text, sleep=sleep, session_id=sid)
+
+    def call(msg):
+        """봇을 한 번 부른다. 실패하면 그 봇 줄에 error를 남기고, 여기까지의 turns를 예외에 붙여 올린다
+        (run_ask가 실패한 질문에도 대화 기록을 남기게. DB turn 한 줄 = MARKER 말 + 봇 답, #219)."""
+        try:
+            return ask_fn(bot, msg, sleep=sleep, session_id=sid)
+        except BotError as e:
+            turns.append(
+                {
+                    "seq": len(turns) + 1,
+                    "role": "bot",
+                    "text": None,
+                    "error": str(e)[:300],
+                }
+            )
+            e.turns, e.session_id = turns, sid
+            raise
+
+    got = call(text)
     latency, attempts = got.get("latency_ms", 0), got.get("attempts", 1)
     count, exhausted = 0, False
     while True:
@@ -126,6 +146,9 @@ def converse(
                 "clarify": asks,
                 "clarifyReason": reason,
                 **({"botStatus": got["botStatus"]} if "botStatus" in got else {}),
+                # 봇을 한 번 부른 값은 그 봇 줄에 (DB turn 한 줄마다 latency_ms · turn_source, #219)
+                "latency_ms": got.get("latency_ms", 0),
+                "sources": got.get("sources", []),
             }
         )
         if not asks:
@@ -140,7 +163,7 @@ def converse(
             source = "marker" if chosen else None
         reply = chosen or NO_CONDITION
         turns.append({"seq": len(turns) + 1, "role": "marker", "text": reply})
-        got = ask_fn(bot, reply, sleep=sleep, session_id=sid)
+        got = call(reply)
         latency += got.get("latency_ms", 0)
         attempts += got.get("attempts", 1)
     return {
