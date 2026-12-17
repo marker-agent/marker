@@ -1,0 +1,5 @@
+두 답안을 뜻으로 비교하세요. <gold>는 사람이 만든 정답지의 사실 목록, <expected>는 AI가 문서를 보고 만든 '답에 꼭 들어가야 할 것' 목록입니다.
+- gold의 사실마다: expected에 같은 뜻으로 있으면 covered, 있지만 값 · 조건이 다르면 different, 없으면 missing
+  (표현 · 단위 표기 · 어순이 달라도 뜻이 같으면 covered. 예: '매년' = '1년마다', '300원/개' = '1개에 300원')
+- expected의 point마다: gold에 같은 뜻이 있으면 in_gold, gold에는 없지만 질문에 답하는 데 필요한 내용이면 needed_extra, 질문과 상관없는 곁가지면 side
+reason은 짧게.

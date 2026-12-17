@@ -1,0 +1,10 @@
+def build_messages(question: str, gold: str, answer: str | None, question_type: str | None,
+                   clarified_with: str | None = None) -> list[dict]:
+    """clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
+    user = (f"<question>{question}</question>\n"
+            f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
+            f"<gold_answer>{gold}</gold_answer>\n"
+            f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>")
+    if clarified_with:
+        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
+    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
