@@ -138,6 +138,40 @@ def test_question_without_condition_gets_fixed_reply(fake_bot):
     assert bot.requests[1]["message"] == NO_CONDITION and got["clarifyCount"] == 1
 
 
+def test_exam_condition_is_recorded_as_clarified_with(fake_bot):
+    bot = fake_bot([ASK_BACK, ANSWER])
+    got = converse(
+        bot_conf(bot.url), AMBIGUOUS, classify=ends_with_question, sleep=no_sleep
+    )
+    assert got["clarifiedWith"] == "청년도약적금이요" and got["clarifySource"] == "exam"
+
+
+def test_marker_picks_condition_when_exam_has_none(fake_bot):
+    """시험지에 clarifyWith가 없으면 MARKER가 고른 조건(모범 답 갈래)을 준다 (정답지 없는 판정, 12/17)."""
+    bot = fake_bot([ASK_BACK, (200, {"answer": "30일이에요."})])
+    got = converse(
+        bot_conf(bot.url),
+        PLAIN,
+        classify=ends_with_question,
+        sleep=no_sleep,
+        condition_for=lambda q: "어린이집이요",
+    )
+    assert bot.requests[1]["message"] == "어린이집이요"
+    assert got["clarifiedWith"] == "어린이집이요" and got["clarifySource"] == "marker"
+
+
+def test_no_clarified_with_when_bot_did_not_ask(fake_bot):
+    bot = fake_bot([(200, {"answer": "30일이에요."})])
+    got = converse(
+        bot_conf(bot.url),
+        PLAIN,
+        classify=ends_with_question,
+        sleep=no_sleep,
+        condition_for=lambda q: 1 / 0,  # 되묻지 않으면 조건을 고르지 않음 (불리면 에러)
+    )
+    assert got["clarifiedWith"] is None and got["clarifySource"] is None
+
+
 def test_no_clarification_means_one_turn(fake_bot):
     bot = fake_bot([(200, {"answer": "30일이에요."})])
     got = converse(

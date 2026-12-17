@@ -102,6 +102,8 @@
   "sessionId": "3f2a…",
   "clarifyCount": 1,
   "clarifyExhausted": false,
+  "clarifiedWith": "청년도약적금이요",
+  "clarifySource": "exam",
   "turns": [
     { "seq": 1, "role": "marker", "text": "중도해지하면 이자가 얼마예요?" },
     { "seq": 2, "role": "bot", "text": "어떤 적금 상품을 말씀하시는 건가요?", "clarify": true, "clarifyReason": "상품을 물음", "botStatus": "clarify" },
@@ -117,6 +119,8 @@
   - `botStatus`: 봇이 스스로 붙인 답 종류 (예: 공공 봇 `meta.status`). 봇 설정 `response.status_path`(기본 `meta.status`)에서 읽고, **기록만** 해요. 판단에는 안 써요.
 - `clarifyCount`: 봇이 되물은 횟수 (0~3). 판정의 `clarifyCount`로 그대로 옮겨요.
 - `clarifyExhausted`: 되묻기 3번 뒤에도 또 되물어서 멈췄으면 `true` → 판정 `missed`.
+- `clarifiedWith`: 봇이 되물어서 MARKER가 실제로 준 조건. 되묻지 않았거나 줄 조건이 없었으면 `null`. 채점에서 **이 조건에 해당하는 갈래만 필수**로 봐요 (judging.md "되묻기 조건의 경우가 맞으면 정답").
+- `clarifySource`: 그 조건이 어디서 왔나. `exam`(시험지 `clarifyWith`) · `marker`(시험지에 조건이 없어서 MARKER가 원문으로 만든 모범 답의 갈래 중에서 고름, 정답지 없는 판정 12/17) · `null`.
 - `sessionId`: MARKER가 만든 대화 번호. 봇 설정 `request.session_field`(기본 `session_id`) 칸이나 `request.body` 틀의 `"{session_id}"` 자리에 넣어 보내요.
 - 질문 파일의 `clarifyWith`도 답 파일에 옮겨 적어요 (채점 · 리포트용).
 

@@ -96,13 +96,20 @@ def converse(
     sleep=time.sleep,
     new_session=lambda: uuid.uuid4().hex,
     ask_fn=ask,
+    condition_for: Callable[[dict], str | None] | None = None,
 ) -> dict:
     """질문 하나로 대화를 하고, 마지막 봇 답(채점할 답)과 대화 기록을 돌려준다.
 
     결과: ask()와 같은 칸(answer · llm · sources · botStatus) + sessionId · turns · clarifyCount · clarifyExhausted
+          · clarifiedWith(봇에게 준 조건, 없으면 null) · clarifySource("exam" 시험지 / "marker" MARKER가 고름)
           latency_ms · attempts는 대화 전체 합
+    condition_for: 시험지에 clarifyWith가 없을 때 줄 조건을 고르는 함수 (정답지 없는 판정, 12/17).
+          예: 원문으로 만든 모범 답(m3.1)의 갈래 중 하나 → judge.grade.pick_condition. None이면 "조건이 다 있어요"
     봇 오류(BotError)는 그대로 올린다 (run_ask가 그 질문을 실패로 적음).
     """
+    exam = (question.get("clarifyWith") or "").strip()
+    chosen, source = exam, ("exam" if exam else None)
+    picked = bool(exam)  # MARKER가 조건을 고르는 건 봇이 처음 되물을 때 한 번만
     text = question.get("text") or question.get("question") or ""
     sid = new_session()
     turns = [{"seq": 1, "role": "marker", "text": text}]
@@ -127,7 +134,11 @@ def converse(
             exhausted = True
             break
         count += 1
-        reply = (question.get("clarifyWith") or "").strip() or NO_CONDITION
+        if not picked:
+            picked = True
+            chosen = ((condition_for(question) or "") if condition_for else "").strip()
+            source = "marker" if chosen else None
+        reply = chosen or NO_CONDITION
         turns.append({"seq": len(turns) + 1, "role": "marker", "text": reply})
         got = ask_fn(bot, reply, sleep=sleep, session_id=sid)
         latency += got.get("latency_ms", 0)
@@ -140,4 +151,7 @@ def converse(
         "turns": turns,
         "clarifyCount": count,
         "clarifyExhausted": exhausted,
+        # 실제로 조건을 줬을 때만 (되묻지 않았으면 null) → 채점에서 그 갈래만 필수로
+        "clarifiedWith": chosen if count and chosen else None,
+        "clarifySource": source if count and chosen else None,
     }
