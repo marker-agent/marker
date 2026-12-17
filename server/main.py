@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI
 
 from server.config import get_settings
 from server.db import close_pool, open_pool
-from server.routes import health
+from server.routes import health, tasks
 
 
 @asynccontextmanager
@@ -20,8 +20,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="MARKER", lifespan=lifespan)
 
-# 화면이 부르는 API는 모두 /api 아래에 붙인다 (docs/api.md). 아직 비어 있음.
+# 화면이 부르는 API는 모두 /api 아래에 붙인다 (docs/api.md).
 api = APIRouter(prefix="/api")
+api.include_router(tasks.router)  # 작업 큐 연결 확인용 임시 주소
 app.include_router(api)
 
 app.include_router(health.router)

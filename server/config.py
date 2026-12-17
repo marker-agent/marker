@@ -9,11 +9,19 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+DEFAULT_REDIS_URL = (
+    "redis://localhost:26379/0"  # docker-compose redis (내 PC 포트 26379)
+)
+
 
 @dataclass(frozen=True)
 class Settings:
     database_url: str | None  # 없으면 서버는 뜨지만 /health가 503
+    redis_url: str  # 작업 큐(Celery)의 broker · backend
 
 
 def get_settings() -> Settings:
-    return Settings(database_url=os.environ.get("DATABASE_URL") or None)
+    return Settings(
+        database_url=os.environ.get("DATABASE_URL") or None,
+        redis_url=os.environ.get("REDIS_URL") or DEFAULT_REDIS_URL,
+    )
