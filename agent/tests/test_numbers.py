@@ -183,3 +183,33 @@ def test_따옴표_없는_두_자리는_그대로(text):
 
 def test_두_자리_연도와_네_자리_연도는_같은_값():
     assert missing_values("2021년 기준 99개 기관", "'21년 기준 99개 기관") == []
+
+
+# ── #191: 영업일 · 점 날짜 (#120 리뷰) ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    "text, unit",
+    [("30영업일", "영업일"), ("14 영업일", "영업일"), ("5근무일", "근무일")],
+)
+def test_영업일은_일과_다른_단위(text, unit):
+    v = one(text)
+    assert v.unit == unit and v.amount == int(text.strip("영업근무일 "))
+
+
+def test_30일과_30영업일은_다른_값():
+    # 단위가 둘 다 있고 다르면 값이 같아도 다른 값 (한쪽에만 단위가 없을 때만 값만 비교)
+    assert missing_values("처리 기한은 30일", "처리 기한은 30영업일") != []
+
+
+@pytest.mark.parametrize(
+    "text", ["2026.3.1", "2026. 3. 1.", "'26.3.1", "시행일 2026.03.01부터"]
+)
+def test_점_날짜는_숫자로_읽지_않음(text):
+    # 날짜는 rule.DATE_RE가 따로 읽음. 숫자 도구가 2026.3(소수)로 읽으면 날짜와 엇갈림
+    assert extract_values(text) == []
+
+
+def test_소수는_그대로():
+    assert one("3.5%") == Value(Decimal("3.5"), "%")
+    assert one("부채비율 183.0%").amount == Decimal("183.0")
