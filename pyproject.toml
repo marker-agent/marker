@@ -8,7 +8,6 @@ dependencies = [
     "openai>=3.65.0",
     "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.3.9",
-    "pymupdf>=2.2",
     "pypdf>=7.3.1",
     "python-dotenv>=1.2.4",
     "rank-bm25>=0.2.2",
@@ -22,6 +21,9 @@ embed = [
 ]
 ui = [
     "pywebview>=6.2.1",
+]
+pymupdf = [
+    "pymupdf>=2.2",
 ]
 
 [dependency-groups]

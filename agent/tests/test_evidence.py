@@ -174,7 +174,8 @@ def test_decide_rules_without_image_size():
         pytest.param(
             "pymupdf",
             marks=pytest.mark.skipif(
-                not HAS_PYMUPDF, reason="PyMuPDF가 없음 (기본 설치에 들어 있어야 함)"
+                not HAS_PYMUPDF,
+                reason="PyMuPDF가 없음 (선택 설치 --extra pymupdf, CI는 기본 설치라 건너뜀)",
             ),
         ),
     ],

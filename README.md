@@ -41,9 +41,9 @@
 
 DB·작업 큐는 도커로 한 번에 띄웁니다: `docker compose up -d` → 자세한 건 [docs/setup.md](docs/setup.md)
 
-- PDF 읽기 기본은 **PyMuPDF**예요. 표를 행 · 열 제목이 붙은 표로 읽어서 표 질문에 강해요 (#184, 12/15 실험)
-- PyMuPDF는 **AGPL-3.0**이에요. 배포하거나 외부 사용자용 서비스로 내면 소스 공개 조건이 있으니 확인해 주세요
-- BSD인 **pypdf**로 바꾸려면 `MARKER_PDF_ENGINE=pypdf` (표 구조 없음)
+- PDF 읽기: **우리 서버는 PyMuPDF + 표 읽기**(표를 행 · 열 제목이 붙은 표로, #184), **개발자 모드 기본은 pypdf**(BSD, 표 구조 없음) (12/17 조영동 결정)
+- 표 읽기를 쓰려면 선택 설치: `uv sync --extra pymupdf`. 깔려 있으면 자동으로 PyMuPDF를 쓰고, 고르려면 `MARKER_PDF_ENGINE=pymupdf` · `pypdf`
+- PyMuPDF는 **AGPL-3.0**이에요. MARKER 코드는 그대로 쓸 수 있지만, **PyMuPDF를 깔고 배포하거나 서비스로 내면 AGPL-3.0 조건(소스 공개)이 붙어요**. 안 깔면 그 조건이 없어요
 
 ## 함께 일하는 법
 
