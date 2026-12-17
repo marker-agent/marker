@@ -18,7 +18,7 @@ pypdf에서 OCR 표시가 되는 범위 (그림의 쪽 위 위치 · 크기를 �
   - 규칙 2: **추정**. 그림이 하나라도 있고 글자 < THIN_CHARS면 "쪽 전체 그림(추정)". 면적은 모름
   - 규칙 4: **안 됨**. image_rich는 늘 False, image_ratio · biggest_image는 None (차트 속 숫자 쪽을 못 잡음)
   - 반복 그림 빼기: 안 됨
-걸린 쪽은 OCR 글을 원래 글 뒤에 '덧붙일' 예정이에요 (바꿔치기 아님). OCR 붙이기는 m3.1.
+걸린 쪽은 OCR · VLM으로 다시 읽은 글을 원래 글 뒤에 덧붙여요 (바꿔치기 아님, evidence/ocr.py, #221).
 """
 
 from __future__ import annotations
@@ -170,9 +170,14 @@ def read_pdf(
     exclude: set[int] = frozenset(),
     engine: str | None = None,
     tables: bool = True,
+    ocr: str | None = None,
+    ocr_read=None,
 ) -> list[dict]:
     """[{doc_id, source, page, text, scan, engine}] — page는 1부터. exclude 쪽은 뺌.
-    engine: pymupdf · pypdf. 없으면 available_engine() (PyMuPDF가 있으면 그것, 없으면 pypdf)."""
+    engine: pymupdf · pypdf. 없으면 available_engine() (PyMuPDF가 있으면 그것, 없으면 pypdf).
+    ocr: rapidocr · vlm · off. 없으면 ocr.available_mode() (MARKER_OCR, 없으면 rapidocr가 설치돼 있을 때 rapidocr).
+      scan.needs_ocr · image_rich인 쪽만 다시 읽어 글 뒤에 덧붙이고 그 쪽에 ocr 칸을 남김 (#221).
+    ocr_read: PNG → 글 함수를 직접 줄 때 (테스트 · VLM 캐시)."""
     path = Path(path)
     doc_id = doc_id or path.stem
     engine = engine or available_engine()
@@ -191,4 +196,6 @@ def read_pdf(
                 "engine": engine,
             }
         )
-    return out
+    from evidence.ocr import add_page_text, available_mode
+
+    return add_page_text(out, path, ocr or available_mode(), read=ocr_read)
