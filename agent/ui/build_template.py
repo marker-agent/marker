@@ -1,0 +1,318 @@
+"""디자인 시안(개발자 화면 ko.html) → agent/ui/app.html (#213).
+
+시안이 바뀌면 다시 돌린다: uv run python -m ui.build_template "<시안 폴더>/ko.html" ui/app.html
+바꿀 곳마다 정확히 한 번 맞는지 확인하고, 안 맞으면 멈춘다 (시안이 바뀐 곳을 사람이 보고 고치게).
+"""
+
+import re
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1]).read_text(encoding="utf-8")
+out = Path(sys.argv[2])
+t = src
+
+
+def rep(old, new, count=1):
+    global t
+    n = t.count(old)
+    assert n == count, (n, old[:80])
+    t = t.replace(old, new)
+
+
+def rep_re(pat, new, flags=re.S):
+    global t
+    t2, n = re.subn(pat, lambda m: new, t, count=1, flags=flags)
+    assert n == 1, pat[:80]
+    t = t2
+
+
+# ── 창 껍데기: 실제 창(pywebview)이라 가짜 바탕화면 · 제목줄 · 작업표시줄은 숨김, 첫 실행 옵션 창도 안 띄움
+rep(
+    'var EMBED=/[?&]embed\\b/.test(location.search);if(EMBED)document.documentElement.classList.add("embed")',
+    'var EMBED=true;document.documentElement.classList.add("embed","app")',
+)
+rep(
+    "</style>",
+    """/* #213: 실제 결과 */
+.app .cap{display:none}.app:not(.framed) .title{display:none}.app:not(.framed) .win{grid-template-rows:minmax(0,1fr) 24px}
+.app.framed .win{grid-template-rows:38px minmax(0,1fr) 24px}.app .title .wc i{cursor:default;color:#c8c8c3;width:46px;height:100%}.app .title .wc svg{display:block;shape-rendering:crispEdges}.app .title .wc i.x svg{shape-rendering:geometricPrecision;width:11px;height:11px}.app .title{cursor:default}
+.rz{position:fixed;z-index:50}.rz-r{top:0;right:0;width:6px;height:100%;cursor:ew-resize}.rz-b{left:0;bottom:0;height:6px;width:100%;cursor:ns-resize}.rz-c{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+.app:not(.framed) .rz{display:none}\n.gear{all:unset;box-sizing:border-box;width:36px;height:36px;margin:4px 0 0 -6px;display:grid;place-items:center;border-radius:6px;color:var(--mute);cursor:pointer}.gear:hover{color:var(--ink);background:rgba(255,255,255,.06)}.gear:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.app .tbtn[disabled]{opacity:.65}
+.app .wrap{padding-top:clamp(24px,8vh,96px)}.app .brand{padding:6px 8px 12px}.app .menu{margin-top:max(0px,calc(clamp(24px,8vh,96px) - 25.5px))}
+.todo{max-width:620px;margin:80px 0}.todo h1{margin-bottom:10px}.todo p{color:var(--mute);line-height:1.6}
+.hm{font:12px "JetBrains Mono",monospace;color:var(--ink)}.hm{white-space:nowrap}.row .hm-off{all:unset;display:inline-block;vertical-align:1px;margin-left:6px;line-height:14px;font-style:normal;padding:1px 5px;border:1px solid var(--red);border-radius:3px;color:var(--red);font:10.5px "JetBrains Mono",monospace}.hm.d{color:var(--dim)}
+.types{gap:16px;margin-top:14px}.types .ty{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:7px;align-items:baseline;font-size:13px}
+.types .tn{color:var(--ink)}.types .tv{display:flex;gap:4px;align-items:baseline;font-family:"JetBrains Mono",monospace}.types .tv b{font-weight:500;font-size:13px;color:var(--mute)}.types .tv b.bad{color:var(--red)}.types .tv s{text-decoration:none;font-size:11.5px;color:var(--dim);text-align:right}
+.types .tb{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}.types .tb i{display:block;height:100%;border-radius:2px;background:var(--red)}
+.nums.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+</style>""",
+)
+
+# ── 메뉴 · 아래 상태줄
+rep(
+    '<a href="#checks" data-v="checks"><span>검사 목록</span><em>4</em></a>',
+    '<a href="#checks" data-v="checks"><span>검사 목록</span><em id="mRuns"></em></a>',
+)
+rep(
+    '<a href="#docs" data-v="docs"><span>문서</span><em>1</em></a>',
+    '<a href="#docs" data-v="docs"><span>문서</span><em></em></a>',
+)
+rep(
+    '<div>LLM 키 <span class="ok">설정됨 ✓</span></div>',
+    '<div>LLM 키 <span id="mKey"></span></div>',
+)
+rep(
+    '<div class="status"><span id="sb1">대기</span><span>runs/r-1205-v1/verdicts.jsonl</span><span class="r">engine 127.0.0.1:8765</span>',
+    '<div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span>',
+)
+
+# ── 검사 목록
+rep(
+    '<div class="mini"><div><b>4</b><span>실행한 검사</span></div><div><b id="cAvg">–</b><span>최근 근거 일치율</span></div><div><b>83%</b><span>최고 기록 · korag v2</span></div><div><b class="mono" style="font-size:24px">$0.024</b><span>이번 주 비용</span></div></div>',
+    '<div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span>최근 재현율 · 사람 라벨</span></div><div><b id="cPre">–</b><span>최근 정밀도 · 사람 라벨</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>',
+)
+rep(
+    '<th>검사</th><th>봇</th><th>질문 세트</th><th>채점</th><th>상태</th><th class="r">근거 일치</th><th class="r">틀림</th><th class="r">시작</th>',
+    '<th>검사</th><th>봇</th><th>답 파일</th><th>채점</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th>',
+)
+rep(
+    '<p class="note">줄을 누르면 결과가 열려요. 지어낸 예시 데이터예요.</p>',
+    '<p class="note">줄을 누르면 결과가 열려요. 판정 파일 하나가 검사 하나예요.</p>',
+)
+
+# ── 결과 화면 머리 · 설정 · 숫자
+rep(
+    '<div class="ph1"><div><h1>결과 · r-1205-v1</h1><p><span id="rDone">–</span> 완료. 모든 판정에 근거 문서 쪽수가 붙어 있어요.</p></div><div class="acts"><button class="tbtn" type="button">JSON 내보내기</button><a class="btn" href="#compare">r-1204-v1과 비교</a></div></div>',
+    '<div class="ph1"><div><h1 id="rT">결과</h1><p id="rDone">–</p></div><div class="acts"><button class="tbtn" type="button" disabled title="아직 연결 안 됨">JSON 내보내기</button></div></div>',
+)
+rep_re(
+    r'<dl class="setup">\s*<div><dt>봇</dt><dd>v1-finance.*?</dl>',
+    '<dl class="setup" id="rSetup"></dl>',
+)
+rep_re(
+    r'<section class="nums" aria-label="Result summary">.*?</section>',
+    """<section class="nums six" aria-label="Result summary">
+        <div class="w"><b id="rWrong">–</b><span>오답 · contradiction · hallucination · missed</span></div>
+        <div><b id="rPart">–</b><span>부분 (재현율 · 정밀도에서는 틀림)</span></div>
+        <div><b id="rEsc">–</b><span>LLM으로 넘김</span></div>
+        <div><b id="rFail">–</b><span>채점 실패</span></div>
+        <div><b id="rSec">–</b><span>답 하나당 채점 시간</span></div>
+        <div><b id="rCost">–</b><span>답 하나당 비용</span></div>
+      </section>""",
+)
+rep(
+    '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>근거 일치</span><span>채점</span></div><div class="rows" id="rowsR"',
+    '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>사람 라벨</span><span>채점</span></div><div class="rows" id="rowsR"',
+)
+rep_re(
+    r'<section class="card"><div class="phd"><h2>이 채점을 내 봇에 믿어도 될까요\?</h2>.*?</p></section>',
+    '<section class="card" id="rCard"></section>',
+)
+
+# ── 아직 연결 안 한 화면
+rep(
+    '    </div>\n  </div>\n  <div class="status">',
+    '    <section class="wrap" id="v-todo" hidden><div class="todo"><h1 id="todoT"></h1><p>아직 연결 안 됨. 지금은 <b>검사 목록</b>과 <b>결과</b>만 실제 결과 파일을 읽어요. 이 화면은 시안으로만 있어요.</p></div></section>\n    </div>\n  </div>\n  <div class="status">',
+)
+
+# ── 데이터: 시안 예시(D · PREV · X)를 실제 결과로
+rep_re(
+    r"/\* \[question, type, verdict.*?\nconst D=\[\n.*?\n\];\n",
+    """/* 실제 결과 (ui/dashboard.py가 넣음, #213). D는 시안과 같은 모양:
+   [question, type, verdict, grounded%(m2는 없음 → null), judge, page, bot answer, answer key, reason] */
+const DATA=/*__MARKER_DATA__*/null;
+let RUN=0;const D=[],H=[],SRC=[],IT=[];
+""",
+)
+rep_re(
+    r"/\* earlier run r-1204-v1.*?\nPREV\[24\]=\[\"grounded\",80\];PREV\[3\]=\[\"unknown_ok\",82\];\n",
+    "const PREV=[];\n",
+)
+rep_re(r"const X=\{\n.*?\n 0:\{gold:.*?\}\};\n", "let X={};\n")
+rep(
+    'const DOCN=n=>"policy.pdf · "+(LG==="ko"?n+"쪽":"p."+n);',
+    'const DOCN=(n,i)=>(SRC[i]?SRC[i]+" · ":"")+(LG==="ko"?n+"쪽":"p."+n);',
+)
+rep("const pgl=d[5]?DOCN(d[5])", "const pgl=d[5]?DOCN(d[5],i)")
+rep('const JK={rule:"규칙",llm:"LLM"};', 'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};')
+# 문항 목록: 근거 일치 칸 → 사람 라벨 (m2는 근거 점수가 없음)
+rep(
+    '<span class="sc"><i><u style="width:${d[3]}%"></u></i>${d[3]}%</span>',
+    '${d[3]==null?hcell(i):`<span class="sc"><i><u style="width:${d[3]}%"></u></i>${d[3]}%</span>`}',
+)
+rep("<dd>${d[3]}%</dd>", '<dd>${d[3]==null?"–":d[3]+"%"}</dd>')
+rep("score:+(d[3]/100).toFixed(2)", "score:d[3]==null?null:+(d[3]/100).toFixed(2)")
+rep('<span class="jd">${JK[d[4]]}</sp', '<span class="jd">${JK[d[4]]||esc(d[4])}</sp')
+rep('${TT({en:"Policy says",ko:"약관 원문"})}', '${TT({en:"Answer key",ko:"정답"})}')
+rep(
+    '`<p class="ev none">${TT({en:"No passage. This is a trap question: the right answer is to say it isn\'t covered.",ko:"근거 문단 없음. 함정 질문이라 약관에 없다고 답해야 맞아요."})}</p>`',
+    '`<p class="ev none">${TT({en:"No answer key.",ko:"정답 칸이 비어 있어요."})}</p>`',
+)
+rep(
+    "[D[3][0],D[21][0],D[13][0]].map(",
+    "[D[3],D[21],D[13]].filter(Boolean).map(d=>d[0]).map(",
+)
+
+# 검사 목록 · 결과 그리기 (시안 함수를 실제 값으로 바꿈)
+rep_re(
+    r"/\* ---- checks ---- \*/\nfunction runsTable\(\)\{.*?\n\$\(\"runs\"\)\.addEventListener\(\"click\",e=>\{const tr=e\.target\.closest\(\"tr\"\);if\(tr\)location\.hash=tr\.dataset\.go\}\);\n",
+    """/* ---- checks (실제 결과) ---- */
+const pctx=x=>x==null?"–":Math.round(x*1000)/10+"%";
+const usdx=x=>x==null?"–":"$"+(x<0.01?x.toFixed(5):x.toFixed(4));
+const HK={"정답":"정답","부분":"부분","오답":"오답"};
+const hbin=h=>h==="정답"?"맞음":(h==="부분"||h==="오답")?"틀림":null;
+function hcell(i){const h=H[i],it=IT[i];if(!h)return`<span class="hm d">–</span>`;const off=it&&it.binary&&hbin(h)&&hbin(h)!==it.binary;return`<span class="hm" title="${off?"사람 라벨이 MARKER 채점과 다름":"사람 라벨이 MARKER 채점과 같음"}">${esc(HK[h]||h)}${off?`<i class="hm-off">다름</i>`:""}</span>`}
+function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};
+ r.items.forEach((it,i)=>{const pg=(it.goldPages||[])[0];
+  D.push([it.question||it.id,it.type||"short",it.verdict,null,it.judge||"llm",pg==null?null:pg,it.answer||"(답 없음)",it.gold||null,it.reason||""]);
+  H.push(it.human);SRC.push(it.goldSource||"");IT.push(it);
+  const warn=(it.flags||[]).filter(f=>f!=="judge_failed").map(f=>[f,(it.flagNotes||{})[f]||""]);
+  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}});
+ R.sel=Math.max(0,IT.findIndex(it=>it.human&&it.binary&&hbin(it.human)!==it.binary));R.filter="all";R.page=Math.floor(R.sel/10)}
+function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
+ $("cN").textContent=rs.length;$("cRec").textContent=L0&&L0.n?pctx(L0.recall):"–";$("cPre").textContent=L0&&L0.n?pctx(L0.precision):"–";
+ const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);$("cCost").textContent=usdx(tot);
+ $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td class="mono">${esc(DATA.answersFile||"–")}</td><td class="mono">${esc(r.markerVersion)}</td><td><span class="st">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td></tr>`}).join("")}
+$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr)return;loadRun(+tr.dataset.k);runsTable();location.hash="results";route()});
+""",
+)
+rep_re(
+    r"/\* ---- results ---- \*/\nfunction results\(\)\{.*?R\.render\(\)\}\n",
+    """/* ---- results (실제 결과) ---- */
+function card(){const r=DATA.runs[RUN],L=r.labels,el=$("rCard"),v=esc(r.markerVersion);
+ const head=`<div class="phd"><h2>이 채점을 내 봇에 믿어도 될까요?</h2><span class="mono" style="font-size:12px;color:var(--mute)">${esc(DATA.labelsFile||"라벨 없음")}${L&&L.n?" · "+L.n+"줄":""}</span></div>`;
+ if(!L||!L.n){el.innerHTML=head+`<p class="note">${L?"이 검사와 짝이 맞는 라벨이 없어요.":"사람 라벨 파일이 없어서 카드가 비어 있어요. --labels labels.csv를 주면 채점기와 사람 라벨을 비교해요."}</p>`;return}
+ const c=L.confusion,ok=(x,f)=>x==null?"":x>=f?`<span>기준 ${Math.round(f*100)}% ✓</span>`:`<span class="flag">기준 ${Math.round(f*100)}%에 못 미침</span>`;
+ const others=DATA.runs.filter(x=>x.labels&&x.labels.n);const two=others.length>1?others.map(x=>`${esc(x.name)} ${x.labels.recall_of}`).join(" · "):"";
+ const twoP=others.length>1?others.map(x=>`${esc(x.name)} ${x.labels.precision_of}`).join(" · "):"";
+ const ex=Object.entries(L.excluded||{}).map(([k,n])=>`${esc(k)} ${n}`).join(", ");
+ el.innerHTML=head+`<table class="cm"><thead><tr><th></th><th>${v}: 틀림</th><th>${v}: 안 틀림</th></tr></thead>
+ <tbody><tr><th>사람: 틀림 · 부분</th><td class="hit">${c.TP}<small>잡음</small></td><td class="miss">${c.FN}<small>놓침</small></td></tr><tr><th>사람: 맞음</th><td class="miss">${c.FP}<small>오탐</small></td><td class="hit">${c.TN}<small>통과</small></td></tr></tbody></table>
+ <div class="rp"><div><b>${pctx(L.recall)}</b><span>재현율 · 사람이 틀렸다고 한 답 중 잡은 비율 (${esc(L.recall_of)})</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
+ <div><b>${pctx(L.precision)}</b><span>정밀도 · 채점이 틀렸다고 한 것 중 진짜 틀린 비율 (${esc(L.precision_of)})</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
+ <p class="note">직접 라벨을 단 답으로 계산해요. 여기서는 부분도 틀림으로 셉니다. 전부 틀림으로 찍으면 정밀도 ${pctx(L.all_wrong_precision)}.${ex?" 계산에서 뺀 줄: "+ex+".":""}</p>`}
+function results(){const r=DATA.runs[RUN],s=r.summary,st=r.setup;
+ $("rT").textContent="결과 · "+r.name;
+ $("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;
+ $("rSetup").innerHTML=`<div><dt>봇</dt><dd>${esc(r.bots.join(", "))}</dd></div>
+  <div><dt>채점</dt><dd>${esc(r.markerVersion)} <small>${esc(st.prompt||"")}${st.grep?" · "+esc(st.grep):""}</small></dd></div>
+  <div><dt>LLM</dt><dd>${esc(st.model||"–")} <small>${st.reasoning_effort?"effort "+esc(st.reasoning_effort):""}</small>${st.mixed?'<span class="flag">설정이 섞임</span>':""}</dd></div>
+  <div><dt>질문</dt><dd>${esc(DATA.answersFile||"–")} <small>${s.n}</small></dd></div>
+  <div><dt>LLM 키</dt><dd>${DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>'}</dd></div>
+  <div><dt>비용</dt><dd class="mono">${usdx(s.costTotalUsd)}${s.costComplete?"":"<small>일부 모름</small>"}</dd></div>`;
+ $("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";$("rPart").innerHTML=s.partial+"<s>/"+s.n+"</s>";
+ $("rEsc").innerHTML=s.toLlm+"<s>/"+s.n+"</s>";$("rEsc").title="비율 "+pctx(s.toLlmRate);$("rFail").textContent=s.judgeFailed;
+ $("rSec").innerHTML=s.secondsPerAnswer==null?"–":s.secondsPerAnswer+"<s>초</s>";$("rCost").textContent=usdx(s.costPerAnswerUsd);
+ const types=[...new Set(D.map(d=>d[1]))];
+ $("types").innerHTML=types.map(t=>{const a=D.filter(d=>d[1]===t),w=a.filter(d=>BAD.has(d[2])).length;const r=a.length?w/a.length:0;return`<div class="ty"><span class="tn">${TYK[t]||esc(t)}</span><span class="tv"><b${w?' class="bad"':""}>${w}</b><s>/ ${a.length}</s></span><span class="tb"><i style="width:${r*100}%"></i></span></div>`}).join("");
+ card();R.render()}
+""",
+)
+
+# 라우터: 연결 안 한 화면은 안내로, 창 제목에 실제 검사 이름
+rep(
+    'Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key);',
+    'Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key||TODO.has(k));$("v-todo").hidden=!TODO.has(key);if(TODO.has(key))$("todoT").textContent=V[key];',
+)
+rep(
+    '(key==="live"||key==="results"?" · r-1205-v1":"")',
+    '(key==="results"?" · "+DATA.runs[RUN].name:"")',
+)
+rep(
+    'if(key==="results")results();if(key==="questions"&&window.drawQS)drawQS();if(key==="docs"&&window.drawDocs)drawDocs();if(key==="compare")compare();if(key==="live")L.render()}',
+    'if(key==="results")results()}\nconst TODO=new Set(["setup","live","compare","questions","docs","ask"]);',
+)
+# 시안 예시 문구 (두 번 채점) 블록은 실제 카드가 대신함
+rep_re(r'\n \$\("rr2"\)\.textContent=.*?\n \$\("rp2"\)\.textContent=.*?\n', "\n")
+# 시작: 가짜 실시간 시뮬레이션은 돌리지 않음
+rep(
+    "start();route();\n</script>",
+    """if(DATA&&DATA.runs.length){loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
+ $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
+ $("sbF").textContent=[DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("mdot").hidden=true;
+ if(!location.hash)location.hash="results";route()}
+else{document.querySelector(".main").innerHTML='<section class="wrap"><div class="todo"><h1>결과 파일이 없어요</h1><p>uv run python -m ui.dashboard &lt;판정.jsonl&gt; --answers &lt;답.jsonl&gt;</p></div></section>'}
+</script>""",
+)
+
+# 문서 화면(시안) 코드가 처음 열 때 빈 D에서 멈추지 않게
+rep(
+    "let csel=CH.find(c=>c.pg===31)?.id||CH[0].id",
+    "let csel=CH.find(c=>c.pg===31)?.id||CH[0]?.id",
+)
+# 문항 번호 · 봇: 시안의 q01 대신 실제 질문 번호(W1-11)와 봇 이름
+rep(
+    'const qid=i=>"q"+String(i+1).padStart(2,"0");',
+    'const qid=i=>IT[i]?String(IT[i].id).replace(/^T-[A-Z]+-/,""):"q"+String(i+1).padStart(2,"0");',
+)
+rep(
+    '<span class="q">${esc(d[0])}${warnTag(i)}<small>${TYK[d[1]]}</small>',
+    '<span class="q">${esc(d[0])}${warnTag(i)}<small>${TYK[d[1]]||esc(d[1])}${IT[i]?" · "+esc(IT[i].bot):""}</small>',
+)
+rep(
+    '<div class="dh"><span class="mono">${qid(i)} · ${TYK[d[1]]}</span>',
+    '<div class="dh"><span class="mono">${qid(i)} · ${TYK[d[1]]||esc(d[1])}${IT[i]?" · "+esc(IT[i].bot):""}</span>',
+)
+# 창 제목줄: pywebview 창(테두리 없음)에서는 시안의 제목줄을 진짜로 씀 (끌어서 옮기기 · 최소화 · 최대화 · 닫기 · 가장자리로 크기 조절)
+# 브라우저로 열면 브라우저 제목줄이 있으니 숨김 (pywebviewready가 오면 framed)
+rep(
+    '<div class="title"><span class="ic">M</span><span class="t"><b>MARKER</b> <span id="wt">— 검사 목록</span></span><span class="wc" aria-hidden="true"><i>&#x2014;</i><i>&#x25A2;</i><i class="x">&#x2715;</i></span></div>',
+    '<div class="title pywebview-drag-region" id="tbar"><span class="ic">M</span><span class="t"><b>MARKER</b> <span id="wt">— 검사 목록</span></span><span class="wc" id="wc"><i data-wc="minimize" title="최소화"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M0 5.5h10"/></svg></i><i data-wc="toggle_maximize" title="최대화 · 원래 크기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="9" height="9"/></svg></i><i class="x" data-wc="close" title="닫기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></i></span></div><i class="rz rz-r" data-rz="r"></i><i class="rz rz-b" data-rz="b"></i><i class="rz rz-c" data-rz="c"></i>',
+)
+rep(
+    "if(DATA&&DATA.runs.length){loadRun(0);",
+    """/* pywebview 창 제목줄 · 크기 조절 */
+addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.documentElement.classList.add("framed");
+ $("wc").addEventListener("mousedown",e=>e.stopPropagation());
+ $("wc").addEventListener("click",e=>{const b=e.target.closest("[data-wc]");if(b)api[b.dataset.wc]()});
+ $("tbar").addEventListener("dblclick",e=>{if(!e.target.closest("#wc"))api.toggle_maximize()});
+ document.querySelectorAll(".rz").forEach(h=>h.addEventListener("pointerdown",e=>{e.preventDefault();h.setPointerCapture(e.pointerId);
+  const k=h.dataset.rz,x0=e.screenX,y0=e.screenY,w0=innerWidth,h0=innerHeight;let busy=false;
+  const mv=ev=>{if(busy)return;busy=true;requestAnimationFrame(()=>{busy=false;api.resize(k==="b"?w0:w0+ev.screenX-x0,k==="r"?h0:h0+ev.screenY-y0)})};
+  const up=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up)};
+  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up)}))});
+if(DATA&&DATA.runs.length){loadRun(0);""",
+)
+# 옵션: 테두리 있는 "⚙ 옵션" 버튼 대신 톱니 아이콘만 (VS Code 왼쪽 아래 느낌, 12/17 조영동). 톱니 모양은 Lucide "settings" (ISC)
+rep(
+    '<button class="tbtn optb" id="optOpen" type="button">⚙ 옵션</button>',
+    '<button class="gear" id="optOpen" type="button" aria-label="옵션" title="옵션 (Ctrl+,)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>',
+)
+# 왼쪽 메뉴 첫 줄은 본문 제목과 같은 높이 (본문 위 여백 clamp(24px,8vh,96px)에 맞춤)
+# 왼쪽 메뉴: 번호 대신 아이콘, 접으면 글자만 접히고 아이콘은 그 자리에 (VS Code처럼) (메뉴 아이콘도 Lucide, ISC) (12/17 조영동). 접기 아이콘은 Lucide "panel-left" (ISC). Ctrl+B, 마지막 상태 기억
+rep(
+    '<div class="brand"><i></i><span>MARKER</span></div>',
+    '<div class="brand"><i></i><span>MARKER</span><button class="fold" id="fold" type="button" aria-label="메뉴 접기" title="메뉴 접기 (Ctrl+B)" aria-expanded="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button></div>',
+)
+rep(
+    "</style>",
+    """.fold{all:unset;box-sizing:border-box;margin-left:auto;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--dim);cursor:pointer}.fold:hover{color:var(--ink);background:rgba(255,255,255,.06)}.fold:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.body{transition:grid-template-columns .15s}@media(min-width:1001px){.body{grid-template-columns:236px minmax(0,1fr)}}.side{padding-top:6px}.body.folded{grid-template-columns:56px minmax(0,1fr)}.folded .side{padding:6px 6px 14px}
+.fold{margin-right:-2px}.menu a em{min-width:20px;text-align:center}.folded .brand{padding:6px 0 12px 8.5px}.folded .brand i,.folded .brand span{display:none}.folded .fold{margin:0}
+.menu a::before{display:none}.mi{display:block;width:17px;height:17px}
+.folded .menu a{padding:0 0 0 14px}.folded .menu a span,.folded .menu a em,.folded .menu a .dot{display:none}
+.gear{margin:4px 0 0 -7.5px}.folded .side .foot{padding:12px 0 2px}.folded .side .foot>div{display:none}.folded .gear{margin:4px 0 0 4.5px}
+</style>""",
+)
+rep(
+    "if(DATA&&DATA.runs.length){loadRun(0);",
+    """/* 왼쪽 메뉴 접기 */
+{const MI={checks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+ setup:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+ live:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+ results:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+ compare:'<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>',
+ questions:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+ docs:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+ ask:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'};
+ document.querySelectorAll(".menu a").forEach(a=>{const g=MI[a.dataset.v];if(g)a.insertAdjacentHTML("afterbegin",'<svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+g+'</svg>')})}
+{const B=document.querySelector(".body"),F=$("fold");document.querySelectorAll(".menu a").forEach(a=>a.title=a.querySelector("span").textContent);
+ const set=m=>{B.classList.toggle("folded",m);F.setAttribute("aria-expanded",String(!m));F.title=(m?"메뉴 펴기":"메뉴 접기")+" (Ctrl+B)";F.setAttribute("aria-label",m?"메뉴 펴기":"메뉴 접기");try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}};
+ let m0="";try{m0=localStorage.getItem("marker.mini")||""}catch(e){}set(!!m0);
+ F.addEventListener("click",()=>set(!B.classList.contains("folded")));
+ addEventListener("keydown",e=>{if(e.ctrlKey&&(e.key==="b"||e.key==="B")){e.preventDefault();set(!B.classList.contains("folded"))}})}
+if(DATA&&DATA.runs.length){loadRun(0);""",
+)
+out.write_text(t, encoding="utf-8")
+print("ok", len(src), "→", len(t))

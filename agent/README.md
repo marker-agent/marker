@@ -160,6 +160,21 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 
 봇 설정에서 `timeout_sec` · `max_attempts` · `retry_base_sec`로 바꿀 수 있어요. 리랭커를 쓰는 느린 봇은 `timeout_sec`을 늘려요.
 
+## ui: 개발자 화면 (#213)
+
+서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 지금은 **검사 목록 · 결과** 두 화면만 실제 값이고, 나머지 메뉴는 "아직 연결 안 됨"이에요.
+
+```bash
+uv sync --extra ui    # 창(pywebview). 없으면 브라우저로 열어요
+uv run --extra ui python -m ui.dashboard m2_run1.jsonl m2_run2.jsonl --answers answers_80.jsonl --labels labels_80.csv
+uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out dash.html   # 창 없이 파일만
+```
+
+- 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. 줄을 누르면 그 검사 결과로 바뀌어요
+- 보여 주는 것: 오답 · 부분 · LLM으로 넘긴 비율 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
+- 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
+- 화면 틀 `ui/app.html`은 디자인 시안(개발자 화면 `ko.html`)을 `ui/build_template.py`로 고친 거예요. 시안이 바뀌면 그 스크립트를 다시 돌려요
+
 ## evidence: 근거 검색 (#93)
 
 문서를 쪽마다 읽고, 검색어(질문 · 정답 · 봇이 한 말)의 근거가 있을 **쪽**을 찾아요. 채점기가 근거를 보고 판정하게 하는 바탕이에요 (채점기 연결은 다음 작업).
