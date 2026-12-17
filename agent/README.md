@@ -182,7 +182,7 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 | 파일 | 하는 일 |
 | --- | --- |
 | `evidence/reader.py` | PDF → 쪽마다 글. 엔진은 PyMuPDF가 깔려 있으면 PyMuPDF(서버), 없으면 pypdf(개발자 모드 기본). `MARKER_PDF_ENGINE=pymupdf` · `pypdf`로 고를 수 있음. 표가 있는 쪽은 표를 행 · 열 제목이 붙은 마크다운 표로 넣어요 (`evidence/tables.py`). 결과 모양은 같고 `engine` 칸에 어느 엔진인지 남아요. 그림 · 스캔 쪽은 OCR이 필요하다고 `scan` 칸에 표시 (규칙 v4, LLM 없음) → 표시된 쪽만 `evidence/ocr.py`가 다시 읽어 덧붙임 |
-| `evidence/ocr.py` | 표시된 그림 · 스캔 쪽만 OCR · VLM으로 다시 읽어 원래 글 **뒤에 덧붙임** (#221). `MARKER_OCR=rapidocr`(로컬 · 무료, 선택 설치 `--extra ocr`가 있으면 기본) · `vlm`(gpt-5.4-mini, 돈이 들어서 직접 켤 때만) · `off`. 쪽마다 `ocr` 칸에 방식 · 글자 수(실패면 `error`). 근거: marker-bots #68 이미지 쪽 pypdf 45% → RapidOCR 한국어 97% |
+| `evidence/ocr.py` | 코드(규칙 v4)가 고른 그림 · 스캔 쪽만 **RapidOCR 한국어 + gpt-5.4-nano 둘 다** 다시 읽어 원래 글 뒤에 덧붙임 (12/13 하윤 결정, #221). `MARKER_OCR=both`(RapidOCR 설치 + `OPENAI_API_KEY`면 기본) · `rapidocr`(키가 없으면 기본) · `vlm` · `off`(설치 안 했으면 기본). 선택 설치 `--extra ocr`. 쪽마다 `ocr` 칸에 엔진별 글자 수(실패면 `error`). 근거: data/m3/selection (올거나이즈 그림 질문 두 엔진 덧붙이기 90.4%, 새 시험지는 글자 층이 있어 바꿔치면 손해) · marker-bots #68 |
 | `evidence/index.py` | 글자 2개 + BM25Okapi, 임베딩(500자 조각 → 쪽마다 가장 높은 점수), 둘을 0.5 : 0.5로 섞어 찾기 |
 | `evidence/embed.py` | 임베딩 모델 (기본 `dragonkue/BGE-m3-ko`). 조각 벡터는 저장해 두고 다시 씀 |
 | `evidence/tables.py` | PyMuPDF 표 → 마크다운 표. 합친 칸을 칸 좌표로 채우고, 여러 줄 열 제목은 "위 · 아래"로 합치고, 표 제목(표 안 제목 줄 또는 바로 위 1~2줄)을 붙여요 |

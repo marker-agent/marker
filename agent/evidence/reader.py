@@ -171,13 +171,13 @@ def read_pdf(
     engine: str | None = None,
     tables: bool = True,
     ocr: str | None = None,
-    ocr_read=None,
+    ocr_readers=None,
 ) -> list[dict]:
     """[{doc_id, source, page, text, scan, engine}] — page는 1부터. exclude 쪽은 뺌.
     engine: pymupdf · pypdf. 없으면 available_engine() (PyMuPDF가 있으면 그것, 없으면 pypdf).
-    ocr: rapidocr · vlm · off. 없으면 ocr.available_mode() (MARKER_OCR, 없으면 rapidocr가 설치돼 있을 때 rapidocr).
-      scan.needs_ocr · image_rich인 쪽만 다시 읽어 글 뒤에 덧붙이고 그 쪽에 ocr 칸을 남김 (#221).
-    ocr_read: PNG → 글 함수를 직접 줄 때 (테스트 · VLM 캐시)."""
+    ocr: both · rapidocr · vlm · off. 없으면 ocr.available_mode() (MARKER_OCR, 없으면 설치 · 키에 따라 both → rapidocr → off).
+      scan.needs_ocr · image_rich인 쪽만 엔진마다 다시 읽어 글 뒤에 덧붙이고 그 쪽에 ocr 칸을 남김 (#221, 12/13 하윤 결정).
+    ocr_readers: {엔진: PNG → 글} 직접 줄 때 (테스트 · VLM 캐시)."""
     path = Path(path)
     doc_id = doc_id or path.stem
     engine = engine or available_engine()
@@ -198,4 +198,4 @@ def read_pdf(
         )
     from evidence.ocr import add_page_text, available_mode
 
-    return add_page_text(out, path, ocr or available_mode(), read=ocr_read)
+    return add_page_text(out, path, ocr or available_mode(), readers=ocr_readers)
