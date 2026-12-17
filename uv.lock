@@ -509,7 +509,7 @@ requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'embed'", specifier = ">=6.3.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.57.0" },
 ]
-provides-extras = ["embed", "pymupdf", "ui"]
+provides-extras = ["embed", "ui", "pymupdf"]
 
 [package.metadata.requires-dev]
 dev = [

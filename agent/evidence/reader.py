@@ -1,11 +1,10 @@
 """PDF를 쪽마다 글로 읽기 + 그 쪽을 OCR로 다시 읽어야 하는지 규칙으로 표시.
 
-엔진 두 개 (12/14 조영동 결정, #172 리뷰)
-- **pypdf** (BSD): 기본. 레포 기본 설치에 들어 있고 MIT 배포와 맞음
-- **PyMuPDF** (AGPL-3.0): 선택 설치 `uv sync --extra pymupdf`. 약 11배 빠르고, 그림 위치 · 크기를 알아서 OCR 표시가 정확함.
-  우리 서버(사용자용)는 이걸 씀. 설치돼 있으면 자동으로 이걸 쓰고, 없으면 pypdf로 넘어감
-- 결과 모양은 두 엔진이 같음: [{doc_id, source, page, text, scan, engine}]
-- 근거 찾기 실험(12/13)의 검색 점수는 PyMuPDF 글로 쟀음. pypdf 글은 띄어쓰기 · 줄바꿈이 조금 달라서 점수를 다시 잴 예정
+엔진 두 개 (#184: 12/14 결정 "기본 pypdf"를 12/15 표 실험으로 바꿈)
+- **PyMuPDF** (AGPL-3.0): 기본. 표가 있는 쪽은 표를 '행 · 열 제목이 붙은 마크다운 표'로 바꿔 넣음 (tables.py).
+  그림 위치 · 크기를 알아서 OCR 표시도 정확함. 표 찾기 때문에 쪽당 약 0.3초 (표 끄면 `tables=False`)
+- **pypdf** (BSD): `MARKER_PDF_ENGINE=pypdf` 또는 PyMuPDF가 없을 때. 표 구조 없음 (scan.tables = None)
+- 결과 모양은 두 엔진이 같음: [{doc_id, source, page, text, scan, engine}]. 표가 없는 쪽의 글은 예전(get_text)과 같음
 
 OCR 표시 규칙 v4 (LLM 없음, 기준값은 실험으로 맞춤)
   1. 글자 층이 거의 없음: 글자 수 < MIN_CHARS
@@ -92,11 +91,13 @@ def parse_pages(spec: str | None) -> set[int]:
     return out
 
 
-# ── PyMuPDF (선택 설치) ──────────────────────────────────────
+# ── PyMuPDF (기본) ──────────────────────────────────────────
 
 
-def _pymupdf_pages(path: Path):
+def _pymupdf_pages(path: Path, tables: bool = True):
     import pymupdf
+
+    from evidence.tables import page_text
 
     with pymupdf.open(path) as doc:
         cnt = Counter(
@@ -104,7 +105,9 @@ def _pymupdf_pages(path: Path):
         )
         repeated = {h for h, n in cnt.items() if n >= REPEAT}
         for pg in doc:
-            text = pg.get_text()
+            raw = pg.get_text()
+            # 표가 있는 쪽은 표를 '행 · 열 제목이 붙은 마크다운 표'로 (tables.py). 없으면 raw와 같은 글
+            text, n_tables = page_text(pg) if tables else (raw, 0)
             area = pg.rect.width * pg.rect.height or 1
             imgs = [
                 pymupdf.Rect(i["bbox"]) & pg.rect
@@ -116,7 +119,10 @@ def _pymupdf_pages(path: Path):
             yield (
                 text,
                 {
-                    **text_stats(text),
+                    **text_stats(
+                        raw
+                    ),  # OCR 판단은 원래 글자 층 기준 (표 마크다운의 | --- 는 세지 않음)
+                    "tables": n_tables,
                     "image_ratio": round(min(img_area, 1.0), 3),
                     "biggest_image": round(biggest, 3),
                     "has_image": bool(imgs),
@@ -124,7 +130,7 @@ def _pymupdf_pages(path: Path):
             )
 
 
-# ── pypdf (기본) ──────────────────────────────────────────────
+# ── pypdf (대안) ────────────────────────────────────────────
 
 
 def _pypdf_has_image(page) -> bool:
@@ -153,6 +159,7 @@ def _pypdf_pages(path: Path):
                 "image_ratio": None,
                 "biggest_image": None,
                 "has_image": _pypdf_has_image(pg),
+                "tables": None,  # pypdf는 표를 못 찾음
             },
         )
 
@@ -162,13 +169,14 @@ def read_pdf(
     doc_id: str | None = None,
     exclude: set[int] = frozenset(),
     engine: str | None = None,
+    tables: bool = True,
 ) -> list[dict]:
     """[{doc_id, source, page, text, scan, engine}] — page는 1부터. exclude 쪽은 뺌.
     engine: pymupdf · pypdf. 없으면 available_engine() (PyMuPDF가 있으면 그것, 없으면 pypdf)."""
     path = Path(path)
     doc_id = doc_id or path.stem
     engine = engine or available_engine()
-    pages = _pymupdf_pages(path) if engine == "pymupdf" else _pypdf_pages(path)
+    pages = _pymupdf_pages(path, tables) if engine == "pymupdf" else _pypdf_pages(path)
     out = []
     for i, (text, st) in enumerate(pages, 1):
         if i in exclude:
