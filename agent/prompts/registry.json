@@ -359,7 +359,7 @@
   "version": "v3.1",
   "group": "MARKER 채점",
   "where": "정답지 없는 판정 ① 모범 답안 (#186, MARKER m3.1 · m3.2)",
-  "status": "대체됨 (PR #193)",
+  "status": "사용 중 (dev, #193)",
   "date": "12/16",
   "source": "marker@521c31b agent/judge/expected.py SYSTEM",
   "parent": "expected.system.v3.0",
@@ -367,7 +367,7 @@
   "why": "v3이 '서빙 직원' 문항(T-COM-W1-03)을 추론으로 봐 답 없음으로 판정",
   "result": "40문항: 일반 필수 사실 25/26, 답 없음 오판 2 → 1, 함정 8/8. T-COM-W1-03은 여전히 보수적으로 답 없음(과적합 피하려 멈춤)",
   "file": "expected.system.v3.1.txt",
-  "loadedBy": null
+  "loadedBy": "agent/judge/expected.py SYSTEM"
  },
  {
   "id": "expected.system.v3.2",
