@@ -181,8 +181,14 @@ def check_claims(claims: list[dict], pages: list[dict]) -> list[dict]:
 def decide(expected: dict, facts: dict) -> dict:
     """사실 확인 결과 → {verdict, missingPoints, flags}. docs/judging.md 사람 라벨 규칙과 같게."""
     points = expected.get("points", [])
-    cov = facts.get("coverage", [])
     claims = facts.get("claims", [])
+    # LLM 칸끼리 맞추기 (12/17 W1-25 v01): 봇 주장이 Pn과 같다(matches_point)고 해 놓고 coverage에선 Pn을 빠짐으로
+    # 적는 경우가 있음 (Pn 문장에 붙은 조건이 없다는 이유로). 주장별 확인이 더 구체적이라 그쪽을 믿어 담음으로 바로잡음
+    cov = list(facts.get("coverage", []))
+    for c in claims:
+        i = _pid(c)
+        if c["status"] == "matches_point" and 0 <= i < len(cov) and cov[i] == "missing":
+            cov[i] = "covered"
     # 필수 = 질문이 직접 물은 답(answers_question) point (m3.2.4, 12/17). 조건 · 이유 · 예외는 빠져도 감점 안 함.
     # 모범 답에 이 칸이 없으면(v3.3 이전) 예전처럼 essential. 질문자 조건에 해당하지 않는 갈래(not_applicable)는 뺀다 (m4)
     core = (
@@ -220,10 +226,14 @@ def decide(expected: dict, facts: dict) -> dict:
         return out("contradiction")
     missing = [points[i]["text"] for i in ess if i < len(cov) and cov[i] == "missing"]
     if ess and len(missing) == len(ess):
-        if facts.get("asks_back") and not claims:
+        # missed는 답을 안 했을 때만 (거절 · 되묻기만 · 빈 답). 무언가 답했는데 필수를 다 빠뜨렸으면
+        # 지어낸 말이 있으면 hallucination, 아니면 '다른 답'으로 contradiction (12/17 W1-25 v01: 답했는데 missed로 나옴)
+        if not claims:
             return out("missed")
         return out(
-            "hallucination" if st & {"not_in_doc", "contradicts_doc"} else "missed"
+            "hallucination"
+            if st & {"not_in_doc", "contradicts_doc"}
+            else "contradiction"
         )
     if missing:
         return out("partial", missing)

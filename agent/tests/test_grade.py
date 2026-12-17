@@ -216,3 +216,25 @@ def test_only_points_that_answer_the_question_are_essential():
 
 def test_old_expected_without_answers_question_keeps_essential_rule():
     assert decide(EXP, facts(["missing", "covered"]))["verdict"] == "missed"
+
+
+# ── 12/17 W1-25 v01: LLM 칸끼리 맞추기 · missed는 답을 안 했을 때만 ─────────
+def test_claim_matching_point_overrides_missing_coverage():
+    # coverage는 P1 빠짐인데 주장은 P1과 같음 → 담음으로 봄
+    assert (
+        decide(EXP, facts(["missing", "missing"], [claim("matches_point", pid="P1")]))[
+            "verdict"
+        ]
+        == "grounded"
+    )
+
+
+def test_answered_but_all_essential_missing_is_contradiction_not_missed():
+    # 거절 · 되묻기가 아니라 다른 말을 했으면 '다른 답'
+    got = decide(
+        EXP, facts(["missing", "missing"], [claim("supported", quote="x", cid="D-p1")])
+    )
+    assert got["verdict"] == "contradiction"
+    assert (
+        decide(EXP, facts(["missing", "missing"]))["verdict"] == "missed"
+    )  # 아무 말도 안 함
