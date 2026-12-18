@@ -182,6 +182,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 | `headers` | 보낼 헤더. `${이름}`은 레포 맨 위 `.env`의 값으로 바뀌어요 | `Content-Type`만 |
 | `request.body` | 보내는 모양 틀. `"{question}"` 자리에 질문이 들어가요 (문장 속에 있어도 됨) | `{question_field: 질문}` (기본 `message`) |
 | `response.answer_path` | 답이 있는 곳. 점으로 이어요, 목록은 번호 (`choices.0.message.content`) | `answer` |
+| `profile` | 봇 설명서 (주제 · 대상 · 해야 할 것 · 하면 안 되는 것). 모양은 `docs/data-format.md` "봇 설명서". 봇에게는 보내지 않아요 | 설명서 없음 |
 | `response.llm_path` · `sources_path` | LLM 이름 · 근거가 있는 곳 (없어도 돼요) | `llm` · `sources` |
 
 - **키는 봇 설정에 직접 적지 말고** `${이름}`만 적고, 값은 `.env`에 넣어요 (`.env.example`에는 이름만)
@@ -214,6 +215,7 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 - 문서: `data/` 아래 PDF를 화면을 열 때 하나씩 읽어요 (`evidence/reader.py`, 표 찾기는 끔). 쪽 글 · OCR이 필요한 쪽 · 그 쪽을 근거로 쓴 문항(`gold_source` · `gold_pages`, 봇의 `sources`)이 보여요. 문서 이름은 `gold_source`와 맞춰요
 - 보여 주는 것: 오답 · 부분 · LLM으로 넘긴 비율 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
 - 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
+- 새 검사의 봇 칸에서 봇 설명서를 적을 수 있어요. "저장"이나 "검사 시작"을 누르면 봇 설정 파일의 `profile`에 들어가요 (설치본의 예시 봇은 못 고쳐요)
 - 옵션 창에서 바꿀 수 있는 것은 테마 · 글꼴 크기 · 밀도예요. `~/.marker/ui.json`에 저장돼서 창을 다시 열어도 남아요. 나머지 줄은 지금 쓰는 값을 보여 주거나 "준비 중"이에요. 영어 화면도 준비 중이에요
 - 화면 틀 `ui/app.html`은 디자인 시안(개발자 화면 `ko.html`)을 `ui/build_template.py`로 고친 거예요. 시안이 바뀌면 그 스크립트를 다시 돌려요
 

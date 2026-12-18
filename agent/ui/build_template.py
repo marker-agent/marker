@@ -925,6 +925,60 @@ rep(
 </style>""",
 )
 
+# ── 봇 설명서 (12/18 조영동): 새 검사의 봇 칸. 봇 설정 파일의 profile에 저장한다 (봇에게는 안 보낸다)
+rep(
+    '<input class="mono" id="sHead" readonly></label>',
+    """<input class="mono" id="sHead" readonly></label>
+          <div class="pf wide" id="pf"><div class="pfh"><b>봇 설명서</b><small>선택 · 봇에게는 안 보내고 봇 설정 파일에 적어 둬요</small><span id="pfMsg" role="status"></span><button type="button" class="tbtn" id="pfSave" disabled>저장</button></div>
+           <label>주제<input data-pf="topic" maxlength="1000" placeholder="예: 실손의료보험 약관 상담"></label>
+           <label>대상<input data-pf="audience" maxlength="1000" placeholder="예: 보험 용어를 잘 모르는 가입 고객"></label>
+           <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것</small></summary><div>
+            <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>
+            <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label></div></details></div>""",
+)
+rep(
+    "/* 검사 시작 (#237):",
+    """/* 봇 설명서: 저장 안 한 글은 봇마다 PFD에 들고 있어서 봇을 바꿨다 와도 남는다 */
+const PFD={},PFE=()=>[...document.querySelectorAll("#pf [data-pf]")],pfBot=()=>DATA.setup.bots[+$("sBot").value];
+const pfDirty=b=>!!b&&!!PFD[b.full]&&PFE().some(e=>(PFD[b.full][e.dataset.pf]||"").trim()!==(b.profile[e.dataset.pf]||""));
+function pfBtn(){const b=pfBot();$("pfSave").disabled=!(window.pywebview&&window.pywebview.api)||!pfDirty(b)}
+function pfFill(){const b=pfBot(),v=b?PFD[b.full]||b.profile:{},m=$("pfMsg");PFE().forEach(e=>{e.value=v[e.dataset.pf]||"";e.readOnly=!b||b.example});
+ $("pf").querySelector("details").open=!!(v.must||v.must_not);m.className="";m.textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"";pfBtn()}
+async function pfSave(){const b=pfBot(),m=$("pfMsg");if(!pfDirty(b))return true;const sent=PFD[b.full],r=await window.pywebview.api.save_profile(b.full,sent);
+ if(r.ok){b.profile=r.profile;if(PFD[b.full]===sent)delete PFD[b.full]}
+ if(pfBot()===b){m.className=r.ok?"":"bad";m.textContent=r.ok?"저장했어요":r.error;pfBtn()}return r.ok}
+PFE().forEach(e=>{e.addEventListener("input",()=>{const b=pfBot();if(!b)return;PFD[b.full]=Object.fromEntries(PFE().map(x=>[x.dataset.pf,x.value]));$("pfMsg").textContent="";pfBtn()});
+ if(e.tagName==="INPUT")e.addEventListener("keydown",k=>{if(k.key==="Enter"){k.preventDefault();if(!k.isComposing)pfSave()}})});
+$("pfSave").addEventListener("click",pfSave);$("sBot").addEventListener("change",pfFill);
+/* 검사 시작 (#237):""",
+)
+rep(
+    "(준비 중)</option>'}\n setupFill()}",
+    "(준비 중)</option>';pfFill()}\n pfBtn();setupFill()}",
+)
+rep(
+    'M=$("sMsg");if(!api||RUNNING)return;',
+    'M=$("sMsg");if(!api||RUNNING)return;\n if(!await pfSave()){M.className="smsg bad";M.textContent="봇 설명서를 저장하지 못해서 시작하지 않았어요";return}',
+)
+rep(
+    '$("askGo").disabled=!api()||busy;',
+    'const bp=S&&S.bots[+sel.value],pr=bp?bp.profile:{};$("askPf").textContent=[pr.topic&&"봇 주제 · "+pr.topic,pr.audience&&"대상 · "+pr.audience].filter(Boolean).join("   ");\n  $("askGo").disabled=!api()||busy;',
+)
+rep(
+    '<div class="sugg" id="sugg"></div>',
+    '<p class="askpf" id="askPf"></p><div class="sugg" id="sugg"></div>',
+)
+rep(
+    ' $("sugg").addEventListener("click",e=>{',
+    ' $("askBot").addEventListener("change",()=>window.askView());\n $("sugg").addEventListener("click",e=>{',
+)
+rep(
+    "</style>",
+    """.pf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;border-top:1px solid var(--hair);padding-top:14px}.pfh,.pf details{grid-column:1/-1}.pfh{display:flex;align-items:center;gap:10px;font-size:13px}.pfh small,.pf summary small{color:var(--dim);font-size:11.5px;font-weight:400}.pfh span{margin-left:auto;font-size:12px;color:var(--mute)}.pfh span.bad{color:var(--red)}.pfh .tbtn[disabled]{opacity:.45;cursor:not-allowed}
+.pf summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content}.pf details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:10px}.pf textarea{resize:vertical;width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--hair);padding:9px 14px;color:var(--ink);font:13.5px/1.5 inherit;font-family:inherit}.pf textarea:focus-visible{outline:1px solid rgba(198,244,50,.5);outline-offset:0}.pf textarea[readonly]{color:var(--mute)}.askpf{margin:10px 0 0;font-size:12.5px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}.askpf:empty{display:none}
+</style>""",
+)
+
 # ── 폭 (12/18 조영동): 창을 키우면 본문이 가운데로 몰려 양옆이 비던 것. 왼쪽 여백은 고정하고 창 끝까지 쓴다.
 # 제목 · 구분선 · 섹션은 같은 폭. 새 검사는 넓으면 2단(봇 | 질문 · 채점)이라 입력칸이 너무 길어지지 않는다
 rep(

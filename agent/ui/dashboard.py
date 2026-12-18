@@ -278,7 +278,54 @@ def _bot_option(f: Path, b: dict, base: Path, example: bool) -> dict:
         "url": b.get("url", ""),
         "timeoutSec": b.get("timeout_sec"),
         "headers": sorted((b.get("headers") or {}).keys()),
+        "profile": clean_profile(b.get("profile")),
     }
+
+
+# 봇 설명서 (docs/data-format.md "봇 설명서"). 모두 선택이고, 봇에게는 보내지 않는다
+PROFILE_KEYS = ("topic", "audience", "must", "must_not")
+PROFILE_MAX = 1000
+
+
+def clean_profile(p) -> dict:
+    """아는 칸의 글자만, 앞뒤 빈칸을 떼고 남긴다. 빈 칸은 뺀다."""
+    p = p if isinstance(p, dict) else {}
+    out = {k: p[k].strip() for k in PROFILE_KEYS if isinstance(p.get(k), str)}
+    return {k: v for k, v in out.items() if v}
+
+
+def save_profile(full, profile, bots_dir=None, base: Path | None = None) -> dict:
+    """봇 설정 파일의 profile 칸만 바꾼다. 다른 칸(${이름} 포함)은 그대로 둔다.
+
+    full: 화면이 고른 봇 파일. 봇 목록에 있는 파일만 고친다 (예시 봇은 설치 폴더 안이라 안 고침)."""
+    bot = next((b for b in bot_options(bots_dir, base) if b["full"] == full), None)
+    if bot is None:
+        return {
+            "ok": False,
+            "error": "봇 설정 파일이 없어졌어요. 창을 다시 열어 주세요",
+        }
+    if bot["example"]:
+        return {"ok": False, "error": "예시 봇의 설명서는 고칠 수 없어요"}
+    profile = clean_profile(profile)
+    if any(len(v) > PROFILE_MAX for v in profile.values()):
+        return {"ok": False, "error": f"한 칸에 {PROFILE_MAX}자까지 적을 수 있어요"}
+    if profile == bot["profile"]:
+        return {"ok": True, "profile": profile}
+    f = Path(full)
+    tmp = f.with_name(f.name + ".tmp")
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+        data.pop("profile", None)
+        if profile:
+            data["profile"] = profile
+        tmp.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        tmp.replace(f)  # 쓰다가 멈춰도 원래 파일이 깨지지 않게
+    except (OSError, ValueError):
+        tmp.unlink(missing_ok=True)
+        return {"ok": False, "error": f"{f.name}에 저장하지 못했어요"}
+    return {"ok": True, "profile": profile}
 
 
 def setup_options(bots_dir=None) -> dict:
@@ -862,6 +909,10 @@ class WindowApi:
 
     def save_look(self, look):
         return save_look(look)
+
+    def save_profile(self, full, profile):
+        r = self._runner
+        return save_profile(str(full), profile, r.bots_dir, r.here.base)
 
     def read_document(self, path):
         return read_document(str(path))

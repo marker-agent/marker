@@ -856,3 +856,59 @@ def test_옵션_창에_시안의_지어낸_값이_없다():
     html = TEMPLATE.read_text(encoding="utf-8")
     for fake in ("a1b2", "412", "최신 버전이에요", "127.0.0.1:8765", "Python 3.12"):
         assert fake not in html
+
+
+# ── 봇 설명서: 봇 설정 파일의 profile 칸 ──
+BOT_WITH_KEY = {
+    "name": "연습봇",
+    "version": "v1",
+    "url": "http://127.0.0.1:1/chat",
+    "headers": {"Authorization": "Bearer ${BOT_KEY}"},
+    "timeout_sec": 10,
+}
+
+
+def _bot_file(folder, extra=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / "a.json"
+    text = json.dumps({**BOT_WITH_KEY, **(extra or {})}, ensure_ascii=False)
+    f.write_text(text, encoding="utf-8")
+    return f
+
+
+def test_봇_설명서는_profile_칸만_바꾼다(tmp_path):
+    from ui.dashboard import bot_options, save_profile
+
+    f = _bot_file(tmp_path)
+    assert bot_options(tmp_path)[0]["profile"] == {}
+    got = save_profile(
+        str(f), {"topic": " 약관 상담 ", "must": "", "x": "버림"}, tmp_path
+    )
+    assert got == {"ok": True, "profile": {"topic": "약관 상담"}}
+    saved = json.loads(f.read_text(encoding="utf-8"))
+    assert saved == {**BOT_WITH_KEY, "profile": {"topic": "약관 상담"}}
+    assert bot_options(tmp_path)[0]["profile"] == {"topic": "약관 상담"}
+    save_profile(str(f), {}, tmp_path)  # 다 지우면 칸도 없앤다
+    assert json.loads(f.read_text(encoding="utf-8")) == BOT_WITH_KEY
+    assert [p.name for p in tmp_path.iterdir()] == ["a.json"]
+
+
+def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받는다(tmp_path):
+    from ui.dashboard import save_profile
+
+    mine, other = _bot_file(tmp_path / "bots"), _bot_file(tmp_path / "밖")
+    before = other.read_bytes()
+    p = {"topic": "주제"}
+    assert not save_profile(str(other), p, tmp_path / "bots")["ok"]
+    assert not save_profile(str(other), p, ((tmp_path / "밖", True),), tmp_path)["ok"]
+    assert other.read_bytes() == before
+    long = {"topic": "가" * 1001}
+    assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
+
+
+def test_봇_설명서는_봇에게_보내지_않는다():
+    from connect.http_bot import build_request
+
+    bot = {**BOT_WITH_KEY, "profile": {"topic": "비밀주제 ${NO_SUCH_KEY}"}}
+    env = {"BOT_KEY": "k"}
+    assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)
