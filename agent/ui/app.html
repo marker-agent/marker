@@ -386,6 +386,7 @@ pre .k{color:var(--lime)}
 .form input[readonly]{color:var(--mute)}
 .form input:not([type=radio]){padding:0 14px}.form input:focus-visible,.form select:focus-visible{outline:1px solid rgba(198,244,50,.5);outline-offset:0}
 .form select{appearance:none;-webkit-appearance:none;padding:0 32px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:13px}.form .keyrow{white-space:nowrap;overflow:hidden}.submit .btn[disabled]{opacity:.45;cursor:not-allowed;white-space:nowrap}.form select:disabled{color:var(--dim)}.form .note{margin:0}
+.smsg{margin:0;font-size:13px;color:var(--ink)}.smsg.bad{color:var(--red)}.slog{margin:0;font:12px "JetBrains Mono",monospace;color:var(--mute);white-space:pre-wrap;line-height:1.6}.smsg:empty,.slog:empty{display:none}
 </style>
 </head>
 <body>
@@ -445,7 +446,8 @@ pre .k{color:var(--lime)}
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
           <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
-        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" disabled title="준비 중 (다음 조각)">검사 시작 · 준비 중</button></div>
+        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작</button></div>
+        <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
       </form>
     </section>
 
@@ -693,7 +695,7 @@ $("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)re
 $("dt").addEventListener("click",e=>{if(e.target.id!=="rj")return;const b=e.target;let k=0;b.disabled=true;const t=setInterval(()=>{k+=25;b.textContent=`다시 채점 중… ${k}%`;if(k>=100){clearInterval(t);$("cA").value="r-1204-v1";compare()}},300)});
 
 /* ---- setup ---- */
-$("setf").addEventListener("submit",e=>e.preventDefault());
+$("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});
 
 /* ---- router ---- */
 const V={checks:"검사 목록",setup:"새 검사",live:"실시간",results:"결과",compare:"비교",questions:"시험지",docs:"문서",ask:"직접 묻기"};
@@ -889,7 +891,7 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
  F.addEventListener("click",()=>set(!B.classList.contains("folded")));
  addEventListener("keydown",e=>{if(e.ctrlKey&&(e.key==="b"||e.key==="B")){e.preventDefault();set(!B.classList.contains("folded"))}})}
 /* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
-const qp=s=>/\s/.test(s)?'"'+s+'"':s;
+const qp=s=>/\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
  if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
   $("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>'}
@@ -901,7 +903,23 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
  $("sKey").innerHTML=!llm?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
  const q=$("sQ").value.trim(),n=$("sLim").value.trim();
  $("sCmd").textContent="= uv run marker run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
- $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부")}
+ $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
+ const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작";
+ go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":""}
+/* 검사 시작 (#237): marker run을 창 뒤에서 돌리고, 끝나면 그 결과를 검사 목록 맨 앞에 더해 결과로 간다 */
+async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING)return;
+ const r=await api.start_check({bot:$("sBot").value,questions:$("sQ").value,judge:$("sJudge").value,limit:$("sLim").value});
+ if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
+ RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";
+ const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");
+  if(st.running){setTimeout(tick,1000);return}
+  RUNNING=false;setupFill();
+  if(!st.hasResult){M.className="smsg bad";M.textContent="결과를 못 만들었어요. 아래 줄을 확인해 주세요";return}
+  const d=await api.reload_with_last();Object.assign(DATA,{runs:d.runs,answersFile:d.answersFile,labelsFile:d.labelsFile});
+  loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
+  M.textContent="끝났어요"+(st.code?" · 중간에 멈춰서 받은 답까지만 채점했어요":"")+" · 결과로 가요";setTimeout(()=>{location.hash="results";route()},800)};
+ tick()}
+addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});
 ["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",setupFill));
 if(DATA&&DATA.runs.length){loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
  $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
