@@ -91,7 +91,7 @@ export function ReportPreview() {
         {/* inert: 미리보기 안의 링크를 누를 수 없게 막아요 (그림처럼만 보여 줌) */}
         <div className={styles.previewBox} inert>
           <ScoreCard summary={report.summary} />
-          <FixList judgeRunId={report.judgeRunId} wrongTurns={report.wrongTurns} />
+          <FixList judgeRunId={report.judgeRunId} turns={report.turns} />
         </div>
       </div>
     </section>
