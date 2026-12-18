@@ -109,3 +109,19 @@ def test_모르는_명령이면_사용법을_보여_준다(capsys):
     assert main(["뭐지"]) == 2
     assert "marker run" in capsys.readouterr().err
     assert main([]) == 0
+
+
+def test_부품_폴더는_레포면_agent_설치본이면_marker_agent(tmp_path):
+    import pytest
+    from marker_cli import find_agent_dir
+
+    repo = tmp_path / "repo" / "agent"
+    (repo / "pipeline").mkdir(parents=True)
+    assert find_agent_dir(repo) == (repo, True)
+
+    site = tmp_path / "site-packages"
+    (site / "marker_agent" / "pipeline").mkdir(parents=True)
+    assert find_agent_dir(site) == (site / "marker_agent", False)
+
+    with pytest.raises(SystemExit, match="부품을 못 찾았어요"):
+        find_agent_dir(tmp_path / "빈곳")
