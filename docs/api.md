@@ -354,7 +354,8 @@
 
 ```json
 { "judgeRunId": 7, "markerVersion": "m1",
-  "judgeConfig": { "model": "gpt-5.4-mini", "effort": "low" },
+  "judgeConfig": { "model": "gpt-5.4-mini", "effort": "low",
+                   "prompts": { "judge.system": "v1.3", "judge.type-note": "v1.0", "judge.user-template": "v2.0" } },
   "botMsP50": 1800, "botMsP95": 3200, "judgeMsAvg": 1900, "costUsd": 0.013, "escalatedRate": 0, "judgeFailed": 2,
   "labels": { "labelled": 28, "confusion": { "tp": 8, "fn": 1, "fp": 1, "tn": 18 }, "recall": 0.89, "precision": 0.89 } }
 ```
@@ -362,6 +363,7 @@
 - `botMsP50` · `botMsP95`: 봇 답 시간. 절반이 이 안에 답했고, 100개 중 95개가 이 안에 답했다는 뜻이에요.
 - 사람 라벨이 없으면 `labels`는 `null`이에요.
 - `judgeConfig`는 DB `judge_run.config`를 그대로 보여 주는 칸이에요. 모델 이름은 여기에만 나와요.
+- `judgeConfig.prompts`: 이 채점 실행이 쓴 프롬프트 이름 · 버전 (`agent/prompts/` 레지스트리, #197). 판정마다가 아니라 실행마다 한 번이에요. m2면 `"grep-warning.head": "v1.0"`이 더 붙어요. 채점기는 판정 파일 옆 `<out>.config.json`에 같은 값을 남겨요.
 
 ## 4. DB 반영됨 (#160)
 

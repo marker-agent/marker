@@ -22,6 +22,8 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+from prompts import load
+
 from judge.numbers import Value, extract_values, same_value
 from judge.rule import (
     DATE_RE,
@@ -34,10 +36,9 @@ from judge.rule import (
 
 MISSING, EXTRA = "missing", "extra"
 
-PROMPT_HEAD = (
-    "코드가 숫자 · 날짜를 글자 그대로 대조한 결과입니다. 참고만 하고, 판정은 뜻을 보고 직접 하세요.\n"
-    "봇 답에만 있는 값은 정답과 다른 값일 수도, 맞는 설명을 덧붙인 것일 수도 있습니다."
-)
+# 경고 머리말은 agent/prompts/ 파일에서 (#197). 경고 줄을 붙이는 틀(format_for_prompt) · LABEL은 코드
+PROMPTS = {"grep-warning.head": "v1.0"}
+PROMPT_HEAD = load("grep-warning.head", PROMPTS["grep-warning.head"])
 LABEL = {
     MISSING: "정답에 있는데 봇 답에 없음",
     EXTRA: "봇 답에만 있음",

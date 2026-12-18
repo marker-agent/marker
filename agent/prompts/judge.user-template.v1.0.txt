@@ -1,0 +1,6 @@
+def build_messages(question: str, gold: str, answer: str | None, question_type: str | None) -> list[dict]:
+    user = (f"<question>{question}</question>\n"
+            f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
+            f"<gold_answer>{gold}</gold_answer>\n"
+            f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>")
+    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
