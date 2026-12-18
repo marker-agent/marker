@@ -1,4 +1,4 @@
-"""POST /api/runs · GET /api/runs/{runId}. 가짜 DB(풀 · SQL 함수)와 가짜 Celery로 돈다."""
+"""POST /api/runs · GET /api/runs/{runId}. 가짜 DB(풀 · SQL 함수)와 가짜 큐(RQ 대신)로 돈다."""
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -96,7 +96,7 @@ class FakeQueue:
         self.fail = fail
         self.sent = []
 
-    def delay(self, run_id):
+    def enqueue(self, run_id):
         if self.fail:
             raise OSError("Error connecting to redis://secret-host:26379")
         self.sent.append(run_id)
@@ -114,7 +114,7 @@ def db(monkeypatch):
 @pytest.fixture
 def queue(monkeypatch):
     q = FakeQueue()
-    monkeypatch.setattr(run_routes, "run_evaluation", q)
+    monkeypatch.setattr(run_routes, "enqueue_evaluation", q.enqueue)
     return q
 
 
@@ -191,7 +191,7 @@ def test_start_run_rejects_env_outside_prefix(client, db, queue, monkeypatch):
 
 
 def test_start_run_queue_down(client, db, monkeypatch):
-    monkeypatch.setattr(run_routes, "run_evaluation", FakeQueue(fail=True))
+    monkeypatch.setattr(run_routes, "enqueue_evaluation", FakeQueue(fail=True).enqueue)
     r = client.post("/api/runs", json=BODY)
     assert r.status_code == 503
     assert error_code(r) == "queue_unavailable"
@@ -209,7 +209,8 @@ def test_start_run_db_down(client, db, queue):
 
 
 def test_get_run(client, db):
-    t0 = datetime(2026, 12, 17, 5, 0, tzinfo=timezone.utc)
+    # 오래된 running 정리에 걸리지 않게 지금 기준으로 (고정 날짜는 시간이 지나면 깨짐)
+    t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=1)
     db.progress[3] = {
         "run_id": 3,
         "judge_run_id": 7,
@@ -229,7 +230,7 @@ def test_get_run(client, db):
         "total": 30,
         "answered": 14,
         "judged": 12,
-        "startedAt": "2026-12-17T05:00:00+00:00",
+        "startedAt": t0.isoformat(),
         "finishedAt": None,
     }
 
@@ -276,10 +277,3 @@ def test_get_run_db_down(client, db):
     r = client.get("/api/runs/3")
     assert r.status_code == 503
     assert "secret-host" not in r.text
-
-
-def test_celery_task_registered():
-    from server.worker import app as celery_app
-
-    assert "marker.run_evaluation" in celery_app.tasks
-    assert celery_app.conf.task_serializer == "json"

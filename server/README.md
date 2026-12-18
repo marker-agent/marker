@@ -7,8 +7,8 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `main.py` | 앱 만들기, `/api` 라우터 붙이기, 시작 · 종료 때 DB 연결 풀 열고 닫기 |
 | `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
 | `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
-| `worker.py` | Celery 앱 (작업 큐). broker · backend 모두 Redis (`REDIS_URL`) |
-| `tasks.py` | Celery 작업. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 |
+| `worker.py` | 작업 큐 (RQ + Redis `REDIS_URL`). 큐 이름 · 시간 제한 상수, `enqueue_evaluation`, 작업자(`MarkerWorker`, `python -m server.worker`) |
+| `tasks.py` | 작업자가 부르는 함수. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 · `fail_stale_on_start()`: 오래된 running 정리 |
 | `evaluation.py` | 평가 흐름: DB에서 봇 · 질문 읽기 → 엔진(`agent/`) 실행 → 결과 저장. DB 일과 엔진은 밖에서 넣음 |
 | `engine.py` | 엔진(`agent/pipeline/run.py`의 `run_pipeline`)을 고치지 않고 불러 씀. 지원 채점기 버전(`m0`) |
 | `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
@@ -29,9 +29,10 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 
 테스트: `uv run pytest server/tests -q` (실제 DB · Redis 없이 돌아요)
 
-## 평가 돌리기 (Celery + Redis)
+## 평가 돌리기 (RQ + Redis)
 
-평가(봇에 질문 → 채점 → 저장)는 오래 걸려서 서버가 직접 하지 않고 작업 큐에 넘겨요. 작업자(worker)가 Redis에서 일을 꺼내 처리해요.
+평가(봇에 질문 → 채점 → 저장)는 오래 걸려서 서버가 직접 하지 않고 작업 큐(RQ)에 넘겨요. 작업자(worker)가 Redis 큐 `marker`에서 일을 꺼내 처리해요.
+엔진 · DB 연결이 모두 동기 함수라 RQ 작업으로 그대로 넣어요 (12/18 Celery → RQ).
 
 준비: Redis 켜기 (`docker compose up -d`), 레포 맨 위 `.env`에 `DATABASE_URL` · `REDIS_URL` (`REDIS_URL`이 없으면 `redis://localhost:26379/0`을 써요). 봇 설정의 `${이름}`(봇 키)도 같은 `.env`에서 읽어요.
 
@@ -40,10 +41,14 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | 터미널 | 명령 | 하는 일 |
 | --- | --- | --- |
 | 1 | `uv run uvicorn server.main:app --reload` | API 서버 |
-| 2 | `uv run celery -A server.worker worker --pool=solo --loglevel=info` | 작업자 |
+| 2 | `docker compose up --build worker` | 작업자 (도커, 윈도 · 맥 · 리눅스) |
 
-- **윈도는 `--pool=solo`가 꼭 필요해요.** Celery 기본 풀은 윈도에서 작업을 받기만 하고 처리하지 못해요.
-- 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 껐다 켜야 해요 (`--reload`는 API 서버에만 걸려요).
+- **RQ 작업자는 윈도에서 직접 안 돌아요** (fork를 써요). 그래서 `docker-compose.yml`의 `worker` 서비스로 띄워요. `docker compose up -d`로는 안 뜨고(`profiles: worker`) 위처럼 따로 켜요.
+- 리눅스 · 맥이면 도커 없이 직접 켜도 돼요: `uv run python -m server.worker` (또는 `uv run rq worker -w server.worker.MarkerWorker --url <REDIS_URL> marker`)
+- 도커 작업자는 `.env`에서 `DATABASE_URL` · 봇 키(`BOT_...`)를 읽고, Redis는 compose 안의 `redis`를 써요. 컨테이너 안에서 내 PC는 `localhost`가 아니라 `host.docker.internal`이에요 (로컬 DB나 내 PC에 띄운 봇 주소를 쓸 때).
+- 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 다시 만들어 켜야 해요: `docker compose up --build worker` (`--reload`는 API 서버에만 걸려요).
+- 평가 하나의 시간 제한은 2시간(`worker.JOB_TIMEOUT`)이에요. 작업이 에러로 끝나면 RQ 실패 기록(`FailedJobRegistry`)에 30일 남아요 (`rq info --url <REDIS_URL>`로 볼 수 있어요).
+- 같은 평가는 두 번 돌지 않아요. 작업자는 `queued`인 평가만 집어요.
 
 확인: http://127.0.0.1:8000/docs 에서
 
@@ -58,7 +63,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 2. DB 봇 줄(`endpoint` · `config`)로 엔진 봇 설정, 질문 줄로 엔진 질문을 만들어 임시 폴더에서 `run_pipeline` 실행 (질문 전부 묻기 → m0 채점)
 3. 결과를 **한 트랜잭션으로** 저장: turn(attempt 1 · seq 1) · turn_source · verdict · run.llm · run_document(시험지를 만든 문서가 있을 때만)
 4. 봇이 한 번이라도 답했고 끝까지 돌았으면 `done`. 하나도 못 답했거나 중간에 멈췄으면 받은 답까지 저장하고 `failed`. 그 밖의 에러면 저장 없이 `failed` (에러 원문은 응답에 안 넣고, 로그에는 에러 종류만). 실패 이유는 `judge_run.config`의 `fail_reason`에 짧게 적어요 (`bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` · `stale_running` · `error: 에러 종류`)
-5. `running`인 채로 **2시간**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
+5. `running`인 채로 **2시간**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자(`MarkerWorker`)가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
 
 | 에러 `code` | 상태 | 언제 |
 | --- | --- | --- |

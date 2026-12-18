@@ -99,7 +99,7 @@ def test_stale_default_is_two_hours():
     assert STALE_RUNNING_AFTER.total_seconds() == 2 * 60 * 60
 
 
-def test_worker_ready_cleans_stale(monkeypatch):
+def test_fail_stale_on_start_cleans_stale(monkeypatch):
     seen = []
 
     class Store:
@@ -115,7 +115,7 @@ def test_worker_ready_cleans_stale(monkeypatch):
     assert seen == [1]
 
 
-def test_worker_ready_survives_db_down(monkeypatch, caplog):
+def test_fail_stale_on_start_survives_db_down(monkeypatch, caplog):
     class Store:
         def __init__(self, connect):
             pass

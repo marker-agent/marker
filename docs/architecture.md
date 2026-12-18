@@ -72,6 +72,6 @@ flowchart LR
 
 ## 6. 아직 정할 것
 
-- 작업 큐: Redis + Celery로 시작했어요 (지금은 연결 확인용 가짜 작업만, `server/README.md`). 진짜 작업(평가 실행 · 저장)은 다음 단계 (유능한)
+- 작업 큐: Redis + RQ예요 (12/18 Celery에서 바꿈, 영동 제안). 엔진 · DB 연결이 동기 함수라 RQ 작업으로 그대로 넣어요. RQ 작업자는 윈도에서 안 돌아서 도커(`docker compose up worker`)로 띄워요. 평가 실행 · 저장은 `server/README.md` (유능한)
 - LangGraph: m3부터 넣을 계획이에요. 지금 코드에는 아직 없어요 (김하윤)
 - 개발자용 `.marker.yml` 모양과 `marker ui`가 보여 줄 화면

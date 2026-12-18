@@ -1,19 +1,17 @@
-"""Celery 작업 모음.
+"""작업자(RQ)가 부르는 작업들. 보통 함수라서 큐 없이도 바로 부를 수 있다.
 
-- run_evaluation(run_id): 평가 하나를 뒤에서 끝까지 (server/evaluation.py)
-- 작업자가 켜질 때 한 번: running인 채로 오래된 평가를 failed로 (runs_db.fail_stale_runs)
+- run_evaluation(run_id): 평가 하나를 뒤에서 끝까지 (server/evaluation.py). API가 worker.enqueue_evaluation으로 넣음
+- fail_stale_on_start(): 작업자가 켜질 때 한 번, running인 채로 오래된 평가를 failed로 (runs_db.fail_stale_runs)
 """
 
 import logging
 
 import psycopg
-from celery.signals import worker_ready
 
 from server import engine
 from server.config import get_settings
 from server.evaluation import evaluate
 from server.runs_db import PgStore
-from server.worker import app
 
 log = logging.getLogger(__name__)
 
@@ -25,15 +23,17 @@ def _connect():
     return psycopg.connect(url)
 
 
-@app.task(name="marker.run_evaluation")
 def run_evaluation(run_id: int) -> dict:
-    """봇에 질문 → 채점 → DB 저장. 상태는 DB(run · judge_run)에 남기고, 결과로는 상태만 돌려준다."""
+    """봇에 질문 → 채점 → DB 저장. 상태는 DB(run · judge_run)에 남기고, 결과로는 상태만 돌려준다.
+
+    queued인 평가만 집어서(PgStore.start) 같은 평가가 두 번 돌지 않는다.
+    DB에 못 붙는 등 평가 밖의 에러는 그대로 올려 RQ 실패 기록에 남긴다.
+    """
     status = evaluate(run_id, PgStore(_connect), engine.run_pipeline)
     return {"runId": run_id, "status": status}
 
 
-@worker_ready.connect
-def fail_stale_on_start(**_):
+def fail_stale_on_start() -> None:
     """작업자가 죽어 running으로 남은 평가를 정리한다. 실패해도 작업자는 그대로 뜬다."""
     try:
         ids = PgStore(_connect).fail_stale()

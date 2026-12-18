@@ -1,6 +1,6 @@
 """평가 하나를 끝까지: DB에서 봇 · 질문 읽기 → 엔진(agent/) 실행 → 결과를 DB에 저장.
 
-Celery 작업(server/tasks.py)이 부른다. 엔진은 DB를 모르니(docs/architecture.md) 저장은 여기서 한다.
+작업자(RQ)가 server/tasks.py의 run_evaluation으로 부른다. 엔진은 DB를 모르니(docs/architecture.md) 저장은 여기서 한다.
 테스트하기 쉽게 DB 일(store)과 엔진(engine)을 밖에서 넣는다.
 
 상태: run · judge_run 둘 다 queued → running → done | failed

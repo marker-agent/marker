@@ -1,7 +1,7 @@
 """평가 시작 · 진행 상태 (docs/api.md "평가 시작" · "진행 상태").
 
 - POST /api/runs {botId, questionSetId, markerVersion?} → 202 {runId, judgeRunId, status, warnings}
-  run · judge_run을 queued로 만들고 Celery 작업(run_evaluation)에 넘긴다. 평가는 작업자가 한다.
+  run · judge_run을 queued로 만들고 RQ 큐에 run_evaluation을 넣는다. 평가는 작업자가 한다.
   markerVersion은 빼도 된다 (서버 기본값 engine.DEFAULT_MARKER_VERSION). 보냈는데 못 하는 버전이면 400.
   봇 설정의 ${이름}이 BOT_로 시작하지 않으면 400 bot_config_env_not_allowed (서버 .env 키가 새지 않게).
 - GET /api/runs/{runId} → {runId, judgeRunId, status, total, answered, judged, startedAt, finishedAt}
@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from server import convert, runs_db
 from server.db import get_pool
 from server.engine import DEFAULT_MARKER_VERSION, SUPPORTED_MARKER_VERSIONS
-from server.tasks import run_evaluation
+from server.worker import enqueue_evaluation
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 log = logging.getLogger(__name__)
@@ -103,7 +103,7 @@ def start_run(body: StartRun, pool: ConnectionPool | None = Depends(get_pool)):
         return db_down(e)
 
     try:
-        run_evaluation.delay(run_id)
+        enqueue_evaluation(run_id)
     except Exception as e:
         log.warning("작업 넘기기 실패: %s", type(e).__name__)
         try:

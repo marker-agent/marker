@@ -17,7 +17,7 @@ DEFAULT_REDIS_URL = (
 @dataclass(frozen=True)
 class Settings:
     database_url: str | None  # 없으면 서버는 뜨지만 /health가 503
-    redis_url: str  # 작업 큐(Celery)의 broker · backend
+    redis_url: str  # 작업 큐(RQ)가 쓰는 Redis
 
 
 def get_settings() -> Settings:
