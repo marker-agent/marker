@@ -396,6 +396,60 @@ def _question_row(r: dict, keys: dict) -> dict:
     }
 
 
+LOOK_FILE = (
+    Path.home() / ".marker" / "ui.json"
+)  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
+LOOK = {"theme": ("dark", "darkplus", "light"), "font": ("13", "14", "15")}
+
+
+def _clean_look(d) -> dict:
+    """아는 칸 · 아는 값만 남긴다 (깨진 파일 · 옛 파일이어도 화면은 떠야 한다)."""
+    d = d if isinstance(d, dict) else {}
+    out = {k: d[k] for k, ok in LOOK.items() if d.get(k) in ok}
+    if isinstance(d.get("compact"), bool):
+        out["compact"] = d["compact"]
+    return out
+
+
+def load_look(path: Path | None = None) -> dict:
+    try:
+        return _clean_look(json.loads((path or LOOK_FILE).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_look(look, path: Path | None = None) -> bool:
+    path = path or LOOK_FILE
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(_clean_look(look)), encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
+def about() -> dict:
+    """옵션 창 · 아래 줄에 보일 실제 값 (버전 · 폴더 · PDF 엔진)."""
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+
+    from evidence.reader import available_engine
+
+    try:
+        ver = version("marker")
+    except PackageNotFoundError:
+        ver = "?"
+    here = _places()
+    return {
+        "version": ver,
+        "python": platform.python_version(),
+        "folder": here.base.name,
+        "base": str(here.base),
+        "runs": str(here.runs_dir),
+        "pdf": available_engine(),
+    }
+
+
 def document_files(base: Path | None = None) -> list[dict]:
     """문서 화면: base/data/ 아래 PDF 목록 (결과 폴더 data/runs/는 빼고). 여기서는 이름만, 읽기는 read_document."""
     base = _places().base if base is None else base
@@ -557,6 +611,8 @@ def build(
         "setup": setup_options(),
         "questionSets": question_sets(),
         "documents": document_files(),
+        "look": load_look(),
+        "about": about(),
     }
 
 
@@ -803,6 +859,9 @@ class WindowApi:
             file_types=("질문 파일 (*.jsonl;*.csv)",),
         )
         return picked_questions(Path(got[0]), base) if got else None
+
+    def save_look(self, look):
+        return save_look(look)
 
     def read_document(self, path):
         return read_document(str(path))

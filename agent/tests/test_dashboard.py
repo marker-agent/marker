@@ -834,3 +834,25 @@ def test_결과_줄은_긴_답_이유_주소에도_안_깨진다(tmp_path, width
     assert o["open"] and o["aria"] == "true" and o["closed"] and not o["cut"]
     for s in ("답끝", "정답끝", "7쪽", "접기"):
         assert s in o["text"]
+
+
+# ── 옵션 창: 보기 설정은 파일에 남고, 지어낸 값은 없다 ──
+def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
+    from ui.dashboard import load_look, save_look
+
+    f = tmp_path / "새폴더" / "ui.json"
+    assert load_look(f) == {}
+    assert save_look({"theme": "light", "font": "15", "compact": True, "x": 1}, f)
+    assert load_look(f) == {"theme": "light", "font": "15", "compact": True}
+    save_look({"theme": "<b>", "font": 99, "compact": "예"}, f)
+    assert load_look(f) == {}
+    f.write_text("깨진 파일", encoding="utf-8")
+    assert load_look(f) == {}
+
+
+def test_옵션_창에_시안의_지어낸_값이_없다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for fake in ("a1b2", "412", "최신 버전이에요", "127.0.0.1:8765", "Python 3.12"):
+        assert fake not in html

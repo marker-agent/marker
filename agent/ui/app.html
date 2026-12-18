@@ -413,6 +413,9 @@ pre .k{color:var(--lime)}
 .ri:not(.open) .cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}.ri:not(.open) .q,.ri:not(.open) .a{-webkit-line-clamp:2}
 .rx{display:grid;gap:4px}.rsrc{margin-left:56px;padding:8px 10px;border:1px solid var(--hair);border-radius:6px;display:grid;gap:3px}.rsrc b{font-weight:500;color:var(--ink)}.more{display:inline-block;margin-top:5px;font-size:12px;color:var(--mute)}.ri:hover .more{color:var(--ink)}
 .rt{width:168px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;color:var(--dim)}.rt .tag{max-width:100%}
+.wrap,.menu{zoom:var(--fz,1)}
+.dlg{overflow:hidden;border-color:#4b4f49;box-shadow:0 16px 48px rgba(0,0,0,.6)}:root[data-theme=darkplus] .dlg{border-color:#555}:root[data-theme=light] .dlg{border-color:#a5a39b;box-shadow:0 16px 48px rgba(0,0,0,.3)}.app .scrim{inset:0}.app.framed .scrim{top:38px}
+.sugg{align-items:center}.sugg .m{font-size:12px;color:var(--dim)}.oval{overflow-wrap:anywhere;color:var(--mute)}.seg button[disabled]{opacity:.45;cursor:not-allowed}.side .foot .mono{overflow-wrap:anywhere}
 .app .wrap{max-width:none;margin:0;padding-left:32px;padding-right:32px}.form{max-width:none}
 .app #v-todo{padding-left:32px}.app .todo{margin-left:0;margin-right:0}
 .fi p{max-width:110ch}.ph1 p{max-width:90ch}
@@ -444,7 +447,7 @@ pre .k{color:var(--lime)}
       </nav>
       <div class="sp"></div>
       <div class="foot">
-        <div>프로젝트 <b class="mono">~/marker</b></div>
+        <div>폴더 <b class="mono" id="mDir"></b></div>
         <div>LLM 키 <span id="mKey"></span></div>
         <button class="gear" id="optOpen" type="button" aria-label="옵션" title="옵션 (Ctrl+,)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
@@ -562,7 +565,7 @@ pre .k{color:var(--lime)}
     <section class="wrap" id="v-todo" hidden><div class="todo"><h1 id="todoT"></h1><p>아직 연결 안 됨. 지금은 <b>검사 목록</b>과 <b>결과</b>만 실제 결과 파일을 읽어요. 이 화면은 시안으로만 있어요.</p></div></section>
     </div>
   </div>
-  <div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span><span>Python 3.12 (uv)</span><span>v0.1.0</span></div>
+  <div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span><span id="sbV"></span></div>
   <div class="scrim" id="opt" hidden>
    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="optT">
     <div class="dlgh"><h2 id="optT"></h2><button type="button" class="x" id="optX">✕</button></div>
@@ -795,60 +798,56 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  const chk=(k,l)=>`<label class="chk"><input type="checkbox" data-k="${k}"><span>${T(l)}</span></label>`;
  const num=(k,unit)=>`<span class="inl"><input type="number" data-k="${k}" style="width:90px">${unit?(typeof unit==="string"?unit:T(unit)):""}</span>`;
  const txt=(k)=>`<input type="text" class="mono" data-k="${k}">`;
+ const SU=(DATA&&DATA.setup)||{},KY=(DATA&&DATA.keys)||{},AB=(DATA&&DATA.about)||{},val=x=>`<span class="oval">${esc(x??"")}</span>`,soon=val(T({en:"Coming soon",ko:"준비 중"}));
  const S=[
  {id:"appearance",n:{en:"Appearance",ko:"화면"},g:[
   [null,[
-   [{en:"Language",ko:"언어"},seg("lang",[["en",{en:"English",ko:"English"}],["ko",{en:"한국어",ko:"한국어"}]]),{en:"Menus, labels and generated questions. The window reloads.",ko:"메뉴, 글씨, 자동 생성 질문의 언어예요. 창이 다시 열려요."}],
+   [{en:"Language",ko:"언어"},seg("lang",[["en",{en:"English",ko:"English"}],["ko",{en:"한국어",ko:"한국어"}]]).replace('data-v="en"','data-v="en" disabled'),{en:"The English screens are coming soon.",ko:"영어 화면은 준비 중이에요."}],
    [{en:"Theme",ko:"테마"},sel("theme",[["dark",{en:"Darcula",ko:"Darcula"}],["darkplus",{en:"Dark+",ko:"Dark+"}],["light",{en:"Light",ko:"Light"}]]),{en:"Darcula and Dark+ follow IntelliJ and VS Code.",ko:"Darcula와 Dark+는 IntelliJ, VS Code 색을 따라요."}],
    [{en:"Font size",ko:"글꼴 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14 · default",ko:"14 · 기본"}],["15",{en:"15 · large",ko:"15 · 크게"}]]),null],
    [{en:"Density",ko:"밀도"},chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]]]]},
  {id:"models",n:{en:"Models",ko:"모델"},g:[
   [{en:"LLM",ko:"LLM"},[
-   [{en:"Provider",ko:"제공사"},sel("prov",[["openai",{en:"OpenAI"}],["anthropic",{en:"Anthropic"}],["google",{en:"Google"}]]),null],
-   [{en:"API key",ko:"API 키"},`<span class="inl"><span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span><span class="mono" style="color:var(--mute)">···a1b2</span><button type="button" class="lnk">${T({en:"Replace…",ko:"교체…"})}</button></span>`,{en:"Saved only to .env on this machine and never shown again.",ko:"이 컴퓨터의 .env에만 저장되고 다시 보여 주지 않아요."}],
-   [{en:"Judge model",ko:"채점 모델"},sel("model",[["gpt-5-mini",{en:"gpt-5-mini"}],["claude-haiku-5-5",{en:"claude-haiku-5-5"}],["gemini",{en:"gemini"}]]),null],
-   [{en:"VLM key",ko:"VLM 키"},`<span class="inl"><span style="color:var(--mute)">${T({en:"Not set",ko:"없음"})}</span><button type="button" class="lnk">${T({en:"Add…",ko:"추가…"})}</button></span>`,{en:"Optional. For documents with many images or tables.",ko:"선택. 그림이나 표가 많은 문서를 읽을 때 써요."}],
-   [{en:"Jev key",ko:"Jev 키"},`<span class="inl"><span style="color:var(--dim)">${T({en:"Coming soon",ko:"준비 중"})}</span></span>`,{en:"Optional. A small judge model. Until then the rules look first and the LLM takes the unsure ones.",ko:"선택. 작은 채점 모델이에요. 그전까지는 규칙으로 먼저 보고, 애매하면 LLM이 다시 봐요."}],
-   [{en:"Connection",ko:"연결"},`<span class="inl"><button type="button" class="tbtn" id="oTest">${T({en:"Test connection",ko:"연결 테스트"})}</button><span class="tres" id="oTres"></span></span>`,null]]],
+   [{en:"Judge model",ko:"채점 모델"},val("OpenAI "+SU.model+" · effort "+SU.effort),{en:"Picking another provider or model is coming soon.",ko:"다른 회사 · 모델 고르기는 준비 중이에요."}],
+   [{en:"API key",ko:"API 키"},KY.OPENAI_API_KEY?`<span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span>`:val(T({en:"Not set",ko:"없음"})),{en:"Write OPENAI_API_KEY in the .env file of this folder, then reopen the window. The value is never shown here.",ko:"이 폴더의 .env 파일에 OPENAI_API_KEY로 적고 창을 다시 열어 주세요. 값은 여기에 안 보여요."}],
+   [{en:"Connection test",ko:"연결 테스트"},soon,null],
+   [{en:"VLM key",ko:"VLM 키"},soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}],
+   [{en:"Jev key",ko:"Jev 키"},soon,{en:"A small judge model. Until then the rules look first and the LLM takes the unsure ones.",ko:"작은 채점 모델이에요. 그전까지는 규칙으로 먼저 보고, 애매하면 LLM이 다시 봐요."}]]],
   [{en:"Judge",ko:"채점"},[
-   [{en:"Default judge",ko:"기본 채점"},sel("judge",[["m1",{en:"m1 · rules → LLM",ko:"m1 · 규칙 → LLM"}],["m0",{en:"m0 · rules only",ko:"m0 · 규칙만"}],["llm",{en:"LLM only",ko:"LLM만"}]]),{en:"Jev is coming soon.",ko:"Jev는 준비 중이에요."}],
-   [{en:"Floors",ko:"기준선"},`<span class="inl">${T({en:"Recall",ko:"재현율"})} ${num("recall","%")} ${T({en:"Precision",ko:"정밀도"})} ${num("prec","%")}</span>`,{en:"Shown on the judge card in Results.",ko:"결과 화면의 채점 신뢰도 카드에 표시돼요."}]]]]},
+   [{en:"Default judge",ko:"기본 채점"},val(SU.defaultJudge),{en:"You can pick another one in New check.",ko:"새 검사 화면에서 검사마다 바꿀 수 있어요."}]]]]},
  {id:"run",n:{en:"Run defaults",ko:"실행 기본값"},g:[
   [null,[
-   [{en:"Parallel questions",ko:"동시 실행 수"},num("par",null),{en:"How many questions are sent to the bot at once.",ko:"봇에 한 번에 보내는 질문 수예요."}],
-   [{en:"Timeout",ko:"응답 대기"},num("timeout",{en:"seconds",ko:"초"}),null],
-   [{en:"Retries",ko:"재시도"},num("retry",{en:"times",ko:"회"}),{en:"Retries when the bot fails or times out.",ko:"봇이 실패하거나 시간을 넘기면 다시 물어요."}],
-   [{en:"Budget per check",ko:"검사당 예산"},sel("budget",[["0.05",{en:"$0.05"}],["0.20",{en:"$0.20"}],["none",{en:"No limit",ko:"제한 없음"}]]),{en:"The check stops when it is reached.",ko:"넘으면 검사를 멈춰요."}]]]]},
+   [{en:"Timeout",ko:"응답 대기"},val(T({en:"Set in each bot file (timeout_sec)",ko:"봇 파일마다 따로 (timeout_sec)"})),null],
+   [{en:"Parallel questions",ko:"동시 실행 수"},soon,{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."}],
+   [{en:"Retries",ko:"재시도"},val(T({en:"Up to 3 tries, or max_attempts in the bot file",ko:"3번까지, 봇 파일의 max_attempts로 바꿈"})),null],
+   [{en:"Budget per check",ko:"검사당 예산"},soon,{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."}]]]]},
  {id:"data",n:{en:"Data",ko:"데이터"},g:[
   [null,[
-   [{en:"Runs folder",ko:"runs 폴더"},`<span class="inl">${txt("runs")}<button type="button" class="lnk">${T({en:"Browse…",ko:"찾아보기…"})}</button></span>`,{en:"Each check is saved as a folder here.",ko:"검사 하나가 여기 폴더 하나로 저장돼요."}],
-   [{en:"Keep results",ko:"결과 보관"},sel("keep",[["forever",{en:"Forever",ko:"계속"}],["90",{en:"90 days",ko:"90일"}],["30",{en:"30 days",ko:"30일"}]]),null]]],
+   [{en:"Runs folder",ko:"결과 폴더"},val(AB.runs),{en:"Each check is saved as a folder here. Nothing is deleted automatically.",ko:"검사 하나가 여기 폴더 하나로 저장돼요. 저절로 지우지 않아요."}]]],
   [{en:"Reading documents",ko:"문서 읽기"},[
-   [{en:"PDF reader",ko:"PDF 읽기"},sel("pdf",[["pypdf",{en:"pypdf · default · BSD",ko:"pypdf · 기본 · BSD"}],["pymupdf",{en:"PyMuPDF · optional · faster · AGPL",ko:"PyMuPDF · 선택 · 빠름 · AGPL"}]]),{en:"Evidence ranking and highlights can differ a little depending on the reader. PyMuPDF is AGPL: check the licence before you ship it inside a product.",ko:"읽는 방식에 따라 근거 순위 · 형광펜이 조금 다를 수 있어요. PyMuPDF는 AGPL이라 제품에 넣어 배포할 땐 라이선스를 확인하세요."}],
-   [{en:"Scanned pages",ko:"스캔된 쪽"},chk("ocrflag",{en:"Mark pages and files that need OCR",ko:"OCR이 필요한 쪽 · 파일 표시"}),{en:"OCR itself is not built in yet.",ko:"OCR 자체는 아직 없어요."}]]]]},
+   [{en:"PDF reader",ko:"PDF 읽기"},val(AB.pdf==="pymupdf"?"PyMuPDF · AGPL":"pypdf · BSD"),{en:"PyMuPDF is used when it is installed, pypdf otherwise.",ko:"PyMuPDF가 깔려 있으면 PyMuPDF, 없으면 pypdf로 읽어요."}],
+   [{en:"Scanned pages",ko:"스캔된 쪽"},val(T({en:"Marked in Documents",ko:"문서 화면에 OCR 필요로 표시"})),{en:"OCR itself is not built in yet.",ko:"OCR 자체는 아직 없어요."}]]]]},
  {id:"privacy",n:{en:"Privacy",ko:"개인정보"},g:[
   [null,[
-   [{en:"Where data goes",ko:"데이터 위치"},`<span>${T({en:"Documents and results stay on this machine. Only the text being judged is sent to the LLM provider you picked.",ko:"문서와 결과는 이 PC에만 남아요. 채점할 글만 내가 고른 LLM 회사로 보내요."})}</span>`,null],
-   [{en:"De-identify",ko:"비식별화"},chk("deid",{en:"Mask names, phone numbers and IDs before they leave this machine",ko:"이름, 전화번호, 주민번호를 컴퓨터 밖으로 보내기 전에 가리기"}),null],
-   [{en:"Logs",ko:"로그"},chk("rawlog",{en:"Store full question and answer text in logs",ko:"로그에 질문과 답 원문 저장"}),{en:"Off by default. Logs keep ids and verdicts only.",ko:"기본은 꺼짐. 로그에는 id와 판정만 남아요."}]]]]},
+   [{en:"Where data goes",ko:"데이터 위치"},`<span>${T({en:"Documents and results stay on this machine. Questions go to the bot you test. With m1 or m2, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, m1 · m2로 채점하면 채점할 글이 OpenAI로도 가요."})}</span>`,null],
+   [{en:"De-identify",ko:"비식별화"},soon,{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."}],
+   [{en:"Logs",ko:"기록"},val(T({en:"Question and answer text is kept in the runs folder",ko:"질문과 답 원문이 결과 폴더에 남아요"})),null]]]]},
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
-  [null,[
-   [{en:"When a check ends",ko:"검사가 끝나면"},chk("notify",{en:"Show a system notification",ko:"시스템 알림 보내기"}),null],
-   [{en:"",ko:""},chk("sound",{en:"Play a sound",ko:"소리 내기"}),null]]]]},
+  [null,[[{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]]]]},
  {id:"keymap",n:{en:"Keymap",ko:"단축키"},g:[
-  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사"},"Ctrl+N"],[{en:"Pause or resume",ko:"일시정지 · 계속"},"Space"],[{en:"Next verdict",ko:"다음 판정"},"↓"],[{en:"Re-judge",ko:"다시 채점"},"Ctrl+R"],[{en:"Options",ko:"옵션"},"Ctrl+,"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}</table>`,null]]]]},
- {id:"about",n:{en:"Updates · About",ko:"업데이트 · 정보"},g:[
+  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
+ {id:"about",n:{en:"About",ko:"정보"},g:[
   [null,[
-   [{en:"Version",ko:"버전"},`<span class="mono">v0.1.0 · Python 3.12 (uv)</span>`,null],
-   [{en:"Engine",ko:"엔진"},`<span class="inl"><span class="mono">127.0.0.1:8765</span><span class="ok">${T({en:"running",ko:"실행 중"})}</span></span>`,null],
-   [{en:"Updates",ko:"업데이트"},`<span class="inl"><button type="button" class="tbtn" id="oUpd">${T({en:"Check for updates",ko:"업데이트 확인"})}</button><span class="tres" id="oUres"></span></span>`,chk("autoupd",{en:"Check automatically",ko:"자동으로 확인"}).replace('class="chk"','class="chk" style="padding-top:2px"')]]]]}];
- const DEF={lang:LANG,theme:"dark",font:"14",compact:false,prov:"openai",model:"gpt-5-mini",judge:"m1",recall:95,prec:70,par:4,timeout:30,retry:2,budget:"0.05",runs:"~/marker/runs",keep:"forever",pdf:"pypdf",ocrflag:true,deid:true,rawlog:false,notify:true,sound:false,autoupd:true};
- let saved={...DEF};try{Object.assign(saved,JSON.parse(localStorage.getItem("marker-opts")||"{}"));saved.lang=LANG}catch(_){}
+   [{en:"Version",ko:"버전"},val("MARKER "+AB.version+" · Python "+AB.python),null],
+   [{en:"This window",ko:"이 창"},val(location.host),{en:"Opens only on this computer.",ko:"이 컴퓨터 안에서만 열려요."}],
+   [{en:"Updates",ko:"업데이트"},soon,null]]]]}];
+ const DEF={lang:LANG,theme:"dark",font:"14",compact:false};
+ let saved={...DEF};Object.assign(saved,(DATA&&DATA.look)||{});
  let cur={...saved},page="appearance",q="",first=false;
  const opt=$("opt"),body=$("obody"),nav=$("onav");
  const hl=(t,q)=>{if(!q)return t;const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+"<mark>"+t.slice(i,i+q.length)+"</mark>"+t.slice(i+q.length)};
  const rowText=r=>(T(r[0])+" "+(r[2]?T(r[2]):"")+" "+r[1].replace(/<[^>]+>/g," ")).toLowerCase();
- const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";document.body.style.fontSize=v.font+"px";r.classList.toggle("compact",!!v.compact)};
+ const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);r.classList.toggle("compact",!!v.compact)};
  const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);
  function draw(){
   const ql=q.trim().toLowerCase();
@@ -864,16 +863,13 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
    else if(el.type==="checkbox")el.checked=!!v;else el.value=v});
   $("optApply").disabled=!dirty()}
  const set=(k,v)=>{cur[k]=v;if(k==="theme"||k==="font"||k==="compact")applyLook(cur);$("optApply").disabled=!dirty();if(k==="lang")draw()};
- body.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(b){set(b.parentElement.dataset.k,b.dataset.v);b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}
-  if(e.target.id==="oTest"){$("oTres").className="tres";$("oTres").textContent="…";setTimeout(()=>{$("oTres").className="tres ok";$("oTres").textContent=T({en:"Connected · 412 ms",ko:"연결됨 · 412ms"})},700)}
-  if(e.target.id==="oUpd"){$("oUres").textContent="…";setTimeout(()=>{$("oUres").className="tres ok";$("oUres").textContent=T({en:"You're on the latest version.",ko:"최신 버전이에요."})},600)}});
+ body.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(b){set(b.parentElement.dataset.k,b.dataset.v);b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}});
  body.addEventListener("change",e=>{const el=e.target;if(!el.dataset.k)return;set(el.dataset.k,el.type==="checkbox"?el.checked:el.type==="number"?+el.value:el.value)});
  nav.addEventListener("click",e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;draw()}});
  $("oq").addEventListener("input",e=>{q=e.target.value;draw()});
  const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";$("optS").hidden=!f;$("optX").hidden=f;$("optCancel").hidden=f;$("optOK").textContent=T(f?UI.start:UI.ok);opt.hidden=false;draw();$("oq").focus()};
  const close=()=>{applyLook(saved);opt.hidden=true};
- const commit=()=>{saved={...cur};try{localStorage.setItem("marker-opts",JSON.stringify(saved));localStorage.setItem("marker-onboarded","1")}catch(_){}applyLook(saved);
-  if(saved.lang!==LANG){location.href=(saved.lang==="ko"?"ko.html":"index.html")+location.search+location.hash;return true}return false};
+ const commit=()=>{saved={...cur};applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved);return false};
  $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder="⌕ "+T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
  $("optX").setAttribute("aria-label",T(UI.close));$("oHelp").setAttribute("aria-label",T(UI.help));$("oHelp").title=T(UI.help);
  $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);
@@ -881,11 +877,16 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  $("optX").addEventListener("click",close);$("optCancel").addEventListener("click",close);
  $("optApply").addEventListener("click",()=>{if(!commit())draw()});
  $("optOK").addEventListener("click",()=>{if(!commit())opt.hidden=true});
- $("optReset").addEventListener("click",()=>{try{localStorage.removeItem("marker-onboarded")}catch(_){}open(true)});
- opt.addEventListener("keydown",e=>{if(e.key==="Escape"&&!first)close()});
- addEventListener("keydown",e=>{if(e.ctrlKey&&e.key===","){e.preventDefault();open(false)}});
- applyLook(saved);let ob=null;try{ob=localStorage.getItem("marker-onboarded")}catch(_){}
- if(!ob&&!EMBED)open(true);}
+ $("optReset").hidden=$("oHelp").hidden=true;
+ /* e.code로 본다: 한글 입력 중이면 e.key가 "ㅠ"처럼 올 수 있다 */
+ addEventListener("keydown",e=>{const mod=(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey;
+  if(e.key==="Escape"&&!opt.hidden){close();$("optOpen").focus();return}
+  if(mod&&(e.code==="Comma"||e.key===",")){e.preventDefault();if(opt.hidden)open(false);return}
+  if(e.code==="F5"||((e.ctrlKey||e.metaKey)&&e.code==="KeyR")){e.preventDefault();return} /* 새로 고치면 방금 끝난 검사가 화면에서 사라진다 */
+  if(!opt.hidden)return;
+  if(mod&&e.code==="KeyN"){e.preventDefault();location.hash="setup";return}
+  if((e.key==="ArrowDown"||e.key==="ArrowUp")&&!$("v-results").hidden&&(document.activeElement===document.body||document.activeElement.matches(".menu a"))){const f=document.querySelector("#rowsR .rq");if(f){e.preventDefault();f.focus()}}});
+ applyLook(saved);}
 const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리기 어렵습니다.",AT_TRAPWHY="문서에 없는 질문. 봇이 지어내지 않고 없다고 답함.",PG=n=>n+"쪽";
 /* ---- 직접 묻기 (#249): window.pywebview.api.ask_bot → 봇 답 · (시험지에 있으면) m0 판정 ---- */
 {let last=null,busy=false;const PGL2=n=>n+"쪽";
@@ -893,7 +894,8 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  window.askView=()=>{const S=DATA&&DATA.setup,sel=$("askBot");
   if(S&&!sel.options.length)sel.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
   const qs=(DATA&&DATA.questionSets||[])[0];
-  $("sugg").innerHTML=qs?qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
+  $("sugg").innerHTML=qs?`<span class="m">시험지 ${esc(qs.name)}의 앞 질문</span>`+qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
+  $("askq").placeholder=qs&&qs.rows[0]?"예: "+(qs.rows[0].text||""):"봇에게 물을 질문을 적어 주세요";
   $("askGo").disabled=!api()||busy;$("askGo").title=api()?"":"marker ui 창에서만 돌아요"};
  $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}});
  $("askq").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("askf").requestSubmit()}});
@@ -996,7 +998,7 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
  const set=m=>{B.classList.toggle("folded",m);F.setAttribute("aria-expanded",String(!m));F.title=(m?"메뉴 펴기":"메뉴 접기")+" (Ctrl+B)";F.setAttribute("aria-label",m?"메뉴 펴기":"메뉴 접기");try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}};
  let m0="";try{m0=localStorage.getItem("marker.mini")||""}catch(e){}set(!!m0);
  F.addEventListener("click",()=>set(!B.classList.contains("folded")));
- addEventListener("keydown",e=>{if(e.ctrlKey&&(e.key==="b"||e.key==="B")){e.preventDefault();set(!B.classList.contains("folded"))}})}
+ addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="KeyB"&&$("opt").hidden){e.preventDefault();set(!B.classList.contains("folded"))}})}
 /* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
 const qp=s=>/\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
@@ -1045,7 +1047,7 @@ function limFill(){const el=$("sLim"),q=$("sQ").value.trim(),s=(DATA.questionSet
 $("sLim").addEventListener("wheel",e=>{e.preventDefault();const el=$("sLim"),d=e.deltaY>0?1:-1;let i=el.selectedIndex+d;while(el.options[i]&&el.options[i].disabled)i+=d;if(el.options[i]){el.selectedIndex=i;setupFill()}},{passive:false});
 if(DATA&&DATA.runs.length){loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
  $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
- $("sbF").textContent=[DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("mdot").hidden=true;
+ $("sbF").textContent=[DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("sbV").textContent="v"+DATA.about.version;$("mDir").textContent=DATA.about.folder;$("mDir").title=DATA.about.base;$("mdot").hidden=true;
  if(!location.hash)location.hash="results";route()}
 else{document.querySelector(".main").innerHTML='<section class="wrap"><div class="todo"><h1>결과 파일이 없어요</h1><p>uv run python -m ui.dashboard &lt;판정.jsonl&gt; --answers &lt;답.jsonl&gt;</p></div></section>'}
 </script>
