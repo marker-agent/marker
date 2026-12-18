@@ -22,6 +22,7 @@
 | 404 | 없는 id |
 | 409 | 이미 있음, 또는 지금 상태에서 할 수 없음 |
 | 502 | 평가 대상 봇이 응답 안 함 · 에러 |
+| 503 | 서버 쪽 DB · 작업 큐에 연결하지 못함 (잠시 뒤 다시) |
 
 에러는 늘 이 모양이에요. 화면은 `code`로 나누고 `message`를 보여 줘요.
 
@@ -40,6 +41,16 @@
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
 | `too_many_changes` | 409 | 봇과 채점기가 둘 다 달라서 바로 비교할 수 없음. 응답의 `rejudge`대로 예전 답을 다시 채점한 뒤 비교해요 (아래 "비교 규칙") |
+| `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
+| `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
+| `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
+| `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
+| `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 그 id의 봇 · 시험지 · 평가가 없음 |
+| `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
+| `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
+
+- 에러 `message`에는 접속 주소 · 키 · 에러 원문을 넣지 않아요 (#202 · #204).
 
 ## 2. 목록
 
