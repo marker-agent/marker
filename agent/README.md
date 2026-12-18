@@ -49,6 +49,7 @@ uv run python -m pipeline.run ... --judge m0   # LLM 키 없이 규칙만
 - 봇 답을 받을 때마다 바로 채점해 `verdicts.jsonl`에 한 줄씩 쌓아요 (`LIVE_JUDGES`, `marker ui` 실시간 화면용). 다 물은 뒤 `JUDGES`가 빠진 것을 채우고 점수를 정해요. 이미 채점한 답은 LLM에 다시 묻지 않아요
 
 - 결과는 `data/runs/<봇>-<버전>-<시각>/`에 남아요: `answers.jsonl` · `verdicts.jsonl` · `report.json` · `report.html`
+- 질문 파일은 JSONL이나 CSV예요. CSV는 첫 줄에 칸 이름(`id`, `type`, `text`, `gold_answer`, `gold_source`, `gold_pages`)을 적어요. `text`만 꼭 있으면 되고, 엑셀에서 저장한 한글 CSV도 읽어요
 - `--open`: 끝나면 리포트를 브라우저로 열어요
 - `--out-dir <폴더>`: 같은 폴더로 다시 돌리면 이미 받은 답은 다시 묻지 않고 이어서 해요
 - 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요

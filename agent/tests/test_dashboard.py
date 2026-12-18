@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 
 import pytest
 from ui.dashboard import build, render
@@ -624,3 +626,71 @@ def test_직접_묻기_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert todo == '"docs"'
     assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
+
+
+# ── 화면을 옮기는 버튼 (12/18): 거르기 칩 사이에 섞이지 않고, 이름에 →가 있다 ──
+
+
+def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    sheet = re.search(r'id="v-questions".*?</section>', html, re.S).group(0)
+    title, body = sheet.split('<div class="qsgrid">')
+    assert 'id="qsUse"' in title and "새 검사에서 열기 →" in title
+    assert "qsUse" not in body and "이 시험지로 새 검사" not in html
+    for label in re.findall(r'<a class="btn"[^>]*href="#\w+"[^>]*>(.*?)</a>', html):
+        assert label.endswith("→"), label
+    assert 'if(!e.target.closest(".go"))return' in html  # 검사 목록은 줄 전체가 아니라
+
+
+# ── 질문 파일 고르기 (12/18): csv도 읽고, 파일 찾기로 고른 파일은 짧은 경로로 ──
+
+
+def test_csv_질문_파일도_시험지와_검사에_쓴다(tmp_path):
+    from ui.dashboard import picked_questions, question_sets
+
+    data = tmp_path / "data"
+    data.mkdir()
+    f = data / "q.csv"
+    # 한국어 엑셀에서 저장한 모양 (cp949), id 칸이 없으면 q1부터
+    f.write_bytes('text,gold_answer,gold_pages\n기한은?,30일,"3, 4"\n'.encode("cp949"))
+    (data / "labels.csv").write_text("id,version,label\nq1,v1,정답\n", encoding="utf-8")
+    [s] = question_sets(tmp_path)  # 라벨 csv는 질문 파일이 아니라 빠진다
+    assert (s["path"], s["n"]) == ("data/q.csv", 1)
+    assert (s["rows"][0]["id"], s["rows"][0]["pages"]) == ("q1", [3, 4])
+    assert picked_questions(f, tmp_path) == {"ok": True, "path": "data/q.csv", "n": 1}
+    bad = picked_questions(data / "labels.csv", tmp_path)
+    assert not bad["ok"] and "text" in bad["error"]
+
+
+def test_파일_찾기를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from ui.dashboard import WindowApi
+
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    api = WindowApi()
+    api._runner = runner
+    got = {"files": None}
+    api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
+    assert api.pick_questions() is None
+    got["files"] = (str(q),)
+    r = api.pick_questions()
+    assert r["ok"] and r["n"] == 1 and r["path"].endswith("q.jsonl")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node가 없음")
+def test_화면_스크립트는_문법이_맞다(tmp_path):
+    """한 글자만 틀려도 화면 전체가 비어서, 시안을 고쳐 붙인 스크립트를 node로 검사한다."""
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for i, js in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
+        f = tmp_path / f"s{i}.js"
+        f.write_text(js, encoding="utf-8")
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True)
+        assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[:500]

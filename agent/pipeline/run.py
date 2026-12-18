@@ -38,7 +38,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from connect.run_ask import REPO_ENV, load_bot, load_jsonl
+from connect.run_ask import REPO_ENV, load_bot, load_questions
 from connect.run_ask import run as ask_all
 from judge import run_m1
 from judge.rule import judge
@@ -236,7 +236,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     p.add_argument(
         "--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)"
     )
-    p.add_argument("--questions", type=Path, required=True, help="질문 jsonl")
+    p.add_argument("--questions", type=Path, required=True, help="질문 jsonl 또는 csv")
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     p.add_argument(
         "--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)"
@@ -271,7 +271,11 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     except (OSError, ValueError) as e:
         print(f"봇 설정을 읽지 못했어요: {e}", file=sys.stderr)
         return 1
-    questions = load_jsonl(a.questions)[: a.limit]
+    try:
+        questions = load_questions(a.questions)[: a.limit]
+    except (OSError, ValueError) as e:
+        print(f"질문 파일을 읽지 못했어요: {e}", file=sys.stderr)
+        return 1
     if not questions:
         print(f"질문이 없어요: {a.questions}", file=sys.stderr)
         return 1

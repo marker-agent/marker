@@ -389,3 +389,18 @@ def test_바로_채점하다_LLM이_막히면_그만두고_끝에_한_번에_채
     args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), "m2")
     assert main(args, sleep=lambda s: None, chat=chat) == 0
     assert len(chat.calls) == 3 and load(tmp_path)["summary"]["judged"] == 3
+
+
+def test_csv_질문_파일로도_돈다(files, fake_bot, tmp_path, capsys):
+    args = files(fake_bot([OK, BAD]).url)
+    f = tmp_path / "q.csv"
+    f.write_text(
+        'id,type,text,gold_answer\nq1,short,신청 기한은?,30일\nq2,short,수수료는?,"5,000원"\n',
+        encoding="utf-8-sig",
+    )
+    args[args.index("--questions") + 1] = str(f)
+    assert go(args) == 0
+    s = load(tmp_path)["summary"]
+    assert (s["correct"], s["wrong"]) == (1, 1)
+    f.write_text("번호,내용\n1,가\n", encoding="utf-8")
+    assert go(args) == 1 and "text(또는 question)" in capsys.readouterr().err

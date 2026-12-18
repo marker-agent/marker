@@ -20,7 +20,10 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
+import re
 import sys
 import time
 from datetime import datetime
@@ -49,6 +52,41 @@ def load_jsonl(path: Path) -> list[dict]:
         for line in path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+
+
+def load_questions(path: Path) -> list[dict]:
+    """질문 파일. jsonl은 그대로, csv(엑셀에서 저장한 표)는 첫 줄을 칸 이름으로 읽는다.
+
+    csv 칸: text(또는 question)는 꼭, id · type · gold_answer · gold_source · gold_pages는 선택.
+    id가 없으면 q1, q2 … 순서로 붙인다. gold_pages는 "3, 4"처럼 적는다.
+    """
+    if path.suffix.lower() != ".csv":
+        return load_jsonl(path)
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp949")  # 한국어 엑셀의 "CSV(쉼표로 분리)"
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    names = [(n or "").strip() for n in reader.fieldnames or []]
+    if not {"text", "question"} & set(names):
+        raise ValueError(
+            f"{path.name}: 첫 줄에 text(또는 question) 칸이 없어요. "
+            "칸 이름: id, type, text, gold_answer, gold_source, gold_pages"
+        )
+    reader.fieldnames = names
+    rows = []
+    for i, r in enumerate(reader, 1):
+        row = {k: v.strip() for k, v in r.items() if k and isinstance(v, str)}
+        if not (row.get("text") or row.get("question")):
+            continue
+        row["id"] = row.get("id") or f"q{i}"
+        if "gold_pages" in row:
+            row["gold_pages"] = [int(n) for n in re.findall(r"\d+", row["gold_pages"])]
+        if not row.get("type"):
+            row.pop("type", None)
+        rows.append(row)
+    return rows
 
 
 def load_bot(path: Path) -> dict:
@@ -154,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv(REPO_ENV)
 
     bot = load_bot(a.bot)
-    questions = load_jsonl(a.questions)[: a.limit]
+    questions = load_questions(a.questions)[: a.limit]
     print(
         f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}", flush=True
     )

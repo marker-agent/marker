@@ -300,6 +300,13 @@ QSET_ROWS = 500  # 파일 하나에서 보여 줄 문항 수 한도 (화면이 �
 
 
 def _first_row(f: Path) -> dict | None:
+    if f.suffix.lower() == ".csv":
+        from connect.run_ask import load_questions
+
+        try:
+            return next(iter(load_questions(f)), None)
+        except (OSError, ValueError):
+            return None
     try:
         with f.open(encoding="utf-8") as fh:
             line = fh.readline()
@@ -330,19 +337,23 @@ def _key_types(folder: Path) -> dict[str, dict]:
 
 def question_sets(base: Path | None = None) -> list[dict]:
     """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
+    from connect.run_ask import load_questions
+
     base = _places().base if base is None else base
     root = base / "data"
     if not root.is_dir():
         return []
     files = sorted(
         f
-        for f in root.rglob("*.jsonl")
-        if "runs" not in f.relative_to(root).parts[:1] and is_question_file(f)
+        for f in root.rglob("*")
+        if f.suffix.lower() in (".jsonl", ".csv")
+        and "runs" not in f.relative_to(root).parts[:1]
+        and is_question_file(f)
     )[:QSET_FILES]
     sets = []
     for f in files:
         try:
-            rows = read_jsonl(f)
+            rows = load_questions(f)
             keys = _key_types(f.parent)
         except (OSError, ValueError):  # 중간에 깨진 줄이 있으면 그 파일은 빼고
             continue
@@ -555,9 +566,13 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
+        try:
+            rows = _read_rows(questions)
+        except (OSError, ValueError) as e:
+            raise ValueError(f"질문 파일을 읽지 못했어요: {e}") from None
         self.asking = [
             {"id": r.get("id"), "question": r.get("text") or r.get("question") or ""}
-            for r in _read_rows(questions)
+            for r in rows
         ][: int(limit) if limit else None]
         self.meta = {
             "bot": f"{bot['name']} · {bot['version']}",
@@ -649,6 +664,10 @@ class CheckRunner:
 
 def _read_rows(path: Path) -> list[dict]:
     """질문 파일의 줄. 깨진 줄은 건너뛴다 (marker run이 알아서 알려 줌)."""
+    if path.suffix.lower() == ".csv":
+        from connect.run_ask import load_questions
+
+        return load_questions(path)
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
@@ -676,6 +695,22 @@ def _read_whole_lines(path: Path) -> list[dict]:
     return rows
 
 
+def picked_questions(path: Path, base: Path) -> dict:
+    """파일 찾기로 고른 질문 파일 → 칸에 넣을 경로(기준 폴더 안이면 짧게) · 문항 수. 질문 파일이 아니면 이유."""
+    try:
+        rows = _read_rows(path)
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"질문 파일을 읽지 못했어요: {e}"}
+    if not is_question_file(path):
+        return {
+            "ok": False,
+            "error": f"질문 파일이 아니에요: {path.name} (한 줄에 id와 text 또는 question이 있어야 해요)",
+        }
+    inside = path.is_relative_to(base)
+    shown = path.relative_to(base).as_posix() if inside else str(path)
+    return {"ok": True, "path": shown, "n": len(rows)}
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -694,6 +729,19 @@ class WindowApi:
 
     def stop_check(self):
         return self._runner.stop()
+
+    def pick_questions(self):
+        """새 검사의 폴더 아이콘: 윈도 · 맥의 파일 찾기 창. 취소하면 None."""
+        import webview
+
+        base = self._runner.here.base
+        start = base / "data" if (base / "data").is_dir() else base
+        got = self._window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            directory=str(start),
+            file_types=("질문 파일 (*.jsonl;*.csv)",),
+        )
+        return picked_questions(Path(got[0]), base) if got else None
 
     def ask_bot(self, opts):
         return ask_once(opts or {})

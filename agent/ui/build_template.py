@@ -174,7 +174,7 @@ function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("cN").textContent=rs.length;$("cRec").textContent=L0&&L0.n?pctx(L0.recall):"–";$("cPre").textContent=L0&&L0.n?pctx(L0.precision):"–";
  const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);$("cCost").textContent=usdx(tot);
  $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td class="mono">${esc(DATA.answersFile||"–")}</td><td class="mono">${esc(r.markerVersion)}</td><td><span class="st">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td></tr>`}).join("")}
-$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr)return;loadRun(+tr.dataset.k);runsTable();location.hash="results";route()});
+$("runs").addEventListener("click",e=>{if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()});
 """,
 )
 rep_re(
@@ -330,8 +330,8 @@ rep_re(
           <label class="wide"><span>헤더 <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
         </fieldset>
         <fieldset><legend><span>질문</span></legend>
-          <label class="wide"><span>질문 파일 <small>(JSONL, 한 줄에 질문 + 정답)</small></span><input class="mono" id="sQ" placeholder="data/questions.jsonl" spellcheck="false" autocomplete="off"></label>
-          <label>앞에서 몇 개만<input id="sLim" type="number" min="1" placeholder="전부"></label>
+          <div class="fld wide"><label for="sQ">질문 파일 <small>(JSONL · CSV, 한 줄에 질문 + 정답)</small></label><div class="qbox"><input class="mono" id="sQ" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small></div>
+          <label>질문 개수<select id="sLim"></select></label>
           <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>
         </fieldset>
         <fieldset><legend><span>채점</span></legend>
@@ -340,7 +340,7 @@ rep_re(
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
           <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
-        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작</button></div>
+        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
         <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
       </form>""",
 )
@@ -378,16 +378,16 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
  $("sHead").value=b&&b.headers.length?b.headers.map(h=>h+": ***").join(" · "):"없음";
  $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
  $("sKey").innerHTML=!llm?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
- const q=$("sQ").value.trim(),n=$("sLim").value.trim();
+ limFill();qGhost();const q=$("sQ").value.trim(),n=$("sLim").value.trim();
  $("sCmd").textContent="= "+(S.command||"uv run marker")+" run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
  $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
- const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작";
+ const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작하고 실시간 보기 →";
  go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":""}
 /* 검사 시작 (#237): marker run을 창 뒤에서 돌리고, 끝나면 그 결과를 검사 목록 맨 앞에 더한다 */
 async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING)return;
  const r=await api.start_check({bot:$("sBot").value,questions:$("sQ").value,judge:$("sJudge").value,limit:$("sLim").value});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
- RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";
+ LASTQ=$("sQ").value.trim(); RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";
  const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");
   if(st.running){setTimeout(tick,1000);return}
   RUNNING=false;setupFill();
@@ -397,7 +397,22 @@ async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$
   M.textContent="끝났어요"+(st.code?" · 중간에 멈춰서 받은 답까지만 채점했어요":"")+" · 결과로 가요";setTimeout(()=>{location.hash="results";route()},800)};
  tick()}
 addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});
-["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",setupFill));
+["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sQ")$("sQh").textContent="";setupFill()}));
+/* 질문 파일 칸 (12/18): 흐린 글자 = 예상 경로 (방금 쓴 파일 → data/ 첫 파일, 치는 중이면 이어지는 이름). Tab으로 채운다 */
+let LASTQ="";const PICKN={};
+function qGuess(){const v=$("sQ").value.replace(/\\\\/g,"/"),lo=v.toLowerCase(),c=[...new Set([LASTQ,...(DATA.questionSets||[]).map(s=>s.path)].filter(Boolean))];
+ if(!v)return c[0]||"";if(c.some(p=>p.toLowerCase()===lo))return"";
+ return c.find(p=>p.toLowerCase().startsWith(lo))||c.find(p=>p.split("/").pop().toLowerCase().includes(lo))||""}
+function qGhost(){const v=$("sQ").value,g=qGuess(),pre=g.toLowerCase().startsWith(v.replace(/\\\\/g,"/").toLowerCase());
+ $("sQg").innerHTML=g?`<i>${esc(v)}</i><span>${esc(pre?g.slice(v.length):"  → "+g)}</span><kbd>Tab</kbd>`:""}
+$("sQ").addEventListener("keydown",e=>{if(e.key!=="Tab"||e.shiftKey||e.ctrlKey||e.altKey)return;const g=qGuess();if(!g)return;e.preventDefault();$("sQ").value=g;$("sQh").textContent="";setupFill()});
+$("sPick").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(!api)return;const r=await api.pick_questions();if(!r)return;
+ if(!r.ok){$("sQh").textContent=r.error;return}$("sQh").textContent="";PICKN[r.path]=r.n;$("sQ").value=r.path;setupFill();$("sQ").focus()});
+/* 질문 개수: 시험지보다 큰 값은 못 고른다. 칸 위에서 휠로도 바뀐다 */
+function limFill(){const el=$("sLim"),q=$("sQ").value.trim(),s=(DATA.questionSets||[]).find(x=>x.path===q),n=s?s.n:PICKN[q],cur=el.value;
+ el.innerHTML=`<option value="">전체${n?" ("+n+"문항)":""}</option>`+[5,10,15,30,50,100].map(k=>`<option value="${k}"${n&&k>n?" disabled":""}>${k}문항</option>`).join("");
+ el.value=cur;if(el.selectedIndex<0||el.options[el.selectedIndex].disabled)el.value=""}
+$("sLim").addEventListener("wheel",e=>{e.preventDefault();const el=$("sLim"),d=e.deltaY>0?1:-1;let i=el.selectedIndex+d;while(el.options[i]&&el.options[i].disabled)i+=d;if(el.options[i]){el.selectedIndex=i;setupFill()}},{passive:false});
 if(DATA&&DATA.runs.length){loadRun(0);""",
 )
 # ── 비교 (#243): 저장된 결과 두 개를 문항(questionId)으로 짝지어 지표 · 문항별 변화를 본다. 키 · 서버 없이
@@ -448,19 +463,19 @@ rep_re(
  $("qsT").textContent="시험지";$("qsP").textContent="MARKER가 봇에게 묻는 질문 파일이에요. data/ 아래 질문 파일(JSONL)을 읽어요. 질문마다 정답과 근거 쪽이 있어요.";
  const QS=()=>(DATA&&DATA.questionSets)||[];
  window.drawQS=()=>{const S=QS();
-  if(!S.length){$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>';return}
+  if(!S.length){$("qsUse").hidden=true;$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>';return}
   if(cs>=S.length)cs=0;const set=S[cs],rows=set.rows;
   $("qsets").innerHTML=S.map((x,k)=>`<button type="button" data-s="${k}" aria-pressed="${k===cs}"><b>${esc(x.name)}</b><span>${x.n}문항${x.truncated?" · 앞 "+x.rows.length+"개만 보여요":""} · ${esc(x.dir)}</span></button>`).join("");
   const F=[["all","전체"],...[...new Set(rows.map(r=>r.type).filter(Boolean))].map(t=>[t,TYK[t]||t])];
   if(!F.some(f=>f[0]===qf))qf="all";
   const vis=rows.filter(r=>qf==="all"||r.type===qf);
-  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("")+'<button class="tbtn" type="button" id="qsUse">이 시험지로 새 검사</button>';
-  $("qsMeta").textContent=set.path;
+  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("");
+  $("qsMeta").textContent=set.path;$("qsUse").hidden=false;$("qsUse").title=set.path+"을 질문 파일로 넣고 새 검사 화면을 열어요";
   $("qhead").innerHTML=`<tr><th>ID</th><th>질문</th><th>유형</th><th>정답 <span style="font-weight:400;color:var(--dim);margin-left:8px">● 필수 · ○ 곁가지</span></th><th class="r">근거</th></tr>`;
   $("qrows").innerHTML=vis.map(r=>`<tr><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td>${esc(r.text||"")}</td><td style="color:var(--mute)">${esc(TYK[r.type]||r.kind||r.type||"—")}</td><td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};
  $("qsets").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cs=+b.dataset.s;qf="all";drawQS()}});
- $("qchips").addEventListener("click",e=>{if(e.target.id==="qsUse"){const s=QS()[cs];location.hash="setup";route();$("sQ").value=s.path;setupFill();return}
-  const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
+ $("qsUse").addEventListener("click",()=>{const s=QS()[cs];location.hash="setup";route();$("sQ").value=s.path;setupFill()});
+ $("qchips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
 """,
 )
 rep('const TODO=new Set(["live","questions",', 'const TODO=new Set(["live",')
@@ -475,7 +490,7 @@ rep_re(
     r'<section class="wrap" id="v-live" hidden>.*?</section>\n\n    <!-- 4 RESULTS -->',
     """<section class="wrap" id="v-live" hidden>
       <div class="ph1"><div><h1 id="lvH">실시간</h1><p id="lvP"></p></div>
-        <div class="acts"><div class="prog"><div class="lb"><span class="live" id="lv"><i></i><span id="pT">대기</span></span><span class="mono" id="pN"></span></div><div class="bar"><i id="pB"></i></div></div><button class="tbtn" id="pause" type="button" hidden>멈추기</button><a class="btn" id="lvGo" href="#results" hidden>결과 보기</a></div></div>
+        <div class="acts"><div class="prog"><div class="lb"><span class="live" id="lv"><i></i><span id="pT">대기</span></span><span class="mono" id="pN"></span></div><div class="bar"><i id="pB"></i></div></div><button class="tbtn" id="pause" type="button" hidden>멈추기</button><a class="btn" id="lvGo" href="#results" hidden>결과 보기 →</a></div></div>
       <section class="nums" aria-label="지금까지">
         <div><b id="nDone">0</b><span>채점한 문항</span></div>
         <div><b id="nOk">0</b><span>정답</span></div>
@@ -615,6 +630,48 @@ rep(
     "</style>",
     """.askopt{display:flex;align-items:center;gap:10px}.askbar select{appearance:none;-webkit-appearance:none;background:var(--bg);border:1px solid var(--hair);color:var(--ink);height:30px;padding:0 28px 0 10px;font-size:12px;border-radius:6px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:12px}
 .askbar select:focus-visible{outline:1px solid rgba(198,244,50,.5)}#askGo[disabled]{opacity:.45;cursor:not-allowed}.askres .blk+.blk{margin-top:14px}
+</style>""",
+)
+
+# ── 화면을 옮기는 버튼 (12/18 조영동): 누르기 전에 어디로 가는지 보이게. 이름에 갈 화면 + →, 거르기 칩과 다른 모양,
+# 자리는 제목 줄 오른쪽 끝(또는 줄 맨 끝). 줄 전체를 누르면 넘어가던 검사 목록은 "결과 보기 →"만 눌리게
+rep(
+    '<div><h1 id="qsT"></h1><p id="qsP"></p></div></div>',
+    '<div><h1 id="qsT"></h1><p id="qsP"></p></div><div class="acts"><button class="btn" type="button" id="qsUse" hidden>새 검사에서 열기 →</button></div></div>',
+)
+rep(
+    '<a class="btn" href="#setup">+ 새 검사</a>',
+    '<a class="btn" href="#setup">새 검사 만들기 →</a>',
+)
+rep(
+    '<th class="r">파일 시각</th></tr>',
+    '<th class="r">파일 시각</th><th></th></tr>',
+)
+rep(
+    '${esc(r.modified||"")}</td></tr>`',
+    '${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`',
+)
+rep("줄을 누르면 결과가 열려요. ", "")
+rep(
+    "</style>",
+    """.tbl tbody tr{cursor:default}.qtab td:first-child{white-space:nowrap}.ph1 .acts .btn{white-space:nowrap}
+.go{all:unset;cursor:pointer;white-space:nowrap;color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:var(--hair2);text-underline-offset:4px}.go:hover{text-decoration-color:var(--lime)}.go:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+</style>""",
+)
+
+# ── 폭 (12/18 조영동): 창을 키우면 본문이 가운데로 몰려 양옆이 비던 것. 왼쪽 여백은 고정하고 창 끝까지 쓴다.
+# 제목 · 구분선 · 섹션은 같은 폭. 새 검사는 넓으면 2단(봇 | 질문 · 채점)이라 입력칸이 너무 길어지지 않는다
+rep(
+    "</style>",
+    """.app .wrap{max-width:none;margin:0;padding-left:32px;padding-right:32px}.form{max-width:none}
+.app #v-todo{padding-left:32px}.app .todo{margin-left:0;margin-right:0}
+.fi p{max-width:110ch}.ph1 p{max-width:90ch}
+@media(min-width:1440px){.form{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;align-items:start;grid-template-rows:auto 1fr}.form fieldset:nth-of-type(1){grid-row:1/3}.form>.submit,.form>.smsg,.form>.slog{grid-column:1/-1}}
+.qbox{position:relative;display:grid}.form .qbox input{padding-right:46px;width:100%;box-sizing:border-box}
+.qg{position:absolute;left:15px;right:46px;top:0;height:36px;display:flex;align-items:center;overflow:hidden;white-space:pre;pointer-events:none;font-size:12.5px;color:var(--dim)}.qg i{font-style:normal;visibility:hidden}
+.qg kbd{font:11px "JetBrains Mono",monospace;margin-left:10px;padding:1px 6px;border:1px solid var(--hair2);border-radius:4px;color:var(--mute)}
+.qdir{all:unset;box-sizing:border-box;position:absolute;right:1px;top:1px;width:38px;height:34px;display:grid;place-items:center;border-left:1px solid var(--hair);border-radius:0 6px 6px 0;color:var(--mute);cursor:pointer}.qdir:hover{color:var(--ink);background:var(--bg3)}.qdir:focus-visible{outline:2px solid var(--lime)}
+.form .fld label{display:block}.form .fld small.bad{color:var(--red)}.fld small.bad:empty{display:none}
 </style>""",
 )
 
