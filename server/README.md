@@ -7,7 +7,14 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `main.py` | 앱 만들기, `/api` 라우터 붙이기, 시작 · 종료 때 DB 연결 풀 열고 닫기 |
 | `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
 | `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
+| `worker.py` | 작업 큐 (RQ + Redis `REDIS_URL`). 큐 이름 · 시간 제한 상수, `enqueue_evaluation`, 작업자(`MarkerWorker`, `python -m server.worker`) |
+| `tasks.py` | 작업자가 부르는 함수. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 · `fail_stale_on_start()`: 오래된 running 정리 |
+| `evaluation.py` | 평가 흐름: DB에서 봇 · 질문 읽기 → 엔진(`agent/`) 실행 → 결과 저장. DB 일과 엔진은 밖에서 넣음 |
+| `engine.py` | 엔진(`agent/pipeline/run.py`의 `run_pipeline`)을 고치지 않고 불러 씀. 지원 채점기 버전(`m0`) |
+| `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
+| `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
+| `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
 | `sql/` | 표를 만들고 바꾸는 SQL (번호 순서대로, 001~). 설명은 [docs/db.md](../docs/db.md) |
 | `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
 
@@ -20,7 +27,60 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
    - http://127.0.0.1:8000/health → `{"status": "ok", "db": "ok"}`. DB에 못 붙으면 `503`과 `{"status": "error", "db": "down"}`
    - http://127.0.0.1:8000/docs → API 목록
 
-테스트: `uv run pytest server/tests -q` (실제 DB 없이 돌아요)
+테스트: `uv run pytest server/tests -q` (실제 DB · Redis 없이 돌아요)
+
+## 평가 돌리기 (RQ + Redis)
+
+평가(봇에 질문 → 채점 → 저장)는 오래 걸려서 서버가 직접 하지 않고 작업 큐(RQ)에 넘겨요. 작업자(worker)가 Redis 큐 `marker`에서 일을 꺼내 처리해요.
+엔진 · DB 연결이 모두 동기 함수라 RQ 작업으로 그대로 넣어요 (12/18 Celery → RQ).
+
+준비: Redis 켜기 (`docker compose up -d`), 레포 맨 위 `.env`에 `DATABASE_URL` · `REDIS_URL` (`REDIS_URL`이 없으면 `redis://localhost:26379/0`을 써요). 봇 설정의 `${이름}`(봇 키)도 같은 `.env`에서 읽어요.
+
+터미널 두 개를 열어요 (둘 다 레포 맨 위에서).
+
+| 터미널 | 명령 | 하는 일 |
+| --- | --- | --- |
+| 1 | `uv run uvicorn server.main:app --reload` | API 서버 |
+| 2 | `docker compose up --build worker` | 작업자 (도커, 윈도 · 맥 · 리눅스) |
+
+- **RQ 작업자는 윈도에서 직접 안 돌아요** (fork를 써요). 그래서 `docker-compose.yml`의 `worker` 서비스로 띄워요. `docker compose up -d`로는 안 뜨고(`profiles: worker`) 위처럼 따로 켜요.
+- 리눅스 · 맥이면 도커 없이 직접 켜도 돼요: `uv run python -m server.worker` (또는 `uv run rq worker -w server.worker.MarkerWorker --url <REDIS_URL> marker`)
+- 도커 작업자는 `.env`에서 `DATABASE_URL` · 봇 키(`BOT_...`)를 읽고, Redis는 compose 안의 `redis`를 써요. 컨테이너 안에서 내 PC는 `localhost`가 아니라 `host.docker.internal`이에요 (로컬 DB나 내 PC에 띄운 봇 주소를 쓸 때).
+- 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 다시 만들어 켜야 해요: `docker compose up --build worker` (`--reload`는 API 서버에만 걸려요).
+- 평가 하나의 시간 제한은 2시간(`worker.JOB_TIMEOUT`)이에요. 작업이 에러로 끝나면 RQ 실패 기록(`FailedJobRegistry`)에 30일 남아요 (`rq info --url <REDIS_URL>`로 볼 수 있어요).
+- 같은 평가는 두 번 돌지 않아요. 작업자는 `queued`인 평가만 집어요.
+
+확인: http://127.0.0.1:8000/docs 에서
+
+1. `POST /api/runs` `{"botId": 2, "questionSetId": 1}` → `202` `{"runId", "judgeRunId", "status": "queued", "warnings": []}`
+   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
+2. `GET /api/runs/{runId}` → `status`가 `queued` → `running` → `done`(또는 `failed`). `total`(질문 수) · `answered`(답 수) · `judged`(판정 수) · `startedAt` · `finishedAt`
+
+평가 흐름 (작업자):
+
+1. run · judge_run → `running`, `started_at`을 지금 시각으로 다시 찍음 (큐에 넣은 시각이 아니라 작업자가 집은 시각)
+   - 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않으면 엔진을 부르지 않고 `failed` (아래 "봇 키 이름 규칙")
+2. DB 봇 줄(`endpoint` · `config`)로 엔진 봇 설정, 질문 줄로 엔진 질문을 만들어 임시 폴더에서 `run_pipeline` 실행 (질문 전부 묻기 → m0 채점)
+3. 결과를 **한 트랜잭션으로** 저장: turn(attempt 1 · seq 1) · turn_source · verdict · run.llm · run_document(시험지를 만든 문서가 있을 때만)
+4. 봇이 한 번이라도 답했고 끝까지 돌았으면 `done`. 하나도 못 답했거나 중간에 멈췄으면 받은 답까지 저장하고 `failed`. 그 밖의 에러면 저장 없이 `failed` (에러 원문은 응답에 안 넣고, 로그에는 에러 종류만). 실패 이유는 `judge_run.config`의 `fail_reason`에 짧게 적어요 (`bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` · `stale_running` · `error: 에러 종류`)
+5. `running`인 채로 **2시간**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자(`MarkerWorker`)가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
+
+| 에러 `code` | 상태 | 언제 |
+| --- | --- | --- |
+| `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
+| `marker_version_not_supported` | 400 | 지금 엔진이 못 하는 채점기 버전 (지금은 `m0`만) |
+| `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트 |
+| `bot_not_connectable` | 400 | 봇 주소(`endpoint`)가 없거나 아직 안 되는 연결 방식 (`http`만 돼요) |
+| `bot_config_env_not_allowed` | 400 | 봇 설정에 `BOT_`로 시작하지 않는 `${이름}`이 있음. 메시지에는 이름만 (값은 안 넣음) |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 없는 id |
+| `db_unavailable` · `queue_unavailable` | 503 | DB · Redis에 못 붙음 (작업을 못 넘기면 만든 run은 `failed`) |
+
+### 봇 키 이름 규칙
+
+봇 설정(주소 · 헤더 · 보내는 모양 전체)의 `${이름}`은 **`BOT_`로 시작하는 이름만** 써요 (예: `${BOT_KORAG_KEY}`). 규칙은 `server/convert.py`의 `ALLOWED_ENV_PREFIX` 한 곳이에요.
+사용자가 헤더에 `${OPENAI_API_KEY}`를 적고 주소를 자기 서버로 하면 서버 `.env`의 키가 새어 나가서 막아요. 평가 시작 때(`400`) 한 번, 작업자가 엔진을 부르기 전에 한 번 더 봐요.
+
+아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
 
 ## DB에 데이터 넣기
 
