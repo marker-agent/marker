@@ -36,8 +36,10 @@ export default function DevelopersPage() {
         </table>
 
         <h3>리눅스</h3>
-        <p>화면이 있는 리눅스(우분투 예시)는 이 한 줄이면 창이 떠요.</p>
-        <pre className={styles.code}>sudo apt install python3-gi gir1.2-webkit2-4.1</pre>
+        <p>화면이 있는 리눅스(우분투 예시)는 먼저 창 도구를 설치해요.</p>
+        <pre className={styles.code}>
+          sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+        </pre>
         <p>화면이 없는 서버나 CI에서는 창을 띄울 수 없어요. 파일로 저장해서 브라우저로 여세요.</p>
         <pre className={styles.code}>marker ui --out 결과.html</pre>
       </section>
