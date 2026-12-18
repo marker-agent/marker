@@ -400,5 +400,45 @@ addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});
 ["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",setupFill));
 if(DATA&&DATA.runs.length){loadRun(0);""",
 )
+# ── 비교 (#243): 저장된 결과 두 개를 문항(questionId)으로 짝지어 지표 · 문항별 변화를 본다. 키 · 서버 없이
+rep(
+    '<select id="cA"><option>r-1204-v1</option><option>r-1203-korag-v1</option></select><span>→ 이후</span><select id="cB"><option>r-1205-v1</option></select>',
+    '<select id="cA"></select><span>→ 이후</span><select id="cB"></select>',
+)
+rep_re(
+    r'function compare\(\)\{.*?\n\$\("dt"\)\.addEventListener\("click",e=>\{if\(e\.target\.id!=="rj"\)[^\n]*\n',
+    """/* ---- 비교 (#243): 이전 · 이후 결과를 문항 번호로 짝짓는다. 공정한 비교는 봇이나 채점 중 하나만 바뀐 것 ---- */
+let CQ=0;
+const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
+function compareView(){const runs=DATA&&DATA.runs||[],A=$("cA"),B=$("cB");
+ if(runs.length<2){$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
+ if(A.options.length!==runs.length){const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(r.markerVersion)}</option>`).join("");A.innerHTML=o;B.innerHTML=o;B.value="0";A.value="1"}
+ compareDraw()}
+function compareDraw(){const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
+ const ma=new Map(a.items.map(x=>[String(x.id),x])),pairs=b.items.filter(x=>ma.has(String(x.id))).map(x=>[ma.get(String(x.id)),x]);
+ const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.bots.join()===b.bots.join();
+ const changed=[!sameBot&&"봇",!sameJ&&"채점"].filter(Boolean);
+ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.bots.join(", "))} ${sameBot?"=":"→"} ${esc(b.bots.join(", "))}</b>${sameBot?" ✓":""}</span>`
+  +(a===b?'<span class="bad">같은 결과를 골랐어요</span>':changed.length>1?'<span class="bad">봇과 채점이 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+ if(!same){$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML='<p class="why">겹치는 문항이 없어요. 같은 질문 파일로 돌린 결과를 골라 주세요.</p>';return}
+ const pa=pairs.map(p=>p[0]),pb=pairs.map(p=>p[1]),cnt=(xs,f)=>xs.filter(f).length,pct=xs=>Math.round(100*cnt(xs,x=>GOOD.has(x.verdict))/xs.length);
+ const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
+ const rows=[["정답률",pct(pa),pct(pb),1,"%"],["틀림 (모른다고 함 포함)",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
+  ...types.map(t=>[(TYK[t]||t)+" · 틀림",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
+ $("dt").innerHTML=`<thead><tr><th>지표 · 겹치는 ${same}문항</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}${good?" ↗":d?" ↘":""}</span></td></tr>`}).join("")}</tbody>`;
+ if(CQ>=same)CQ=0;
+ $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv=rank(y.verdict)-rank(x.verdict);return`<button type="button" class="${dv>0?"b":dv<0?"w":""}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))}">${i+1}</button>`}).join("");
+ const [x,y]=pairs[CQ];
+ $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(b.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
+$("cA").addEventListener("change",compareDraw);$("cB").addEventListener("change",compareDraw);
+$("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;CQ=+b.dataset.i;compareDraw()});
+""",
+)
+rep('const TODO=new Set(["live","compare",', 'const TODO=new Set(["live",')
+rep(
+    'if(key==="setup")setupView()}',
+    'if(key==="setup")setupView();if(key==="compare")compareView()}',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

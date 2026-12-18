@@ -356,3 +356,19 @@ def test_설치본_키_상태는_지금_폴더의_env를_본다(tmp_path, monkey
     html = out.read_text(encoding="utf-8")
     assert '"OPENAI_API_KEY": true' in html and '"command": "marker"' in html
     assert "아무글자" not in html
+
+
+def test_비교_화면은_연결됐고_시안의_예시_검사_이름은_없다():
+    """비교(#243)는 실제 결과로 그린다. TODO(아직 연결 안 됨) 목록에서 빠지고, 시안의 r-1204-v1 등은 안 남는다."""
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"compare"' not in todo
+    assert (
+        "function compareView()" in html and 'if(key==="compare")compareView()' in html
+    )
+    section = re.search(
+        r'<section class="wrap" id="v-compare".*?</section>', html, re.S
+    )
+    assert "r-1204-v1" not in section.group(0)

@@ -498,7 +498,7 @@ pre .k{color:var(--lime)}
     <!-- 5 COMPARE -->
     <section class="wrap" id="v-compare" hidden>
       <div class="ph1"><div><h1>비교</h1><p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점 중 하나만 바꿔요.</p></div></div>
-      <div class="pick"><span>이전</span><select id="cA"><option>r-1204-v1</option><option>r-1203-korag-v1</option></select><span>→ 이후</span><select id="cB"><option>r-1205-v1</option></select></div>
+      <div class="pick"><span>이전</span><select id="cA"></select><span>→ 이후</span><select id="cB"></select></div>
       <div class="fair" id="fair"></div>
       <table class="delta" id="dt"></table>
       <div class="phd" style="margin-top:34px"><h2>문항별</h2><div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em>같음</em></div></div>
@@ -680,19 +680,31 @@ function results(){const r=DATA.runs[RUN],s=r.summary,st=r.setup;
 
 /* ---- compare ---- */
 let qsel=4;
-function compare(){const a=$("cA").value;const fairJ=a==="r-1204-v1";
- $("fair").innerHTML=fairJ?`<span>질문 <b>finance-auto-1 = finance-auto-1</b> ✓</span><span>채점 <b>m1 = m1</b> ✓</span><span>바뀐 것 <b>봇 프롬프트만</b></span>`:`<span>질문 <b>같음</b> ✓</span><span class="bad">채점 m0 → m1: r-1203-korag-v1을 m1로 다시 채점하기 전에는 비교할 수 없어요.</span>`;
- if(!fairJ){$("dt").innerHTML=`<tbody><tr><td><button class="btn" type="button" id="rj">r-1203-korag-v1을 m1로 다시 채점</button> <span style="color:var(--mute);font-size:13px;margin-left:10px">저장된 답으로만 채점해요. 봇에 다시 묻지 않아요.</span></td></tr></tbody>`;$("qg").innerHTML="";$("qd").innerHTML="";return}
- const p={avg:Math.round(PREV.reduce((x,v)=>x+v[1],0)/30),wrong:PREV.filter(v=>BAD.has(v[0])).length,part:PREV.filter(v=>v[0]==="partial").length},c=sum(D);
- const tw=(src,t)=>src.filter((v,i)=>D[i][1]===t&&BAD.has(v)).length;
- const rows=[["평균 근거 일치율",p.avg+"%",c.avg+"%",c.avg-p.avg,1,"%"],["오답",p.wrong,c.wrong,c.wrong-p.wrong,-1,""],["부분",p.part,c.part,c.part-p.part,-1,""],...TY.map(t=>[TYK[t]+" · 틀림",tw(PREV.map(v=>v[0]),t),tw(D.map(d=>d[2]),t),tw(D.map(d=>d[2]),t)-tw(PREV.map(v=>v[0]),t),-1,""])];
- $("dt").innerHTML=`<thead><tr><th>지표</th><th class="r">r-1204-v1</th><th class="r">r-1205-v1</th><th class="r">변화</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td><td class="r">${r[2]}</td><td class="r"><span class="${r[3]*r[4]>0?"up":r[3]?"dn":""}">${r[3]>0?"+":""}${r[3]}${r[5]}${r[3]*r[4]>0?" ↗":r[3]?" ↘":""}</span></td></tr>`).join("")}</tbody>`;
- $("qg").innerHTML=D.map((d,i)=>{const dv=rank(d[2])-rank(PREV[i][0]);return`<button type="button" class="${dv>0?"b":dv<0?"w":""}" data-i="${i}" aria-pressed="${i===qsel}" title="${qid(i)}">${i+1}</button>`}).join("");
- const d=D[qsel],pv=PREV[qsel];
- $("qd").innerHTML=`<div><div class="lb"><span>${qid(qsel)} · 이전 · r-1204-v1</span>${vtag(pv[0])}</div><p>${esc(d[0])}</p><p class="why">${BAD.has(pv[0])&&!BAD.has(d[2])?"이전 봇은 이 문항을 틀렸어요.":"근거 일치 "+pv[1]+"%."}</p></div><div><div class="lb"><span>이후 · r-1205-v1</span>${vtag(d[2])}</div><p>${esc(d[6])}</p><p class="why">${esc(d[8])}</p></div>`}
-$("cA").addEventListener("change",compare);
-$("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;qsel=+b.dataset.i;compare()});
-$("dt").addEventListener("click",e=>{if(e.target.id!=="rj")return;const b=e.target;let k=0;b.disabled=true;const t=setInterval(()=>{k+=25;b.textContent=`다시 채점 중… ${k}%`;if(k>=100){clearInterval(t);$("cA").value="r-1204-v1";compare()}},300)});
+/* ---- 비교 (#243): 이전 · 이후 결과를 문항 번호로 짝짓는다. 공정한 비교는 봇이나 채점 중 하나만 바뀐 것 ---- */
+let CQ=0;
+const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
+function compareView(){const runs=DATA&&DATA.runs||[],A=$("cA"),B=$("cB");
+ if(runs.length<2){$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
+ if(A.options.length!==runs.length){const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(r.markerVersion)}</option>`).join("");A.innerHTML=o;B.innerHTML=o;B.value="0";A.value="1"}
+ compareDraw()}
+function compareDraw(){const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
+ const ma=new Map(a.items.map(x=>[String(x.id),x])),pairs=b.items.filter(x=>ma.has(String(x.id))).map(x=>[ma.get(String(x.id)),x]);
+ const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.bots.join()===b.bots.join();
+ const changed=[!sameBot&&"봇",!sameJ&&"채점"].filter(Boolean);
+ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.bots.join(", "))} ${sameBot?"=":"→"} ${esc(b.bots.join(", "))}</b>${sameBot?" ✓":""}</span>`
+  +(a===b?'<span class="bad">같은 결과를 골랐어요</span>':changed.length>1?'<span class="bad">봇과 채점이 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+ if(!same){$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML='<p class="why">겹치는 문항이 없어요. 같은 질문 파일로 돌린 결과를 골라 주세요.</p>';return}
+ const pa=pairs.map(p=>p[0]),pb=pairs.map(p=>p[1]),cnt=(xs,f)=>xs.filter(f).length,pct=xs=>Math.round(100*cnt(xs,x=>GOOD.has(x.verdict))/xs.length);
+ const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
+ const rows=[["정답률",pct(pa),pct(pb),1,"%"],["틀림 (모른다고 함 포함)",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
+  ...types.map(t=>[(TYK[t]||t)+" · 틀림",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
+ $("dt").innerHTML=`<thead><tr><th>지표 · 겹치는 ${same}문항</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}${good?" ↗":d?" ↘":""}</span></td></tr>`}).join("")}</tbody>`;
+ if(CQ>=same)CQ=0;
+ $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv=rank(y.verdict)-rank(x.verdict);return`<button type="button" class="${dv>0?"b":dv<0?"w":""}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))}">${i+1}</button>`}).join("");
+ const [x,y]=pairs[CQ];
+ $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(b.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
+$("cA").addEventListener("change",compareDraw);$("cB").addEventListener("change",compareDraw);
+$("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;CQ=+b.dataset.i;compareDraw()});
 
 /* ---- setup ---- */
 $("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});
@@ -704,8 +716,8 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  $("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
- if(key==="results")results();if(key==="setup")setupView()}
-const TODO=new Set(["live","compare","questions","docs","ask"]);
+ if(key==="results")results();if(key==="setup")setupView();if(key==="compare")compareView()}
+const TODO=new Set(["live","questions","docs","ask"]);
 addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
 {const T=o=>o[LANG]??o.en;
