@@ -372,3 +372,86 @@ def test_비교_화면은_연결됐고_시안의_예시_검사_이름은_없다(
         r'<section class="wrap" id="v-compare".*?</section>', html, re.S
     )
     assert "r-1204-v1" not in section.group(0)
+
+
+# ── 시험지 (#245): data/ 아래 질문 파일만 읽는다 ──
+
+
+def _jl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+        encoding="utf-8",
+    )
+
+
+def test_시험지는_data_아래_질문_파일만_열쇠의_종류와_함께(tmp_path):
+    from ui.dashboard import question_sets
+
+    d = tmp_path / "data"
+    _jl(
+        d / "pub" / "공공_튜닝40.jsonl",
+        [
+            {
+                "id": "p1",
+                "text": "문 여는 시간은?",
+                "gold_answer": "9시",
+                "gold_source": "a.pdf",
+                "gold_pages": [4],
+                "goldFacts": [
+                    {"text": "9시", "required": True},
+                    {"text": "주말 10시", "required": False},
+                ],
+            },
+            {"id": "p2", "text": "주차장은?", "gold_answer": ""},
+        ],
+    )
+    _jl(
+        d / "pub" / "공공_열쇠40.jsonl",
+        [
+            {"id": "p1", "type": "short", "kind": "보통"},
+            {"id": "p2", "type": "trap", "kind": "함정"},
+        ],
+    )
+    _jl(d / "runs" / "r1" / "answers.jsonl", [{"id": "x", "question": "결과 폴더"}])
+    _jl(d / "other" / "fin.jsonl", [{"qid": "f1", "question": "id 칸이 없음"}])
+    _jl(d / "korag.jsonl", [{"id": "k1", "question": {"content": "글자가 아님"}}])
+    (d / "broken.jsonl").write_text(
+        '{"id": "b1", "text": "ok"}\n{깨짐\n', encoding="utf-8"
+    )
+
+    [s] = question_sets(tmp_path)
+    assert (s["name"], s["path"], s["n"], s["truncated"]) == (
+        "공공_튜닝40",
+        "data/pub/공공_튜닝40.jsonl",
+        2,
+        False,
+    )
+    p1, p2 = s["rows"]
+    assert (p1["type"], p1["kind"], p1["gold"], p1["source"], p1["pages"]) == (
+        "short",
+        "보통",
+        "9시",
+        "a.pdf",
+        [4],
+    )
+    assert p1["facts"] == [["9시", True], ["주말 10시", False]]
+    assert (p2["type"], p2["gold"], p2["facts"]) == ("trap", "", [])
+
+
+def test_시험지는_문항이_많으면_앞부분만(tmp_path, monkeypatch):
+    import ui.dashboard as d
+
+    monkeypatch.setattr(d, "QSET_ROWS", 2)
+    _jl(tmp_path / "data" / "q.jsonl", [{"id": i, "text": f"q{i}"} for i in range(5)])
+    [s] = d.question_sets(tmp_path)
+    assert (s["n"], s["truncated"], len(s["rows"])) == (5, True, 2)
+
+
+def test_시험지_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"questions"' not in todo
+    assert "finance-auto-1" not in html and "DATA.questionSets" in html

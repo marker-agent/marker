@@ -716,8 +716,8 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  $("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
- if(key==="results")results();if(key==="setup")setupView();if(key==="compare")compareView()}
-const TODO=new Set(["live","questions","docs","ask"]);
+ if(key==="results")results();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}
+const TODO=new Set(["live","docs","ask"]);
 addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
 {const T=o=>o[LANG]??o.en;
@@ -844,20 +844,24 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
 {const L=o=>o[LANG]??o.en;
  const PGL=n=>LANG==="ko"?n+L({en:"",ko:"쪽"}):"p."+n;
  const plain=t=>t?t.replace(/\[\[|\]\]/g,""):null;
- const SETS=[{id:"finance-auto-1",n:30,src:{en:"Generated from policy.pdf",ko:"policy.pdf에서 자동 생성"},when:{en:"Dec 3",ko:"12월 3일"}},{id:"finance-manual-1",n:20,src:{en:"Uploaded JSONL",ko:"JSONL 업로드"},when:{en:"Nov 28",ko:"11월 28일"}}];
- let cs="finance-auto-1",qf="all";
- $("qsT").textContent=L({en:"Question sets",ko:"시험지"});$("qsP").textContent=L({en:"The questions MARKER asks, with the expected answer and the page each one comes from.",ko:"MARKER가 봇에게 묻는 질문 목록이에요. 질문마다 정답과 근거 쪽수가 있어요."});
- window.drawQS=()=>{const ad=(window.ADDED||[]);
-  $("qsets").innerHTML=SETS.map(x=>`<button type="button" data-s="${x.id}" aria-pressed="${x.id===cs}"><b>${x.id}</b><span>${x.id==="finance-auto-1"?x.n+ad.length:x.n} ${L({en:"questions",ko:"문항"})} · ${L(x.src)} · ${L(x.when)}</span></button>`).join("");
-  const rows=cs==="finance-auto-1"?[...ad.map((a,k)=>({id:"q"+(31+k),q:a.q,t:a.typ,exp:a.i>=0?plain(D[a.i][7]):L({en:"Not in the documents. Should say so.",ko:"문서에 없음. 없다고 답해야 함."}),pg:a.i>=0?D[a.i][5]:null,added:true})),...D.map((d,i)=>({id:qid(i),q:d[0],t:d[1],exp:d[7]?plain(d[7]):L({en:"Not in the documents. Should say so.",ko:"문서에 없음. 없다고 답해야 함."}),pg:d[5],x:xo(i)}))]:D.slice(0,20).map((d,i)=>({id:"m"+String(i+1).padStart(2,"0"),q:d[0],t:d[1],exp:d[7]?plain(d[7]):"—",pg:d[5]}));
-  const F=[["all",{en:"All",ko:"전체"}],...TY.map(t=>[t,{en:TYK[t],ko:TYK[t]}]),...(ad.length&&cs==="finance-auto-1"?[["added",{en:"Added by you",ko:"직접 추가"}]]:[])];
-  const vis=rows.filter(r=>qf==="all"||(qf==="added"?r.added:r.t===qf));
-  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${qf===k}">${L(l)}<em>${rows.filter(r=>k==="all"||(k==="added"?r.added:r.t===k)).length}</em></button>`).join("");
-  $("qsMeta").textContent=cs+".jsonl";
-  $("qhead").innerHTML=`<tr><th>ID</th><th>${L({en:"Question",ko:"질문"})}</th><th>${L({en:"Type",ko:"유형"})}</th><th>${L({en:"Expected answer",ko:"정답"})} <span style="font-weight:400;color:var(--dim);margin-left:8px">${L({en:"● core · ○ side",ko:"● 핵심 · ○ 곁가지"})}</span></th><th class="r">${L({en:"Source",ko:"근거"})}</th></tr>`;
-  $("qrows").innerHTML=vis.map(r=>`<tr class="${r.added?"added":""}"><td class="mono" style="color:var(--mute)">${r.id}</td><td>${esc(r.q)}${r.added?`<span class="badge">${L({en:"added",ko:"추가"})}</span>`:""}${r.x&&r.x.cw?`<span class="cw"><code>clarifyWith</code>${esc(TT(r.x.cw))}</span>`:""}</td><td style="color:var(--mute)">${TYK[r.t]}</td><td class="exp">${esc(r.exp)}${r.x&&r.x.gold?`<div class="gf" title="goldFacts">${r.x.gold.map(g=>`<i class="${g[1]?"core":"side"}">${esc(TT(g[0]))}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pg?PGL(r.pg):"—"}</td></tr>`).join("")};
- $("qsets").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cs=b.dataset.s;qf="all";drawQS()}});
- $("qchips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
+ /* 시험지 (#245): DATA.questionSets = data/ 아래 질문 파일 (ui/dashboard.py question_sets) */
+ let cs=0,qf="all";
+ $("qsT").textContent="시험지";$("qsP").textContent="MARKER가 봇에게 묻는 질문 파일이에요. data/ 아래 질문 파일(JSONL)을 읽어요. 질문마다 정답과 근거 쪽이 있어요.";
+ const QS=()=>(DATA&&DATA.questionSets)||[];
+ window.drawQS=()=>{const S=QS();
+  if(!S.length){$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>';return}
+  if(cs>=S.length)cs=0;const set=S[cs],rows=set.rows;
+  $("qsets").innerHTML=S.map((x,k)=>`<button type="button" data-s="${k}" aria-pressed="${k===cs}"><b>${esc(x.name)}</b><span>${x.n}문항${x.truncated?" · 앞 "+x.rows.length+"개만 보여요":""} · ${esc(x.dir)}</span></button>`).join("");
+  const F=[["all","전체"],...[...new Set(rows.map(r=>r.type).filter(Boolean))].map(t=>[t,TYK[t]||t])];
+  if(!F.some(f=>f[0]===qf))qf="all";
+  const vis=rows.filter(r=>qf==="all"||r.type===qf);
+  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("")+'<button class="tbtn" type="button" id="qsUse">이 시험지로 새 검사</button>';
+  $("qsMeta").textContent=set.path;
+  $("qhead").innerHTML=`<tr><th>ID</th><th>질문</th><th>유형</th><th>정답 <span style="font-weight:400;color:var(--dim);margin-left:8px">● 필수 · ○ 곁가지</span></th><th class="r">근거</th></tr>`;
+  $("qrows").innerHTML=vis.map(r=>`<tr><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td>${esc(r.text||"")}</td><td style="color:var(--mute)">${esc(TYK[r.type]||r.kind||r.type||"—")}</td><td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};
+ $("qsets").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cs=+b.dataset.s;qf="all";drawQS()}});
+ $("qchips").addEventListener("click",e=>{if(e.target.id==="qsUse"){const s=QS()[cs];location.hash="setup";route();$("sQ").value=s.path;setupFill();return}
+  const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
  /* documents: chunks taken from the sample evidence */
  const CH=[];D.forEach((d,i)=>{if(!d[5])return;const id=`doc1-p${d[5]}-c2`;let c=CH.find(x=>x.id===id);if(!c){c={id,pg:d[5],tx:d[7],used:[]};CH.push(c)}c.used.push(i)});CH.sort((a,b)=>a.pg-b.pg);
  let csel=CH.find(c=>c.pg===31)?.id||CH[0]?.id,dq="";

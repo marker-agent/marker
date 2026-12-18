@@ -440,5 +440,34 @@ rep(
     'if(key==="setup")setupView();if(key==="compare")compareView()}',
 )
 
+# ── 시험지 (#245): data/ 아래 질문 파일을 실제로 읽어 보여 준다 (정답 · 필수/곁가지 · 근거 쪽). 키 · 서버 없이
+rep_re(
+    r' const SETS=\[\{id:"finance-auto-1".*?\n \$\("qchips"\)\.addEventListener\("click",[^\n]*\n',
+    """ /* 시험지 (#245): DATA.questionSets = data/ 아래 질문 파일 (ui/dashboard.py question_sets) */
+ let cs=0,qf="all";
+ $("qsT").textContent="시험지";$("qsP").textContent="MARKER가 봇에게 묻는 질문 파일이에요. data/ 아래 질문 파일(JSONL)을 읽어요. 질문마다 정답과 근거 쪽이 있어요.";
+ const QS=()=>(DATA&&DATA.questionSets)||[];
+ window.drawQS=()=>{const S=QS();
+  if(!S.length){$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>';return}
+  if(cs>=S.length)cs=0;const set=S[cs],rows=set.rows;
+  $("qsets").innerHTML=S.map((x,k)=>`<button type="button" data-s="${k}" aria-pressed="${k===cs}"><b>${esc(x.name)}</b><span>${x.n}문항${x.truncated?" · 앞 "+x.rows.length+"개만 보여요":""} · ${esc(x.dir)}</span></button>`).join("");
+  const F=[["all","전체"],...[...new Set(rows.map(r=>r.type).filter(Boolean))].map(t=>[t,TYK[t]||t])];
+  if(!F.some(f=>f[0]===qf))qf="all";
+  const vis=rows.filter(r=>qf==="all"||r.type===qf);
+  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("")+'<button class="tbtn" type="button" id="qsUse">이 시험지로 새 검사</button>';
+  $("qsMeta").textContent=set.path;
+  $("qhead").innerHTML=`<tr><th>ID</th><th>질문</th><th>유형</th><th>정답 <span style="font-weight:400;color:var(--dim);margin-left:8px">● 필수 · ○ 곁가지</span></th><th class="r">근거</th></tr>`;
+  $("qrows").innerHTML=vis.map(r=>`<tr><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td>${esc(r.text||"")}</td><td style="color:var(--mute)">${esc(TYK[r.type]||r.kind||r.type||"—")}</td><td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};
+ $("qsets").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cs=+b.dataset.s;qf="all";drawQS()}});
+ $("qchips").addEventListener("click",e=>{if(e.target.id==="qsUse"){const s=QS()[cs];location.hash="setup";route();$("sQ").value=s.path;setupFill();return}
+  const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
+""",
+)
+rep('const TODO=new Set(["live","questions",', 'const TODO=new Set(["live",')
+rep(
+    'if(key==="compare")compareView()}',
+    'if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

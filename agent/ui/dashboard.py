@@ -295,6 +295,89 @@ def setup_options(bots_dir=None) -> dict:
     }
 
 
+QSET_FILES = 40  # 시험지 화면에 올릴 질문 파일 수 한도
+QSET_ROWS = 500  # 파일 하나에서 보여 줄 문항 수 한도 (화면이 무거워지지 않게)
+
+
+def _first_row(f: Path) -> dict | None:
+    try:
+        with f.open(encoding="utf-8") as fh:
+            line = fh.readline()
+        row = json.loads(line)
+    except (OSError, ValueError):
+        return None
+    return row if isinstance(row, dict) else None
+
+
+def is_question_file(f: Path) -> bool:
+    """marker run이 읽는 질문 파일인가: 첫 줄에 id와 글자 질문(text 또는 question)이 있다 (connect.run_ask와 같은 규칙)."""
+    row = _first_row(f)
+    q = row and (row.get("text") or row.get("question"))
+    return bool(row and row.get("id") is not None and isinstance(q, str))
+
+
+def _key_types(folder: Path) -> dict[str, dict]:
+    """같은 폴더의 열쇠 파일(첫 줄에 id · kind)에서 문항 종류를 가져온다. 시험지에는 type이 없어서 (data-format.md)."""
+    out = {}
+    for f in folder.glob("*.jsonl"):
+        row = _first_row(f)
+        if not (row and "kind" in row and "id" in row):
+            continue
+        for r in read_jsonl(f):
+            out[str(r.get("id"))] = {"type": r.get("type"), "kind": r.get("kind")}
+    return out
+
+
+def question_sets(base: Path | None = None) -> list[dict]:
+    """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
+    base = _places().base if base is None else base
+    root = base / "data"
+    if not root.is_dir():
+        return []
+    files = sorted(
+        f
+        for f in root.rglob("*.jsonl")
+        if "runs" not in f.relative_to(root).parts[:1] and is_question_file(f)
+    )[:QSET_FILES]
+    sets = []
+    for f in files:
+        try:
+            rows = read_jsonl(f)
+            keys = _key_types(f.parent)
+        except (OSError, ValueError):  # 중간에 깨진 줄이 있으면 그 파일은 빼고
+            continue
+        sets.append(
+            {
+                "name": f.stem,
+                "path": f.relative_to(base).as_posix(),
+                "dir": f.parent.relative_to(base).as_posix(),
+                "n": len(rows),
+                "truncated": len(rows) > QSET_ROWS,
+                "rows": [_question_row(r, keys) for r in rows[:QSET_ROWS]],
+            }
+        )
+    return sets
+
+
+def _question_row(r: dict, keys: dict) -> dict:
+    key = keys.get(str(r.get("id")), {})
+    facts = r.get("goldFacts") if isinstance(r.get("goldFacts"), list) else []
+    return {
+        "id": str(r.get("id")),
+        "type": r.get("type") or key.get("type"),
+        "kind": key.get("kind"),
+        "text": r.get("text") or r.get("question"),
+        "gold": r.get("gold_answer") or "",
+        "source": r.get("gold_source") or "",
+        "pages": _parse(r.get("gold_pages"), []),
+        "facts": [
+            [str(g.get("text", "")), bool(g.get("required"))]
+            for g in facts
+            if isinstance(g, dict)
+        ],
+    }
+
+
 def build(
     verdict_files: list[Path],
     answers_file: Path | list[Path] | None = None,
@@ -315,6 +398,7 @@ def build(
         "labelRows": len(labels) if labels else 0,
         "keys": {name: bool(env.get(name)) for name in KEY_ENV},  # 값은 넣지 않음
         "setup": setup_options(),
+        "questionSets": question_sets(),
     }
 
 
