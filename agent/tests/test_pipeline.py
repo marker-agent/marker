@@ -310,3 +310,34 @@ def test_같은_폴더를_다른_채점기로_이어_쓰면_멈춘다(files, fak
     go(args)  # m0 판정이 verdicts.jsonl에 있음
     assert main(with_judge(args, "m2"), sleep=lambda s: None, chat=FakeJudge()) == 2
     assert "멈춤" in capsys.readouterr().err
+
+
+def test_m2에서_봇이_실패한_답은_LLM에_안_보내고_m0처럼_모른다고_함(
+    files, fake_bot, tmp_path
+):
+    replies = [OK, (200, "JSON 아님"), TRAP]  # 두 번째 질문은 봇 실패
+    chat = FakeJudge()
+    args = with_judge(files(fake_bot(replies).url), "m2")
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert len(chat.calls) == 2  # 봇 실패 1문항은 LLM을 안 부름
+    m2 = load(tmp_path)["summary"]
+    assert m2["botFailed"] == 1 and m2["missed"] == 1 and m2["judged"] == 3
+
+    # 같은 폴더로 다시 돌려도 봇 실패 줄 때문에 설정 불일치로 멈추지 않는다.
+    # 실패했던 질문은 다시 묻고, 이번엔 답을 받아서 그 하나만 LLM이 채점한다
+    again = FakeJudge()
+    assert main(args, sleep=lambda s: None, chat=again) == 0
+    assert len(again.calls) == 1 and load(tmp_path)["summary"]["botFailed"] == 0
+
+    # m0와 봇 실패 · 모른다고 함 숫자가 같다
+    m0_dir = tmp_path / "m0"
+    m0_args = [
+        *files(fake_bot(replies).url)[:-4],
+        "--out-dir",
+        str(m0_dir),
+        "--judge",
+        "m0",
+    ]
+    assert go(m0_args) == 0
+    m0 = json.loads((m0_dir / "report.json").read_text(encoding="utf-8"))["summary"]
+    assert (m0["botFailed"], m0["missed"]) == (m2["botFailed"], m2["missed"])

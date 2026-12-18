@@ -74,18 +74,37 @@ def judge_with_llm(
 ) -> tuple[list[dict], str | None]:
     """m1 · m2: judge.run_m1을 그대로 쓴다. out에 이어 쓰고(이미 채점한 답은 건너뜀) 설정 파일을 옆에 남긴다.
 
+    봇이 실패한 답(error 칸이 있는 줄)은 LLM에 보내지 않고 m0와 똑같이 규칙으로 "모른다고 함"(missed)을
+    매긴다. 돈을 아끼고, 채점기마다 봇 실패를 다르게 세지 않게 (리포트 botFailed · missed가 m0와 같음).
     out에 다른 모델 · 설정 · 프롬프트로 채점한 판정이 있으면 run_m1.SetupMismatch (점수가 섞이지 않게).
     """
+    failed = [a for a in answers if a.get("error")]
+    asked = [a for a in answers if not a.get("error")]
+    # 지난번 봇 실패 줄(규칙 · no_answer)은 빼고 이어 쓴다. 다시 물어 답을 받았으면 이번엔 LLM이 채점하고,
+    # 또 실패했으면 끝에 새로 붙인다. m0로 채점한 보통 답은 그대로 두어 채점기를 바꾸면 멈추게 한다
+    if out.exists():
+        kept = [
+            r
+            for r in run_m1.load_done(out)
+            if not (r.get("judge") == "rule" and "no_answer" in (r.get("flags") or []))
+        ]
+        out.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
+            encoding="utf-8",
+        )
     setup = run_m1.make_setup(model, chat, grep=grep)
-    result = run_m1.run(answers, out, chat, model=model, setup=setup, grep=grep)
+    result = run_m1.run(asked, out, chat, model=model, setup=setup, grep=grep)
     run_m1.config_path(out).write_text(
         json.dumps(run_m1.judge_config(setup, grep=grep), ensure_ascii=False, indent=2)
         + "\n",
         encoding="utf-8",
     )
-    wanted = {run_m1.row_key(a) for a in answers}
+    bot_failed = [judge(a, a.get("type") or "short") for a in failed]
+    with open(out, "a", encoding="utf-8") as fp:
+        fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in bot_failed)
+    wanted = {run_m1.row_key(a) for a in asked}
     verdicts = [r for r in run_m1.load_done(out) if run_m1.row_key(r) in wanted]
-    return verdicts, result["stopped"]
+    return verdicts + bot_failed, result["stopped"]
 
 
 # 채점기 이름 → 함수. 새 채점기(m3 등)는 여기에 한 줄 더한다 (#231)
