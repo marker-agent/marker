@@ -27,6 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 from judge import rule
+from judge.dialogue import apply_clarify
 from judge.grep_warn import format_for_prompt, grep_id, grep_warnings
 from judge.llm import (
     CachedChat,
@@ -106,6 +107,17 @@ def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
                 f"{out}에 다른 {what}(으)로 채점한 판정이 있어요 ({detail}). "
                 "예전 점수가 섞이지 않게 멈춰요. 새 --out 파일로 돌려 주세요"
             )
+
+
+def clarified_with(a: dict) -> str | None:
+    """대화로 물었고 봇이 되물었으면, MARKER가 준 조건(마지막 되묻기 다음 MARKER 말). 아니면 None (m4, #170)."""
+    turns = a.get("turns") or []
+    if not a.get("clarifyCount") or a.get("clarifyExhausted"):
+        return None
+    given = [
+        t["text"] for t in turns if t.get("role") == "marker" and t.get("seq", 0) > 1
+    ]
+    return given[-1] if given else None
 
 
 def no_gold(a: dict) -> bool:
@@ -234,6 +246,7 @@ def run(
                     question_type=a.get("type"),
                     chat=chat,
                     warnings=format_for_prompt(warnings),
+                    clarified_with=clarified_with(a),
                 )
             except LLMFatal as e:
                 report["stopped"] = f"멈춤: {e}"
@@ -262,6 +275,9 @@ def run(
                     "grep": [w.to_dict() for w in warnings],
                     "rule": rule_detail(a),
                 }
+            row = apply_clarify(
+                row, a
+            )  # m4 되묻기 (#170): 대화로 받은 답이면 clarifyCount · clarified · missed 규칙
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 멈춰도 여기까지는 남게
             report["judged"] += 1

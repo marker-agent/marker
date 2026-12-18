@@ -87,6 +87,11 @@ def build_report(
                     for s in a.get("sources") or []
                 ],
                 "latencyMs": a.get("latency_ms"),
+                # m4 되묻기 (#170): 대화로 물었으면 대화 모든 줄. 한 번만 물었으면 None
+                "dialogue": [{"role": x["role"], "text": x["text"]} for x in a["turns"]]
+                if a.get("turns")
+                else None,
+                "clarifyCount": a.get("clarifyCount", 0),
             }
         )
 
@@ -155,6 +160,7 @@ article{background:var(--card);border:1px solid var(--line);border-radius:6px;pa
 .tag{color:#fff;background:var(--c);font-weight:600;border-radius:6px;padding:2px 11px}
 h3{font-size:18px;margin:10px 0 10px}
 .why{background:var(--b);border-radius:6px;padding:9px 14px;margin:0 0 14px;font-size:15px}
+.talk{margin:0 0 14px;font-size:14px}.talk ol{margin:6px 0 0;padding-left:20px}.talk li{margin:3px 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 h4{font-size:14px;color:var(--mute);margin:0 0 4px;font-weight:600}
 .text{white-space:pre-wrap;font-size:15px}
@@ -218,10 +224,20 @@ def _card(t: dict) -> str:
         if "not_in_bot_sources" in t["flags"]
         else ""
     )
+    talk = ""
+    if (
+        t.get("dialogue") and len(t["dialogue"]) > 2
+    ):  # 되물음이 있었던 대화만 보여 줌 (마지막 봇 답은 아래 '봇 답' 칸)
+        who = {"marker": "MARKER", "bot": "봇"}
+        lines = "".join(
+            f"<li><b>{who.get(x['role'], x['role'])}</b> {e(x['text'])}</li>"
+            for x in t["dialogue"][:-1]
+        )
+        talk = f'<details class="talk"><summary>되묻기 {t["clarifyCount"]}번 · 대화 보기</summary><ol>{lines}</ol></details>'
     return (
         f'<article class="{cls}"><div class="top"><span class="tag">{GROUP_NAME[t["group"]]}</span>'
         f"<span>{e(t['questionId'])}</span><span>{e(TYPE_NAME.get(t['type'], t['type']))}</span></div>"
-        f'<h3>{e(t["question"])}</h3><p class="why">{e(t["reason"])}</p><div class="two">'
+        f'<h3>{e(t["question"])}</h3><p class="why">{e(t["reason"])}</p>{talk}<div class="two">'
         f'<div><h4>봇 답</h4><div class="text">{answer}</div>{_source([(s["source"], s["page"]) for s in t["botSources"]])}</div>'
         f'<div><h4>정답</h4><div class="text">{gold}</div>{_source(gold_src)}</div></div>{warn}</article>'
     )
@@ -244,10 +260,13 @@ def render_html(r: dict) -> str:
         warn.append(
             f"질문 {s['notJudged']}개는 정답이 없어서 채점하지 못했어요. 점수에서 뺐어요."
         )
-    ambiguous = sum(t["type"] == "ambiguous" for t in r["turns"])
-    if ambiguous:
+    ambiguous = sum(
+        t["type"] == "ambiguous" and not t.get("dialogue") for t in r["turns"]
+    )
+    if ambiguous:  # 대화로 묻지 않은(--clarify 없이 돌린) 애매한 질문만
         warn.append(
-            f"애매한 질문 {ambiguous}개는 되묻기를 채점하는 기능이 아직 없어서, 정답과 글자만 맞춰 봤어요."
+            f"애매한 질문 {ambiguous}개는 대화 없이 한 번만 물어서, 되묻기는 채점하지 못하고 정답과 글자만 맞춰 봤어요."
+            " 되묻기까지 보려면 --clarify로 돌려 주세요."
         )
     turns = sorted(r["turns"], key=lambda t: ORDER.index(t["group"]))
     fix = [t for t in turns if t["group"] in ("wrong", "missed", "partial")]

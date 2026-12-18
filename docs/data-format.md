@@ -94,6 +94,32 @@
   - `chunk_id`는 봇 쪽 조각 번호예요 (예: `f07-p7-c1`). MARKER는 이 값을 그대로 저장해요 (DB `turn_source.bot_chunk_ref`).
   - `text`는 봇이 줄 때만 있어요 (우리 korag 시험용 봇은 줌). MARKER는 `text` 없이도 채점할 수 있어야 해요.
 
+**대화로 물었을 때 더 붙는 칸** (m4 되묻기, #170. 한 번만 물었으면 없어요)
+
+```json
+{
+  "answer": "청년도약적금은 중도해지하면 연 2% 이자를 줘요.",
+  "sessionId": "3f2a…",
+  "clarifyCount": 1,
+  "clarifyExhausted": false,
+  "turns": [
+    { "seq": 1, "role": "marker", "text": "중도해지하면 이자가 얼마예요?" },
+    { "seq": 2, "role": "bot", "text": "어떤 적금 상품을 말씀하시는 건가요?", "clarify": true, "clarifyReason": "상품을 물음", "botStatus": "clarify" },
+    { "seq": 3, "role": "marker", "text": "청년도약적금이요" },
+    { "seq": 4, "role": "bot", "text": "청년도약적금은 중도해지하면 연 2% 이자를 줘요.", "clarify": false, "clarifyReason": "답함" }
+  ]
+}
+```
+
+- `answer`는 **마지막 봇 답**이에요. 채점은 이 답으로 해요.
+- `turns`: 대화의 모든 줄 (`seq` = DB `turn.seq`). `role`은 `marker` · `bot`.
+  - `clarify`: 이 봇 말이 조건을 되묻는 말인지 **MARKER가 판단**한 값 (LLM 분류, 외부 봇 기준). `clarifyReason`은 그 이유.
+  - `botStatus`: 봇이 스스로 붙인 답 종류 (예: 공공 봇 `meta.status`). 봇 설정 `response.status_path`(기본 `meta.status`)에서 읽고, **기록만** 해요. 판단에는 안 써요.
+- `clarifyCount`: 봇이 되물은 횟수 (0~3). 판정의 `clarifyCount`로 그대로 옮겨요.
+- `clarifyExhausted`: 되묻기 3번 뒤에도 또 되물어서 멈췄으면 `true` → 판정 `missed`.
+- `sessionId`: MARKER가 만든 대화 번호. 봇 설정 `request.session_field`(기본 `session_id`) 칸이나 `request.body` 틀의 `"{session_id}"` 자리에 넣어 보내요.
+- 질문 파일의 `clarifyWith`도 답 파일에 옮겨 적어요 (채점 · 리포트용).
+
 ## 판정 (④ 채점이 만든다)
 
 ```json

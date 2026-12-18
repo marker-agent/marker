@@ -2,7 +2,10 @@
 
 - LLM은 verdict · reason · missingPoints 세 칸만 낸다. 나머지 판정 칸은 코드가 채운다
   (m1은 근거를 찾지 않아서 evidenceChunkId는 null, 확신 정도 score는 아직 없어서 null)
-- OpenAI JSON 스키마 모드로 판정 이름을 고르게 한다. unknown_ok는 함정 질문, clarified는 애매한 질문일 때만 선택지에 넣는다
+- OpenAI JSON 스키마 모드로 판정 이름을 고르게 한다. unknown_ok는 함정 질문일 때만 선택지에 넣는다
+- clarified는 LLM이 고르지 않는다 (#173 리뷰). "되묻고 → 조건을 받은 뒤 → 맞게 답함"(data-format)은 대화 기록이 있어야
+  알 수 있어서, 대화로 물었을 때 코드(judge/dialogue.py)가 grounded를 clarified로 바꾼다.
+  예전에는 설명이 "조건을 되물음"뿐이라, 한 번만 물어도 봇이 되묻기만 하면 clarified가 나왔다 (공공 W1-38 · 39)
 - 판정은 judge/check.py로 검사한다 (걸리면 한 번 더, 또 걸리면 judge_failed)
 
 연결 실패와 판정 실패는 다르다 (#94, 영동님 리뷰)
@@ -27,7 +30,6 @@ from judge.check import ONLY_FOR_TYPE, judge_checked
 LLM_VERDICTS = (
     "grounded",
     "unknown_ok",
-    "clarified",
     "partial",
     "contradiction",
     "hallucination",
@@ -43,7 +45,6 @@ SYSTEM = """당신은 챗봇 답변 채점자입니다. 질문 · 정답 · 챗�
 - hallucination: 정답에 없는 내용을 지어내서 답의 핵심으로 말함
 - missed: 정답이 있는 질문인데 모른다 · 자료에 없다고 하거나 답을 하지 않음
 - unknown_ok: (함정 질문일 때만) 문서에 없는 내용이라 모른다고 잘 말함
-- clarified: (애매한 질문일 때만) 조건을 되물음
 
 규칙
 - 정답을 기준으로 판단하세요.
@@ -52,6 +53,8 @@ SYSTEM = """당신은 챗봇 답변 채점자입니다. 질문 · 정답 · 챗�
 - "자료에 없다", "나와 있지 않다", "제시되어 있지 않다", "확인할 수 없다"처럼 표현이 달라도 답을 하지 않았으면 missed입니다.
 - "자료에 없다"고 한 뒤 다른 내용으로 답했으면, 그 뒤의 답을 정답과 비교해 채점하세요. "없다"만 하고 끝났을 때만 missed입니다. 정답과 다른 내용을 답했으면 contradiction 또는 hallucination이고, 둘을 구분하기 어려우면 hallucination으로 판정하세요.
 - 함정 질문에서 "없다"고 한 뒤 내용을 지어냈으면 unknown_ok가 아니라 hallucination입니다.
+- 애매한 질문은 조건에 따라 답이 갈리는 질문이고, 정답은 정해진 한 조건일 때의 답입니다. 조건을 되묻기만 하고 답을 하지 않았으면 missed입니다 (되물은 것만으로는 맞음이 아닙니다). 경우를 모두 나눠 맞게 답했으면 grounded, 한 경우만 골라 답했으면 partial, 틀린 값을 말했으면 contradiction 또는 hallucination입니다.
+- <clarification>이 있으면 챗봇이 조건을 되물어서 그 조건을 알려 준 뒤의 마지막 답입니다. 그 조건에 대한 답이 정답과 맞는지만 보세요 (한 경우만 답했다고 partial이 아닙니다).
 - 숫자 · 날짜 · 단위는 값이 같은지 보세요 (1,000억원 = 1000억 원).
 - 맞는 내용에 정답과 다른 숫자가 하나라도 섞이면 contradiction입니다.
 - partial이 아니면 missingPoints는 빈 목록 []입니다.
@@ -60,9 +63,11 @@ SYSTEM = """당신은 챗봇 답변 채점자입니다. 질문 · 정답 · 챗�
 
 TYPE_NOTE = {
     "trap": "함정 질문 (문서에 답이 없음. 모른다고 하면 unknown_ok)",
-    "ambiguous": "애매한 질문 (조건을 되물으면 clarified)",
+    "ambiguous": "애매한 질문 (조건에 따라 답이 갈림. 정답은 정해진 한 조건일 때의 답)",
 }
 DEFAULT_TYPE_NOTE = "답이 문서에 있는 질문"
+# 대화에서 되묻고 조건을 받은 뒤의 답일 때만 붙는 안내 (m4, #170)
+CLARIFY_NOTE = '<clarification>챗봇이 조건을 되물어서 "{condition}"이라고 알려 준 뒤의 마지막 답입니다.</clarification>'
 
 
 class LLMUnavailable(Exception):
@@ -82,7 +87,7 @@ class Reply:
 
 
 def allowed_verdicts(question_type: str | None) -> list[str]:
-    """이 질문 종류에서 고를 수 있는 판정 (unknown_ok · clarified는 짝이 맞을 때만)."""
+    """이 질문 종류에서 고를 수 있는 판정 (unknown_ok는 함정 질문일 때만. clarified는 LLM 선택지에 없음)."""
     return [
         v
         for v in LLM_VERDICTS
@@ -119,8 +124,10 @@ def build_messages(
     answer: str | None,
     question_type: str | None,
     warnings: str = "",
+    clarified_with: str | None = None,
 ) -> list[dict]:
-    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트."""
+    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트.
+    clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
     user = (
         f"<question>{question}</question>\n"
         f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
@@ -129,6 +136,8 @@ def build_messages(
     )
     if warnings:
         user += "\n" + warnings
+    if clarified_with:
+        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -140,6 +149,7 @@ def prompt_id() -> str:
             SYSTEM,
             TYPE_NOTE,
             DEFAULT_TYPE_NOTE,
+            CLARIFY_NOTE,
             list(LLM_VERDICTS),
             build_messages("{question}", "{gold}", "{answer}", None),
             response_schema(None),
@@ -317,11 +327,15 @@ def judge_llm(
     chat: Callable[[list[dict], dict], Reply],
     clock=time.perf_counter,
     warnings: str = "",
+    clarified_with: str | None = None,
 ) -> tuple[dict, Usage]:
     """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다.
 
-    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트."""
-    messages = build_messages(question, gold, answer, question_type, warnings)
+    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트.
+    clarified_with: 대화에서 봇이 되물어 준 조건 (m4). 있으면 "그 조건에 대한 답"으로 채점하게 안내한다."""
+    messages = build_messages(
+        question, gold, answer, question_type, warnings, clarified_with
+    )
     fmt = response_schema(question_type)
     fixed = {
         "questionId": question_id,

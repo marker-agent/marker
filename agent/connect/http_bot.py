@@ -9,6 +9,13 @@
 - response.answer_path · llm_path · sources_path: 답 · LLM 이름 · 근거가 있는 곳 (예: "data.reply",
   "choices.0.message.content"). 없으면 answer · llm · sources
 
+대화 이어 가기 (m4 되묻기, #170): ask(..., session_id=...)로 같은 대화를 이어 보낸다.
+- request.body 틀이 있으면 "{session_id}" 자리에 넣는다 (예: {"query": "{question}", "conversation": "{session_id}"})
+- 틀이 없으면 {question_field: 질문, session_field: 대화 번호} (session_field 기본 session_id)
+- session_id를 안 주면(한 번만 묻기) 지금까지와 똑같이 보낸다
+- 봇이 스스로 붙인 답 종류(예: 공공 봇 meta.status = answer · clarify · not_found)는 response.status_path
+  (기본 meta.status)에서 읽어 botStatus로 기록만 한다. 되묻기 판단에는 쓰지 않는다 (외부 봇은 이 칸이 없어서)
+
 봇이 아프거나 고장 났을 때:
 - 429 한도 · 5xx 붐빔 · 시간 초과 · 연결 끊김 → 기다렸다 다시 (기다리면 풀릴 수 있음)
 - 그 밖의 4xx (400 · 401 · 403 · 404 · 422 …) → BotFatalError, 바로 멈춤 (설정 · 키를 고쳐야 함)
@@ -30,6 +37,7 @@ ENV_RE = re.compile(
     r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}"
 )  # 봇 설정의 ${이름} → .env 값 (키를 설정 파일에 안 적게)
 QUESTION = "{question}"  # 봇 설정 request.body 안의 질문 자리
+SESSION = "{session_id}"  # 봇 설정 request.body 안의 대화 번호 자리 (m4 되묻기)
 
 # 근거 조각의 칸 이름이 봇마다 다르다. data-format 이름 → 봇이 쓸 수 있는 이름들 (앞에 있는 걸 먼저 찾음)
 # chunk_id: data-format PR #38 기준. 예전 이름 chunkId로 주는 봇도 받아 준다.
@@ -141,35 +149,48 @@ def _fill_env(text: str, env) -> str:
     return ENV_RE.sub(sub, text)
 
 
-def _fill_body(value, text: str, env):
-    """request.body 틀에서 "{question}" 자리에 질문을, ${이름} 자리에 .env 값을 넣는다 (깊이 상관없이).
+def _fill_body(value, text: str, env, session_id: str | None = None):
+    """request.body 틀에서 "{question}" 자리에 질문을, "{session_id}" 자리에 대화 번호를, ${이름} 자리에 .env 값을
+    넣는다 (깊이 상관없이).
 
     ${이름}은 틀에서 먼저 바꾸고 질문은 그 뒤에 글자 그대로 넣는다. 질문을 먼저 넣으면 질문 속 "${OPENAI_API_KEY}" 같은
     글자까지 실제 키 값으로 바뀌어 외부 봇에게 가고, .env에 없는 이름이면 실행 전체가 멈춘다 (#102 리뷰).
+    칸 전체가 "{session_id}"인데 대화 번호가 없으면(한 번만 묻기) null을 보낸다.
     """
     if isinstance(value, str):
         if value == QUESTION:
             return text  # 칸 전체가 질문 자리면 ${} 처리를 거치지 않는다
-        return _fill_env(value, env).replace(QUESTION, text)
+        if value == SESSION:
+            return session_id
+        return (
+            _fill_env(value, env)
+            .replace(SESSION, session_id or "")
+            .replace(QUESTION, text)
+        )
     if isinstance(value, dict):
-        return {k: _fill_body(v, text, env) for k, v in value.items()}
+        return {k: _fill_body(v, text, env, session_id) for k, v in value.items()}
     if isinstance(value, list):
-        return [_fill_body(v, text, env) for v in value]
+        return [_fill_body(v, text, env, session_id) for v in value]
     return value
 
 
-def build_request(bot: dict, text: str, env=None) -> tuple[bytes, dict]:
+def build_request(
+    bot: dict, text: str, env=None, session_id: str | None = None
+) -> tuple[bytes, dict]:
     """봇 설정대로 보낼 본문과 헤더를 만든다.
 
     - request.body가 있으면 그 틀을 쓴다 (외부 봇). 없으면 예전처럼 {question_field: 질문} (기본 message)
+    - session_id(m4 대화 이어 가기)가 있으면 틀의 "{session_id}" 자리에, 틀이 없으면 session_field(기본 session_id) 칸에
     - headers의 ${이름}은 .env 값으로 바꾼다 (예: "Authorization": "Bearer ${SOME_BOT_KEY}")
     """
     env = os.environ if env is None else env
     req = bot.get("request") or {}  # "request": null이어도 기본 모양으로
     if "body" in req:
-        payload = _fill_body(req["body"], text, env)
+        payload = _fill_body(req["body"], text, env, session_id)
     else:
         payload = {req.get("question_field", "message"): text}
+        if session_id is not None:
+            payload[req.get("session_field", "session_id")] = session_id
     headers = {"Content-Type": "application/json; charset=utf-8"}
     headers.update(
         {k: _fill_env(str(v), env) for k, v in (bot.get("headers") or {}).items()}
@@ -205,23 +226,29 @@ def _parse(raw: bytes, response: dict | None = None) -> dict:
         get_path(data, response.get(key, default))
     )
     llm = optional("llm_path", "llm")
+    status = optional("status_path", "meta.status")
     return {
         "answer": answer,
         "llm": llm
         if isinstance(llm, str)
         else None,  # 선택 칸이라 글자가 아니면 실패 대신 비워 둠
         "sources": optional("sources_path", "sources"),
-    }
+        "botStatus": status if isinstance(status, str) else None,
+    }  # 봇이 스스로 붙인 답 종류 (기록만)
 
 
-def ask(bot: dict, text: str, *, sleep=time.sleep, env=None) -> dict:
+def ask(
+    bot: dict, text: str, *, sleep=time.sleep, env=None, session_id: str | None = None
+) -> dict:
     """질문 하나를 봇에 보내고 {answer, llm, sources, latency_ms, attempts}를 돌려준다.
+    봇이 답 종류(response.status_path, 기본 meta.status)를 주면 botStatus도 붙인다.
 
     sleep: 기다리는 함수. 테스트에서는 진짜로 기다리지 않게 바꿔 넣는다.
     env: ${이름}을 찾을 곳 (기본 os.environ, 테스트에서 바꿔 넣음)
+    session_id: 같은 대화로 이어 보낼 때 (m4 되묻기). 없으면 한 번만 묻기
     """
     body, headers = build_request(
-        bot, text, env
+        bot, text, env, session_id
     )  # 키 이름이 없으면 묻기 전에 BotConfigError
     max_attempts = bot.get("max_attempts", MAX_ATTEMPTS)
     base = bot.get("retry_base_sec", RETRY_BASE_SEC)
@@ -241,7 +268,7 @@ def ask(bot: dict, text: str, *, sleep=time.sleep, env=None) -> dict:
             data = _parse(
                 raw, bot.get("response")
             )  # 모양이 이상하면 BotBadResponseError (다시 묻지 않음)
-            return {
+            got = {
                 "answer": data["answer"],
                 "llm": data["llm"],  # 봇이 쓴 LLM (선택 칸, 안 주면 None)
                 "sources": normalize_sources(data["sources"]),
@@ -250,6 +277,9 @@ def ask(bot: dict, text: str, *, sleep=time.sleep, env=None) -> dict:
                 ),  # 성공한 마지막 시도만
                 "attempts": attempt,
             }
+            if data["botStatus"] is not None:  # 주는 봇만 (예전 답 파일 모양은 그대로)
+                got["botStatus"] = data["botStatus"]
+            return got
         except (
             urllib.error.HTTPError
         ) as e:  # 봇이 4xx · 5xx로 답함 (URLError보다 먼저 잡아야 함)

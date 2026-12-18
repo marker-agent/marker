@@ -11,6 +11,10 @@
   - 이 파일을 그대로 `python -m judge.run_m0 --answers <답.jsonl>`에 넣으면 채점된다.
   - 봇은 (봇 이름, 버전)으로 나눈다. 같은 장르의 v1 봇 여러 개가 모두 v1-finance여도 한 답 파일에 같이 쌓을 수 있다 (#68).
 
+되묻기 (m4, #170, --clarify): 질문 하나를 대화 하나로 묻는다 (connect/clarify.py). 봇이 조건을 되물으면
+  clarifyWith를 주고 이어서 묻는다. 답 파일에 turns(대화 모든 줄) · clarifyCount · clarifyExhausted · sessionId가 붙고,
+  answer는 마지막 봇 답이다. 되물었는지는 LLM(기본 gpt-5.4-mini low)이 판단하고, 그 판단은 캐시에 남겨 다시 돌려도 같다.
+
 멈추는 경우:
   - BotFatalError (키 · 주소 문제): 바로 멈춤. 계속해 봐야 다 실패한다.
   - 연달아 max_consecutive_failures개 질문이 실패: 봇이 아예 고장 난 것으로 보고 멈춤.
@@ -26,6 +30,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from connect.clarify import converse
 from connect.http_bot import BotBadResponseError, BotFatalError, BotGaveUpError, ask
 
 REPO_ENV = (
@@ -33,12 +38,11 @@ REPO_ENV = (
 )  # agent/connect/run_ask.py → 레포 맨 위
 
 MAX_CONSECUTIVE_FAILURES = 5
-PASS_THROUGH = (
-    "type",
-    "gold_answer",
-    "gold_source",
-    "gold_pages",
-)  # 질문 파일에서 답 파일로 옮겨 적는 칸
+# 질문 파일에서 답 파일로 옮겨 적는 칸 (clarifyWith: 애매한 질문의 조건, 채점 프롬프트에도 씀)
+PASS_THROUGH = ("type", "gold_answer", "gold_source", "gold_pages", "clarifyWith")
+CLARIFY_MODEL = (
+    "gpt-5.4-mini"  # 되묻기 판단 LLM (12/13 심판 모델 비교에서 가장 정확했던 모델)
+)
 
 
 def load_jsonl(path: Path) -> list[dict]:
@@ -66,8 +70,11 @@ def run(
     *,
     sleep=time.sleep,
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
+    classify=None,
 ) -> dict:
-    """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다."""
+    """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다.
+
+    classify: 되묻기 판단 함수 (question, reply) -> (되묻기인가, 이유). 주면 대화로 묻는다 (m4). 없으면 한 번만 묻는다."""
     name, version = bot["name"], bot["version"]
     # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
     done = {
@@ -95,7 +102,16 @@ def run(
             text = q.get("text") or q.get("question")
             row = {"questionId": q["id"], "botName": name, "botVersion": version}
             try:
-                got = ask(bot, text, sleep=sleep)
+                if classify is None:
+                    got = ask(bot, text, sleep=sleep)
+                else:
+                    got = converse(bot, q, classify=classify, sleep=sleep)
+                    summary["clarified"] = summary.get("clarified", 0) + (
+                        got["clarifyCount"] > 0
+                    )
+                    summary["clarifyExhausted"] = (
+                        summary.get("clarifyExhausted", 0) + got["clarifyExhausted"]
+                    )
                 row.update(got)
                 summary["ok"] += 1
                 streak = 0
@@ -129,6 +145,18 @@ def run(
     return summary
 
 
+def make_classifier(model: str, out: Path):
+    """되묻기 판단 LLM. 같은 봇 답이면 캐시(<답 파일>.clarify-cache.jsonl)에서 꺼내 다시 돌려도 판단이 같다."""
+    from judge.llm import CachedChat, OpenAIChat
+
+    from connect.clarify import LLMClassifier
+
+    chat = OpenAIChat(model, temperature=None, reasoning_effort="low")
+    return LLMClassifier(
+        CachedChat(chat, out.with_name(out.stem + ".clarify-cache.jsonl"))
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="MARKER 봇 연결: 질문 파일 → 봇 → 답 파일")
     p.add_argument(
@@ -139,6 +167,12 @@ def main(argv: list[str] | None = None) -> int:
         "--out", type=Path, required=True, help="답 jsonl (있으면 이어서 씀)"
     )
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
+    p.add_argument(
+        "--clarify",
+        action="store_true",
+        help="m4: 대화로 묻기 (봇이 되물으면 clarifyWith를 줌, LLM 키 필요)",
+    )
+    p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
     a = p.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -150,9 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     bot = load_bot(a.bot)
     questions = load_jsonl(a.questions)[: a.limit]
     print(
-        f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}", flush=True
+        f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}"
+        f"{' · 되묻기 판단 ' + a.clarify_model if a.clarify else ''}",
+        flush=True,
     )
-    summary = run(bot, questions, a.out)
+    summary = run(
+        bot,
+        questions,
+        a.out,
+        classify=make_classifier(a.clarify_model, a.out) if a.clarify else None,
+    )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 1 if summary["stopped"] else 0
 
