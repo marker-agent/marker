@@ -341,3 +341,66 @@ def test_m2에서_봇이_실패한_답은_LLM에_안_보내고_m0처럼_모른�
     assert go(m0_args) == 0
     m0 = json.loads((m0_dir / "report.json").read_text(encoding="utf-8"))["summary"]
     assert (m0["botFailed"], m0["missed"]) == (m2["botFailed"], m2["missed"])
+
+
+# ── 받는 대로 채점 (marker ui 실시간 화면) ──
+
+
+@pytest.mark.parametrize("name", ["m0", "m2"])
+def test_답을_받을_때마다_판정이_한_줄씩_쌓인다(
+    files, fake_bot, tmp_path, monkeypatch, name
+):
+    import pipeline.run as pr
+
+    seen = []
+    real = pr.ask_all
+
+    def spy(bot, questions, out, *, sleep, on_row):
+        def row(r):
+            on_row(r)
+            f = tmp_path / "out" / "verdicts.jsonl"
+            seen.append(len(f.read_text(encoding="utf-8").splitlines()))
+
+        return real(bot, questions, out, sleep=sleep, on_row=row)
+
+    monkeypatch.setattr(pr, "ask_all", spy)
+    chat = FakeJudge()
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), name)
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert seen == [1, 2, 3]
+    assert len(chat.calls) == (3 if name == "m2" else 0)  # LLM을 두 번 부르지 않음
+
+
+def test_바로_채점하다_LLM이_막히면_그만두고_끝에_한_번에_채점한다(
+    files, fake_bot, tmp_path
+):
+    from judge.llm import LLMFatal
+
+    class Flaky(FakeJudge):
+        fails = 1
+
+        def __call__(self, *a, **k):
+            if self.fails:
+                self.fails -= 1
+                raise LLMFatal("잠깐 막힘")
+            return super().__call__(*a, **k)
+
+    chat = Flaky()
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), "m2")
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert len(chat.calls) == 3 and load(tmp_path)["summary"]["judged"] == 3
+
+
+def test_csv_질문_파일로도_돈다(files, fake_bot, tmp_path, capsys):
+    args = files(fake_bot([OK, BAD]).url)
+    f = tmp_path / "q.csv"
+    f.write_text(
+        'id,type,text,gold_answer\nq1,short,신청 기한은?,30일\nq2,short,수수료는?,"5,000원"\n',
+        encoding="utf-8-sig",
+    )
+    args[args.index("--questions") + 1] = str(f)
+    assert go(args) == 0
+    s = load(tmp_path)["summary"]
+    assert (s["correct"], s["wrong"]) == (1, 1)
+    f.write_text("번호,내용\n1,가\n", encoding="utf-8")
+    assert go(args) == 1 and "text(또는 question)" in capsys.readouterr().err

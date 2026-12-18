@@ -38,7 +38,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from connect.run_ask import REPO_ENV, load_bot, load_jsonl
+from connect.run_ask import REPO_ENV, load_bot, load_questions
 from connect.run_ask import run as ask_all
 from judge import run_m1
 from judge.rule import judge
@@ -69,6 +69,22 @@ def judge_rule(answers: list[dict], out: Path, **_) -> tuple[list[dict], None]:
     return verdicts, None
 
 
+def drop_bot_failed(out: Path) -> None:
+    """지난번 봇 실패 줄(규칙 · no_answer)은 빼고 이어 쓴다. 다시 물어 답을 받았으면 이번엔 LLM이 채점하고,
+    또 실패했으면 끝에 새로 붙인다. m0로 채점한 보통 답은 그대로 두어 채점기를 바꾸면 멈추게 한다."""
+    rows = run_m1.load_done(out)
+    kept = [
+        r
+        for r in rows
+        if not (r.get("judge") == "rule" and "no_answer" in (r.get("flags") or []))
+    ]
+    if len(kept) < len(rows):
+        out.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
+            encoding="utf-8",
+        )
+
+
 def judge_with_llm(
     answers: list[dict], out: Path, *, chat, model: str, grep: bool
 ) -> tuple[list[dict], str | None]:
@@ -80,18 +96,7 @@ def judge_with_llm(
     """
     failed = [a for a in answers if a.get("error")]
     asked = [a for a in answers if not a.get("error")]
-    # 지난번 봇 실패 줄(규칙 · no_answer)은 빼고 이어 쓴다. 다시 물어 답을 받았으면 이번엔 LLM이 채점하고,
-    # 또 실패했으면 끝에 새로 붙인다. m0로 채점한 보통 답은 그대로 두어 채점기를 바꾸면 멈추게 한다
-    if out.exists():
-        kept = [
-            r
-            for r in run_m1.load_done(out)
-            if not (r.get("judge") == "rule" and "no_answer" in (r.get("flags") or []))
-        ]
-        out.write_text(
-            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
-            encoding="utf-8",
-        )
+    drop_bot_failed(out)
     setup = run_m1.make_setup(model, chat, grep=grep)
     result = run_m1.run(asked, out, chat, model=model, setup=setup, grep=grep)
     run_m1.config_path(out).write_text(
@@ -105,6 +110,36 @@ def judge_with_llm(
     wanted = {run_m1.row_key(a) for a in asked}
     verdicts = [r for r in run_m1.load_done(out) if run_m1.row_key(r) in wanted]
     return verdicts + bot_failed, result["stopped"]
+
+
+def live_rule(answer: dict, out: Path, **_) -> bool:
+    """m0: 답 하나를 채점해 out에 덧붙인다."""
+    with open(out, "a", encoding="utf-8") as fp:
+        fp.write(
+            json.dumps(judge(answer, answer.get("type") or "short"), ensure_ascii=False)
+            + "\n"
+        )
+    return True
+
+
+def live_llm(answer: dict, out: Path, *, chat, model: str, grep: bool) -> bool:
+    """m1 · m2: 답 하나를 채점해 out에 덧붙인다. 봇이 실패한 답은 끝에 judge_with_llm이 규칙으로 매긴다
+    (중간에 규칙 판정이 섞이면 run_m1이 다른 채점기의 파일로 보고 멈춤)."""
+    if answer.get("error"):
+        return True
+    drop_bot_failed(out)
+    setup = run_m1.make_setup(model, chat, grep=grep)
+    r = run_m1.run([answer], out, chat, model=model, setup=setup, grep=grep)
+    return not r["stopped"] and not r["skipped"]
+
+
+# 봇 답을 받을 때마다 바로 채점 (실시간 화면용). 여기 없는 채점기는 다 물은 뒤 한꺼번에 채점한다.
+# False를 돌려주면(LLM 연결 실패 등) 바로 채점은 그만두고, 남은 답은 끝에 JUDGES가 채점한다
+LIVE_JUDGES = {
+    "m0": live_rule,
+    "m1": partial(live_llm, grep=False),
+    "m2": partial(live_llm, grep=True),
+}
 
 
 # 채점기 이름 → 함수. 새 채점기(m3 등)는 여기에 한 줄 더한다 (#231)
@@ -146,7 +181,20 @@ def run_pipeline(
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
-    asked = ask_all(bot, questions, out_dir / "answers.jsonl", sleep=sleep)
+    verdicts_file = out_dir / "verdicts.jsonl"
+    live = LIVE_JUDGES.get(judge_name)
+
+    def judge_now(row: dict) -> None:
+        nonlocal live
+        if live and can_judge(row):
+            if not live(row, verdicts_file, chat=chat, model=model):
+                live = None
+
+    # 받는 대로 채점해 한 줄씩 쌓는다. 점수는 아래 JUDGES가 다시 모아 정한다 (m0는 새로 쓰고,
+    # m1 · m2는 이미 채점한 답을 건너뛰어 LLM을 두 번 부르지 않는다)
+    asked = ask_all(
+        bot, questions, out_dir / "answers.jsonl", sleep=sleep, on_row=judge_now
+    )
 
     # 같은 폴더에 다른 봇이나 이번에 안 고른 질문의 답이 있어도 섞이지 않게, 이번 것만 질문 순서대로 고른다
     saved = {
@@ -157,7 +205,7 @@ def run_pipeline(
     answers = [saved[str(q["id"])] for q in questions if str(q["id"]) in saved]
     verdicts, judge_stopped = JUDGES[judge_name](
         [a for a in answers if can_judge(a)],
-        out_dir / "verdicts.jsonl",
+        verdicts_file,
         chat=chat,
         model=model,
     )
@@ -188,7 +236,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     p.add_argument(
         "--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)"
     )
-    p.add_argument("--questions", type=Path, required=True, help="질문 jsonl")
+    p.add_argument("--questions", type=Path, required=True, help="질문 jsonl 또는 csv")
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     p.add_argument(
         "--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)"
@@ -223,7 +271,11 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     except (OSError, ValueError) as e:
         print(f"봇 설정을 읽지 못했어요: {e}", file=sys.stderr)
         return 1
-    questions = load_jsonl(a.questions)[: a.limit]
+    try:
+        questions = load_questions(a.questions)[: a.limit]
+    except (OSError, ValueError) as e:
+        print(f"질문 파일을 읽지 못했어요: {e}", file=sys.stderr)
+        return 1
     if not questions:
         print(f"질문이 없어요: {a.questions}", file=sys.stderr)
         return 1

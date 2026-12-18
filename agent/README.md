@@ -2,6 +2,59 @@
 
 기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
 
+## 처음 써 보기: 깔고 5분 (서버 · DB · API 키 없이)
+
+레포를 받지 않아도 돼요. 빈 폴더 하나에서 따라 해요. 윈도 · 맥 둘 다 돼요.
+
+**1. uv 깔기** (이미 있으면 넘어가요). 깐 뒤에는 터미널을 새로 열어요
+
+```powershell
+# 윈도 (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+```bash
+# 맥
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**2. MARKER 깔기** (git이 필요해요. 파이썬 3.11은 uv가 알아서 받아요)
+
+```bash
+uv tool install --python 3.11 "marker[ui] @ git+https://github.com/marker-agent/marker@dev"
+```
+
+- `marker`를 못 찾는다고 나오면 `uv tool update-shell`을 한 번 치고 터미널을 새로 열어요
+- 새 버전으로 바꾸기: 같은 명령에 `--reinstall`을 붙여요. 지우기: `uv tool uninstall marker`
+
+**3. 연습봇 켜기.** 빈 폴더를 만들고 그 안에서 쳐요. 이 터미널은 켜 둬요
+
+```bash
+marker demo
+```
+
+지어낸 연습 파일이 생겨요: 봇 설정 `bots/practice-v1.json` · `practice-v2.json`, 질문 `data/practice.jsonl` (6문항).
+
+**4. 화면 열기.** 같은 폴더에서 터미널을 하나 더 열어요
+
+```bash
+marker ui
+```
+
+1. **새 검사** → 봇 파일 `practice-v1.json`, 질문 파일 `data/practice.jsonl`(Tab으로 채움), 채점 방식 `m0`
+2. **검사 시작** → 실시간 화면에서 문항이 하나씩 채점돼요. 끝나면 "결과 보기"
+3. 봇 파일만 `practice-v2.json`으로 바꿔 한 번 더 → **비교**에서 무엇이 나아졌는지 봐요 (v1은 6개 중 2개, v2는 5개 맞혀요)
+
+화면 없이 명령으로만 돌릴 수도 있어요.
+
+```bash
+marker run --bot bots/practice-v1.json --questions data/practice.jsonl --judge m0
+```
+
+**키가 필요한가요?** `m0`은 규칙으로만 채점해서 키도 비용도 없어요. `m1` · `m2`는 LLM이 채점해서 지금 폴더의 `.env`에 `OPENAI_API_KEY`가 있어야 하고 **비용이 들어요**. `--judge`를 안 적으면 `m2`예요.
+
+**내 봇으로 해 보기:** `bots/`에 봇 설정 파일을 하나 더 만들어요. 모양은 아래 [connect: 봇 연결](#connect-봇-연결)를 봐요.
+
 ## marker 명령 (#233)
 
 레포 맨 위에서 `uv sync` 한 번 하면 어디서든 `uv run marker …`로 써요. 아래 두 부품을 짧게 부르는 이름이에요.
@@ -10,6 +63,7 @@
 uv run marker run --bot agent/connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3   # = pipeline.run
 uv run marker ui                      # data/runs/의 결과 폴더 전부, 최신 순 (첫 폴더가 지금 검사)
 uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 verdicts.jsonl · answers.jsonl을 알아서 찾음
+uv run marker demo                    # 연습 파일을 만들고 연습봇을 켬 (레포 맨 위 bots/ · data/, 커밋 안 됨)
 ```
 
 - 설치되는 건 `agent/marker_cli` 하나예요. 나머지 부품은 `server/engine.py`처럼 `agent/`를 경로에 넣어 불러요
@@ -23,7 +77,7 @@ uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 ver
 | --- | --- | --- |
 | 키 (`.env`) | 레포 맨 위 `.env` | 지금 폴더의 `.env` |
 | 결과 폴더 | 레포 맨 위 `data/runs/` | 지금 폴더의 `data/runs/` |
-| 봇 설정 | `agent/connect/bots/` | 지금 폴더의 `bots/*.json` 먼저, 예시 봇은 "예시 ·"로 뒤에 |
+| 봇 설정 | `agent/connect/bots/`, 그다음 레포 맨 위 `bots/`(커밋 안 됨) | 지금 폴더의 `bots/*.json` 먼저, 예시 봇은 "예시 ·"로 뒤에 |
 | 질문 파일 상대 경로 | 레포 맨 위 기준 | 지금 폴더 기준 |
 
 "레포인가 설치본인가"는 `marker_cli.places()` 한 곳에서 정해요. `marker ui` 화면(봇 목록 · 키 상태 · 검사 시작)도 이걸 불러 써요.
@@ -46,8 +100,10 @@ uv run python -m pipeline.run ... --judge m0   # LLM 키 없이 규칙만
 - m1 · m2 모델은 팀이 정한 `gpt-5.4-mini` · `low`가 기본이에요 (`--model` · `--reasoning-effort`로 바꿈). 같은 답은 `verdicts.cache.jsonl`에서 꺼내 LLM을 다시 부르지 않고, 채점 설정은 `verdicts.config.json`에 남아요
 - 같은 `--out-dir`을 다른 채점기 · 모델로 이어 쓰면 점수가 섞이지 않게 멈춰요. 새 폴더로 돌려 주세요
 - 새 채점기(m3 등)는 `pipeline/run.py`의 `JUDGES` 표에 한 줄 더하면 돼요
+- 봇 답을 받을 때마다 바로 채점해 `verdicts.jsonl`에 한 줄씩 쌓아요 (`LIVE_JUDGES`, `marker ui` 실시간 화면용). 다 물은 뒤 `JUDGES`가 빠진 것을 채우고 점수를 정해요. 이미 채점한 답은 LLM에 다시 묻지 않아요
 
 - 결과는 `data/runs/<봇>-<버전>-<시각>/`에 남아요: `answers.jsonl` · `verdicts.jsonl` · `report.json` · `report.html`
+- 질문 파일은 JSONL이나 CSV예요. CSV는 첫 줄에 칸 이름(`id`, `type`, `text`, `gold_answer`, `gold_source`, `gold_pages`)을 적어요. `text`만 꼭 있으면 되고, 엑셀에서 저장한 한글 CSV도 읽어요
 - `--open`: 끝나면 리포트를 브라우저로 열어요
 - `--out-dir <폴더>`: 같은 폴더로 다시 돌리면 이미 받은 답은 다시 묻지 않고 이어서 해요
 - 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요
@@ -180,6 +236,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 | `headers` | 보낼 헤더. `${이름}`은 레포 맨 위 `.env`의 값으로 바뀌어요 | `Content-Type`만 |
 | `request.body` | 보내는 모양 틀. `"{question}"` 자리에 질문이 들어가요 (문장 속에 있어도 됨) | `{question_field: 질문}` (기본 `message`) |
 | `response.answer_path` | 답이 있는 곳. 점으로 이어요, 목록은 번호 (`choices.0.message.content`) | `answer` |
+| `profile` | 봇 설명서 (주제 · 대상 · 해야 할 것 · 하면 안 되는 것). 모양은 `docs/data-format.md` "봇 설명서". 봇에게는 보내지 않아요 | 설명서 없음 |
 | `response.llm_path` · `sources_path` | LLM 이름 · 근거가 있는 곳 (없어도 돼요) | `llm` · `sources` |
 
 - **키는 봇 설정에 직접 적지 말고** `${이름}`만 적고, 값은 `.env`에 넣어요 (`.env.example`에는 이름만)
@@ -200,7 +257,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 
 ## ui: 개발자 화면 (#213)
 
-서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 지금은 **검사 목록 · 새 검사 · 결과 · 비교** 네 화면만 실제 값이고, 나머지 메뉴는 "아직 연결 안 됨"이에요.
+서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 모든 메뉴(검사 목록 · 새 검사 · 실시간 · 결과 · 비교 · 시험지 · 문서 · 직접 묻기)가 실제 값이에요.
 
 ```bash
 uv sync --extra ui    # 창(pywebview). 없으면 브라우저로 열어요
@@ -208,9 +265,12 @@ uv run --extra ui python -m ui.dashboard m2_run1.jsonl m2_run2.jsonl --answers a
 uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out dash.html   # 창 없이 파일만
 ```
 
-- 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. 줄을 누르면 그 검사 결과로 바뀌어요
+- 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. "결과 보기 →"를 누르면 그 검사 결과로 바뀌어요
+- 문서: `data/` 아래 PDF를 화면을 열 때 하나씩 읽어요 (`evidence/reader.py`, 표 찾기는 끔). 쪽 글 · OCR이 필요한 쪽 · 그 쪽을 근거로 쓴 문항(`gold_source` · `gold_pages`, 봇의 `sources`)이 보여요. 문서 이름은 `gold_source`와 맞춰요
 - 보여 주는 것: 오답 · 부분 · LLM으로 넘긴 비율 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
 - 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
+- 새 검사의 봇 칸에서 봇 설명서를 적을 수 있어요. "저장"이나 "검사 시작"을 누르면 봇 설정 파일의 `profile`에 들어가요 (설치본의 예시 봇은 못 고쳐요)
+- 옵션 창에서 바꿀 수 있는 것은 테마 · 글꼴 크기 · 밀도예요. `~/.marker/ui.json`에 저장돼서 창을 다시 열어도 남아요. 나머지 줄은 지금 쓰는 값을 보여 주거나 "준비 중"이에요. 영어 화면도 준비 중이에요
 - 화면 틀 `ui/app.html`은 디자인 시안(개발자 화면 `ko.html`)을 `ui/build_template.py`로 고친 거예요. 시안이 바뀌면 그 스크립트를 다시 돌려요
 
 ## evidence: 근거 검색 (#93)

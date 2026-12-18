@@ -99,10 +99,58 @@ def test_marker_ui는_결과_폴더로_화면_파일을_만든다(tmp_path):
     assert '"name": "one"' in out.read_text(encoding="utf-8")
 
 
-def test_결과_폴더가_없으면_알려_준다(tmp_path, monkeypatch, capsys):
+def test_결과가_없으면_빈_화면으로_연다(tmp_path, monkeypatch):
     monkeypatch.setattr("pipeline.run.RUNS_DIR", tmp_path / "없음")
-    assert main(["ui"]) == 1
+    out = tmp_path / "dash.html"
+    assert main(["ui", "--out", str(out)]) == 0
+    assert '"runs": []' in out.read_text(encoding="utf-8")
+
+
+def test_없는_결과_폴더를_주면_알려_준다(tmp_path, capsys):
+    assert main(["ui", str(tmp_path / "오타")]) == 1
     assert "결과 폴더가 없어요" in capsys.readouterr().err
+
+
+def test_연습_파일은_새로_만들고_있던_파일은_안_건드린다(tmp_path):
+    from connect.run_ask import load_bot, load_questions
+    from marker_cli.demo import make_files
+
+    mine = tmp_path / "bots" / "practice-v1.json"
+    mine.parent.mkdir()
+    mine.write_text("내 파일", encoding="utf-8")
+    assert [new for _, new in make_files(tmp_path)] == [False, True, True]
+    assert mine.read_text(encoding="utf-8") == "내 파일"
+    assert load_bot(tmp_path / "bots" / "practice-v2.json")["version"] == "v2"
+    qs = load_questions(tmp_path / "data" / "practice.jsonl")
+    assert len(qs) == 6 and all(q["gold_answer"] for q in qs)
+
+
+def test_연습봇으로_키_없이_끝까지_돈다(tmp_path, monkeypatch):
+    """연습봇에 실제로 묻고 m0으로 채점: v1은 2개, v2는 5개 맞힌다."""
+    import threading
+
+    from marker_cli import demo
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(demo._Bot, "delay", 0)
+    server = demo.make_server(0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(demo, "PORT", server.server_address[1])
+    demo.make_files(tmp_path)
+    good = {}
+    try:
+        for v in ("v1", "v2"):
+            out = tmp_path / v
+            bot = tmp_path / "bots" / f"practice-{v}.json"
+            q = tmp_path / "data" / "practice.jsonl"
+            args = ["--bot", str(bot), "--questions", str(q), "--judge", "m0"]
+            assert main(["run", *args, "--out-dir", str(out)]) == 0
+            lines = (out / "verdicts.jsonl").read_text(encoding="utf-8").splitlines()
+            good[v] = sum(json.loads(x)["verdict"] == "grounded" for x in lines)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert good == {"v1": 2, "v2": 5}
 
 
 def test_모르는_명령이면_사용법을_보여_준다(capsys):

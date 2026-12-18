@@ -2,6 +2,9 @@
 
 import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 from ui.dashboard import build, render
@@ -268,6 +271,10 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     data = api.reload_with_last()
     assert [x["name"] for x in data["runs"]] == [r["outDir"]]
     assert data["runs"][0]["markerVersion"] == "m0"
+    # 실시간 화면 (#247): 문항 수 · 받은 답 · 판정 · 들어온 판정 목록
+    assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
+    assert (st["asked"], st["judged"]) == (1, 1)
+    assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -312,7 +319,10 @@ def test_레포면_기준이_레포_맨_위(tmp_path):
 
     here = places(cwd=tmp_path, agent_dir=tmp_path / "repo" / "agent", in_repo=True)
     assert here.base == tmp_path / "repo" and here.command == "uv run marker"
-    assert here.bot_dirs == ((tmp_path / "repo" / "agent" / "connect" / "bots", False),)
+    assert here.bot_dirs == (
+        (tmp_path / "repo" / "agent" / "connect" / "bots", False),
+        (tmp_path / "repo" / "bots", False),
+    )
 
 
 def test_설치본_봇_목록은_내_봇_먼저_예시는_뒤에_예시로(tmp_path):
@@ -372,3 +382,536 @@ def test_비교_화면은_연결됐고_시안의_예시_검사_이름은_없다(
         r'<section class="wrap" id="v-compare".*?</section>', html, re.S
     )
     assert "r-1204-v1" not in section.group(0)
+
+
+# ── 시험지 (#245): data/ 아래 질문 파일만 읽는다 ──
+
+
+def _jl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+        encoding="utf-8",
+    )
+
+
+def test_시험지는_data_아래_질문_파일만_열쇠의_종류와_함께(tmp_path):
+    from ui.dashboard import question_sets
+
+    d = tmp_path / "data"
+    _jl(
+        d / "pub" / "공공_튜닝40.jsonl",
+        [
+            {
+                "id": "p1",
+                "text": "문 여는 시간은?",
+                "gold_answer": "9시",
+                "gold_source": "a.pdf",
+                "gold_pages": [4],
+                "goldFacts": [
+                    {"text": "9시", "required": True},
+                    {"text": "주말 10시", "required": False},
+                ],
+            },
+            {"id": "p2", "text": "주차장은?", "gold_answer": ""},
+        ],
+    )
+    _jl(
+        d / "pub" / "공공_열쇠40.jsonl",
+        [
+            {"id": "p1", "type": "short", "kind": "보통"},
+            {"id": "p2", "type": "trap", "kind": "함정"},
+        ],
+    )
+    _jl(d / "runs" / "r1" / "answers.jsonl", [{"id": "x", "question": "결과 폴더"}])
+    _jl(d / "other" / "fin.jsonl", [{"qid": "f1", "question": "id 칸이 없음"}])
+    _jl(d / "korag.jsonl", [{"id": "k1", "question": {"content": "글자가 아님"}}])
+    (d / "broken.jsonl").write_text(
+        '{"id": "b1", "text": "ok"}\n{깨짐\n', encoding="utf-8"
+    )
+
+    [s] = question_sets(tmp_path)
+    assert (s["name"], s["path"], s["n"], s["truncated"]) == (
+        "공공_튜닝40",
+        "data/pub/공공_튜닝40.jsonl",
+        2,
+        False,
+    )
+    p1, p2 = s["rows"]
+    assert (p1["type"], p1["kind"], p1["gold"], p1["source"], p1["pages"]) == (
+        "short",
+        "보통",
+        "9시",
+        "a.pdf",
+        [4],
+    )
+    assert p1["facts"] == [["9시", True], ["주말 10시", False]]
+    assert (p2["type"], p2["gold"], p2["facts"]) == ("trap", "", [])
+
+
+def test_시험지는_문항이_많으면_앞부분만(tmp_path, monkeypatch):
+    import ui.dashboard as d
+
+    monkeypatch.setattr(d, "QSET_ROWS", 2)
+    _jl(tmp_path / "data" / "q.jsonl", [{"id": i, "text": f"q{i}"} for i in range(5)])
+    [s] = d.question_sets(tmp_path)
+    assert (s["n"], s["truncated"], len(s["rows"])) == (5, True, 2)
+
+
+def test_시험지_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"questions"' not in todo
+    assert "finance-auto-1" not in html and "DATA.questionSets" in html
+
+
+# ── 실시간 (#247) ──
+
+
+def test_실시간_진행은_끝까지_쓴_줄만_센다(tmp_path):
+    from ui.dashboard import CheckRunner
+
+    runner = CheckRunner(tmp_path, tmp_path / "runs")
+    out = tmp_path / "runs" / "r1"
+    out.mkdir(parents=True)
+    runner.out_dir = out
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "기한은?",
+        "answer": "30일",
+    }
+    _jl(out / "answers.jsonl", [a, {**a, "questionId": "q2"}])
+    v = verdict("q1", "grounded", judge="rule")
+    # 두 번째 판정은 쓰는 중(줄바꿈 전)이라 아직 안 셈
+    (out / "verdicts.jsonl").write_text(
+        json.dumps(v, ensure_ascii=False) + "\n" + '{"questionId": "q2", "verd',
+        encoding="utf-8",
+    )
+    st = runner.status()
+    assert (st["asked"], st["judged"]) == (2, 1)
+    assert st["items"][0]["answer"] == "30일" and st["running"] is False
+    # 판정이 아직 없는 답도 피드에 나온다 (질문 · 답은 보이고 "채점 중")
+    assert [x["judged"] for x in st["items"]] == [True, False]
+    assert st["items"][1]["verdict"] is None and "sources" not in st["items"][1]
+
+
+def test_실시간은_문항마다_판정이_들어오고_지금_묻는_질문을_보여_준다(
+    tmp_path, fake_bot
+):
+    import time
+
+    ok = (200, {"answer": "30일", "sources": []})
+    bot = fake_bot([ok, (200, {"answer": "30일", "sources": []}, {"delay": 3})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    rows = [{"id": f"q{i}", "text": f"기한{i}?", "gold_answer": "30일"} for i in (1, 2)]
+    _jl(q, rows)
+    assert runner.start({"bot": "0", "questions": str(q), "judge": "m0"})["ok"]
+    for _ in range(200):
+        st = runner.status()
+        if st["judged"]:
+            break
+        time.sleep(0.05)
+    # 두 번째 답을 기다리는 동안 첫 문항 판정이 이미 나와 있다
+    assert st["running"] and (st["asked"], st["judged"]) == (1, 1)
+    assert st["items"][0]["verdict"] == "grounded"
+    assert st["current"] == {"id": "q2", "question": "기한2?"}
+    runner.stop()
+    runner.proc.wait(5)
+    assert runner.status()["current"] is None
+
+
+def test_실시간_멈추기(tmp_path, fake_bot):
+    import time
+
+    bot = fake_bot([(200, {"answer": "늦은 답", "sources": []}, {"delay": 3})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    assert runner.stop()["ok"] is False  # 돌고 있는 검사가 없으면
+    assert runner.start({"bot": "0", "questions": str(q), "judge": "m0"})["ok"]
+    assert runner.stop()["ok"] is True
+    for _ in range(100):
+        if runner.status()["done"]:
+            break
+        time.sleep(0.05)
+    st = runner.status()
+    assert st["done"] and st["code"] != 0 and not st["hasResult"]
+    assert "멈췄어요" in st["lines"][-1]
+
+
+def test_실시간_화면은_연결됐고_가짜_시뮬레이션은_없다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"live"' not in todo
+    assert "function liveDraw(" in html and "timer=setInterval(step" not in html
+    # 끝나도 저절로 결과로 넘어가지 않고 버튼만
+    assert 'location.hash="results";route()},800' not in html and 'id="lvGo"' in html
+    assert "r-1205-v1" not in re.search(
+        r'<section class="wrap" id="v-live".*?</section>', html, re.S
+    ).group(0)
+
+
+# ── 직접 묻기 (#249): 가짜 봇에 실제로 묻는다. 시험지에 같은 질문이 있으면 m0 채점 ──
+
+
+def _ask_setup(tmp_path, url):
+    bots = tmp_path / "bots"
+    bots.mkdir()
+    (bots / "fake.json").write_text(
+        json.dumps({"name": "fake", "version": "v1", "url": url}), encoding="utf-8"
+    )
+    _jl(
+        tmp_path / "data" / "q.jsonl",
+        [
+            {
+                "id": "q1",
+                "type": "short",
+                "text": "기한은 며칠이에요?",
+                "gold_answer": "30일",
+            }
+        ],
+    )
+    return bots
+
+
+def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "기한은 30일이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "  기한은   며칠이에요? "},
+        bots_dir=bots,
+        base=tmp_path,
+        env={},
+    )
+    assert r["ok"] and r["answer"] == "기한은 30일이에요."
+    assert (r["questionId"], r["gold"], r["setPath"]) == ("q1", "30일", "data/q.jsonl")
+    assert r["verdict"] == "grounded"
+    assert bot.requests  # 봇에 실제로 물음
+
+
+def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "모르겠어요", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "주차장은?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["ok"] and r["verdict"] is None and "정답이 없어서" in r["reason"]
+
+
+def test_직접_묻기_오류(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(401, {"error": "bad key"})])
+    bots = _ask_setup(tmp_path, bot.url)
+    assert (
+        ask_once({"bot": "0", "question": ""}, bots_dir=bots, base=tmp_path)["error"]
+        == "질문을 적어 주세요"
+    )
+    assert (
+        ask_once({"bot": "9", "question": "?"}, bots_dir=bots, base=tmp_path)["error"]
+        == "봇을 골라 주세요"
+    )
+    r = ask_once({"bot": "0", "question": "?"}, bots_dir=bots, base=tmp_path, env={})
+    assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
+
+
+def test_직접_묻기_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert todo == ""  # 문서까지 모든 메뉴가 연결됐다
+    assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
+
+
+# ── 화면을 옮기는 버튼 (12/18): 거르기 칩 사이에 섞이지 않고, 이름에 →가 있다 ──
+
+
+def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    sheet = re.search(r'id="v-questions".*?</section>', html, re.S).group(0)
+    title, body = sheet.split('<div class="qsgrid">')
+    assert 'id="qsUse"' in title and "새 검사에서 열기 →" in title
+    assert "qsUse" not in body and "이 시험지로 새 검사" not in html
+    for label in re.findall(r'<a class="btn"[^>]*href="#\w+"[^>]*>(.*?)</a>', html):
+        assert label.endswith("→"), label
+    assert 'if(!e.target.closest(".go"))return' in html  # 검사 목록은 줄 전체가 아니라
+
+
+# ── 질문 파일 고르기 (12/18): csv도 읽고, 파일 찾기로 고른 파일은 짧은 경로로 ──
+
+
+def test_csv_질문_파일도_시험지와_검사에_쓴다(tmp_path):
+    from ui.dashboard import picked_questions, question_sets
+
+    data = tmp_path / "data"
+    data.mkdir()
+    f = data / "q.csv"
+    # 한국어 엑셀에서 저장한 모양 (cp949), id 칸이 없으면 q1부터
+    f.write_bytes('text,gold_answer,gold_pages\n기한은?,30일,"3, 4"\n'.encode("cp949"))
+    (data / "labels.csv").write_text("id,version,label\nq1,v1,정답\n", encoding="utf-8")
+    [s] = question_sets(tmp_path)  # 라벨 csv는 질문 파일이 아니라 빠진다
+    assert (s["path"], s["n"]) == ("data/q.csv", 1)
+    assert (s["rows"][0]["id"], s["rows"][0]["pages"]) == ("q1", [3, 4])
+    assert picked_questions(f, tmp_path) == {"ok": True, "path": "data/q.csv", "n": 1}
+    bad = picked_questions(data / "labels.csv", tmp_path)
+    assert not bad["ok"] and "text" in bad["error"]
+
+
+def test_파일_찾기를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from ui.dashboard import WindowApi
+
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    api = WindowApi()
+    api._runner = runner
+    got = {"files": None}
+    api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
+    assert api.pick_questions() is None
+    got["files"] = (str(q),)
+    r = api.pick_questions()
+    assert r["ok"] and r["n"] == 1 and r["path"].endswith("q.jsonl")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node가 없음")
+def test_화면_스크립트는_문법이_맞다(tmp_path):
+    """한 글자만 틀려도 화면 전체가 비어서, 시안을 고쳐 붙인 스크립트를 node로 검사한다."""
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for i, js in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
+        f = tmp_path / f"s{i}.js"
+        f.write_text(js, encoding="utf-8")
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True)
+        assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[:500]
+
+
+def test_비교는_봇_이름이_같아도_버전이_다르면_다른_봇으로_본다(tmp_path):
+    from ui.dashboard import build
+
+    files = []
+    for v in ("v1", "v2"):
+        row = {**verdict("q1", "grounded"), "botName": "연습봇", "botVersion": v}
+        _jl(tmp_path / v / "verdicts.jsonl", [row])
+        files.append(tmp_path / v / "verdicts.jsonl")
+    assert [r["botVersions"] for r in build(files)["runs"]] == [
+        ["연습봇 v1"],
+        ["연습봇 v2"],
+    ]
+
+
+# ── 문서: data/ 아래 PDF를 쪽마다 읽는다 (키 · LLM 없이) ──
+def test_문서_목록은_data_아래_PDF만이고_결과_폴더는_뺀다(tmp_path):
+    from ui.dashboard import document_files
+
+    for rel in ("data/docs/안내.pdf", "data/runs/a/x.pdf", "data/q.txt", "밖.pdf"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    assert [d["path"] for d in document_files(tmp_path)] == ["data/docs/안내.pdf"]
+
+
+def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_안_연다(tmp_path):
+    from pypdf import PdfWriter
+    from ui.dashboard import read_document
+
+    (tmp_path / "data").mkdir()
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    w.add_blank_page(200, 200)
+    w.write(tmp_path / "data" / "빈쪽.pdf")
+    w.write(tmp_path / "밖.pdf")
+    (tmp_path / "data" / "깨짐.pdf").write_bytes(b"not a pdf")
+
+    pages = read_document("data/빈쪽.pdf", tmp_path)["pages"]
+    assert [(p["page"], p["ocr"]) for p in pages] == [(1, True), (2, True)]
+    assert "글자 층 없음" in pages[0]["why"]
+    assert "열지 못했어요" in read_document("data/깨짐.pdf", tmp_path)["error"]
+    for bad in ("밖.pdf", "data/../밖.pdf", "data/없음.pdf"):
+        assert "없는 문서" in read_document(bad, tmp_path)["error"]
+
+
+# ── 결과 문항 줄: 진짜 브라우저로 그려서 긴 글에 깨지는지 본다 ──
+def _chrome():
+    names = ("google-chrome", "chromium", "chromium-browser", "chrome")
+    paths = (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    )
+    return next(
+        (x for x in (*map(shutil.which, names), *paths) if x and Path(x).exists()), None
+    )
+
+
+MEASURE = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const q=i=>document.querySelector(`#rowsR [data-i="${i}"]`),H=(i,c)=>{const e=q(i).querySelector(c);return Math.round(e.clientHeight/parseFloat(getComputedStyle(e).lineHeight))};
+ const wide=()=>[...document.querySelectorAll("#rowsR *")].filter(e=>e.getBoundingClientRect().right>q(0).getBoundingClientRect().right+1).length;
+ const o={lines:[H(0,".a"),H(0,".g"),H(0,".y")],more:[0,1].map(i=>!q(i).querySelector(".more").hidden),gold1:!!q(1).querySelector(".g"),tag:[0,1].map(i=>q(i).querySelector(".rt").offsetWidth),over:wide()};
+ q(0).querySelector(".a").click();
+ o.open=q(0).classList.contains("open");o.cut=[...q(0).querySelectorAll(".cl")].some(e=>e.scrollHeight>e.clientHeight+1);o.text=q(0).innerText;o.overOpen=wide();o.aria=q(0).querySelector(".rq").getAttribute("aria-expanded");
+ q(0).querySelector(".rq").click();o.closed=!q(0).classList.contains("open");
+ const m=document.getElementById("main");o.page=m.scrollWidth-m.clientWidth;
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+@pytest.mark.parametrize("width", [1320, 900])
+def test_결과_줄은_긴_답_이유_주소에도_안_깨진다(tmp_path, width):
+    import html as h
+
+    from ui.dashboard import build, render
+
+    url = "https://example.com/" + "a" * 400
+    long = "아주 긴 답이에요. " * 60 + url
+    v = [
+        {
+            **verdict("긴문항-" + "9" * 30, "hallucination"),
+            "reason": "이유 " * 200 + url,
+        },
+        {**verdict("q2", "grounded"), "reason": "맞음"},
+    ]
+    a = [
+        {
+            "questionId": v[0]["questionId"],
+            "botName": v[0].get("botName"),
+            "botVersion": v[0].get("botVersion"),
+            "question": "질문 " + url,
+            "answer": long + " 답끝",
+            "gold_answer": long + " 정답끝",
+            "gold_pages": [3],
+            "sources": [
+                {"source": "안내-" + "b" * 200 + ".pdf", "page": 7, "text": url}
+            ],
+        },
+        {
+            "questionId": "q2",
+            "botName": v[1].get("botName"),
+            "botVersion": v[1].get("botVersion"),
+            "question": "짧은 질문",
+            "answer": "짧은 답",
+            "gold_answer": "짧은 정답",
+        },
+    ]
+    _jl(tmp_path / "verdicts.jsonl", v)
+    _jl(tmp_path / "answers.jsonl", a)
+    page = render(build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl"))
+    f = tmp_path / "p.html"
+    f.write_text(page.replace("</body>", MEASURE + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            f"--window-size={width},900",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["lines"] == [2, 1, 1]  # 봇 답 2줄 · 정답 1줄 · 이유 1줄
+    assert o["more"] == [True, False]  # 잘린 줄에만 "더 보기"
+    assert o["gold1"] is False  # 맞은 문항은 접혔을 때 정답을 안 보여 준다
+    assert o["tag"] == [168, 168]
+    assert o["over"] == o["overOpen"] == o["page"] == 0
+    assert o["open"] and o["aria"] == "true" and o["closed"] and not o["cut"]
+    for s in ("답끝", "정답끝", "7쪽", "접기"):
+        assert s in o["text"]
+
+
+# ── 옵션 창: 보기 설정은 파일에 남고, 지어낸 값은 없다 ──
+def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
+    from ui.dashboard import load_look, save_look
+
+    f = tmp_path / "새폴더" / "ui.json"
+    assert load_look(f) == {}
+    assert save_look({"theme": "light", "font": "15", "compact": True, "x": 1}, f)
+    assert load_look(f) == {"theme": "light", "font": "15", "compact": True}
+    save_look({"theme": "<b>", "font": 99, "compact": "예"}, f)
+    assert load_look(f) == {}
+    f.write_text("깨진 파일", encoding="utf-8")
+    assert load_look(f) == {}
+
+
+def test_옵션_창에_시안의_지어낸_값이_없다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for fake in ("a1b2", "412", "최신 버전이에요", "127.0.0.1:8765", "Python 3.12"):
+        assert fake not in html
+
+
+# ── 봇 설명서: 봇 설정 파일의 profile 칸 ──
+BOT_WITH_KEY = {
+    "name": "연습봇",
+    "version": "v1",
+    "url": "http://127.0.0.1:1/chat",
+    "headers": {"Authorization": "Bearer ${BOT_KEY}"},
+    "timeout_sec": 10,
+}
+
+
+def _bot_file(folder, extra=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / "a.json"
+    text = json.dumps({**BOT_WITH_KEY, **(extra or {})}, ensure_ascii=False)
+    f.write_text(text, encoding="utf-8")
+    return f
+
+
+def test_봇_설명서는_profile_칸만_바꾼다(tmp_path):
+    from ui.dashboard import bot_options, save_profile
+
+    f = _bot_file(tmp_path)
+    assert bot_options(tmp_path)[0]["profile"] == {}
+    got = save_profile(
+        str(f), {"topic": " 약관 상담 ", "must": "", "x": "버림"}, tmp_path
+    )
+    assert got == {"ok": True, "profile": {"topic": "약관 상담"}}
+    saved = json.loads(f.read_text(encoding="utf-8"))
+    assert saved == {**BOT_WITH_KEY, "profile": {"topic": "약관 상담"}}
+    assert bot_options(tmp_path)[0]["profile"] == {"topic": "약관 상담"}
+    save_profile(str(f), {}, tmp_path)  # 다 지우면 칸도 없앤다
+    assert json.loads(f.read_text(encoding="utf-8")) == BOT_WITH_KEY
+    assert [p.name for p in tmp_path.iterdir()] == ["a.json"]
+
+
+def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받는다(tmp_path):
+    from ui.dashboard import save_profile
+
+    mine, other = _bot_file(tmp_path / "bots"), _bot_file(tmp_path / "밖")
+    before = other.read_bytes()
+    p = {"topic": "주제"}
+    assert not save_profile(str(other), p, tmp_path / "bots")["ok"]
+    assert not save_profile(str(other), p, ((tmp_path / "밖", True),), tmp_path)["ok"]
+    assert other.read_bytes() == before
+    long = {"topic": "가" * 1001}
+    assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
+
+
+def test_봇_설명서는_봇에게_보내지_않는다():
+    from connect.http_bot import build_request
+
+    bot = {**BOT_WITH_KEY, "profile": {"topic": "비밀주제 ${NO_SUCH_KEY}"}}
+    env = {"BOT_KEY": "k"}
+    assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)

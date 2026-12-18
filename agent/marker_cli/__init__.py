@@ -3,6 +3,7 @@
     marker run --bot connect/bots/v1.json --questions q.jsonl [--judge m0|m1|m2] [--limit 3]
     marker ui                      # data/runs/의 결과 폴더 전부, 최신 순
     marker ui <결과 폴더> [...]     # 첫 폴더가 지금 검사, 나머지는 검사 목록에
+    marker demo                    # 연습봇 · 연습 질문 (키 없이 따라 해 보기)
 
 부품(pipeline · judge · ui …)은 import 이름을 바꾸지 않고, 부품 폴더를 경로에 넣어서 부른다
 (server/engine.py와 같은 방식). 부품 폴더는 두 곳 중 하나다.
@@ -65,9 +66,9 @@ def places(
 ) -> Places:
     examples = agent_dir / "connect" / "bots"
     if in_repo:
-        return Places(
-            True, agent_dir, agent_dir.parent, ((examples, False),), "uv run marker"
-        )
+        base = agent_dir.parent
+        dirs = ((examples, False), (base / BOTS_FOLDER, False))  # 뒤는 marker demo용
+        return Places(True, agent_dir, base, dirs, "uv run marker")
     base = Path.cwd() if cwd is None else cwd
     return Places(
         False,
@@ -80,7 +81,8 @@ def places(
 
 USAGE = """사용법:
   marker run --bot <봇.json> --questions <질문.jsonl> [--judge m0|m1|m2]   봇에 질문 → 채점 → 리포트
-  marker ui [결과 폴더 ...]                                               결과를 창으로 보기"""
+  marker ui [결과 폴더 ...]                                               결과를 창으로 보기
+  marker demo                                                             연습 파일을 만들고 연습봇 켜기 (키 필요 없음)"""
 
 
 def _agent_path() -> None:
@@ -146,14 +148,15 @@ def main(argv: list[str] | None = None) -> int:
         from pipeline.run import RUNS_DIR
         from ui.dashboard import main as ui_main
 
-        args = ui_args(rest, RUNS_DIR)
-        if not args or args[0].startswith("-"):
-            print(
-                f"결과 폴더가 없어요. 먼저 marker run으로 검사를 돌리거나 폴더를 주세요 ({RUNS_DIR})",
-                file=sys.stderr,
-            )
+        if rest and not rest[0].startswith("-") and not Path(rest[0]).exists():
+            print(f"결과 폴더가 없어요: {rest[0]}", file=sys.stderr)
             return 1
-        return ui_main(args)
+        return ui_main(ui_args(rest, RUNS_DIR))  # 결과가 없으면 빈 화면으로 연다
+    if cmd == "demo":
+        from marker_cli.demo import main as demo_main
+
+        here = places()
+        return demo_main(here.base, here.command)
     print(f"모르는 명령이에요: {cmd}\n{USAGE}", file=sys.stderr)
     return 2
 
