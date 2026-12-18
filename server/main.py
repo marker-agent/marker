@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from server.config import get_settings
 from server.db import close_pool, open_pool
-from server.routes import health, runs
+from server.routes import health, results, runs
 
 
 @asynccontextmanager
@@ -41,6 +41,7 @@ def bad_request(request: Request, exc: RequestValidationError):
 # 화면이 부르는 API는 모두 /api 아래에 붙인다 (docs/api.md).
 api = APIRouter(prefix="/api")
 api.include_router(runs.router)
+api.include_router(results.router)
 app.include_router(api)
 
 app.include_router(health.router)

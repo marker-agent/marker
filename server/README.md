@@ -15,6 +15,9 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
 | `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
+| `routes/results.py` | 결과 보기 (읽기만): 리포트 · 문항 상세 · 질문마다 상태 · 지난 채점 · 비교 (아래 "결과 보기") |
+| `results_db.py` | 결과 보기 SQL (읽기만) |
+| `report.py` | 결과 보기 계산 (순수 함수): `grade` 매핑 · 점수 세기 · 정렬 · 비교 |
 | `sql/` | 표를 만들고 바꾸는 SQL (번호 순서대로, 001~). 설명은 [docs/db.md](../docs/db.md) |
 | `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
 
@@ -81,6 +84,22 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 사용자가 헤더에 `${OPENAI_API_KEY}`를 적고 주소를 자기 서버로 하면 서버 `.env`의 키가 새어 나가서 막아요. 평가 시작 때(`400`) 한 번, 작업자가 엔진을 부르기 전에 한 번 더 봐요.
 
 아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
+
+## 결과 보기 (읽기만)
+
+모양과 칸 이름은 [docs/api.md](../docs/api.md) C · D · B "질문마다 지금 상태"를 따라요. `grade` · 합계 · 비율은 DB에 저장하지 않고 볼 때 세요 (`server/report.py`).
+
+| API | 무엇 |
+| --- | --- |
+| `GET /api/judge-runs/{judgeRunId}/report` | 요약 · 종류별 표 · 시험지의 모든 문항 (오답 → 모름 → 부분 → 정답 → 채점 못 함 → 봇 응답 없음). 문항마다 `state`: `judged` · `failed` · `excluded` · `no_response` |
+| `GET /api/judge-runs/{judgeRunId}/turns/{turnId}` | 리포트 한 줄 + 대화 전체(`conversation`) · 봇 근거(`botSources`) |
+| `GET /api/runs/{runId}/turns` | 질문마다 상태. 지금은 끝날 때 한 번에 저장해서 도는 동안에는 모두 `waiting` |
+| `GET /api/projects/{projectId}/judge-runs` | 지난 채점 목록 (최근 것 먼저) |
+| `GET /api/compare?base=&target=` | 두 채점 비교. 시험지가 다르면 `409 different_question_set`. `byType.total`은 시험지의 질문 수, `excludedCount`는 한쪽이라도 채점 못 했거나 답이 없어 비교에서 뺀 문항 수 |
+
+- 문항 = 질문 × `attempt`. 판정 줄이 없으면 `notJudged`, 판정이 NULL이면 `judgeFailed`, `duplicate`면 `excluded`예요. `total` = `judged` + 이 셋.
+- 다른 채점기로 다시 채점 · `too_many_changes` · 채점기 버전 검사는 안 해요 (12/18, 사용자 웹은 채점기 하나). 문서 없이 평가 확인을 아직 안 해서 `warnings`는 늘 `[]`예요.
+- 없는 id는 `404` `judge_run_not_found` · `turn_not_found` · `run_not_found` · `project_not_found`.
 
 ## DB에 데이터 넣기
 
