@@ -2,13 +2,22 @@
 
 실행 (agent 폴더에서, 봇을 먼저 켠 뒤):
     uv run python -m pipeline.run --bot connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3 --open
+    uv run python -m pipeline.run ... --judge m0      # LLM 키 없이 규칙만
 
-묻는 일은 connect.run_ask, 채점은 judge.rule을 그대로 불러 쓴다. 여기서는 잇고 리포트만 만든다.
-서버 · DB · LLM 키가 없어도 돈다 (봇이 쓰는 키는 봇 쪽 일).
+채점은 --judge로 이름을 골라요 (#231). 기본은 m2.
+    m0  규칙만 (judge.rule). 키가 없어도 돈다
+    m1  LLM만 (judge.run_m1)
+    m2  m1 + 숫자 · 날짜 대조 경고 (judge.run_m1, grep=True). 기본
+    m1 · m2는 레포 맨 위 .env의 OPENAI_API_KEY를 쓰고, 모델은 팀이 정한 gpt-5.4-mini · low가 기본
+새 채점기(m3 등)는 JUDGES 표에 한 줄 더하면 된다.
+
+묻는 일은 connect.run_ask, 채점은 위 채점기를 그대로 불러 쓴다. 여기서는 잇고 리포트만 만든다.
+서버 · DB가 없어도 돈다 (봇이 쓰는 키는 봇 쪽 일).
 
 결과 폴더 (기본 data/runs/<봇>-<버전>-<시각>/, data/는 git 제외):
     answers.jsonl    봇 답 (data-format "답")
     verdicts.jsonl   판정 (data-format "판정")
+    verdicts.config.json, verdicts.cache.jsonl   m1 · m2만: 채점 설정 (#197), 같은 답이면 LLM을 다시 안 부르는 캐시
     report.json      점수 요약 + 문항 목록
     report.html      사람이 보는 리포트 (파일 하나로 열림)
 
@@ -20,21 +29,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
 import webbrowser
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from connect.run_ask import REPO_ENV, load_bot, load_jsonl
 from connect.run_ask import run as ask_all
+from judge import run_m1
 from judge.rule import judge
 from judge.run_m0 import load_answers
 
 from pipeline.report import build_report, render_html
 
-MARKER_VERSION = "m0"
 RUNS_DIR = REPO_ENV.parent / "data" / "runs"
 
 
@@ -50,15 +61,89 @@ def can_judge(answer: dict) -> bool:
     )
 
 
+def judge_rule(answers: list[dict], out: Path, **_) -> tuple[list[dict], None]:
+    """m0: 규칙으로 채점하고 out을 새로 쓴다."""
+    verdicts = [judge(a, a.get("type") or "short") for a in answers]
+    with open(out, "w", encoding="utf-8") as fp:
+        fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in verdicts)
+    return verdicts, None
+
+
+def judge_with_llm(
+    answers: list[dict], out: Path, *, chat, model: str, grep: bool
+) -> tuple[list[dict], str | None]:
+    """m1 · m2: judge.run_m1을 그대로 쓴다. out에 이어 쓰고(이미 채점한 답은 건너뜀) 설정 파일을 옆에 남긴다.
+
+    봇이 실패한 답(error 칸이 있는 줄)은 LLM에 보내지 않고 m0와 똑같이 규칙으로 "모른다고 함"(missed)을
+    매긴다. 돈을 아끼고, 채점기마다 봇 실패를 다르게 세지 않게 (리포트 botFailed · missed가 m0와 같음).
+    out에 다른 모델 · 설정 · 프롬프트로 채점한 판정이 있으면 run_m1.SetupMismatch (점수가 섞이지 않게).
+    """
+    failed = [a for a in answers if a.get("error")]
+    asked = [a for a in answers if not a.get("error")]
+    # 지난번 봇 실패 줄(규칙 · no_answer)은 빼고 이어 쓴다. 다시 물어 답을 받았으면 이번엔 LLM이 채점하고,
+    # 또 실패했으면 끝에 새로 붙인다. m0로 채점한 보통 답은 그대로 두어 채점기를 바꾸면 멈추게 한다
+    if out.exists():
+        kept = [
+            r
+            for r in run_m1.load_done(out)
+            if not (r.get("judge") == "rule" and "no_answer" in (r.get("flags") or []))
+        ]
+        out.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
+            encoding="utf-8",
+        )
+    setup = run_m1.make_setup(model, chat, grep=grep)
+    result = run_m1.run(asked, out, chat, model=model, setup=setup, grep=grep)
+    run_m1.config_path(out).write_text(
+        json.dumps(run_m1.judge_config(setup, grep=grep), ensure_ascii=False, indent=2)
+        + "\n",
+        encoding="utf-8",
+    )
+    bot_failed = [judge(a, a.get("type") or "short") for a in failed]
+    with open(out, "a", encoding="utf-8") as fp:
+        fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in bot_failed)
+    wanted = {run_m1.row_key(a) for a in asked}
+    verdicts = [r for r in run_m1.load_done(out) if run_m1.row_key(r) in wanted]
+    return verdicts + bot_failed, result["stopped"]
+
+
+# 채점기 이름 → 함수. 새 채점기(m3 등)는 여기에 한 줄 더한다 (#231)
+JUDGES = {
+    "m0": judge_rule,
+    "m1": partial(judge_with_llm, grep=False),
+    "m2": partial(judge_with_llm, grep=True),
+}
+LLM_JUDGES = {"m1", "m2"}  # OpenAI 키가 필요한 채점기
+DEFAULT_JUDGE = "m2"
+# team-context.md "심판 모델은 gpt-5.4-mini · 생각 단계 low (12/14)"
+DEFAULT_MODEL = "gpt-5.4-mini"
+DEFAULT_EFFORT = "low"
+
+
+def make_chat(model: str, effort: str | None, cache: Path):
+    """팀 설정대로 LLM 심판을 만든다. temperature는 보내지 않는다 (gpt-5 계열은 기본값만 받음)."""
+    from judge.llm import CachedChat, OpenAIChat
+
+    return CachedChat(
+        OpenAIChat(model, temperature=None, reasoning_effort=effort), cache
+    )
+
+
 def run_pipeline(
     bot: dict,
     questions: list[dict],
     out_dir: Path,
     *,
     question_set: str,
+    judge_name: str = "m0",
+    chat=None,
+    model: str = DEFAULT_MODEL,
     sleep=time.sleep,
 ) -> dict:
-    """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다."""
+    """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다.
+
+    judge_name: JUDGES의 이름. m1 · m2는 chat(LLM 심판)이 있어야 한다.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
     asked = ask_all(bot, questions, out_dir / "answers.jsonl", sleep=sleep)
@@ -70,9 +155,12 @@ def run_pipeline(
         if a.get("botName") == bot["name"] and a["version"] == bot["version"]
     }
     answers = [saved[str(q["id"])] for q in questions if str(q["id"]) in saved]
-    verdicts = [judge(a, a.get("type") or "short") for a in answers if can_judge(a)]
-    with open(out_dir / "verdicts.jsonl", "w", encoding="utf-8") as fp:
-        fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in verdicts)
+    verdicts, judge_stopped = JUDGES[judge_name](
+        [a for a in answers if can_judge(a)],
+        out_dir / "verdicts.jsonl",
+        chat=chat,
+        model=model,
+    )
 
     report = build_report(
         bot,
@@ -80,9 +168,9 @@ def run_pipeline(
         answers,
         verdicts,
         question_set=question_set,
-        marker_version=MARKER_VERSION,
+        marker_version=judge_name,
         started=started,
-        stopped=asked["stopped"],
+        stopped=asked["stopped"] or judge_stopped,
     )
     if any(not a.get("error") for a in answers):
         (out_dir / "report.json").write_text(
@@ -92,7 +180,8 @@ def run_pipeline(
     return report
 
 
-def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
+def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
+    """chat: 테스트에서 가짜 LLM 심판을 넣을 때. 없으면 --model로 OpenAI 심판을 만든다."""
     p = argparse.ArgumentParser(
         description="MARKER: 봇에 질문 → 채점 → 리포트를 한 번에"
     )
@@ -103,6 +192,22 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     p.add_argument(
         "--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)"
+    )
+    p.add_argument(
+        "--judge",
+        choices=list(JUDGES),
+        default=DEFAULT_JUDGE,
+        help=f"채점 방식 (기본 {DEFAULT_JUDGE}). m0 규칙만 · m1 LLM만 · m2 LLM + 숫자 · 날짜 대조 경고",
+    )
+    p.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help=f"m1 · m2 심판 모델 (기본 {DEFAULT_MODEL})",
+    )
+    p.add_argument(
+        "--reasoning-effort",
+        default=DEFAULT_EFFORT,
+        help=f"m1 · m2 생각 단계 (기본 {DEFAULT_EFFORT})",
     )
     p.add_argument(
         "--open", action="store_true", help="끝나면 리포트를 브라우저로 열기"
@@ -124,13 +229,32 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
         return 1
 
     out_dir = a.out_dir or default_out_dir(bot, datetime.now())
+    if a.judge in LLM_JUDGES and chat is None:
+        if not os.environ.get("OPENAI_API_KEY"):
+            print(
+                f"{a.judge} 채점에는 .env의 OPENAI_API_KEY가 필요해요. 키 없이 돌리려면 --judge m0",
+                file=sys.stderr,
+            )
+            return 1
+        chat = make_chat(a.model, a.reasoning_effort, out_dir / "verdicts.cache.jsonl")
     print(
         f"[1/3] {bot['name']} · {bot['version']}에 질문 {len(questions)}개 묻는 중",
         flush=True,
     )
-    report = run_pipeline(
-        bot, questions, out_dir, question_set=a.questions.stem, sleep=sleep
-    )
+    try:
+        report = run_pipeline(
+            bot,
+            questions,
+            out_dir,
+            question_set=a.questions.stem,
+            judge_name=a.judge,
+            chat=chat,
+            model=a.model,
+            sleep=sleep,
+        )
+    except run_m1.SetupMismatch as e:
+        print(f"멈춤: {e}", file=sys.stderr)
+        return 2
     s = report["summary"]
 
     if report["stopped"]:
