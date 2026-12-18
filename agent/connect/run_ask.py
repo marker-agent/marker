@@ -66,8 +66,12 @@ def run(
     *,
     sleep=time.sleep,
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
+    on_row=None,
 ) -> dict:
-    """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다."""
+    """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다.
+
+    on_row: 답 한 줄을 저장할 때마다 그 줄로 부른다 (받는 대로 채점할 때, pipeline.run).
+    """
     name, version = bot["name"], bot["version"]
     # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
     done = {
@@ -120,6 +124,8 @@ def run(
             row.update({k: q[k] for k in PASS_THROUGH if k in q})
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 꺼져도 여기까지는 남게
+            if on_row:
+                on_row(row)
 
             if streak >= max_consecutive_failures:
                 summary["stopped"] = (

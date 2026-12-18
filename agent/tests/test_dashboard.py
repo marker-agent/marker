@@ -488,6 +488,34 @@ def test_실시간_진행은_끝까지_쓴_줄만_센다(tmp_path):
     st = runner.status()
     assert (st["asked"], st["judged"]) == (2, 1)
     assert st["items"][0]["answer"] == "30일" and st["running"] is False
+    # 판정이 아직 없는 답도 피드에 나온다 (질문 · 답은 보이고 "채점 중")
+    assert [x["judged"] for x in st["items"]] == [True, False]
+    assert st["items"][1]["verdict"] is None and "sources" not in st["items"][1]
+
+
+def test_실시간은_문항마다_판정이_들어오고_지금_묻는_질문을_보여_준다(
+    tmp_path, fake_bot
+):
+    import time
+
+    ok = (200, {"answer": "30일", "sources": []})
+    bot = fake_bot([ok, (200, {"answer": "30일", "sources": []}, {"delay": 3})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    rows = [{"id": f"q{i}", "text": f"기한{i}?", "gold_answer": "30일"} for i in (1, 2)]
+    _jl(q, rows)
+    assert runner.start({"bot": "0", "questions": str(q), "judge": "m0"})["ok"]
+    for _ in range(200):
+        st = runner.status()
+        if st["judged"]:
+            break
+        time.sleep(0.05)
+    # 두 번째 답을 기다리는 동안 첫 문항 판정이 이미 나와 있다
+    assert st["running"] and (st["asked"], st["judged"]) == (1, 1)
+    assert st["items"][0]["verdict"] == "grounded"
+    assert st["current"] == {"id": "q2", "question": "기한2?"}
+    runner.stop()
+    runner.proc.wait(5)
+    assert runner.status()["current"] is None
 
 
 def test_실시간_멈추기(tmp_path, fake_bot):
@@ -514,6 +542,8 @@ def test_실시간_화면은_연결됐고_가짜_시뮬레이션은_없다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert '"live"' not in todo
     assert "function liveDraw(" in html and "timer=setInterval(step" not in html
+    # 끝나도 저절로 결과로 넘어가지 않고 버튼만
+    assert 'location.hash="results";route()},800' not in html and 'id="lvGo"' in html
     assert "r-1205-v1" not in re.search(
         r'<section class="wrap" id="v-live".*?</section>', html, re.S
     ).group(0)

@@ -383,7 +383,7 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
  $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
  const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작";
  go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":""}
-/* 검사 시작 (#237): marker run을 창 뒤에서 돌리고, 끝나면 그 결과를 검사 목록 맨 앞에 더해 결과로 간다 */
+/* 검사 시작 (#237): marker run을 창 뒤에서 돌리고, 끝나면 그 결과를 검사 목록 맨 앞에 더한다 */
 async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING)return;
  const r=await api.start_check({bot:$("sBot").value,questions:$("sQ").value,judge:$("sJudge").value,limit:$("sLim").value});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
@@ -469,56 +469,104 @@ rep(
     'if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}',
 )
 
-# ── 실시간 (#247): 검사 시작으로 돌린 marker run을 1초마다 읽어 진행 · 들어오는 판정을 보여 준다 (가짜 시뮬레이션 대신)
-rep(
-    '<h1>r-1205-v1</h1><p>보험 약관 상담봇 · 30문항 · <span class="mono">docs/policy.pdf</span> 기준 채점</p>',
-    '<h1 id="lvH">실시간</h1><p id="lvP"></p>',
+# ── 실시간 (#247): 검사 시작으로 돌린 marker run을 1초마다 읽어, 문항마다 질문 · 봇 답 · 판정을 한 줄씩 흘려 보여 준다
+# (결과 화면과 겹치지 않게 목록 · 상세 대신 피드, 12/18 조영동)
+rep_re(
+    r'<section class="wrap" id="v-live" hidden>.*?</section>\n\n    <!-- 4 RESULTS -->',
+    """<section class="wrap" id="v-live" hidden>
+      <div class="ph1"><div><h1 id="lvH">실시간</h1><p id="lvP"></p></div>
+        <div class="acts"><div class="prog"><div class="lb"><span class="live" id="lv"><i></i><span id="pT">대기</span></span><span class="mono" id="pN"></span></div><div class="bar"><i id="pB"></i></div></div><button class="tbtn" id="pause" type="button" hidden>멈추기</button><a class="btn" id="lvGo" href="#results" hidden>결과 보기</a></div></div>
+      <section class="nums" aria-label="지금까지">
+        <div><b id="nDone">0</b><span>채점한 문항</span></div>
+        <div><b id="nOk">0</b><span>정답</span></div>
+        <div><b id="nPart">0</b><span>부분</span></div>
+        <div class="w"><b id="nWrong">0</b><span>오답</span></div>
+        <div><b id="nAvg">–</b><span>지금까지 정답률</span></div>
+      </section>
+      <div class="phd lvbar"><div class="chips" id="lvF"></div><label class="lvfol"><input type="checkbox" id="lvFol" checked> 맨 아래 따라가기</label></div>
+      <p class="smsg bad" id="lvM" hidden></p>
+      <div class="feed" id="feed" tabindex="0" aria-label="문항 피드"></div>
+    </section>
+
+    <!-- 4 RESULTS -->""",
 )
 rep(
-    '<button class="tbtn" id="pause" type="button">일시정지</button>',
-    '<button class="tbtn" id="pause" type="button" disabled>멈추기</button>',
+    "</style>",
+    """.lvbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}.lvfol{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute);cursor:pointer}.lvfol input{accent-color:var(--lime);margin:0}
+.prog .lb .live{font-size:12.5px;gap:7px}#v-live [hidden]{display:none}
+#v-live:not([hidden]){display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding-bottom:14px}.feed{flex:1 1 0;min-height:240px;overflow-y:auto;border-top:1px solid var(--hair);margin-top:10px}.feed:focus-visible{outline:1px solid var(--hair2)}
+.fi{display:grid;grid-template-columns:52px minmax(0,1fr) 168px;gap:14px;padding:13px 10px;border-bottom:1px solid var(--hair);cursor:pointer}.fi:hover{background:var(--bg2)}
+.fi.bad{box-shadow:inset 2px 0 0 var(--red)}.fi.part{box-shadow:inset 2px 0 0 var(--amber)}
+.fi .id{font:12px/1.7 "JetBrains Mono",monospace;color:var(--mute)}.fi p{margin:0;line-height:1.55;overflow-wrap:anywhere}.fi p+p{margin-top:3px}
+.fi .fl{display:inline-block;width:44px;color:var(--dim);font-size:12px}.fi .a,.fi .g,.fi .y{color:var(--mute);font-size:13.5px}
+.fi:not(.open) .a,.fi:not(.open) .g{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.fi:not(.open) .y{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi .wait{font-size:12.5px;color:var(--mute)}.fi.now{cursor:default}.fi.now .wait::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--lime);animation:pulse 1.6s infinite}
+@media(prefers-reduced-motion:reduce){.fi.now .wait::before{animation:none}}
+</style>""",
 )
 rep(
-    '<div><b id="nAvg">–</b><span>평균 근거 일치율</span></div>',
-    '<div><b id="nAvg">–</b><span>지금까지 정답률</span></div>',
+    'const L=List({chips:"chipsL",rows:"rowsL",pager:"pagerL",det:"detL",shown:()=>shown,follow:true});\n',
+    "",
 )
 rep(
-    "function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};\n r.items.forEach(",
-    "function setItems(items){D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};\n items.forEach(",
-)
-rep(
-    "  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}});\n R.sel=",
-    "  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}})}\nfunction loadRun(k){RUN=k;setItems(DATA.runs[k].items);LIVED=false;\n R.sel=",
+    "let shown=0,timer=null,paused=false,finishedAt=null;\n",
+    "",
 )
 rep_re(
     r"function liveNums\(\)\{.*?\n\$\(\"pause\"\)\.addEventListener\(\"click\",[^\n]*\n",
-    """/* 실시간 (#247): LIVE = 마지막 check_status. 판정이 들어오면 D를 잠깐 이 검사의 판정으로 바꾼다 (LIVED) */
-let LIVE=null,LIVED=false;
-function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.running,asked=st.asked||0,judged=st.judged||0;
- const phase=!st.outDir?"대기":run?(judged?"채점 중":"봇에 묻는 중"):st.code===0?"완료":"멈춤",n=run&&!judged?asked:judged;
+    """/* 실시간 (#247): LIVE = 마지막 check_status. 피드는 새 줄만 붙이고 바뀐 줄만 다시 그린다 (몇백 문항이어도 스크롤이 안 튀게) */
+let LIVE=null;const FEED={run:null,key:[],filter:"all",follow:true};
+const fkind=x=>!x.judged?(x.error?"err":x.noGold?"skip":"wait"):x.verdict?bucket(x.verdict):"fail";
+const FKT={wait:"채점 중…",err:"봇 오류",skip:"정답이 없어 채점 안 함",fail:"판정 실패"};
+function feedRow(x){const k=fkind(x),li=(l,c,t)=>t?`<p class="${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";
+ return`<span class="id">${esc(String(x.id))}</span><div><p>${esc(x.question||"")}</p>${li("봇 답","a",x.error?"(봇 오류) "+x.error:x.answer||"(빈 답)")}${k==="bad"||k==="part"?li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":"")):""}${li("이유","y",x.reason)}</div><div>${FKT[k]?`<span class="wait">${FKT[k]}</span>`:vtag(x.verdict)}</div>`}
+function feedDraw(st){const F=$("feed"),its=st.items||[];
+ if(FEED.run!==(st.outDir||null)){FEED.run=st.outDir||null;FEED.key=[];FEED.filter="all";FEED.follow=true;$("lvFol").checked=true;F.innerHTML=""}
+ F.querySelector(".now")?.remove();F.querySelector(".empty")?.remove();
+ its.forEach((x,i)=>{const k=fkind(x),key=k+"|"+x.verdict;if(FEED.key[i]===key||(k==="wait"&&FEED.key[i]))return;FEED.key[i]=key;
+  let el=F.querySelector(`[data-i="${i}"]`);if(!el){el=document.createElement("div");el.dataset.i=i;F.append(el)}
+  el.className="fi "+k+(el.classList.contains("open")?" open":"");el.dataset.k=k;el.innerHTML=feedRow(x)});
+ const c={all:its.length,good:0,part:0,bad:0};its.forEach(x=>{const k=fkind(x);if(k in c)c[k]++});
+ $("lvF").innerHTML=[["all","전체"],["good","정답"],["part","부분"],["bad","오답"]].map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${FEED.filter===k}">${l}<em>${c[k]}</em></button>`).join("");
+ let vis=0;F.querySelectorAll("[data-i]").forEach(el=>{el.hidden=FEED.filter!=="all"&&el.dataset.k!==FEED.filter;if(!el.hidden)vis++});
+ const last=its[its.length-1],now=st.current&&!(last&&fkind(last)==="wait"&&!(its.length>1&&fkind(its[its.length-2])==="wait"))?st.current:null;
+ if(now&&FEED.filter==="all")F.insertAdjacentHTML("beforeend",`<div class="fi now"><span class="id">${esc(String(now.id??""))}</span><div><p>${esc(now.question)}</p></div><div><span class="wait">봇에 묻는 중…</span></div></div>`);
+ else if(!vis)F.insertAdjacentHTML("beforeend",`<div class="empty">${its.length?"아직 이 조건에 맞는 문항이 없어요.":st.running?"첫 답을 기다리는 중…":"여기에 질문 · 봇 답 · 판정이 한 줄씩 나와요."}</div>`);
+ if(FEED.follow)F.scrollTop=F.scrollHeight;return c}
+function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.running,its=st.items||[],c=feedDraw(st);
+ const n=c.good+c.part+c.bad,done=its.filter(x=>fkind(x)!=="wait").length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
+ const phase=!st.outDir?"대기":run?(its.length<tot||!tot?"검사 중":done<tot?"채점 중":"마무리 중"):st.code===0?"완료":"멈춤";
  $("lvH").textContent=st.outDir||"실시간";
- $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}`:"지금 돌고 있는 검사가 없어요. <a href=\\"#setup\\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
- $("pT").textContent=phase;$("pN").textContent=n+" / "+tot;$("pB").style.width=(tot?Math.min(100,n/tot*100):0)+"%";
- $("lv").classList.toggle("done",!run);$("lvT").textContent=run?"진행 중":phase;$("pause").disabled=!run;
- const its=st.items||[],ok=its.filter(x=>GOOD.has(x.verdict)).length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
- $("nAvg").textContent=its.length?Math.round(ok/its.length*100)+"%":"–";$("nWrong").innerHTML=its.filter(x=>BAD.has(x.verdict)).length+"<s>/"+its.length+"</s>";
- $("nPart").textContent=its.filter(x=>x.verdict==="partial").length;$("nEsc").textContent=its.filter(x=>x.judge==="llm").length;$("nCost").textContent=cost?"$"+cost.toFixed(4):"$0";
- $("mdot").hidden=!run;$("sb1").textContent=run?phase+" · "+n+" / "+tot:"대기 · 결과 파일 읽음";
- if(its.length&&location.hash==="#live"){setItems(its);LIVED=true;shown=D.length;L.render()}else if(location.hash==="#live"&&!its.length){shown=0;L.render()}}
+ $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}${cost?" · 비용 $"+cost.toFixed(4):""}`:"지금 돌고 있는 검사가 없어요. <a href=\\"#setup\\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
+ $("pT").textContent=phase;$("pN").textContent=st.outDir?done+" / "+tot:"";$("pB").style.width=(tot?Math.min(100,done/tot*100):0)+"%";
+ $("lv").classList.toggle("done",!run);$("pause").hidden=!run;$("lvGo").hidden=run||!st.hasResult;
+ $("nDone").innerHTML=n+"<s>/"+tot+"</s>";$("nOk").textContent=c.good;$("nPart").textContent=c.part;$("nWrong").textContent=c.bad;$("nAvg").textContent=n?Math.round(c.good/n*100)+"%":"–";
+ const bad=!run&&st.outDir&&st.code!==0;$("lvM").hidden=!bad;if(bad)$("lvM").textContent=(st.lines||[]).slice(-1)[0]||"중간에 멈췄어요";
+ $("mdot").hidden=!run;$("sb1").textContent=run?phase+" · "+done+" / "+tot:"대기 · 결과 파일 읽음"}
 async function liveView(){const api=window.pywebview&&window.pywebview.api;if(LIVE){liveDraw(LIVE);return}
  if(api)liveDraw(await api.check_status());else liveDraw({})}
-$("pause").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(!api)return;const r=await api.stop_check();if(!r.ok)$("lvT").textContent=r.error});
+$("lvF").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b&&LIVE){FEED.filter=b.dataset.k;feedDraw(LIVE)}});
+$("lvFol").addEventListener("change",e=>{FEED.follow=e.target.checked;if(FEED.follow)$("feed").scrollTop=$("feed").scrollHeight});
+/* 위로 올리면 따라가기를 끄고, 맨 아래로 내리면 다시 켠다 */
+$("feed").addEventListener("wheel",e=>{if(e.deltaY<0&&$("feed").scrollTop>0){FEED.follow=false;$("lvFol").checked=false}},{passive:true});
+$("feed").addEventListener("scroll",()=>{const F=$("feed"),end=F.scrollHeight-F.scrollTop-F.clientHeight<4;if(end&&!FEED.follow&&F.scrollHeight>F.clientHeight){FEED.follow=true;$("lvFol").checked=true}else if(F.scrollHeight-F.scrollTop-F.clientHeight>80&&FEED.follow){FEED.follow=false;$("lvFol").checked=false}});
+$("feed").addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(r&&!String(getSelection()))r.classList.toggle("open")});
+$("pause").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(api)await api.stop_check()});
 """,
 )
 rep(
     'if(key==="results")results();if(key==="setup")setupView()',
-    'if(key==="results"){if(LIVED)loadRun(RUN);results()}if(key==="live")liveView();if(key==="setup")setupView()',
+    'if(key==="results")results();if(key==="live")liveView();if(key==="setup")setupView()',
 )
 rep('const TODO=new Set(["live",', "const TODO=new Set([")
-# 검사 시작을 누르면 실시간으로 가서 진행을 보고, 끝나면 결과로 간다
+# 검사 시작을 누르면 실시간으로 가서 본다. 끝나도 저절로 넘어가지 않고 "결과 보기" 버튼만 띄운다 (12/18 조영동)
 rep(
     ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");',
-    ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");liveDraw(st);',
+    ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");if(st.running||!st.hasResult)liveDraw(st);',
+)
+rep(
+    ' · 결과로 가요";setTimeout(()=>{location.hash="results";route()},800)};',
+    '";liveDraw(st)};',
 )
 
 # ── 직접 묻기 (#249): 고른 봇에 질문 하나를 실제로 보내고, 시험지에 같은 질문이 있으면 그 정답으로 m0 채점 (키 안 씀)

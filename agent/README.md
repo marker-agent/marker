@@ -46,6 +46,7 @@ uv run python -m pipeline.run ... --judge m0   # LLM 키 없이 규칙만
 - m1 · m2 모델은 팀이 정한 `gpt-5.4-mini` · `low`가 기본이에요 (`--model` · `--reasoning-effort`로 바꿈). 같은 답은 `verdicts.cache.jsonl`에서 꺼내 LLM을 다시 부르지 않고, 채점 설정은 `verdicts.config.json`에 남아요
 - 같은 `--out-dir`을 다른 채점기 · 모델로 이어 쓰면 점수가 섞이지 않게 멈춰요. 새 폴더로 돌려 주세요
 - 새 채점기(m3 등)는 `pipeline/run.py`의 `JUDGES` 표에 한 줄 더하면 돼요
+- 봇 답을 받을 때마다 바로 채점해 `verdicts.jsonl`에 한 줄씩 쌓아요 (`LIVE_JUDGES`, `marker ui` 실시간 화면용). 다 물은 뒤 `JUDGES`가 빠진 것을 채우고 점수를 정해요. 이미 채점한 답은 LLM에 다시 묻지 않아요
 
 - 결과는 `data/runs/<봇>-<버전>-<시각>/`에 남아요: `answers.jsonl` · `verdicts.jsonl` · `report.json` · `report.html`
 - `--open`: 끝나면 리포트를 브라우저로 열어요

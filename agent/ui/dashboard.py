@@ -508,6 +508,7 @@ class CheckRunner:
         self.lines: list[str] = []
         self.out_dir: Path | None = None
         self.meta: dict = {}  # 실시간 화면 머리말: 봇 · 질문 파일 · 채점기 · 문항 수
+        self.asking: list[dict] = []  # 물을 질문 순서 (지금 묻는 질문을 보여 주려고)
 
     def command(self, opts: dict) -> tuple[list[str], Path]:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
@@ -554,12 +555,15 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
-        total = _count_lines(questions)
+        self.asking = [
+            {"id": r.get("id"), "question": r.get("text") or r.get("question") or ""}
+            for r in _read_rows(questions)
+        ][: int(limit) if limit else None]
         self.meta = {
             "bot": f"{bot['name']} · {bot['version']}",
             "questions": q,
             "judge": judge,
-            "total": min(total, int(limit)) if limit else total,
+            "total": len(self.asking),
         }
         return cmd, out_dir
 
@@ -613,26 +617,47 @@ class CheckRunner:
         return {"ok": True}
 
     def progress(self) -> dict:
-        """실시간 화면 (#247): 지금까지 받은 답 수 · 판정 수 · 판정 목록. 쓰는 중인 줄은 건너뛴다."""
-        out = {"meta": self.meta, "asked": 0, "judged": 0, "items": []}
+        """실시간 화면 (#247): 받은 답마다 한 줄(질문 · 봇 답 · 판정). 판정이 아직이면 verdict가 None.
+
+        쓰는 중인 줄은 건너뛴다. current는 지금 봇에 묻는 질문 (안 돌거나 다 물었으면 None).
+        """
+        out = {"meta": self.meta, "asked": 0, "judged": 0, "items": [], "current": None}
         if not self.out_dir:
             return out
-        answers = self.out_dir / "answers.jsonl"
-        verdicts = self.out_dir / "verdicts.jsonl"
-        out["asked"] = _count_lines(answers)
-        rows = _read_whole_lines(verdicts)
-        out["judged"] = len(rows)
-        if rows:
-            by_key = {_key(a): a for a in _read_whole_lines(answers)}
-            out["items"] = [item(r, by_key.get(_key(r)), None) for r in rows]
+        answers = _read_whole_lines(self.out_dir / "answers.jsonl")
+        verdicts = {
+            _key(v): v for v in _read_whole_lines(self.out_dir / "verdicts.jsonl")
+        }
+        out["asked"], out["judged"] = len(answers), len(verdicts)
+        for a in answers:
+            v = verdicts.get(_key(a))
+            row = item(v or {"questionId": a.get("questionId", a.get("id"))}, a, None)
+            row.pop("sources")  # 1초마다 보내니 가볍게. 근거는 결과 화면에서
+            out["items"].append(
+                {
+                    **row,
+                    "judged": v is not None,
+                    "error": a.get("error"),
+                    "noGold": a.get("type") != "trap"
+                    and not (a.get("gold_answer") or "").strip(),
+                }
+            )
+        if self.proc and self.proc.poll() is None and len(answers) < len(self.asking):
+            out["current"] = self.asking[len(answers)]
         return out
 
 
-def _count_lines(path: Path) -> int:
-    if not path.is_file():
-        return 0
-    with open(path, encoding="utf-8") as fp:
-        return sum(1 for line in fp if line.strip())
+def _read_rows(path: Path) -> list[dict]:
+    """질문 파일의 줄. 깨진 줄은 건너뛴다 (marker run이 알아서 알려 줌)."""
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(line) if line.strip() else None
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            rows.append(r)
+    return rows
 
 
 def _read_whole_lines(path: Path) -> list[dict]:
