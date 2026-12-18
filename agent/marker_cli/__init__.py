@@ -4,8 +4,12 @@
     marker ui                      # data/runs/의 결과 폴더 전부, 최신 순
     marker ui <결과 폴더> [...]     # 첫 폴더가 지금 검사, 나머지는 검사 목록에
 
-설치되는 건 이 부품 하나뿐이다. 나머지(pipeline · judge · ui …)는 server/engine.py처럼
-agent/ 폴더를 경로에 넣어서 부른다 (패키지 이름을 바꾸지 않으려고).
+부품(pipeline · judge · ui …)은 import 이름을 바꾸지 않고, 부품 폴더를 경로에 넣어서 부른다
+(server/engine.py와 같은 방식). 부품 폴더는 두 곳 중 하나다.
+- 레포에서 `uv sync`: 옆 폴더 agent/ (편집 가능 설치)
+- `uv tool install` 등 설치본: agent/ 전체가 marker_agent/ 상자 하나로 들어 있다 (pyproject force-include).
+  흔한 이름(ui · judge …)이 남의 파이썬 맨 바깥에 깔리지 않게 상자에 넣었다
+설치본에서는 결과 폴더(data/runs/)와 .env를 지금 폴더 기준으로 쓴다 (설치 폴더에 쓰지 않게).
 """
 
 from __future__ import annotations
@@ -13,7 +17,22 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-AGENT_DIR = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parents[1]
+
+
+def find_agent_dir(here: Path = HERE) -> tuple[Path, bool]:
+    """(부품 폴더, 레포인가). 레포면 marker_cli 옆이 agent/ 자신, 설치본이면 옆의 marker_agent/."""
+    if (here / "pipeline").is_dir():
+        return here, True
+    box = here / "marker_agent"
+    if (box / "pipeline").is_dir():
+        return box, False
+    raise SystemExit(
+        f"MARKER 부품을 못 찾았어요: {here} 옆에 agent/ 또는 marker_agent/가 없어요"
+    )
+
+
+AGENT_DIR, IN_REPO = find_agent_dir()
 USAGE = """사용법:
   marker run --bot <봇.json> --questions <질문.jsonl> [--judge m0|m1|m2]   봇에 질문 → 채점 → 리포트
   marker ui [결과 폴더 ...]                                               결과를 창으로 보기"""
@@ -22,6 +41,12 @@ USAGE = """사용법:
 def _agent_path() -> None:
     if str(AGENT_DIR) not in sys.path:
         sys.path.insert(0, str(AGENT_DIR))
+    if not IN_REPO:  # 설치본: 결과 · .env를 설치 폴더가 아니라 지금 폴더 기준으로
+        import pipeline.run
+
+        cwd = Path.cwd()
+        pipeline.run.RUNS_DIR = cwd / "data" / "runs"
+        pipeline.run.REPO_ENV = cwd / ".env"
 
 
 def find_runs(root: Path) -> list[Path]:
