@@ -232,7 +232,8 @@ def test_검사_시작은_목록에_있는_봇과_아는_채점기만_받는다(
     runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
     ok = {"bot": "0", "questions": str(q), "judge": "m0", "limit": ""}
     cmd, out = runner.command(ok)
-    assert cmd[1:3] == ["-m", "pipeline.run"] and "--judge" in cmd and "m0" in cmd
+    # marker run과 같은 길(marker_cli)로 띄워야 설치본에서도 .env · 결과 폴더가 맞다 (#241)
+    assert cmd[1:4] == ["-m", "marker_cli", "run"] and "--judge" in cmd and "m0" in cmd
     assert out.parent == tmp_path / "runs" and out.name.startswith("fake-v1-")
     for bad, msg in [
         ({**ok, "bot": "7"}, "봇을 골라"),
@@ -267,3 +268,91 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     data = api.reload_with_last()
     assert [x["name"] for x in data["runs"]] == [r["outDir"]]
     assert data["runs"][0]["markerVersion"] == "m0"
+
+
+# ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
+
+
+def _installed(tmp_path):
+    """설치본처럼: 부품은 site-packages/marker_agent, 사용자는 빈 폴더 work/에 있다."""
+    from marker_cli import places
+
+    agent = tmp_path / "site-packages" / "marker_agent"
+    (agent / "connect" / "bots").mkdir(parents=True)
+    (agent / "connect" / "bots" / "v1-예시.json").write_text(
+        json.dumps({"name": "예시봇", "version": "v1", "url": "http://x/chat"}),
+        encoding="utf-8",
+    )
+    work = tmp_path / "work"
+    (work / "bots").mkdir(parents=True)
+    (work / "bots" / "mine.json").write_text(
+        json.dumps({"name": "내봇", "version": "v2", "url": "http://127.0.0.1:9/chat"}),
+        encoding="utf-8",
+    )
+    (work / "q.jsonl").write_text(
+        json.dumps({"id": "q1", "type": "short", "text": "?", "gold_answer": "1"})
+        + "\n",
+        encoding="utf-8",
+    )
+    return places(cwd=work, agent_dir=agent, in_repo=False), work, agent
+
+
+def test_설치본이면_env_결과_폴더_기준이_지금_폴더(tmp_path):
+    here, work, agent = _installed(tmp_path)
+    assert (here.base, here.env_file, here.runs_dir) == (
+        work,
+        work / ".env",
+        work / "data" / "runs",
+    )
+    assert here.command == "marker"
+
+
+def test_레포면_기준이_레포_맨_위(tmp_path):
+    from marker_cli import places
+
+    here = places(cwd=tmp_path, agent_dir=tmp_path / "repo" / "agent", in_repo=True)
+    assert here.base == tmp_path / "repo" and here.command == "uv run marker"
+    assert here.bot_dirs == ((tmp_path / "repo" / "agent" / "connect" / "bots", False),)
+
+
+def test_설치본_봇_목록은_내_봇_먼저_예시는_뒤에_예시로(tmp_path):
+    from ui.dashboard import bot_options
+
+    here, work, agent = _installed(tmp_path)
+    bots = bot_options(here.bot_dirs, here.base)
+    assert [(b["name"], b["example"]) for b in bots] == [
+        ("내봇", False),
+        ("예시봇", True),
+    ]
+    assert bots[0]["path"] == "bots/mine.json"
+
+
+def test_설치본_검사_시작은_지금_폴더_기준_질문_경로로_marker_cli를_띄운다(tmp_path):
+    from ui.dashboard import CheckRunner
+
+    here, work, agent = _installed(tmp_path)
+    runner = CheckRunner(here.bot_dirs, here=here)
+    cmd, out = runner.command({"bot": "0", "questions": "q.jsonl", "judge": "m0"})
+    assert cmd[1:4] == ["-m", "marker_cli", "run"]
+    assert cmd[cmd.index("--questions") + 1] == str(work / "q.jsonl")
+    assert cmd[cmd.index("--bot") + 1] == str(work / "bots" / "mine.json")
+    assert out.parent == work / "data" / "runs"
+    with pytest.raises(ValueError, match="질문 파일이 없어요"):
+        runner.command({"bot": "0", "questions": "없음.jsonl", "judge": "m0"})
+
+
+def test_설치본_키_상태는_지금_폴더의_env를_본다(tmp_path, monkeypatch):
+    import ui.dashboard as d
+
+    here, work, agent = _installed(tmp_path)
+    (work / ".env").write_text("OPENAI_API_KEY=아무글자\n", encoding="utf-8")
+    monkeypatch.setenv("OPENAI_API_KEY", "")  # 끝나면 원래대로 돌리게 기록
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setattr(d, "_places", lambda: here)
+    v = tmp_path / "v.jsonl"
+    v.write_text(json.dumps(verdict("q1", "correct")) + "\n", encoding="utf-8")
+    out = work / "dash.html"
+    assert d.main([str(v), "--out", str(out)]) == 0
+    html = out.read_text(encoding="utf-8")
+    assert '"OPENAI_API_KEY": true' in html and '"command": "marker"' in html
+    assert "아무글자" not in html

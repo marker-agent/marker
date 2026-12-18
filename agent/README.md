@@ -15,6 +15,19 @@ uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 ver
 - 설치되는 건 `agent/marker_cli` 하나예요. 나머지 부품은 `server/engine.py`처럼 `agent/`를 경로에 넣어 불러요
 - 검사 목록에는 폴더 이름과 채점기 이름(`report.json`의 `markerVersion`)이 보여요
 
+### 설치본으로 쓸 때 (`uv tool install`, #241)
+
+레포 밖 아무 폴더에서 `marker …`로 써요. 그 **지금 폴더**가 기준이에요.
+
+| 무엇 | 레포(`uv run marker`) | 설치본(`marker`) |
+| --- | --- | --- |
+| 키 (`.env`) | 레포 맨 위 `.env` | 지금 폴더의 `.env` |
+| 결과 폴더 | 레포 맨 위 `data/runs/` | 지금 폴더의 `data/runs/` |
+| 봇 설정 | `agent/connect/bots/` | 지금 폴더의 `bots/*.json` 먼저, 예시 봇은 "예시 ·"로 뒤에 |
+| 질문 파일 상대 경로 | 레포 맨 위 기준 | 지금 폴더 기준 |
+
+"레포인가 설치본인가"는 `marker_cli.places()` 한 곳에서 정해요. `marker ui` 화면(봇 목록 · 키 상태 · 검사 시작)도 이걸 불러 써요.
+
 ## pipeline: 한 번에 돌리기 (#157)
 
 봇에 질문 → 답 저장 → 채점 → 리포트를 **명령 하나로** 돌려요. 우리 서버 · DB가 없어도 돼요. 봇을 먼저 켜 두세요.
