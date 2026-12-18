@@ -20,6 +20,8 @@ import argparse
 import ast
 import json
 import os
+import subprocess
+import sys
 import threading
 import webbrowser
 from collections import Counter
@@ -299,11 +301,129 @@ def render(data: dict) -> str:
     return html.replace(PLACEHOLDER, blob)
 
 
+class CheckRunner:
+    """새 검사 화면의 "검사 시작" (#237): marker run(pipeline.run)을 따로 띄우고 진행 줄을 모은다.
+
+    셸을 거치지 않고 인자 목록으로만 부른다. 봇은 봇 목록에 있는 파일만, 채점기는 JUDGES 이름만 받는다.
+    """
+
+    def __init__(self, bots_dir: Path = BOTS_DIR, runs_dir: Path | None = None):
+        from pipeline.run import RUNS_DIR
+
+        self.bots_dir, self.runs_dir = bots_dir, runs_dir or RUNS_DIR
+        self.proc = None
+        self.lines: list[str] = []
+        self.out_dir: Path | None = None
+
+    def command(self, opts: dict) -> tuple[list[str], Path]:
+        """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
+        from pipeline.run import JUDGES, default_out_dir
+
+        bots = bot_options(self.bots_dir)
+        try:
+            bot = bots[int(opts.get("bot"))]
+        except (TypeError, ValueError, IndexError):
+            raise ValueError("봇을 골라 주세요") from None
+        q = str(opts.get("questions") or "").strip()
+        if not q:
+            raise ValueError("질문 파일을 적어 주세요")
+        questions = Path(q)
+        if not questions.is_absolute():
+            questions = AGENT_DIR.parent / questions  # 화면의 경로는 레포 맨 위 기준
+        if not questions.is_file():
+            raise ValueError(f"질문 파일이 없어요: {q}")
+        judge = opts.get("judge")
+        if judge not in JUDGES:
+            raise ValueError(f"모르는 채점 방식이에요: {judge}")
+        bot_file = self.bots_dir / bot["file"]
+        out_dir = default_out_dir(bot, datetime.now())
+        if self.runs_dir != out_dir.parent:
+            out_dir = self.runs_dir / out_dir.name
+        cmd = [
+            sys.executable,
+            "-m",
+            "pipeline.run",
+            "--bot",
+            str(bot_file),
+            "--questions",
+            str(questions),
+            "--judge",
+            judge,
+            "--out-dir",
+            str(out_dir),
+        ]
+        limit = str(opts.get("limit") or "").strip()
+        if limit:
+            if not limit.isdigit() or int(limit) < 1:
+                raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
+            cmd += ["--limit", limit]
+        return cmd, out_dir
+
+    def start(self, opts: dict) -> dict:
+        if self.proc and self.proc.poll() is None:
+            return {"ok": False, "error": "이미 검사가 돌고 있어요"}
+        try:
+            cmd, out_dir = self.command(opts)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        self.lines, self.out_dir = [], out_dir
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+        self.proc = subprocess.Popen(
+            cmd,
+            cwd=AGENT_DIR,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        threading.Thread(target=self._read, daemon=True).start()
+        return {"ok": True, "outDir": out_dir.name}
+
+    def _read(self):
+        for line in self.proc.stdout:
+            if line.strip():
+                self.lines.append(line.rstrip())
+
+    def status(self) -> dict:
+        code = None if self.proc is None else self.proc.poll()
+        done = self.proc is not None and code is not None
+        report = self.out_dir and (self.out_dir / "verdicts.jsonl").is_file()
+        return {
+            "running": self.proc is not None and code is None,
+            "done": done,
+            "code": code,
+            "lines": self.lines[-8:],
+            "outDir": self.out_dir.name if self.out_dir else None,
+            "hasResult": bool(done and report),
+        }
+
+
 class WindowApi:
-    """화면의 제목줄 버튼이 부르는 창 조작 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
+    """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
     _window = None
     _maximized = False
+    _runner: CheckRunner | None = None
+    _sources: dict | None = (
+        None  # 지금 창이 읽은 판정 · 답 · 라벨 파일 (새 결과를 더해 다시 읽을 때)
+    )
+
+    def start_check(self, opts):
+        return self._runner.start(opts or {})
+
+    def check_status(self):
+        return self._runner.status()
+
+    def reload_with_last(self):
+        """방금 끝난 검사 폴더를 맨 앞에 더해 화면 데이터를 다시 만든다."""
+        out = self._runner.out_dir
+        src = self._sources
+        verdicts = [out / "verdicts.jsonl", *src["verdicts"]]
+        answers = [out / "answers.jsonl", *(src["answers"] or [])]
+        src["verdicts"], src["answers"] = verdicts, answers
+        return build(verdicts, answers, src["labels"])
 
     def minimize(self):
         self._window.minimize()
@@ -322,7 +442,9 @@ class WindowApi:
         self._window.resize(max(900, int(width)), max(600, int(height)))
 
 
-def serve(html: str, *, window: bool = True, port: int = 0) -> None:
+def serve(
+    html: str, *, window: bool = True, port: int = 0, sources: dict | None = None
+) -> None:
     """127.0.0.1에서만 연다. pywebview가 있으면 창으로, 없으면 브라우저로."""
     body = html.encode("utf-8")
 
@@ -347,6 +469,8 @@ def serve(html: str, *, window: bool = True, port: int = 0) -> None:
     if window and webview is not None:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         api = WindowApi()
+        api._runner = CheckRunner()
+        api._sources = sources or {"verdicts": [], "answers": [], "labels": None}
         # 테두리 없는 창 + 화면 안의 제목줄 (윈도 기본 제목줄은 너무 얇아서, 12/17 조영동)
         api._window = webview.create_window(
             "MARKER ui",
@@ -400,7 +524,12 @@ def main(argv: list[str] | None = None) -> int:
         a.out.write_text(html, encoding="utf-8")
         print(f"저장: {a.out}")
         return 0
-    serve(html, window=not a.no_window, port=a.port)
+    serve(
+        html,
+        window=not a.no_window,
+        port=a.port,
+        sources={"verdicts": a.verdicts, "answers": a.answers, "labels": a.labels},
+    )
     return 0
 
 

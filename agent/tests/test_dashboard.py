@@ -3,6 +3,7 @@
 import json
 import re
 
+import pytest
 from ui.dashboard import build, render
 
 KEY = "sk-test-FAKEKEY1234567890"
@@ -202,3 +203,67 @@ def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
     assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
     assert s["model"] == "gpt-5.4-mini"
     assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
+
+
+# ── 검사 시작 (#237): 창 뒤에서 marker run을 돌리고 결과를 더한다. 봇은 가짜, 채점은 m0 ──
+
+
+def _runner_files(tmp_path, url):
+    from ui.dashboard import CheckRunner
+
+    bots = tmp_path / "bots"
+    bots.mkdir()
+    (bots / "fake.json").write_text(
+        json.dumps({"name": "fake", "version": "v1", "url": url}), encoding="utf-8"
+    )
+    q = tmp_path / "q.jsonl"
+    q.write_text(
+        json.dumps(
+            {"id": "q1", "type": "short", "text": "기한은?", "gold_answer": "30일"},
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return CheckRunner(bots, tmp_path / "runs"), q
+
+
+def test_검사_시작은_목록에_있는_봇과_아는_채점기만_받는다(tmp_path):
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    ok = {"bot": "0", "questions": str(q), "judge": "m0", "limit": ""}
+    cmd, out = runner.command(ok)
+    assert cmd[1:3] == ["-m", "pipeline.run"] and "--judge" in cmd and "m0" in cmd
+    assert out.parent == tmp_path / "runs" and out.name.startswith("fake-v1-")
+    for bad, msg in [
+        ({**ok, "bot": "7"}, "봇을 골라"),
+        ({**ok, "questions": ""}, "질문 파일을 적어"),
+        ({**ok, "questions": str(tmp_path / "없음.jsonl")}, "질문 파일이 없어요"),
+        ({**ok, "judge": "m9; rm -rf"}, "모르는 채점 방식"),
+        ({**ok, "limit": "-1"}, "1 이상의 숫자"),
+    ]:
+        with pytest.raises(ValueError, match=msg):
+            runner.command(bad)
+
+
+def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
+    import time
+
+    from ui.dashboard import WindowApi
+
+    bot = fake_bot([(200, {"answer": "기한은 30일이에요.", "sources": []})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    api = WindowApi()
+    api._runner = runner
+    api._sources = {"verdicts": [], "answers": [], "labels": None}
+    r = api.start_check({"bot": "0", "questions": str(q), "judge": "m0"})
+    assert r["ok"], r
+    for _ in range(300):
+        st = api.check_status()
+        if st["done"]:
+            break
+        time.sleep(0.1)
+    assert st["done"] and st["code"] == 0 and st["hasResult"], st
+    assert any("[3/3]" in line for line in st["lines"])
+    data = api.reload_with_last()
+    assert [x["name"] for x in data["runs"]] == [r["outDir"]]
+    assert data["runs"][0]["markerVersion"] == "m0"
