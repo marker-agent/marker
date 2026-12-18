@@ -8,14 +8,14 @@
 { "id": "q48", "type": "trap", "text": "해외에서 받은 치료도 청구되나요?", "sourceChunkId": null }
 ```
 
-- `type`: `short`(단답) · `condition`(조건) · `trap`(문서에 없는 것) · `ambiguous`(애매한 질문)
+- `type`: `short`(단답) · `condition`(조건) · `trap`(문서에 없는 것) · `ambiguous`(애매한 질문) · `false_premise`(틀린 전제, 2주차부터)
 - `sourceChunkId`: 질문을 만든 문서 조각. 함정 질문은 `null`
 - **정답 칸** (질문 파일의 `gold_answer`, 12/10): 기준은 **"문서에 답이 있나?"** 하나예요.
 
   | 상황 | `type` | 정답 칸 |
   | --- | --- | --- |
   | 문서에 답이 있음 | `short` · `condition` · `ambiguous` | 답을 꼭 적음 |
-  | 문서에 답이 있는데 질문이 **틀린 값을 말함** (문서는 100원인데 "200원인가요?") | `short` (`trap`이 아님) | 바로잡은 답을 적음: "아니요, 100원이에요" |
+  | 문서에 답이 있는데 질문이 **틀린 값을 말함** (문서는 100원인데 "200원인가요?") | `false_premise` (2주차부터. 1주차까지는 `short`) | 바로잡은 답을 적음: "아니요, 100원이에요" |
   | 문서에 답이 없음 | `trap` | **비움** |
 
   - 정답 칸이 비어도 되는 건 `trap`뿐이에요. 다른 종류가 비어 있으면 m1부터는 LLM에 묻지 않고 "채점 못 함"으로 세요.
@@ -43,6 +43,43 @@
 { "id": "q52", "type": "ambiguous", "text": "중도해지하면 이자가 얼마예요?", "sourceChunkId": "doc2-p3-c1", "clarifyWith": "청년도약적금이요" }
 ```
 
+  - 2주차부터는 `clarifyWith` 대신 열쇠 파일의 `clarify.branches`를 써요 (아래 "시험지 · 열쇠 · 지어낸 답"). 1주차까지 시험지는 `clarifyWith` 그대로예요.
+
+### 시험지 · 열쇠 · 지어낸 답 (2주차부터, 12/17 영동 · 하윤 합의)
+
+장르마다 파일 3개로 나눠요. 문항은 `id`로 이어요.
+
+| 파일 | 누가 읽나 | 칸 |
+| --- | --- | --- |
+| `<장르>_튜닝40.jsonl` (시험지) | 채점기 · 봇에 보내는 쪽 | `id` · `text` · `gold_answer` · `goldFacts` · `gold_source` · `gold_pages` · `sourceChunkId` (이 7개만) |
+| `<장르>_열쇠40.jsonl` (열쇠) | 질문 종류별로 나눠 재기 · 되묻기 · 사람 라벨 화면 | `id` · `type` · `kind` · `media` · `note` + 필요할 때 `clarify` · `premise` · `trap_answer` |
+| `<장르>_지어낸답5.jsonl` (지어낸 답) | MARKER가 잡아야 할 가짜 오답 | "답" 형식 그대로, `botVersion: "marker-trap"` |
+
+- 시험지에 종류(`type`)를 안 넣는 이유: 채점기가 종류를 보고 판정을 맞추지 않게 하려고요. 종류별 숫자는 열쇠와 합쳐서 셉니다
+- 시험지 칸
+  - `gold_source`: 정답이 있는 문서 파일 이름. `gold_pages`: 그 문서의 쪽 번호 목록 (예: `[4]`). `trap`은 둘 다 비워요
+- 열쇠 칸
+  - `kind`: 사람이 읽는 종류 이름 (`보통` · `함정` · `애매` · `틀린 전제`)
+  - `media`: 답이 있는 곳이 `table`(표) · `image`(그림)이면 적고, 글이면 `null`. m3.1 표 · 그림 점수를 따로 셀 때 써요
+  - `note`: 만든 사람 메모 (근거 쪽, 왜 헷갈리는지). 채점에는 안 써요
+  - `premise`: `false_premise`에만. 질문이 깔고 있는 틀린 전제가 무엇인지
+  - `clarify`: `ambiguous`에만. 봇이 되물어야 할 것과, 사용자 답마다 정답
+
+    ```json
+    "clarify": {
+      "botShouldAsk": "가입한 상품이 무엇인지",
+      "branches": [
+        { "userReply": "청년도약적금이요", "gold_answer": "…", "goldFacts": [{ "text": "…", "required": true }], "gold_pages": [3] },
+        { "userReply": "일반 정기적금이요", "gold_answer": "…", "goldFacts": [{ "text": "…", "required": true }], "gold_pages": [5] }
+      ]
+    }
+    ```
+
+    - 봇이 되물으면 MARKER는 가지 하나의 `userReply`를 한 번에 주고, **그 가지의** `gold_answer` · `goldFacts`로 채점해요. 어느 가지를 줄지는 m4에서 정해요 (기본: 첫 번째)
+    - 봇이 되묻지 않고 경우를 나눠 답하면 시험지의 `gold_answer`(모든 경우를 적음)로 채점해요
+  - `trap_answer`: 지어낸 답이 있는 문항에만. `intendedVerdict`(MARKER가 내야 할 판정, 아래 "verdict 종류" 이름) · `trick`(어떻게 속였나)
+- 지어낸 답은 봇 답이 아니라 **MARKER 시험용**이에요. 봇 점수에 섞지 않고, `intendedVerdict`대로 판정했는지만 따로 세요
+
 ## 대화 · 되묻기 (③ 질문·대화가 만든다, m4부터, 12/9)
 
 - 질문 하나 = 대화 하나예요. 대화를 **빠짐없이** 저장해요. 판정은 대화 하나에 **하나**만 붙어요.
@@ -55,9 +92,9 @@
 
   - 엔진이 대화를 말 한 줄씩(MARKER 한 줄, 봇 한 줄) 넘기면, 저장할 때 두 줄씩 짝지어 `turn` 한 줄로 만들어요.
   - DB에 칸이 없는 대화 정보(대화 번호, 되묻기를 다 써서 멈췄는지, 되물음으로 본 이유, 봇이 붙인 답 종류 등)는 판정 `detail`(JSONB)에 넣어요.
-- 봇이 되물으면 MARKER는 처음 한 번에 `clarifyWith`를 다 줘요. 조건을 나눠서 주지 않아요.
+- 봇이 되물으면 MARKER는 처음 한 번에 `clarifyWith`(2주차부터는 고른 가지의 `userReply`)를 다 줘요. 조건을 나눠서 주지 않아요.
 - 되묻기는 **최대 3번**까지 받아요. 무한히 도는 걸 막는 안전장치일 뿐 채점 기준이 아니에요. 2번째 · 3번째에 답해도 손해가 없어요.
-- 조건이 없는 질문(`clarifyWith` 없음)에 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.
+- 조건이 없는 질문(`clarifyWith` · `clarify` 없음)에 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.
 - 되묻기 횟수는 판정의 `clarifyCount`에 적어요 (봇 비교용, 채점에는 안 씀).
 
 ## DB 저장: 여러 번 묻기 · 다시 채점 (12/9 합의)
