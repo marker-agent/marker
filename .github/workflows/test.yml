@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [dev, main]
   push:
-    branches: [dev, main, feat/ci-os-developers]
+    branches: [dev, main]
 
 permissions:
   contents: read
