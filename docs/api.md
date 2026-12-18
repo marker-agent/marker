@@ -40,7 +40,6 @@
 | `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
-| `too_many_changes` | 409 | 봇과 채점기가 둘 다 달라서 바로 비교할 수 없음. 응답의 `rejudge`대로 예전 답을 다시 채점한 뒤 비교해요 (아래 "비교 규칙") |
 | `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
 | `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
 | `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
@@ -99,40 +98,29 @@
 
 | Method | URL | DB 표 | 설명 | 언제 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/projects/{projectId}/judge-runs` | judge_run, run | 지난 채점 목록. "내 봇" 표와 비교할 버전 고르기에 같이 써요 | 먼저 |
-| GET | `/api/compare?base={id}&target={id}` | verdict | 두 채점 비교 | 먼저 |
-| POST | `/api/runs/{runId}/judge-runs` | judge_run, verdict | 저장된 답을 다른 채점기로 다시 채점 (봇에 다시 안 물음) → `202` | 먼저 |
+| GET | `/api/projects/{projectId}/judge-runs` | judge_run, run | 내 평가 기록 (지난 채점 목록). "내 봇" 표와 비교할 봇 고르기에 같이 써요 | 먼저 |
+| GET | `/api/compare?base={id}&target={id}` | verdict | 봇끼리 비교. 같은 시험지 · 같은 채점기(m6)이고 봇 답만 달라요 | 먼저 |
 
-**비교 규칙: 한 번에 하나만 달라야 해요.** 둘 다 바뀌면 점수가 왜 바뀌었는지 알 수 없어요.
+**웹은 봇끼리만 비교해요 (12/18).** 웹의 채점기는 m6 하나라서, 점수가 달라졌으면 봇이 달라진 거예요. 채점기를 바꿔 가며 비교하는 건 개발자가 `marker ui`(서버 없이 자기 PC)에서 해요.
 
-| 비교 | 시험지 | 채점기 | 봇 답 | |
+| 비교 | 시험지 | 채점기 | 봇 답 | 어디서 |
 | --- | --- | --- | --- | --- |
-| 봇을 고쳐서 나아졌나 | 같음 | 같음 | 다름 | ✅ |
-| 채점기를 고쳐서 나아졌나 | 같음 | 다름 | 같음 (같은 run) | ✅ |
-| 둘 다 바뀜 | 같음 | 다름 | 다름 | ↻ 예전 답을 다시 채점한 뒤 비교 (아래) |
+| 봇을 고쳐서 나아졌나 | 같음 | 같음 | 다름 | ✅ 웹 |
+| 채점기를 고쳐서 나아졌나 | 같음 | 다름 | 같음 | `marker ui`에서 함 |
+| 둘 다 바뀜 | 같음 | 다름 | 다름 | `marker ui`에서 함 |
 | 시험지가 다름 | 다름 | | | ❌ `different_question_set` |
 
-**채점기 버전이 다르면 예전 답을 다시 채점해요 (12/17).** 봇 v1을 m5로, v2를 m6으로 채점했다면 자가 바뀐 거라 점수 차이가 봇 때문인지 알 수 없어요. 사용자는 채점기 버전을 신경 쓰지 않게, 화면이 알아서 맞춰요.
-
-1. 화면이 `GET /api/compare`를 부름 → 봇과 채점기가 둘 다 다르면 `409 too_many_changes` + 다시 채점할 곳을 알려 줌
-
-   ```json
-   { "error": { "code": "too_many_changes", "message": "채점기 버전이 달라서 예전 결과를 다시 채점해야 해요" },
-     "rejudge": { "runId": 2, "markerVersion": "m6" } }
-   ```
-
-2. 화면이 `POST /api/runs/2/judge-runs` `{ "markerVersion": "m6" }` → `202` + 새 `judgeRunId` (봇에 다시 묻지 않아요)
-3. 그 채점이 `done`이 되면 새 `judgeRunId`를 `base`로 다시 비교
-
-- 다시 채점할 때는 늘 **더 최신 쪽 채점기**에 맞춰요.
-- 같은 run을 같은 채점기로 이미 채점했으면 서버가 그 `judgeRunId`를 돌려주고 다시 채점하지 않아요.
+- 저장된 답을 다른 채점기로 다시 채점하기(예전 `POST /api/runs/{runId}/judge-runs`)와 `409 too_many_changes`는 서버에서 만들지 않아요. `marker ui`에서 해요.
+- 문항 하나 다시 채점(B)과 채점 못 한 답 다시 채점(C)은 같은 채점기로 하는 거라 웹에 그대로 있어요.
 
 ### E. 개발자 화면
 
-| Method | URL | DB 표 | 설명 | 언제 |
-| --- | --- | --- | --- | --- |
-| GET | `/api/judge-runs/{judgeRunId}/dev` | verdict, label | 시간 · 비용 · 판정 실패 수. 사람 라벨이 있으면 재현율 · 정밀도 | 나중 |
-| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨. 개발자 화면에서만 받아요 | 나중 |
+**서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 개발자는 우리 서버 없이 자기 PC의 파일로 봐요.
+
+| 예전에 적어 둔 API | 무엇 | 지금 |
+| --- | --- | --- |
+| GET `/api/judge-runs/{judgeRunId}/dev` | 시간 · 비용 · 판정 실패 수, 사람 라벨이 있으면 재현율 · 정밀도 | `marker ui`에서 함 |
+| POST `/api/turns/{turnId}/labels` | 사람 라벨 | `marker ui`에서 함 (로컬 파일) |
 
 ## 3. 주고받는 모양
 
@@ -425,18 +413,22 @@
       "baseVerdict": "contradiction", "targetVerdict": "grounded", "result": "better" } ] }
 ```
 
-- `changed`: 무엇이 달라졌는지 (`bot` · `judge`)
+- `changed`: 무엇이 달라졌는지. 웹은 봇끼리만 비교해서 늘 `bot`이에요
 - `warnings`: 둘 중 하나라도 문서 없이 평가했으면 `no_documents`가 들어가요. 점수에 들어간 질문 수가 다를 수 있다고 화면에 알려 줘요.
 - `baseWrong` · `targetWrong`: 화면의 오답과 같게 `wrong` + `missed`예요.
 - `result`: `better`(좋아짐) · `worse`(나빠짐)
 
 ### 사람 라벨 `POST /api/turns/{turnId}/labels`
 
+> **서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 아래 모양은 참고로 남겨 둔 것이에요.
+
 ```json
 { "label": "wrong", "labeler": "dev-1", "round": 1, "note": "해외 보장 없음" }
 ```
 
 ### 개발자 숫자 `GET /api/judge-runs/{judgeRunId}/dev`
+
+> **서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 아래 모양은 참고로 남겨 둔 것이에요.
 
 ```json
 { "judgeRunId": 7, "markerVersion": "m1",
@@ -460,6 +452,7 @@
 | `highlights` | `verdict.detail`(JSONB)에 넣어요 |
 | 시험지 ↔ 문서 | `question_set_document` 표. 문서를 지울 때 같이 지울 시험지를 여기서 찾아요 |
 | 평가 ↔ 문서 | `run_document` 표. 평가를 시작할 때 그 평가가 쓰는 문서를 적어요. 문서를 지울 때 같이 지울 평가를 여기서 찾아요 |
+| 사람 라벨 | `label` 표. 지우지 않고 두지만 **웹에서는 안 써요** (`marker ui`는 로컬 파일) |
 
 ## 5. 나중에 만들 것
 
@@ -473,3 +466,4 @@
 | 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
 | 실시간 진행 (WebSocket) · 문항마다 진행 저장 | m6 뒤. 엔진 진행 콜백이 먼저 (김하윤 · 유능한이 같이 정함) |
 | 멈추기 · 이어 하기 | m6 뒤 (엔진이 중간에 멈출 수 있어야 함) |
+| 웹 채점기가 m6 → m6.1처럼 바뀌면 예전 결과를 새 채점기로 다시 채점하는 기능 | 웹 채점기가 바뀔 때. 지금은 웹에 채점기가 하나라 없어요 |
