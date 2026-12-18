@@ -144,7 +144,7 @@
   "version": "v1-finance",
   "connector": "http",
   "endpoint": "https://bot.example.com/chat",
-  "headers": { "Authorization": "Bearer ${SOME_BOT_KEY}" },
+  "headers": { "Authorization": "Bearer ${BOT_SOME_KEY}" },
   "request": { "body": { "message": "{question}" } },
   "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" }
 }
@@ -237,7 +237,8 @@
 ```
 
 - 지금 서버(#202)는 **끝날 때 한 번에** 저장해요. 그래서 도는 동안에는 `answered` · `judged`가 `0`이고, `done`이 되면 채워져요. 화면은 도는 동안 "검사 중"만 보여 주고, 끝나면 리포트로 넘어가요.
-- `startedAt`은 지금은 접수한 시각이에요 (`queued`가 된 때).
+- `startedAt`은 작업자가 평가를 집은 시각이에요. 아직 `queued`일 때만 요청한 시각이에요.
+- `running`으로 2시간이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
 - 진행을 문항마다 저장하게 되면(엔진 진행 콜백, m6 뒤) 아래 칸을 더 줘요. 그 전까지는 칸이 없거나 `null`이에요.
 
 ```json
