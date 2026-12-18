@@ -2,6 +2,19 @@
 
 기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
 
+## marker 명령 (#233)
+
+레포 맨 위에서 `uv sync` 한 번 하면 어디서든 `uv run marker …`로 써요. 아래 두 부품을 짧게 부르는 이름이에요.
+
+```bash
+uv run marker run --bot agent/connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3   # = pipeline.run
+uv run marker ui                      # data/runs/의 결과 폴더 전부, 최신 순 (첫 폴더가 지금 검사)
+uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 verdicts.jsonl · answers.jsonl을 알아서 찾음
+```
+
+- 설치되는 건 `agent/marker_cli` 하나예요. 나머지 부품은 `server/engine.py`처럼 `agent/`를 경로에 넣어 불러요
+- 검사 목록에는 폴더 이름과 채점기 이름(`report.json`의 `markerVersion`)이 보여요
+
 ## pipeline: 한 번에 돌리기 (#157)
 
 봇에 질문 → 답 저장 → 채점 → 리포트를 **명령 하나로** 돌려요. 우리 서버 · DB가 없어도 돼요. 봇을 먼저 켜 두세요.
