@@ -40,7 +40,10 @@ export default function DevelopersPage() {
         <pre className={styles.code}>
           sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
         </pre>
-        <p>화면이 없는 서버나 CI에서는 창을 띄울 수 없어요. 파일로 저장해서 브라우저로 여세요.</p>
+        <p>
+          그래도 창이 안 뜨거나, 화면이 없는 서버 · CI에서는 파일로 보면 돼요. 저장해서 브라우저로
+          여세요.
+        </p>
         <pre className={styles.code}>marker ui --out 결과.html</pre>
       </section>
     </main>
