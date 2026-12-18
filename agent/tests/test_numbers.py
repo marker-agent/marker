@@ -213,3 +213,23 @@ def test_점_날짜는_숫자로_읽지_않음(text):
 def test_소수는_그대로():
     assert one("3.5%") == Value(Decimal("3.5"), "%")
     assert one("부채비율 183.0%").amount == Decimal("183.0")
+
+
+# ── #192 리뷰 Nit (12/17 영동): 거래일 · 두 자리 연도 점 날짜 ─────────────
+
+
+def test_거래일도_일과_다른_단위():
+    # 정답 "2일 뒤" · 봇 "2거래일 뒤" → 예전엔 "2거래일"을 단위 없는 2로 읽어 경고가 안 났음
+    assert one("3거래일") == Value(Decimal("3"), "거래일")
+    assert missing_values("2일 뒤에 입금돼요", "2거래일 뒤에 입금돼요") != []
+
+
+def test_문장끝_소수_뒤_숫자는_날짜로_지우지_않음():
+    # "평균 12.5. 3년 후" — 두 자리 + 점 + 숫자를 날짜로 지워서 12.5와 3년이 같이 사라졌음
+    vals = extract_values("평균 12.5. 3년 후에 다시 봐요")
+    assert [v.amount for v in vals] == [Decimal("12.5"), Decimal("3")]
+
+
+def test_두자리_연도_점_날짜는_따옴표가_있을_때만():
+    assert extract_values("'26.3.1") == []  # 따옴표 있으면 날짜
+    assert extract_values("’26. 3. 1.") == []

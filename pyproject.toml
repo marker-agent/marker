@@ -11,6 +11,7 @@ dependencies = [
     "pypdf>=7.3.1",
     "python-dotenv>=1.2.4",
     "rank-bm25>=0.2.2",
+    "rq>=3.1.0",
     "scikit-learn>=1.9.1",
     "uvicorn[standard]>=0.57.0",
 ]

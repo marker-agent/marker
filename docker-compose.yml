@@ -52,15 +52,34 @@ services:
       db:
         condition: service_healthy
 
+  # 평가 작업자 (RQ): Redis 큐에서 평가를 꺼내 엔진(agent/)을 돌리고 DB에 저장.
+  # RQ 작업자는 윈도에서 안 돌아서 도커로 띄워요. `docker compose up -d`로는 안 뜨고 따로 켜요:
+  #   docker compose up --build worker
+  # DATABASE_URL · 봇 키(BOT_...)는 .env에서 읽어요 (이 파일에 비밀값을 적지 않아요).
+  # 컨테이너 안에서 내 PC는 localhost가 아니라 host.docker.internal이에요 (로컬 DB · 로컬 봇 주소).
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker/Dockerfile
+    container_name: marker-worker
+    profiles: ["worker"]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379/0   # compose 안의 redis (.env 값보다 앞섬)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 리눅스에서도 내 PC 주소로
+    depends_on:
+      redis:
+        condition: service_healthy
+
   # 아래 서비스들은 기술 스택이 정해지면(W2) 각 폴더에 Dockerfile을 만들고 주석을 풉니다.
   # server:   # API 서버 (FastAPI 또는 Spring)
   #   build: ./server
   #   env_file: .env
   #   ports: ["8000:8000"]
-  #   depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
-  # worker:   # 평가 엔진 작업자 (LangGraph + Celery)
-  #   build: ./agent
-  #   env_file: .env
   #   depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
   # frontend: # 화면 (React)
   #   build: ./frontend
