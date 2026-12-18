@@ -181,7 +181,7 @@ def build_run(
     if labels:
         human = {_key(r): h for r, h in pair_labels(rows, labels)}
     return {
-        "name": path.stem,
+        "name": run_name(path),
         "file": path.name,
         "modified": datetime.fromtimestamp(path.stat().st_mtime).strftime(
             "%m/%d %H:%M"
@@ -195,27 +195,43 @@ def build_run(
     }
 
 
+def in_run_folder(path: Path) -> bool:
+    """한 줄 흐름(marker run)이 만든 결과 폴더의 판정 파일인가 (폴더/verdicts.jsonl)."""
+    return path.name == "verdicts.jsonl"
+
+
+def run_name(path: Path) -> str:
+    """검사 목록에 보일 이름. 결과 폴더면 폴더 이름, 아니면 파일 이름."""
+    return path.parent.name if in_run_folder(path) else path.stem
+
+
 def guess_version(path: Path) -> str:
-    """파일 이름 앞부분(m2_run1 → m2). 모르면 '?'"""
+    """채점기 이름. 결과 폴더면 report.json의 markerVersion, 아니면 파일 이름 앞부분(m2_run1 → m2). 모르면 '?'"""
+    report = path.with_name("report.json")
+    if in_run_folder(path) and report.is_file():
+        version = json.loads(report.read_text(encoding="utf-8")).get("markerVersion")
+        if version:
+            return version
     head = path.stem.split("_")[0]
     return head if head[:1] == "m" else "?"
 
 
 def build(
     verdict_files: list[Path],
-    answers_file: Path | None = None,
+    answers_file: Path | list[Path] | None = None,
     labels_file: Path | None = None,
     env=None,
 ) -> dict:
+    """answers_file은 여러 개여도 된다 (결과 폴더마다 하나, marker ui). (질문, 봇, 버전)으로 짝짓는다."""
     env = os.environ if env is None else env
-    answers = {}
-    if answers_file:
-        answers = {_key(a): a for a in read_jsonl(answers_file)}
+    answer_files = answers_file if isinstance(answers_file, list) else [answers_file]
+    answer_files = [f for f in answer_files if f]
+    answers = {_key(a): a for f in answer_files for a in read_jsonl(f)}
     labels = load_labels(labels_file) if labels_file else None
     runs = [build_run(p, answers, labels, guess_version(p)) for p in verdict_files]
     return {
         "runs": runs,
-        "answersFile": answers_file.name if answers_file else None,
+        "answersFile": ", ".join(dict.fromkeys(f.name for f in answer_files)) or None,
         "labelsFile": labels_file.name if labels_file else None,
         "labelRows": len(labels) if labels else 0,
         "keys": {name: bool(env.get(name)) for name in KEY_ENV},  # 값은 넣지 않음
@@ -307,7 +323,10 @@ def main(argv: list[str] | None = None) -> int:
         "verdicts", nargs="+", type=Path, help="판정 jsonl. 첫 파일이 지금 실행"
     )
     p.add_argument(
-        "--answers", type=Path, help="답 jsonl (질문 · 봇 답 · 봇이 본 조각)"
+        "--answers",
+        type=Path,
+        nargs="+",
+        help="답 jsonl (질문 · 봇 답 · 봇이 본 조각). 여러 개 가능",
     )
     p.add_argument("--labels", type=Path, help="사람 라벨 CSV (id, version, label)")
     p.add_argument("--out", type=Path, help="창을 열지 않고 HTML 파일로만 저장")
