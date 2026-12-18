@@ -79,6 +79,7 @@
     - 봇이 되묻지 않고 경우를 나눠 답하면 시험지의 `gold_answer`(모든 경우를 적음)로 채점해요
   - `trap_answer`: 지어낸 답이 있는 문항에만. `intendedVerdict`(MARKER가 내야 할 판정, 아래 "verdict 종류" 이름) · `trick`(어떻게 속였나)
 - 지어낸 답은 봇 답이 아니라 **MARKER 시험용**이에요. 봇 점수에 섞지 않고, `intendedVerdict`대로 판정했는지만 따로 세요
+- **DB 저장 ([009](../server/sql/009_exam_format_v2.sql))**: 시험지와 열쇠를 `id`로 합쳐 `marker.question` 한 줄에 넣어요. `gold_answer` → `expected_answer`, `goldFacts` → `gold_facts`, `gold_source` · `gold_pages` · `type` · `media` · `clarify`는 같은 이름 칸. `kind` · `note` · `premise` · `trap_answer`와 지어낸 답은 DB에 넣지 않아요
 
 ## 대화 · 되묻기 (③ 질문·대화가 만든다, m4부터, 12/9)
 

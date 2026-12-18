@@ -33,7 +33,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |
 | `question_set_document` | 시험지를 어느 문서(여러 개 가능)로 만들었나. 문서를 지울 때 같이 지울 시험지를 찾는 데 씀 ([005](../server/sql/005_kind_status_set_document.sql)) |
-| `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림. 애매한 질문은 되물으면 줄 조건(`clarify_with`)을 같이 둠 |
+| `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림. 2주차부터는 시험지와 열쇠 파일을 `id`로 합쳐 한 줄에 넣음: 정답 핵심 · 곁가지(`gold_facts`), 정답이 표 · 그림에 있나(`media`), 애매한 질문의 되묻기 가지(`clarify`). 1주차 시험지의 되물으면 줄 조건(`clarify_with`)도 그대로 둠 ([009](../server/sql/009_exam_format_v2.sql)) |
 | `run` | 봇 하나가 시험지 하나를 푼 1회 (답안지) |
 | `run_document` | 평가가 채점할 때 쓴 문서(여러 개 가능). 평가를 시작할 때 적음. 문서를 지울 때 같이 지울 평가를 찾는 데 씀 ([006](../server/sql/006_run_document.sql)) |
 | `turn` | 봇과 주고받은 한 번 = MARKER가 한 말(`prompt`) + 봇 답(`answer`) 한 쌍 (봇을 한 번 부른 것). `attempt` = 같은 질문을 몇 번째로 물었나, `seq` = 그 대화 안 몇 번째 주고받음 (1이 첫 질문과 그 답, 2부터 되묻기에 조건을 준 말과 그 답. 예시는 [data-format.md](data-format.md) "대화 · 되묻기"), `kind` = 첫 질문이 아닌 턴의 종류 (`clarify` 되묻기에 조건을 줌 · `followup` 꼬리질문) |
@@ -69,12 +69,15 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `verdict.judge` | `rule` · `jev` · `llm` (누가 최종 판정을 냈나) | data-format.md |
 | `verdict.score` | NULL 또는 0~1 | judging.md 코드 검사 표 |
 | `verdict.clarify_count` | 0~3 (되묻기 횟수, 없으면 0) | data-format.md |
-| `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL | data-format.md |
+| `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL (1주차 시험지) | data-format.md |
+| `question.clarify` | `type = 'ambiguous'`일 때만, JSON 객체 `{botShouldAsk, branches: [{userReply, gold_answer, goldFacts, gold_pages}]}` (2주차부터, [009](../server/sql/009_exam_format_v2.sql)) | data-format.md "시험지 · 열쇠 · 지어낸 답" |
+| `question.gold_facts` | JSON 배열 `[{text, required}]` (시험지 `goldFacts`). 없으면 NULL | data-format.md |
+| `question.media` | `table` · `image`, 글이면 NULL (열쇠 `media`) | data-format.md |
 | `turn.kind` | `clarify` · `followup`, 첫 질문은 NULL | api.md |
 | `document.status` | `queued`(기본) · `running` · `done` · `failed` | api.md |
 | `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` · 경고 딱지 `style_issue` · `off_question` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요. 경고 딱지는 점수와 따로예요 ([008](../server/sql/008_flags_style_off.sql)) | data-format.md |
 | `label.human_verdict` | `correct` · `partial` · `wrong` | data-format.md |
-| `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` | data-format.md |
+| `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` · `false_premise`(틀린 전제, 2주차부터, [009](../server/sql/009_exam_format_v2.sql)) | data-format.md |
 | `question_set.split` | `tune` · `test` | |
 | `document.source_type` | `upload` · `url` · `bot_api` | 12/3 회의 |
 
