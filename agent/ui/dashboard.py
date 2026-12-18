@@ -295,6 +295,175 @@ def setup_options(bots_dir=None) -> dict:
     }
 
 
+QSET_FILES = 40  # 시험지 화면에 올릴 질문 파일 수 한도
+QSET_ROWS = 500  # 파일 하나에서 보여 줄 문항 수 한도 (화면이 무거워지지 않게)
+
+
+def _first_row(f: Path) -> dict | None:
+    try:
+        with f.open(encoding="utf-8") as fh:
+            line = fh.readline()
+        row = json.loads(line)
+    except (OSError, ValueError):
+        return None
+    return row if isinstance(row, dict) else None
+
+
+def is_question_file(f: Path) -> bool:
+    """marker run이 읽는 질문 파일인가: 첫 줄에 id와 글자 질문(text 또는 question)이 있다 (connect.run_ask와 같은 규칙)."""
+    row = _first_row(f)
+    q = row and (row.get("text") or row.get("question"))
+    return bool(row and row.get("id") is not None and isinstance(q, str))
+
+
+def _key_types(folder: Path) -> dict[str, dict]:
+    """같은 폴더의 열쇠 파일(첫 줄에 id · kind)에서 문항 종류를 가져온다. 시험지에는 type이 없어서 (data-format.md)."""
+    out = {}
+    for f in folder.glob("*.jsonl"):
+        row = _first_row(f)
+        if not (row and "kind" in row and "id" in row):
+            continue
+        for r in read_jsonl(f):
+            out[str(r.get("id"))] = {"type": r.get("type"), "kind": r.get("kind")}
+    return out
+
+
+def question_sets(base: Path | None = None) -> list[dict]:
+    """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
+    base = _places().base if base is None else base
+    root = base / "data"
+    if not root.is_dir():
+        return []
+    files = sorted(
+        f
+        for f in root.rglob("*.jsonl")
+        if "runs" not in f.relative_to(root).parts[:1] and is_question_file(f)
+    )[:QSET_FILES]
+    sets = []
+    for f in files:
+        try:
+            rows = read_jsonl(f)
+            keys = _key_types(f.parent)
+        except (OSError, ValueError):  # 중간에 깨진 줄이 있으면 그 파일은 빼고
+            continue
+        sets.append(
+            {
+                "name": f.stem,
+                "path": f.relative_to(base).as_posix(),
+                "dir": f.parent.relative_to(base).as_posix(),
+                "n": len(rows),
+                "truncated": len(rows) > QSET_ROWS,
+                "rows": [_question_row(r, keys) for r in rows[:QSET_ROWS]],
+            }
+        )
+    return sets
+
+
+def _question_row(r: dict, keys: dict) -> dict:
+    key = keys.get(str(r.get("id")), {})
+    facts = r.get("goldFacts") if isinstance(r.get("goldFacts"), list) else []
+    return {
+        "id": str(r.get("id")),
+        "type": r.get("type") or key.get("type"),
+        "kind": key.get("kind"),
+        "text": r.get("text") or r.get("question"),
+        "gold": r.get("gold_answer") or "",
+        "source": r.get("gold_source") or "",
+        "pages": _parse(r.get("gold_pages"), []),
+        "facts": [
+            [str(g.get("text", "")), bool(g.get("required"))]
+            for g in facts
+            if isinstance(g, dict)
+        ],
+    }
+
+
+def find_question(text: str, base: Path | None = None) -> tuple[dict, str] | None:
+    """직접 묻기: 시험지(data/ 질문 파일)에 글자가 똑같은 질문이 있으면 (문항, 파일 경로)."""
+    want = " ".join(text.split())
+    for qs in question_sets(base):
+        for r in qs["rows"]:
+            if " ".join(str(r.get("text") or "").split()) == want:
+                return r, qs["path"]
+    return None
+
+
+def ask_once(
+    opts: dict, *, bots_dir=None, base: Path | None = None, env=None, asker=None
+) -> dict:
+    """직접 묻기 (#249): 질문 하나를 고른 봇에 보내고 답을 돌려준다.
+
+    시험지에 같은 질문이 있으면 그 정답으로 규칙(m0) 채점까지 한다. 없으면 정답이 없어서 채점은 안 한다.
+    키는 쓰지 않는다 (LLM 채점 없음). 봇 오류 문구는 connect.http_bot이 키 · 주소를 가린 그대로.
+    """
+    from connect.http_bot import BotError, ask
+    from connect.run_ask import load_bot
+    from judge.rule import judge
+
+    base = _places().base if base is None else base
+    env = os.environ if env is None else env
+    text = " ".join(str(opts.get("question") or "").split())
+    if not text:
+        return {"ok": False, "error": "질문을 적어 주세요"}
+    bots = bot_options(bots_dir, base)
+    try:
+        b = bots[int(opts.get("bot"))]
+    except (TypeError, ValueError, IndexError):
+        return {"ok": False, "error": "봇을 골라 주세요"}
+    try:
+        bot = load_bot(Path(b["full"]))
+        r = (asker or ask)(bot, text, env=env)
+    except (BotError, ValueError) as e:
+        return {"ok": False, "error": f"봇이 답하지 못했어요: {e}"}
+    sources = [
+        {
+            "source": x.get("source"),
+            "page": x.get("page"),
+            "text": (x.get("text") or "")[:600],
+        }
+        for x in (r.get("sources") or [])
+        if isinstance(x, dict)
+    ]
+    out = {
+        "ok": True,
+        "question": text,
+        "bot": f"{bot['name']} · {bot['version']}",
+        "answer": r.get("answer") or "",
+        "sources": sources,
+        "latencyMs": r.get("latency_ms"),
+        "verdict": None,
+        "reason": "시험지에 없는 질문이라 정답이 없어서 채점하지 않았어요. "
+        "문서 근거로 채점하는 m3는 준비 중이에요.",
+    }
+    found = find_question(text, base)
+    if found:
+        q, path = found
+        v = judge(
+            {
+                "id": q["id"],
+                "version": bot["version"],
+                "question": text,
+                "answer": out["answer"],
+                "sources": r.get("sources") or [],
+                "gold_answer": q["gold"],
+                "gold_source": q["source"],
+                "gold_pages": q["pages"],
+            },
+            q.get("type") or "short",
+        )
+        out.update(
+            verdict=v.get("verdict"),
+            reason=v.get("reason") or "",
+            questionId=q["id"],
+            setPath=path,
+            type=q.get("type"),
+            gold=q["gold"],
+            goldSource=q["source"],
+            goldPages=q["pages"],
+        )
+    return out
+
+
 def build(
     verdict_files: list[Path],
     answers_file: Path | list[Path] | None = None,
@@ -315,6 +484,7 @@ def build(
         "labelRows": len(labels) if labels else 0,
         "keys": {name: bool(env.get(name)) for name in KEY_ENV},  # 값은 넣지 않음
         "setup": setup_options(),
+        "questionSets": question_sets(),
     }
 
 
@@ -337,6 +507,7 @@ class CheckRunner:
         self.proc = None
         self.lines: list[str] = []
         self.out_dir: Path | None = None
+        self.meta: dict = {}  # 실시간 화면 머리말: 봇 · 질문 파일 · 채점기 · 문항 수
 
     def command(self, opts: dict) -> tuple[list[str], Path]:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
@@ -383,6 +554,13 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
+        total = _count_lines(questions)
+        self.meta = {
+            "bot": f"{bot['name']} · {bot['version']}",
+            "questions": q,
+            "judge": judge,
+            "total": min(total, int(limit)) if limit else total,
+        }
         return cmd, out_dir
 
     def start(self, opts: dict) -> dict:
@@ -423,7 +601,54 @@ class CheckRunner:
             "lines": self.lines[-8:],
             "outDir": self.out_dir.name if self.out_dir else None,
             "hasResult": bool(done and report),
+            **self.progress(),
         }
+
+    def stop(self) -> dict:
+        """실시간 화면의 "멈추기": marker run을 끝낸다. 받은 답 · 판정은 폴더에 남는다."""
+        if not (self.proc and self.proc.poll() is None):
+            return {"ok": False, "error": "돌고 있는 검사가 없어요"}
+        self.proc.terminate()
+        self.lines.append("멈췄어요 (화면에서 멈추기)")
+        return {"ok": True}
+
+    def progress(self) -> dict:
+        """실시간 화면 (#247): 지금까지 받은 답 수 · 판정 수 · 판정 목록. 쓰는 중인 줄은 건너뛴다."""
+        out = {"meta": self.meta, "asked": 0, "judged": 0, "items": []}
+        if not self.out_dir:
+            return out
+        answers = self.out_dir / "answers.jsonl"
+        verdicts = self.out_dir / "verdicts.jsonl"
+        out["asked"] = _count_lines(answers)
+        rows = _read_whole_lines(verdicts)
+        out["judged"] = len(rows)
+        if rows:
+            by_key = {_key(a): a for a in _read_whole_lines(answers)}
+            out["items"] = [item(r, by_key.get(_key(r)), None) for r in rows]
+        return out
+
+
+def _count_lines(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    with open(path, encoding="utf-8") as fp:
+        return sum(1 for line in fp if line.strip())
+
+
+def _read_whole_lines(path: Path) -> list[dict]:
+    """다른 프로세스가 쓰는 중인 jsonl: 끝까지 쓴 줄만 읽는다 (마지막 줄이 반쯤이면 버림)."""
+    if not path.is_file():
+        return []
+    rows = []
+    with open(path, encoding="utf-8") as fp:
+        for line in fp:
+            if not line.endswith("\n"):
+                break
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    return rows
 
 
 class WindowApi:
@@ -441,6 +666,12 @@ class WindowApi:
 
     def check_status(self):
         return self._runner.status()
+
+    def stop_check(self):
+        return self._runner.stop()
+
+    def ask_bot(self, opts):
+        return ask_once(opts or {})
 
     def reload_with_last(self):
         """방금 끝난 검사 폴더를 맨 앞에 더해 화면 데이터를 다시 만든다."""

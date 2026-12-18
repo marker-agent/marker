@@ -268,6 +268,10 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     data = api.reload_with_last()
     assert [x["name"] for x in data["runs"]] == [r["outDir"]]
     assert data["runs"][0]["markerVersion"] == "m0"
+    # 실시간 화면 (#247): 문항 수 · 받은 답 · 판정 · 들어온 판정 목록
+    assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
+    assert (st["asked"], st["judged"]) == (1, 1)
+    assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -372,3 +376,221 @@ def test_비교_화면은_연결됐고_시안의_예시_검사_이름은_없다(
         r'<section class="wrap" id="v-compare".*?</section>', html, re.S
     )
     assert "r-1204-v1" not in section.group(0)
+
+
+# ── 시험지 (#245): data/ 아래 질문 파일만 읽는다 ──
+
+
+def _jl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+        encoding="utf-8",
+    )
+
+
+def test_시험지는_data_아래_질문_파일만_열쇠의_종류와_함께(tmp_path):
+    from ui.dashboard import question_sets
+
+    d = tmp_path / "data"
+    _jl(
+        d / "pub" / "공공_튜닝40.jsonl",
+        [
+            {
+                "id": "p1",
+                "text": "문 여는 시간은?",
+                "gold_answer": "9시",
+                "gold_source": "a.pdf",
+                "gold_pages": [4],
+                "goldFacts": [
+                    {"text": "9시", "required": True},
+                    {"text": "주말 10시", "required": False},
+                ],
+            },
+            {"id": "p2", "text": "주차장은?", "gold_answer": ""},
+        ],
+    )
+    _jl(
+        d / "pub" / "공공_열쇠40.jsonl",
+        [
+            {"id": "p1", "type": "short", "kind": "보통"},
+            {"id": "p2", "type": "trap", "kind": "함정"},
+        ],
+    )
+    _jl(d / "runs" / "r1" / "answers.jsonl", [{"id": "x", "question": "결과 폴더"}])
+    _jl(d / "other" / "fin.jsonl", [{"qid": "f1", "question": "id 칸이 없음"}])
+    _jl(d / "korag.jsonl", [{"id": "k1", "question": {"content": "글자가 아님"}}])
+    (d / "broken.jsonl").write_text(
+        '{"id": "b1", "text": "ok"}\n{깨짐\n', encoding="utf-8"
+    )
+
+    [s] = question_sets(tmp_path)
+    assert (s["name"], s["path"], s["n"], s["truncated"]) == (
+        "공공_튜닝40",
+        "data/pub/공공_튜닝40.jsonl",
+        2,
+        False,
+    )
+    p1, p2 = s["rows"]
+    assert (p1["type"], p1["kind"], p1["gold"], p1["source"], p1["pages"]) == (
+        "short",
+        "보통",
+        "9시",
+        "a.pdf",
+        [4],
+    )
+    assert p1["facts"] == [["9시", True], ["주말 10시", False]]
+    assert (p2["type"], p2["gold"], p2["facts"]) == ("trap", "", [])
+
+
+def test_시험지는_문항이_많으면_앞부분만(tmp_path, monkeypatch):
+    import ui.dashboard as d
+
+    monkeypatch.setattr(d, "QSET_ROWS", 2)
+    _jl(tmp_path / "data" / "q.jsonl", [{"id": i, "text": f"q{i}"} for i in range(5)])
+    [s] = d.question_sets(tmp_path)
+    assert (s["n"], s["truncated"], len(s["rows"])) == (5, True, 2)
+
+
+def test_시험지_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"questions"' not in todo
+    assert "finance-auto-1" not in html and "DATA.questionSets" in html
+
+
+# ── 실시간 (#247) ──
+
+
+def test_실시간_진행은_끝까지_쓴_줄만_센다(tmp_path):
+    from ui.dashboard import CheckRunner
+
+    runner = CheckRunner(tmp_path, tmp_path / "runs")
+    out = tmp_path / "runs" / "r1"
+    out.mkdir(parents=True)
+    runner.out_dir = out
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "기한은?",
+        "answer": "30일",
+    }
+    _jl(out / "answers.jsonl", [a, {**a, "questionId": "q2"}])
+    v = verdict("q1", "grounded", judge="rule")
+    # 두 번째 판정은 쓰는 중(줄바꿈 전)이라 아직 안 셈
+    (out / "verdicts.jsonl").write_text(
+        json.dumps(v, ensure_ascii=False) + "\n" + '{"questionId": "q2", "verd',
+        encoding="utf-8",
+    )
+    st = runner.status()
+    assert (st["asked"], st["judged"]) == (2, 1)
+    assert st["items"][0]["answer"] == "30일" and st["running"] is False
+
+
+def test_실시간_멈추기(tmp_path, fake_bot):
+    import time
+
+    bot = fake_bot([(200, {"answer": "늦은 답", "sources": []}, {"delay": 3})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    assert runner.stop()["ok"] is False  # 돌고 있는 검사가 없으면
+    assert runner.start({"bot": "0", "questions": str(q), "judge": "m0"})["ok"]
+    assert runner.stop()["ok"] is True
+    for _ in range(100):
+        if runner.status()["done"]:
+            break
+        time.sleep(0.05)
+    st = runner.status()
+    assert st["done"] and st["code"] != 0 and not st["hasResult"]
+    assert "멈췄어요" in st["lines"][-1]
+
+
+def test_실시간_화면은_연결됐고_가짜_시뮬레이션은_없다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"live"' not in todo
+    assert "function liveDraw(" in html and "timer=setInterval(step" not in html
+    assert "r-1205-v1" not in re.search(
+        r'<section class="wrap" id="v-live".*?</section>', html, re.S
+    ).group(0)
+
+
+# ── 직접 묻기 (#249): 가짜 봇에 실제로 묻는다. 시험지에 같은 질문이 있으면 m0 채점 ──
+
+
+def _ask_setup(tmp_path, url):
+    bots = tmp_path / "bots"
+    bots.mkdir()
+    (bots / "fake.json").write_text(
+        json.dumps({"name": "fake", "version": "v1", "url": url}), encoding="utf-8"
+    )
+    _jl(
+        tmp_path / "data" / "q.jsonl",
+        [
+            {
+                "id": "q1",
+                "type": "short",
+                "text": "기한은 며칠이에요?",
+                "gold_answer": "30일",
+            }
+        ],
+    )
+    return bots
+
+
+def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "기한은 30일이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "  기한은   며칠이에요? "},
+        bots_dir=bots,
+        base=tmp_path,
+        env={},
+    )
+    assert r["ok"] and r["answer"] == "기한은 30일이에요."
+    assert (r["questionId"], r["gold"], r["setPath"]) == ("q1", "30일", "data/q.jsonl")
+    assert r["verdict"] == "grounded"
+    assert bot.requests  # 봇에 실제로 물음
+
+
+def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "모르겠어요", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "주차장은?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["ok"] and r["verdict"] is None and "정답이 없어서" in r["reason"]
+
+
+def test_직접_묻기_오류(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(401, {"error": "bad key"})])
+    bots = _ask_setup(tmp_path, bot.url)
+    assert (
+        ask_once({"bot": "0", "question": ""}, bots_dir=bots, base=tmp_path)["error"]
+        == "질문을 적어 주세요"
+    )
+    assert (
+        ask_once({"bot": "9", "question": "?"}, bots_dir=bots, base=tmp_path)["error"]
+        == "봇을 골라 주세요"
+    )
+    r = ask_once({"bot": "0", "question": "?"}, bots_dir=bots, base=tmp_path, env={})
+    assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
+
+
+def test_직접_묻기_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert todo == '"docs"'
+    assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
