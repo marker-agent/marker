@@ -378,6 +378,92 @@ def _question_row(r: dict, keys: dict) -> dict:
     }
 
 
+def find_question(text: str, base: Path | None = None) -> tuple[dict, str] | None:
+    """직접 묻기: 시험지(data/ 질문 파일)에 글자가 똑같은 질문이 있으면 (문항, 파일 경로)."""
+    want = " ".join(text.split())
+    for qs in question_sets(base):
+        for r in qs["rows"]:
+            if " ".join(str(r.get("text") or "").split()) == want:
+                return r, qs["path"]
+    return None
+
+
+def ask_once(
+    opts: dict, *, bots_dir=None, base: Path | None = None, env=None, asker=None
+) -> dict:
+    """직접 묻기 (#249): 질문 하나를 고른 봇에 보내고 답을 돌려준다.
+
+    시험지에 같은 질문이 있으면 그 정답으로 규칙(m0) 채점까지 한다. 없으면 정답이 없어서 채점은 안 한다.
+    키는 쓰지 않는다 (LLM 채점 없음). 봇 오류 문구는 connect.http_bot이 키 · 주소를 가린 그대로.
+    """
+    from connect.http_bot import BotError, ask
+    from connect.run_ask import load_bot
+    from judge.rule import judge
+
+    base = _places().base if base is None else base
+    env = os.environ if env is None else env
+    text = " ".join(str(opts.get("question") or "").split())
+    if not text:
+        return {"ok": False, "error": "질문을 적어 주세요"}
+    bots = bot_options(bots_dir, base)
+    try:
+        b = bots[int(opts.get("bot"))]
+    except (TypeError, ValueError, IndexError):
+        return {"ok": False, "error": "봇을 골라 주세요"}
+    try:
+        bot = load_bot(Path(b["full"]))
+        r = (asker or ask)(bot, text, env=env)
+    except (BotError, ValueError) as e:
+        return {"ok": False, "error": f"봇이 답하지 못했어요: {e}"}
+    sources = [
+        {
+            "source": x.get("source"),
+            "page": x.get("page"),
+            "text": (x.get("text") or "")[:600],
+        }
+        for x in (r.get("sources") or [])
+        if isinstance(x, dict)
+    ]
+    out = {
+        "ok": True,
+        "question": text,
+        "bot": f"{bot['name']} · {bot['version']}",
+        "answer": r.get("answer") or "",
+        "sources": sources,
+        "latencyMs": r.get("latency_ms"),
+        "verdict": None,
+        "reason": "시험지에 없는 질문이라 정답이 없어서 채점하지 않았어요. "
+        "문서 근거로 채점하는 m3는 준비 중이에요.",
+    }
+    found = find_question(text, base)
+    if found:
+        q, path = found
+        v = judge(
+            {
+                "id": q["id"],
+                "version": bot["version"],
+                "question": text,
+                "answer": out["answer"],
+                "sources": r.get("sources") or [],
+                "gold_answer": q["gold"],
+                "gold_source": q["source"],
+                "gold_pages": q["pages"],
+            },
+            q.get("type") or "short",
+        )
+        out.update(
+            verdict=v.get("verdict"),
+            reason=v.get("reason") or "",
+            questionId=q["id"],
+            setPath=path,
+            type=q.get("type"),
+            gold=q["gold"],
+            goldSource=q["source"],
+            goldPages=q["pages"],
+        )
+    return out
+
+
 def build(
     verdict_files: list[Path],
     answers_file: Path | list[Path] | None = None,
@@ -583,6 +669,9 @@ class WindowApi:
 
     def stop_check(self):
         return self._runner.stop()
+
+    def ask_bot(self, opts):
+        return ask_once(opts or {})
 
     def reload_with_last(self):
         """방금 끝난 검사 폴더를 맨 앞에 더해 화면 데이터를 다시 만든다."""

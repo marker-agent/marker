@@ -517,3 +517,80 @@ def test_실시간_화면은_연결됐고_가짜_시뮬레이션은_없다():
     assert "r-1205-v1" not in re.search(
         r'<section class="wrap" id="v-live".*?</section>', html, re.S
     ).group(0)
+
+
+# ── 직접 묻기 (#249): 가짜 봇에 실제로 묻는다. 시험지에 같은 질문이 있으면 m0 채점 ──
+
+
+def _ask_setup(tmp_path, url):
+    bots = tmp_path / "bots"
+    bots.mkdir()
+    (bots / "fake.json").write_text(
+        json.dumps({"name": "fake", "version": "v1", "url": url}), encoding="utf-8"
+    )
+    _jl(
+        tmp_path / "data" / "q.jsonl",
+        [
+            {
+                "id": "q1",
+                "type": "short",
+                "text": "기한은 며칠이에요?",
+                "gold_answer": "30일",
+            }
+        ],
+    )
+    return bots
+
+
+def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "기한은 30일이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "  기한은   며칠이에요? "},
+        bots_dir=bots,
+        base=tmp_path,
+        env={},
+    )
+    assert r["ok"] and r["answer"] == "기한은 30일이에요."
+    assert (r["questionId"], r["gold"], r["setPath"]) == ("q1", "30일", "data/q.jsonl")
+    assert r["verdict"] == "grounded"
+    assert bot.requests  # 봇에 실제로 물음
+
+
+def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(200, {"answer": "모르겠어요", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    r = ask_once(
+        {"bot": "0", "question": "주차장은?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["ok"] and r["verdict"] is None and "정답이 없어서" in r["reason"]
+
+
+def test_직접_묻기_오류(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    bot = fake_bot([(401, {"error": "bad key"})])
+    bots = _ask_setup(tmp_path, bot.url)
+    assert (
+        ask_once({"bot": "0", "question": ""}, bots_dir=bots, base=tmp_path)["error"]
+        == "질문을 적어 주세요"
+    )
+    assert (
+        ask_once({"bot": "9", "question": "?"}, bots_dir=bots, base=tmp_path)["error"]
+        == "봇을 골라 주세요"
+    )
+    r = ask_once({"bot": "0", "question": "?"}, bots_dir=bots, base=tmp_path, env={})
+    assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
+
+
+def test_직접_묻기_화면은_연결됐다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert todo == '"docs"'
+    assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html

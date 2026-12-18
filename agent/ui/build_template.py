@@ -521,5 +521,54 @@ rep(
     ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");liveDraw(st);',
 )
 
+# ── 직접 묻기 (#249): 고른 봇에 질문 하나를 실제로 보내고, 시험지에 같은 질문이 있으면 그 정답으로 m0 채점 (키 안 씀)
+rep(
+    "<p>질문을 직접 써 보세요. MARKER가 봇에 보내고 답을 바로 채점해요.</p>",
+    "<p>질문을 직접 써 보세요. MARKER가 봇에 보내고, 시험지에 같은 질문이 있으면 그 정답으로 바로 채점해요 (m0 · 키 없이).</p>",
+)
+rep(
+    '<span class="mono" style="color:var(--dim);font-size:12px">bot v1-finance · judge m1 · Ctrl+Enter</span><button class="btn" type="submit">봇에게 묻기</button>',
+    '<span class="askopt"><select id="askBot" class="mono" aria-label="봇"></select><span class="mono" style="color:var(--dim);font-size:12px">m0 · Ctrl+Enter</span></span><button class="btn" type="submit" id="askGo">봇에게 묻기</button>',
+)
+rep_re(
+    r"/\* ---- ask ---- \*/\n\{const AT=.*?\n(?=/\* ---- question sets)",
+    """/* ---- 직접 묻기 (#249): window.pywebview.api.ask_bot → 봇 답 · (시험지에 있으면) m0 판정 ---- */
+{let last=null,busy=false;const PGL2=n=>n+"쪽";
+ const api=()=>window.pywebview&&window.pywebview.api;
+ window.askView=()=>{const S=DATA&&DATA.setup,sel=$("askBot");
+  if(S&&!sel.options.length)sel.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+  const qs=(DATA&&DATA.questionSets||[])[0];
+  $("sugg").innerHTML=qs?qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
+  $("askGo").disabled=!api()||busy;$("askGo").title=api()?"":"marker ui 창에서만 돌아요"};
+ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}});
+ $("askq").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("askf").requestSubmit()}});
+ const show=r=>{if(!r.ok){$("askout").innerHTML=`<p class="smsg bad">${esc(r.error)}</p>`;return}
+  const src=r.sources||[],gp=(r.goldPages||[]).map(PGL2).join(", ");
+  $("askout").innerHTML=`<div class="askres"><div class="dh"><span>${esc(r.question)}</span>${r.verdict?vtag(r.verdict):'<span class="tag v-none"><b class="bk">채점 안 함</b></span>'}</div><div class="db">
+   <div><div class="blk"><div class="lb"><span>봇 답 · ${esc(r.bot)}</span><span>${r.latencyMs!=null?Math.round(r.latencyMs)+" ms":""}</span></div><p class="say">${esc(r.answer||"(빈 답)")}</p></div>
+   <div class="blk"><div class="lb"><span>판정 이유</span></div><p class="why">${esc(r.reason||"")}</p></div>
+   ${r.verdict?`<div class="blk"><div class="lb"><span>정답 · ${esc(r.questionId)}</span><span>${esc((r.goldSource?r.goldSource+" · ":"")+gp)}</span></div><p class="ev">${esc(r.gold||"문서에 없음. 없다고 답해야 함.")}</p></div>`:""}
+   <div class="blk"><div class="lb"><span>봇이 댄 근거</span><span>${src.length}개</span></div>${src.length?src.map(x=>`<p class="ev"><span class="mono" style="color:var(--mute);font-size:12px">${esc((x.source||"")+(x.page!=null?" · "+PGL2(x.page):""))}</span><br>${esc(x.text||"")}</p>`).join(""):'<p class="ev none">근거를 주지 않았어요.</p>'}</div></div></div>
+   <div class="acts"><button type="button" class="tbtn" id="askRe">다시 묻기</button><button type="button" class="tbtn" disabled title="준비 중">시험지에 추가 (준비 중)</button><span class="mono" style="color:var(--dim);font-size:12px;margin-left:auto">${r.verdict?esc((TYK[r.type]||r.type||"")+" · m0 · "+r.setPath):"정답 없음"}</span></div></div>`};
+ const go=async()=>{const q=$("askq").value.trim();if(!q||busy||!api())return;busy=true;window.askView();
+  $("askout").innerHTML='<p class="note">봇에게 묻는 중…</p>';
+  try{last=await api().ask_bot({bot:$("askBot").value,question:q});show(last)}finally{busy=false;window.askView()}};
+ $("askf").addEventListener("submit",e=>{e.preventDefault();go()});
+ $("askout").addEventListener("click",e=>{if(e.target.id==="askRe")go()});
+ addEventListener("pywebviewready",()=>window.askView());}
+""",
+)
+rep('const TODO=new Set(["docs","ask"]);', 'const TODO=new Set(["docs"]);')
+rep(
+    'if(key==="questions"&&window.drawQS)drawQS()}',
+    'if(key==="questions"&&window.drawQS)drawQS();if(key==="ask"&&window.askView)askView()}',
+)
+rep(
+    "</style>",
+    """.askopt{display:flex;align-items:center;gap:10px}.askbar select{appearance:none;-webkit-appearance:none;background:var(--bg);border:1px solid var(--hair);color:var(--ink);height:30px;padding:0 28px 0 10px;font-size:12px;border-radius:6px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:12px}
+.askbar select:focus-visible{outline:1px solid rgba(198,244,50,.5)}#askGo[disabled]{opacity:.45;cursor:not-allowed}.askres .blk+.blk{margin-top:14px}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
