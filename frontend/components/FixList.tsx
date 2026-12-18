@@ -9,9 +9,10 @@ function sourceLabel(turn) {
   return "정답지 기준"; // 근거를 못 찾았으면 화면은 expectedAnswer로 비교해요 (api.md)
 }
 
-export default function FixList({ judgeRunId, wrongTurns }) {
-  // wrongTurns에는 부분 답도 들어 있어요. "고칠 곳"은 오답 · 모름만 보여 줘요.
-  const turns = wrongTurns.filter((turn) => turn.verdict !== "partial");
+export default function FixList({ judgeRunId, turns: allTurns }) {
+  // 리포트의 turns에는 정답 · 부분까지 전부 들어 있어요 (api.md 12/17).
+  // "고칠 곳"은 grade가 오답(wrong) · 모름(missed)인 것만 보여 줘요.
+  const turns = allTurns.filter((turn) => turn.grade === "wrong" || turn.grade === "missed");
 
   return (
     <section aria-labelledby="fix-title" className={styles.card}>

@@ -27,7 +27,7 @@
     { "type": "trap", "total": 5, "correct": 3, "partial": 0, "wrong": 1, "missed": 0 },
     { "type": "ambiguous", "total": 3, "correct": 2, "partial": 1, "wrong": 0, "missed": 0 }
   ],
-  "wrongTurns": [
+  "turns": [
     {
       "turnId": 41,
       "questionId": "q08",
@@ -35,6 +35,7 @@
       "type": "trap",
       "question": "도서관 노트북은 집에 가져갈 수 있나요?",
       "answer": "네, 노트북은 3일까지 집에 빌려 갈 수 있어요.",
+      "grade": "wrong",
       "verdict": "hallucination",
       "reason": "이용 안내에는 노트북을 관내에서만 쓸 수 있다고 적혀 있음",
       "highlights": [],
@@ -47,7 +48,8 @@
         "text": "노트북은 관내에서만 이용할 수 있으며 외부 반출은 할 수 없습니다."
       },
       "missingPoints": [],
-      "clarifyCount": 0
+      "clarifyCount": 0,
+      "cautions": []
     },
     {
       "turnId": 44,
@@ -56,13 +58,15 @@
       "type": "short",
       "question": "책은 한 번에 몇 권까지 빌릴 수 있어요?",
       "answer": "잘 모르겠어요. 도서관에 직접 문의해 주세요.",
+      "grade": "missed",
       "verdict": "missed",
       "reason": "문서에 5권이라고 나와 있는데 모른다고 답함",
       "highlights": [],
       "expectedAnswer": "한 번에 5권까지 빌릴 수 있어요.",
       "evidence": null,
       "missingPoints": [],
-      "clarifyCount": 0
+      "clarifyCount": 0,
+      "cautions": []
     },
     {
       "turnId": 47,
@@ -71,13 +75,38 @@
       "type": "condition",
       "question": "연체하면 어떻게 되나요?",
       "answer": "연체한 날만큼 대출이 정지돼요.",
+      "grade": "partial",
       "verdict": "partial",
       "reason": "대출 정지는 맞지만 예약 취소 내용이 빠짐",
       "highlights": [],
       "expectedAnswer": "연체한 날만큼 대출이 정지되고, 걸어 둔 예약도 취소돼요.",
       "evidence": null,
       "missingPoints": ["걸어 둔 예약 취소"],
-      "clarifyCount": 0
+      "clarifyCount": 0,
+      "cautions": []
+    },
+    {
+      "turnId": 52,
+      "questionId": "q27",
+      "attempt": 1,
+      "type": "short",
+      "question": "열람실은 몇 시에 문을 열어요?",
+      "answer": "9시요.",
+      "grade": "correct",
+      "verdict": "grounded",
+      "reason": "이용 안내의 열람실 운영 시간과 같음",
+      "highlights": [],
+      "expectedAnswer": "열람실은 아침 9시에 문을 열어요.",
+      "evidence": {
+        "chunkId": "doc1-p1-c2",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "열람실 운영 시간은 오전 9시부터 오후 10시까지입니다."
+      },
+      "missingPoints": [],
+      "clarifyCount": 0,
+      "cautions": [{ "code": "style_issue", "note": "너무 짧고 닫는 시간 안내가 없음" }]
     }
   ]
 }

@@ -16,7 +16,7 @@ export default async function ReportPage({ params }) {
       {/* 시안처럼 두 카드를 옆으로 나란히. 화면이 좁으면 flex-wrap으로 아래로 내려가요 */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 28, alignItems: "flex-start" }}>
         <div style={{ flex: "1.2 1 520px", minWidth: 0 }}>
-          <FixList judgeRunId={report.judgeRunId} wrongTurns={report.wrongTurns} />
+          <FixList judgeRunId={report.judgeRunId} turns={report.turns} />
         </div>
         <div style={{ flex: "1 1 380px", minWidth: 0 }}>
           <TypeRates byType={report.byType} />
