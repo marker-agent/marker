@@ -5,7 +5,7 @@
 - 합계 · 비율은 저장하지 않고 띄울 때 센다 (docs/db.md)
 
 "문항" = 질문 × attempt 하나. results_db.items()가 돌려주는 줄(dict) 하나가 문항 하나다.
-줄 칸: question_id, code, type, text, expected_answer, turn_id, attempt, answer, latency_ms,
+줄 칸: question_id, code, type, text, expected_answer, turn_id, attempt, answer, latency_ms, turn_failed,
 has_verdict, verdict, judge, score, escalated, reason, flags, missing_points, clarify_count, detail,
 chunk_id, chunk_page, chunk_text, document_id, filename
 """
@@ -141,14 +141,32 @@ def evidence(item: dict) -> dict | None:
     }
 
 
+def report_state(item: dict) -> str:
+    """리포트 문항의 상태.
+
+    - judged: 채점함 (grade 있음)
+    - failed: 봇은 답했는데 채점 못 함 (판정 검사에 두 번 걸림 · 판정 줄 없음)
+    - excluded: 점수에서 뺌 (duplicate)
+    - no_response: 봇 응답 없음 (답 줄이 없음 = 안 물음 · 연결 실패, 또는 답 줄에 에러만 있고 판정 없음)
+    """
+    if not item["has_verdict"]:
+        if item["turn_id"] is None or item.get("turn_failed"):
+            return "no_response"
+        return "failed"
+    if item["verdict"] is None:
+        return "failed"
+    return "judged" if grade_of(item["verdict"]) is not None else "excluded"
+
+
 def report_turn(item: dict) -> dict:
-    """리포트 turns 한 줄."""
+    """리포트 turns 한 줄. 봇 응답이 없는 문항은 turnId · answer · 판정 칸이 null."""
     return {
         "turnId": item["turn_id"],
         "questionId": item["code"],
-        "attempt": item["attempt"],
+        "attempt": item["attempt"] or 1,
         "type": item["type"],
         "question": item["text"],
+        "state": report_state(item),
         "answer": item["answer"],
         "grade": grade_of(item["verdict"]),
         "verdict": item["verdict"],
@@ -162,14 +180,20 @@ def report_turn(item: dict) -> dict:
     }
 
 
+def _turn_order(row: dict) -> int:
+    if row["state"] == "no_response":
+        return len(_TURN_ORDER)
+    return _TURN_ORDER.get(row["grade"], _TURN_ORDER[None])
+
+
 def sort_turns(rows: list[dict]) -> list[dict]:
-    """오답 → 모름 → 부분 → 정답 → 채점 못 함. 같은 칸 안에서는 원래(시험지) 순서."""
-    return sorted(rows, key=lambda r: _TURN_ORDER.get(r["grade"], 4))
+    """오답 → 모름 → 부분 → 정답 → 채점 못 함 → 봇 응답 없음. 같은 칸 안에서는 원래(시험지) 순서."""
+    return sorted(rows, key=_turn_order)
 
 
 def report_turns(items: list[dict]) -> list[dict]:
-    """답이 있는 문항(turn이 있는 것) 전부를 정렬해서."""
-    return sort_turns([report_turn(i) for i in items if i["turn_id"] is not None])
+    """시험지의 모든 문항을 정렬해서 (봇 응답이 없는 문항도 state no_response로 넣음)."""
+    return sort_turns([report_turn(i) for i in items])
 
 
 def to_float(value) -> float | None:
@@ -253,7 +277,7 @@ def compare_side(head: dict, counts: dict) -> dict:
 
 
 def compare_by_type(base: list[dict], target: list[dict]) -> list[dict]:
-    """종류별 정답 · 오답(wrong + missed) 수. total은 base 쪽 문항 수 (같은 시험지라 보통 같음)."""
+    """종류별 정답 · 오답(wrong + missed) 수. total은 시험지의 그 종류 질문 수 (같은 시험지라 두 쪽이 같음)."""
     out = []
     types = {i["type"] for i in base} | {i["type"] for i in target}
     for t in sorted(types, key=_type_key):
@@ -262,7 +286,9 @@ def compare_by_type(base: list[dict], target: list[dict]) -> list[dict]:
         out.append(
             {
                 "type": t,
-                "total": max(b["total"], g["total"]),
+                "total": len(
+                    {i["question_id"] for i in (*base, *target) if i["type"] == t}
+                ),
                 "baseCorrect": b["correct"],
                 "targetCorrect": g["correct"],
                 "baseWrong": b["wrong"] + b["missed"],
@@ -299,3 +325,16 @@ def changed_turns(base: list[dict], target: list[dict]) -> list[dict]:
             }
         )
     return out
+
+
+def compare_excluded_count(base: list[dict], target: list[dict]) -> int:
+    """비교에서 뺀 문항 수: 한쪽이라도 채점 못 했거나(grade 없음) 한쪽에 문항이 없는 것.
+
+    문항은 질문 코드 · attempt로 짝짓는다. 둘 다 grade가 있으면 바뀌지 않았어도 빼지 않은 것으로 센다.
+    """
+
+    def grades(items):
+        return {(i["code"], i["attempt"] or 1): grade_of(i["verdict"]) for i in items}
+
+    b, t = grades(base), grades(target)
+    return sum(1 for k in b.keys() | t.keys() if b.get(k) is None or t.get(k) is None)

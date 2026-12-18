@@ -13,6 +13,7 @@ from psycopg.rows import dict_row
 _ITEMS_SQL = """
 SELECT q.id AS question_id, q.code, q.type, q.text, q.expected_answer,
        t.id AS turn_id, t.attempt, last.answer, t.latency_ms,
+       (t.error IS NOT NULL) AS turn_failed,
        (v.id IS NOT NULL) AS has_verdict, v.verdict, v.judge, v.score, v.escalated,
        v.reason, v.flags, v.missing_points, v.clarify_count, v.detail,
        c.id AS chunk_id, c.page AS chunk_page, c.content AS chunk_text,

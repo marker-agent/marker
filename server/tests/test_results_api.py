@@ -46,6 +46,16 @@ class FakeDb:
                 item("q2", "hallucination", turn_id=42, type="trap"),
                 item("q3", None, turn_id=43),
                 item("q4", "partial", turn_id=44, missing_points=["빠진 것"]),
+                # 봇 응답 없음 (연결 실패로 답 줄이 없음)
+                item(
+                    "q5",
+                    None,
+                    turn_id=None,
+                    attempt=None,
+                    answer=None,
+                    has_verdict=False,
+                    question_id=5,
+                ),
             ],
             2: [
                 item("q1", "hallucination", turn_id=31),
@@ -161,7 +171,7 @@ def test_report(client, db):
     assert body["questionSet"] == {"questionSetId": 1, "name": "set-1"}
     assert body["warnings"] == []
     assert body["summary"] == {
-        "total": 4,
+        "total": 5,
         "judged": 3,
         "correct": 1,
         "partial": 1,
@@ -171,7 +181,7 @@ def test_report(client, db):
         "score": 0.5,
         "wrongRate": 0.3333,
         "judgeFailed": 1,
-        "notJudged": 0,
+        "notJudged": 1,
         "excluded": 0,
         "durationSec": 180,
         "costUsd": 0.013,
@@ -179,7 +189,7 @@ def test_report(client, db):
     assert body["byType"] == [
         {
             "type": "short",
-            "total": 3,
+            "total": 4,
             "correct": 1,
             "partial": 1,
             "wrong": 0,
@@ -194,7 +204,16 @@ def test_report(client, db):
             "missed": 0,
         },
     ]
-    assert [t["turnId"] for t in body["turns"]] == [42, 44, 41, 43]
+    assert [t["turnId"] for t in body["turns"]] == [42, 44, 41, 43, None]
+    last = body["turns"][-1]  # 봇 응답 없음은 맨 끝
+    assert last["state"] == "no_response" and last["grade"] is None
+    assert last["questionId"] == "q5" and last["answer"] is None
+    s = body["summary"]
+    assert (
+        s["total"]
+        == len(body["turns"])
+        == (s["judged"] + s["judgeFailed"] + s["notJudged"] + s["excluded"])
+    )
     partial = body["turns"][1]
     assert partial["missingPoints"] == ["빠진 것"] and partial["grade"] == "partial"
     assert set(partial) == {
@@ -203,6 +222,7 @@ def test_report(client, db):
         "attempt",
         "type",
         "question",
+        "state",
         "answer",
         "grade",
         "verdict",
@@ -248,7 +268,13 @@ def test_run_turns_done(client, db):
     r = client.get("/api/runs/3/turns")
     assert r.status_code == 200
     rows = r.json()
-    assert [x["state"] for x in rows] == ["judged", "judged", "failed", "judged"]
+    assert [x["state"] for x in rows] == [
+        "judged",
+        "judged",
+        "failed",
+        "judged",
+        "failed",
+    ]
     assert rows[0]["questionId"] == "q1" and rows[0]["latencyMs"] == 1800
     assert db.calls == [(3, 7, None)]
 
@@ -274,7 +300,7 @@ def test_project_judge_runs(client, db):
         "questionSetName": "set-1",
         "markerVersion": "m1",
         "status": "done",
-        "total": 4,
+        "total": 5,
         "judged": 3,
         "correctRate": 0.3333,
         "score": 0.5,
@@ -295,6 +321,8 @@ def test_compare(client, db):
         ("q1", "better"),
         ("q4", "worse"),
     ]
+    assert body["excludedCount"] == 2  # q3 target 채점 못 함 · q5 base에 없음
+    assert body["byType"][0]["total"] == 4  # 시험지의 short 질문 수
     assert body["byType"][1] == {
         "type": "trap",
         "total": 1,

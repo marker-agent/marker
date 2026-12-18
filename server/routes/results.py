@@ -194,4 +194,5 @@ def compare(base: int, target: int, pool: ConnectionPool | None = Depends(get_po
         "target": report.compare_side(t, report.count_items(t_items)),
         "byType": report.compare_by_type(b_items, t_items),
         "changedTurns": report.changed_turns(b_items, t_items),
+        "excludedCount": report.compare_excluded_count(b_items, t_items),
     }

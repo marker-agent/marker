@@ -91,11 +91,11 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 
 | API | 무엇 |
 | --- | --- |
-| `GET /api/judge-runs/{judgeRunId}/report` | 요약 · 종류별 표 · 답이 있는 문항 전부 (오답 → 모름 → 부분 → 정답 → 채점 못 함) |
+| `GET /api/judge-runs/{judgeRunId}/report` | 요약 · 종류별 표 · 시험지의 모든 문항 (오답 → 모름 → 부분 → 정답 → 채점 못 함 → 봇 응답 없음). 문항마다 `state`: `judged` · `failed` · `excluded` · `no_response` |
 | `GET /api/judge-runs/{judgeRunId}/turns/{turnId}` | 리포트 한 줄 + 대화 전체(`conversation`) · 봇 근거(`botSources`) |
 | `GET /api/runs/{runId}/turns` | 질문마다 상태. 지금은 끝날 때 한 번에 저장해서 도는 동안에는 모두 `waiting` |
 | `GET /api/projects/{projectId}/judge-runs` | 지난 채점 목록 (최근 것 먼저) |
-| `GET /api/compare?base=&target=` | 두 채점 비교. 시험지가 다르면 `409 different_question_set` |
+| `GET /api/compare?base=&target=` | 두 채점 비교. 시험지가 다르면 `409 different_question_set`. `byType.total`은 시험지의 질문 수, `excludedCount`는 한쪽이라도 채점 못 했거나 답이 없어 비교에서 뺀 문항 수 |
 
 - 문항 = 질문 × `attempt`. 판정 줄이 없으면 `notJudged`, 판정이 NULL이면 `judgeFailed`, `duplicate`면 `excluded`예요. `total` = `judged` + 이 셋.
 - 다른 채점기로 다시 채점 · `too_many_changes` · 채점기 버전 검사는 안 해요 (12/18, 사용자 웹은 채점기 하나). 문서 없이 평가 확인을 아직 안 해서 `warnings`는 늘 `[]`예요.
