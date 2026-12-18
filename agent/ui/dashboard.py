@@ -216,6 +216,60 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
+AGENT_DIR = Path(__file__).resolve().parents[1]
+BOTS_DIR = AGENT_DIR / "connect" / "bots"
+JUDGE_LABELS = {
+    "m0": "규칙만 (키 없이)",
+    "m1": "LLM만",
+    "m2": "LLM + 숫자 · 날짜 대조 경고",
+}
+
+
+def bot_options(bots_dir: Path = BOTS_DIR) -> list[dict]:
+    """새 검사 화면의 봇 목록. 봇 설정 파일을 그대로 읽고(${이름}을 .env 값으로 바꾸지 않음),
+    헤더는 이름만 옮긴다 (값에 키가 있을 수 있어서)."""
+    bots = []
+    for f in sorted(bots_dir.glob("*.json")):
+        try:
+            b = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        bots.append(
+            {
+                "file": f.name,
+                "path": f.relative_to(AGENT_DIR.parent).as_posix()
+                if f.is_relative_to(AGENT_DIR.parent)
+                else str(f),
+                "name": b.get("name", ""),
+                "version": b.get("version", ""),
+                "url": b.get("url", ""),
+                "timeoutSec": b.get("timeout_sec"),
+                "headers": sorted((b.get("headers") or {}).keys()),
+            }
+        )
+    return bots
+
+
+def setup_options(bots_dir: Path = BOTS_DIR) -> dict:
+    """새 검사 화면(#235)에 넣는 값: 봇 목록 · 고를 수 있는 채점기 · 기본 모델 (marker run과 같은 값)."""
+    from pipeline.run import (
+        DEFAULT_EFFORT,
+        DEFAULT_JUDGE,
+        DEFAULT_MODEL,
+        JUDGES,
+        LLM_JUDGES,
+    )
+
+    return {
+        "bots": bot_options(bots_dir),
+        "judges": [{"name": n, "label": JUDGE_LABELS.get(n, n)} for n in JUDGES],
+        "defaultJudge": DEFAULT_JUDGE,
+        "llmJudges": sorted(LLM_JUDGES),
+        "model": DEFAULT_MODEL,
+        "effort": DEFAULT_EFFORT,
+    }
+
+
 def build(
     verdict_files: list[Path],
     answers_file: Path | list[Path] | None = None,
@@ -235,6 +289,7 @@ def build(
         "labelsFile": labels_file.name if labels_file else None,
         "labelRows": len(labels) if labels else 0,
         "keys": {name: bool(env.get(name)) for name in KEY_ENV},  # 값은 넣지 않음
+        "setup": setup_options(),
     }
 
 

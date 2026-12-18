@@ -314,5 +314,73 @@ rep(
  addEventListener("keydown",e=>{if(e.ctrlKey&&(e.key==="b"||e.key==="B")){e.preventDefault();set(!B.classList.contains("folded"))}})}
 if(DATA&&DATA.runs.length){loadRun(0);""",
 )
+# ── 새 검사 화면 (#235): 시안의 가짜 값 대신 진짜 봇 목록 · 키 상태 · 실행될 marker run 명령. 시작 버튼은 다음 조각
+rep(
+    '<p>무엇을, 어떤 문서 기준으로, 어떻게 채점할지 정해요. <span class="mono">.marker.yml</span>에 저장돼요.</p>',
+    '<p>봇 · 질문 · 채점 방식을 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p>',
+)
+rep_re(
+    r'<form class="form" id="setf">.*?</form>',
+    """<form class="form" id="setf">
+        <fieldset><legend><span>봇</span><span class="mono" id="sBotF"></span></legend>
+          <label>봇 파일<select id="sBot"></select></label>
+          <label>연결 방식<select disabled><option>http · REST API</option></select></label>
+          <label>응답 대기<input id="sWait" readonly></label>
+          <label class="wide">엔드포인트<input class="mono" id="sUrl" readonly></label>
+          <label class="wide"><span>헤더 <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
+        </fieldset>
+        <fieldset><legend><span>질문</span></legend>
+          <label class="wide"><span>질문 파일 <small>(JSONL, 한 줄에 질문 + 정답)</small></span><input class="mono" id="sQ" placeholder="data/questions.jsonl" spellcheck="false" autocomplete="off"></label>
+          <label>앞에서 몇 개만<input id="sLim" type="number" min="1" placeholder="전부"></label>
+          <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>
+        </fieldset>
+        <fieldset><legend><span>채점</span></legend>
+          <label>채점 방식<select id="sJudge"></select></label>
+          <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
+          <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
+          <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
+        </fieldset>
+        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" disabled title="준비 중 (다음 조각)">검사 시작 · 준비 중</button></div>
+      </form>""",
+)
+rep(
+    '$("setf").addEventListener("submit",e=>{e.preventDefault();start();location.hash="live"});',
+    '$("setf").addEventListener("submit",e=>e.preventDefault());',
+)
+rep(
+    '$("cfS").textContent=L({en:"4 pages · scanned",ko:"4쪽 · 스캔본"});$("cfB").textContent=L({en:"Read failed · OCR needed",ko:"읽기 실패 · OCR 필요"});',
+    "",
+)
+rep(
+    'if(key==="results")results()}\nconst TODO=new Set(["setup","live",',
+    'if(key==="results")results();if(key==="setup")setupView()}\nconst TODO=new Set(["live",',
+)
+rep(
+    "</style>",
+    """.form .fld{display:grid;gap:6px;font-size:12.5px;color:var(--mute)}.form label small,.form .fld small{color:var(--dim);font-size:11.5px}.keyrow .no{color:var(--red)}
+.form input[readonly]{color:var(--mute)}
+.form input:not([type=radio]){padding:0 14px}.form input:focus-visible,.form select:focus-visible{outline:1px solid rgba(198,244,50,.5);outline-offset:0}
+.form select{appearance:none;-webkit-appearance:none;padding:0 32px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:13px}.form .keyrow{white-space:nowrap;overflow:hidden}.submit .btn[disabled]{opacity:.45;cursor:not-allowed;white-space:nowrap}.form select:disabled{color:var(--dim)}.form .note{margin:0}
+</style>""",
+)
+rep(
+    "if(DATA&&DATA.runs.length){loadRun(0);",
+    """/* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
+const qp=s=>/\\s/.test(s)?'"'+s+'"':s;
+function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
+ if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+  $("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>'}
+ setupFill()}
+function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);
+ $("sBotF").textContent=b?b.path:"";$("sUrl").value=b?b.url:"";$("sWait").value=b&&b.timeoutSec?b.timeoutSec+" s":"기본";
+ $("sHead").value=b&&b.headers.length?b.headers.map(h=>h+": ***").join(" · "):"없음";
+ $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
+ $("sKey").innerHTML=!llm?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
+ const q=$("sQ").value.trim(),n=$("sLim").value.trim();
+ $("sCmd").textContent="= uv run marker run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
+ $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부")}
+["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",setupFill));
+if(DATA&&DATA.runs.length){loadRun(0);""",
+)
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
