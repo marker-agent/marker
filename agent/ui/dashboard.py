@@ -218,8 +218,6 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
-AGENT_DIR = Path(__file__).resolve().parents[1]
-BOTS_DIR = AGENT_DIR / "connect" / "bots"
 JUDGE_LABELS = {
     "m0": "규칙만 (키 없이)",
     "m1": "LLM만",
@@ -227,32 +225,56 @@ JUDGE_LABELS = {
 }
 
 
-def bot_options(bots_dir: Path = BOTS_DIR) -> list[dict]:
+def _places():
+    """레포인가 설치본인가 + 기준 폴더. 판단은 marker_cli.places() 한 곳에서만 (#241)."""
+    from marker_cli import places
+
+    return places()
+
+
+def _bot_dirs(bots_dir) -> tuple[tuple[Path, bool], ...]:
+    if bots_dir is None:
+        return _places().bot_dirs
+    if isinstance(bots_dir, Path):
+        return ((bots_dir, False),)
+    return tuple(bots_dir)
+
+
+def bot_options(bots_dir=None, base: Path | None = None) -> list[dict]:
     """새 검사 화면의 봇 목록. 봇 설정 파일을 그대로 읽고(${이름}을 .env 값으로 바꾸지 않음),
-    헤더는 이름만 옮긴다 (값에 키가 있을 수 있어서)."""
+    헤더는 이름만 옮긴다 (값에 키가 있을 수 있어서).
+
+    bots_dir: 폴더 하나, 또는 (폴더, 예시인가) 목록. 없으면 places()의 순서
+    (레포: agent/connect/bots, 설치본: 지금 폴더의 bots/ 먼저, 예시 봇은 뒤에)."""
+    base = _places().base if base is None else base
     bots = []
-    for f in sorted(bots_dir.glob("*.json")):
-        try:
-            b = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+    for folder, example in _bot_dirs(bots_dir):
+        if not folder.is_dir():
             continue
-        bots.append(
-            {
-                "file": f.name,
-                "path": f.relative_to(AGENT_DIR.parent).as_posix()
-                if f.is_relative_to(AGENT_DIR.parent)
-                else str(f),
-                "name": b.get("name", ""),
-                "version": b.get("version", ""),
-                "url": b.get("url", ""),
-                "timeoutSec": b.get("timeout_sec"),
-                "headers": sorted((b.get("headers") or {}).keys()),
-            }
-        )
+        for f in sorted(folder.glob("*.json")):
+            try:
+                b = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            bots.append(_bot_option(f, b, base, example))
     return bots
 
 
-def setup_options(bots_dir: Path = BOTS_DIR) -> dict:
+def _bot_option(f: Path, b: dict, base: Path, example: bool) -> dict:
+    return {
+        "file": f.name,
+        "full": str(f),
+        "example": example,
+        "path": f.relative_to(base).as_posix() if f.is_relative_to(base) else str(f),
+        "name": b.get("name", ""),
+        "version": b.get("version", ""),
+        "url": b.get("url", ""),
+        "timeoutSec": b.get("timeout_sec"),
+        "headers": sorted((b.get("headers") or {}).keys()),
+    }
+
+
+def setup_options(bots_dir=None) -> dict:
     """새 검사 화면(#235)에 넣는 값: 봇 목록 · 고를 수 있는 채점기 · 기본 모델 (marker run과 같은 값)."""
     from pipeline.run import (
         DEFAULT_EFFORT,
@@ -269,6 +291,7 @@ def setup_options(bots_dir: Path = BOTS_DIR) -> dict:
         "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,
         "effort": DEFAULT_EFFORT,
+        "command": _places().command,  # 레포 uv run marker, 설치본 marker
     }
 
 
@@ -307,10 +330,10 @@ class CheckRunner:
     셸을 거치지 않고 인자 목록으로만 부른다. 봇은 봇 목록에 있는 파일만, 채점기는 JUDGES 이름만 받는다.
     """
 
-    def __init__(self, bots_dir: Path = BOTS_DIR, runs_dir: Path | None = None):
-        from pipeline.run import RUNS_DIR
-
-        self.bots_dir, self.runs_dir = bots_dir, runs_dir or RUNS_DIR
+    def __init__(self, bots_dir=None, runs_dir: Path | None = None, here=None):
+        self.here = here or _places()
+        self.bots_dir = bots_dir
+        self.runs_dir = runs_dir or self.here.runs_dir
         self.proc = None
         self.lines: list[str] = []
         self.out_dir: Path | None = None
@@ -319,7 +342,7 @@ class CheckRunner:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
         from pipeline.run import JUDGES, default_out_dir
 
-        bots = bot_options(self.bots_dir)
+        bots = bot_options(self.bots_dir, self.here.base)
         try:
             bot = bots[int(opts.get("bot"))]
         except (TypeError, ValueError, IndexError):
@@ -329,20 +352,23 @@ class CheckRunner:
             raise ValueError("질문 파일을 적어 주세요")
         questions = Path(q)
         if not questions.is_absolute():
-            questions = AGENT_DIR.parent / questions  # 화면의 경로는 레포 맨 위 기준
+            questions = (
+                self.here.base / questions
+            )  # 레포면 레포 맨 위, 설치본이면 지금 폴더 기준
         if not questions.is_file():
             raise ValueError(f"질문 파일이 없어요: {q}")
         judge = opts.get("judge")
         if judge not in JUDGES:
             raise ValueError(f"모르는 채점 방식이에요: {judge}")
-        bot_file = self.bots_dir / bot["file"]
+        bot_file = Path(bot["full"])
         out_dir = default_out_dir(bot, datetime.now())
         if self.runs_dir != out_dir.parent:
             out_dir = self.runs_dir / out_dir.name
         cmd = [
             sys.executable,
             "-m",
-            "pipeline.run",
+            "marker_cli",  # marker run과 같은 길: 설치본이면 .env · 결과 폴더를 지금 폴더 기준으로
+            "run",
             "--bot",
             str(bot_file),
             "--questions",
@@ -370,7 +396,7 @@ class CheckRunner:
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         self.proc = subprocess.Popen(
             cmd,
-            cwd=AGENT_DIR,
+            cwd=self.here.base,
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -516,9 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     from dotenv import load_dotenv
 
-    load_dotenv(
-        Path(__file__).resolve().parents[2] / ".env"
-    )  # 키가 있는지만 보려고 (값은 화면에 안 넣음)
+    load_dotenv(_places().env_file)  # 키가 있는지만 보려고 (값은 화면에 안 넣음)
     html = render(build(a.verdicts, a.answers, a.labels))
     if a.out:
         a.out.write_text(html, encoding="utf-8")

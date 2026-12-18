@@ -370,7 +370,7 @@ rep(
     """/* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
 const qp=s=>/\\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
- if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+ if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
   $("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>'}
  setupFill()}
 function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);
@@ -379,7 +379,7 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
  $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
  $("sKey").innerHTML=!llm?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
  const q=$("sQ").value.trim(),n=$("sLim").value.trim();
- $("sCmd").textContent="= uv run marker run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
+ $("sCmd").textContent="= "+(S.command||"uv run marker")+" run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
  $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
  const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작";
  go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":""}

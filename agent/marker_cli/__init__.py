@@ -9,12 +9,14 @@
 - 레포에서 `uv sync`: 옆 폴더 agent/ (편집 가능 설치)
 - `uv tool install` 등 설치본: agent/ 전체가 marker_agent/ 상자 하나로 들어 있다 (pyproject force-include).
   흔한 이름(ui · judge …)이 남의 파이썬 맨 바깥에 깔리지 않게 상자에 넣었다
-설치본에서는 결과 폴더(data/runs/)와 .env를 지금 폴더 기준으로 쓴다 (설치 폴더에 쓰지 않게).
+설치본에서는 결과 폴더(data/runs/) · .env · 봇 설정(bots/) · 질문 파일 경로를 지금 폴더 기준으로 쓴다
+(설치 폴더에 쓰지 않게). 이 판단은 places() 한 곳에서 하고 화면(ui)도 그걸 부른다.
 """
 
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
@@ -33,6 +35,49 @@ def find_agent_dir(here: Path = HERE) -> tuple[Path, bool]:
 
 
 AGENT_DIR, IN_REPO = find_agent_dir()
+BOTS_FOLDER = "bots"  # 설치본에서 내 봇 설정을 두는 폴더 (지금 폴더 아래)
+
+
+@dataclass(frozen=True)
+class Places:
+    """레포인가 설치본인가에 따라 바뀌는 자리를 한 곳에서 정한다 (#241). 화면(ui)도 이것만 부른다.
+
+    base는 상대 경로(질문 파일 등) · .env · data/runs의 기준 폴더: 레포면 레포 맨 위, 설치본이면 지금 폴더.
+    """
+
+    in_repo: bool
+    agent_dir: Path
+    base: Path
+    bot_dirs: tuple[tuple[Path, bool], ...]  # (폴더, 예시인가). 앞쪽이 먼저 보임
+    command: str  # 화면에 보일 명령 앞부분
+
+    @property
+    def env_file(self) -> Path:
+        return self.base / ".env"
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.base / "data" / "runs"
+
+
+def places(
+    cwd: Path | None = None, agent_dir: Path = AGENT_DIR, in_repo: bool = IN_REPO
+) -> Places:
+    examples = agent_dir / "connect" / "bots"
+    if in_repo:
+        return Places(
+            True, agent_dir, agent_dir.parent, ((examples, False),), "uv run marker"
+        )
+    base = Path.cwd() if cwd is None else cwd
+    return Places(
+        False,
+        agent_dir,
+        base,
+        ((base / BOTS_FOLDER, False), (examples, True)),
+        "marker",
+    )
+
+
 USAGE = """사용법:
   marker run --bot <봇.json> --questions <질문.jsonl> [--judge m0|m1|m2]   봇에 질문 → 채점 → 리포트
   marker ui [결과 폴더 ...]                                               결과를 창으로 보기"""
@@ -44,9 +89,9 @@ def _agent_path() -> None:
     if not IN_REPO:  # 설치본: 결과 · .env를 설치 폴더가 아니라 지금 폴더 기준으로
         import pipeline.run
 
-        cwd = Path.cwd()
-        pipeline.run.RUNS_DIR = cwd / "data" / "runs"
-        pipeline.run.REPO_ENV = cwd / ".env"
+        here = places()
+        pipeline.run.RUNS_DIR = here.runs_dir
+        pipeline.run.REPO_ENV = here.env_file
 
 
 def find_runs(root: Path) -> list[Path]:
