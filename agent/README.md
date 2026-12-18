@@ -4,17 +4,28 @@
 
 ## pipeline: 한 번에 돌리기 (#157)
 
-봇에 질문 → 답 저장 → 채점(m0) → 리포트를 **명령 하나로** 돌려요. 우리 서버 · DB · LLM 키가 없어도 돼요. 봇을 먼저 켜 두세요.
+봇에 질문 → 답 저장 → 채점 → 리포트를 **명령 하나로** 돌려요. 우리 서버 · DB가 없어도 돼요. 봇을 먼저 켜 두세요.
 
 ```bash
 uv run python -m pipeline.run --bot connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3 --open
+uv run python -m pipeline.run ... --judge m0   # LLM 키 없이 규칙만
 ```
+
+- `--judge`로 채점 방식을 이름으로 골라요 (#231). 기본은 **m2**
+  | 이름 | 채점 | 키 |
+  | --- | --- | --- |
+  | `m0` | 규칙만 (`judge/rule.py`) | 필요 없음 |
+  | `m1` | LLM만 (`judge/run_m1.py`) | `.env`의 `OPENAI_API_KEY` |
+  | `m2` | m1 + 숫자 · 날짜 대조 경고 (`run_m1.py`의 grep) | 같음 |
+- m1 · m2 모델은 팀이 정한 `gpt-5.4-mini` · `low`가 기본이에요 (`--model` · `--reasoning-effort`로 바꿈). 같은 답은 `verdicts.cache.jsonl`에서 꺼내 LLM을 다시 부르지 않고, 채점 설정은 `verdicts.config.json`에 남아요
+- 같은 `--out-dir`을 다른 채점기 · 모델로 이어 쓰면 점수가 섞이지 않게 멈춰요. 새 폴더로 돌려 주세요
+- 새 채점기(m3 등)는 `pipeline/run.py`의 `JUDGES` 표에 한 줄 더하면 돼요
 
 - 결과는 `data/runs/<봇>-<버전>-<시각>/`에 남아요: `answers.jsonl` · `verdicts.jsonl` · `report.json` · `report.html`
 - `--open`: 끝나면 리포트를 브라우저로 열어요
 - `--out-dir <폴더>`: 같은 폴더로 다시 돌리면 이미 받은 답은 다시 묻지 않고 이어서 해요
 - 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요
-- 채점은 아직 m0(규칙)만 돼요. 형광펜은 채점기가 틀린 위치를 알려 주는 버전부터 넣어요
+- 형광펜은 채점기가 틀린 위치를 알려 주는 버전부터 넣어요
 
 ## judge: 채점
 
