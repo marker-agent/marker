@@ -427,25 +427,38 @@ let CQ=0;
 const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
 function compareView(){const runs=DATA&&DATA.runs||[],A=$("cA"),B=$("cB");
  if(runs.length<2){$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
- if(A.options.length!==runs.length){const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(r.markerVersion)}</option>`).join("");A.innerHTML=o;B.innerHTML=o;B.value="0";A.value="1"}
+ if(A.options.length!==runs.length){const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(r.markerVersion)}</option>`).join("");A.innerHTML=o;const p=cmpPairs()[0]||[1,0];A.value=p[0];cmpAfter(p[1]);CQ=0}
  compareDraw()}
+/* "이후" 목록: "이전"에 고른 결과는 빼고, 시험지가 같은 결과를 위에 둔다. keep을 쓸 수 있으면 그대로 둔다 */
+function cmpAfter(keep){const R=DATA.runs,ia=+$("cA").value,ks=R.map((_,k)=>k).filter(k=>k!==ia),ok=ks.filter(k=>cmpJoin(R[ia],R[k]).length),no=ks.filter(k=>!ok.includes(k));
+ const g=(l,xs)=>xs.length?`<optgroup label="${l}">${xs.map(k=>`<option value="${k}">${esc(R[k].name)} · ${esc(R[k].markerVersion)}</option>`).join("")}</optgroup>`:"";
+ const best=cmpPairs().find(p=>p[0]===ia||p[1]===ia),to=ks.includes(keep)&&(ok.includes(keep)||!ok.length)?keep:best?best[0]===ia?best[1]:best[0]:ks[0];
+ $("cB").innerHTML=g("같은 시험지",ok)+g("다른 시험지 (비교 안 됨)",no);$("cB").value=to}
+/* 같은 문항 = 번호가 같고 질문 글자도 같음 (다른 시험지의 q1끼리 짝짓지 않게) */
+function cmpJoin(a,b){const ma=new Map(a.items.map(x=>[String(x.id),x]));return b.items.map(y=>[ma.get(String(y.id)),y]).filter(([x,y])=>x&&(!x.question||!y.question||x.question===y.question))}
+/* 비교할 만한 짝 [이전, 이후]: 시험지가 같고 봇이나 채점 하나만 바뀐 것 → 시험지만 같은 것 → 일부만 겹치는 것, 그 안에서는 최신 먼저 */
+function cmpPairs(){const R=DATA.runs,out=[];for(let j=0;j<R.length;j++)for(let i=j+1;i<R.length;i++){const a=R[i],b=R[j],n=cmpJoin(a,b).length;if(!n)continue;
+  const all=n===a.items.length&&n===b.items.length,ch=(a.botVersions.join()!==b.botVersions.join())+(a.markerVersion!==b.markerVersion);out.push([i,j,n,all?(ch===1?0:1):2])}
+ return out.sort((x,y)=>x[3]-y[3])}
 function compareDraw(){const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
- const ma=new Map(a.items.map(x=>[String(x.id),x])),pairs=b.items.filter(x=>ma.has(String(x.id))).map(x=>[ma.get(String(x.id)),x]);
- const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.bots.join()===b.bots.join();
+ const pairs=cmpJoin(a,b);
+ const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.botVersions.join()===b.botVersions.join();
  const changed=[!sameBot&&"봇",!sameJ&&"채점"].filter(Boolean);
- $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.bots.join(", "))} ${sameBot?"=":"→"} ${esc(b.bots.join(", "))}</b>${sameBot?" ✓":""}</span>`
-  +(a===b?'<span class="bad">같은 결과를 골랐어요</span>':changed.length>1?'<span class="bad">봇과 채점이 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
- if(!same){$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML='<p class="why">겹치는 문항이 없어요. 같은 질문 파일로 돌린 결과를 골라 주세요.</p>';return}
+ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>${sameBot?" ✓":""}</span>`
+  +(changed.length>1?'<span class="bad">봇과 채점이 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+ $("qgH").hidden=!same;
+ if(!same){$("dt").innerHTML="";$("qg").innerHTML="";const ps=cmpPairs().slice(0,3),nm=r=>r.botVersions.join(", ")+" · "+r.markerVersion+" ("+r.modified+")";
+  $("qd").innerHTML=`<div class="cmpE"><p>고른 두 결과는 시험지가 달라서 비교할 문항이 없어요. ${ps.length?"시험지가 같은 짝을 골라 보세요.":"같은 질문 파일로 검사를 한 번 더 돌리면 비교할 수 있어요."}</p>${ps.map(p=>`<button type="button" class="tbtn" data-a="${p[0]}" data-b="${p[1]}">${esc(nm(DATA.runs[p[0]]))} → ${esc(nm(DATA.runs[p[1]]))} · ${p[2]}문항</button>`).join("")}</div>`;return}
  const pa=pairs.map(p=>p[0]),pb=pairs.map(p=>p[1]),cnt=(xs,f)=>xs.filter(f).length,pct=xs=>Math.round(100*cnt(xs,x=>GOOD.has(x.verdict))/xs.length);
  const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
  const rows=[["정답률",pct(pa),pct(pb),1,"%"],["틀림 (모른다고 함 포함)",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
   ...types.map(t=>[(TYK[t]||t)+" · 틀림",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
  $("dt").innerHTML=`<thead><tr><th>지표 · 겹치는 ${same}문항</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}${good?" ↗":d?" ↘":""}</span></td></tr>`}).join("")}</tbody>`;
  if(CQ>=same)CQ=0;
- $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv=rank(y.verdict)-rank(x.verdict);return`<button type="button" class="${dv>0?"b":dv<0?"w":""}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))}">${i+1}</button>`}).join("");
+ $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv=rank(y.verdict)-rank(x.verdict),[c,l]=dv>0?["b","좋아짐"]:dv<0?["w","나빠짐"]:GOOD.has(y.verdict)?["g","그대로 정답"]:BAD.has(y.verdict)?["sb","그대로 오답"]:["","그대로 부분 · 판정 실패"];return`<button type="button" class="${c}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))} · ${l}">${i+1}</button>`}).join("");
  const [x,y]=pairs[CQ];
  $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(b.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
-$("cA").addEventListener("change",compareDraw);$("cB").addEventListener("change",compareDraw);
+$("cA").addEventListener("change",()=>{cmpAfter(+$("cB").value);CQ=0;compareDraw()});$("cB").addEventListener("change",compareDraw);
 $("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;CQ=+b.dataset.i;compareDraw()});
 """,
 )
@@ -656,6 +669,150 @@ rep(
     "</style>",
     """.tbl tbody tr{cursor:default}.qtab td:first-child{white-space:nowrap}.ph1 .acts .btn{white-space:nowrap}
 .go{all:unset;cursor:pointer;white-space:nowrap;color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:var(--hair2);text-underline-offset:4px}.go:hover{text-decoration-color:var(--lime)}.go:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+</style>""",
+)
+
+# ── 비교 보는 법 (12/18 조영동)
+rep(
+    '<div class="fair" id="fair"></div>',
+    '<p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "문항별"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p><div class="fair" id="fair"></div>',
+)
+rep(
+    '$("cA").addEventListener("change",()=>',
+    '$("qd").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;$("cA").value=b.dataset.a;cmpAfter(+b.dataset.b);CQ=0;compareDraw()});$("cA").addEventListener("change",()=>',
+)
+rep(
+    '<div class="phd" style="margin-top:34px"><h2>문항별</h2>',
+    '<div class="phd" id="qgH" style="margin-top:34px"><h2>문항별</h2>',
+)
+rep(
+    '<div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em>같음</em></div>',
+    '<div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em class="g">그대로 정답</em><em class="sb">그대로 오답</em><em>그대로 부분 · 판정 실패</em></div>',
+)
+rep(
+    "</style>",
+    """.qgrid button.g,.key em.g::before{background:color-mix(in srgb,var(--ink) 11%,transparent)}.qgrid button.sb,.key em.sb::before{border-color:rgba(242,107,107,.55)}.qgrid button.g,.qgrid button.sb{color:var(--mute)}.phd .key{flex-wrap:wrap}.key em{white-space:nowrap}.key em::before{flex:none}
+.cmpH{margin:12px 0 0;font-size:13px;color:var(--mute)}.side2>.cmpE{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 20px}.cmpE p{margin:0;color:var(--mute);line-height:1.5}.cmpE .tbtn{color:var(--ink)}
+</style>""",
+)
+
+# ── 문서: data/ 아래 PDF를 쪽마다 읽어 글 · OCR 필요 · 근거 문항을 보여 준다. 시안의 조각(chunk) 예시는 쓰지 않는다
+rep('const TODO=new Set(["docs"]);', "const TODO=new Set([]);")
+rep(
+    'if(key==="ask"&&window.askView)askView()}',
+    'if(key==="ask"&&window.askView)askView();if(key==="docs"&&window.drawDocs)drawDocs()}',
+)
+rep(
+    '<div class="acts"><button class="tbtn" type="button" id="dcAdd"></button></div></div>',
+    '</div><p class="dcmsg" id="dcNone" hidden>문서가 없어요. 이 폴더의 data/ 아래에 PDF를 넣고 창을 다시 열어 주세요.</p><div id="dcBody">',
+)
+rep(
+    '<ul class="dlist" id="dcList"></ul>',
+    '<input type="search" id="dcn" class="dcsearch" placeholder="문서 이름으로 찾기" aria-label="문서 이름으로 찾기" hidden><ul class="dlist" id="dcList"></ul><p class="m" id="dcMore"></p><h2 id="dcName"></h2>',
+)
+rep(
+    '<aside class="detail" id="chunkD"></aside></div>',
+    '<aside class="detail" id="chunkD"></aside></div></div>',
+)
+rep_re(
+    r' /\* documents: chunks taken from the sample evidence \*/\n.*?\n \$\("dcq"\)\.addEventListener\("input",[^\n]*\n',
+    r""" /* 문서: DATA.documents = data/ 아래 PDF 이름. 쪽 글 · OCR 표시는 창이 read_document로 하나씩 읽는다 */
+ const DOCS=()=>(DATA&&DATA.documents)||[],DR={},DSHOW=20;let dsel=null,dpg=null,dq="",dname="",dbusy=false;
+ const dnorm=s=>String(s||"").normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();
+ const dhit=(d,src)=>{const a=dnorm(d.name),b=dnorm(src);return!!b&&(a===b||a.startsWith(b+" "))};
+ /* 이 문서를 근거로 쓴 문항: 최근 결과 먼저, 아직 안 돌린 시험지 문항은 그다음. 같은 문항은 한 번만 */
+ function duse(d){const out=[],seen=new Set(),add=(id,q,o)=>{const k=id+"\n"+q;if(seen.has(k))return;seen.add(k);out.push({id,q,...o})};
+  DATA.runs.forEach((r,k)=>r.items.forEach((it,i)=>{const gold=dhit(d,it.goldSource)?(it.goldPages||[]).map(Number):[],bot=(it.sources||[]).filter(s=>dhit(d,s.source)).map(s=>Number(s.page));
+   if(gold.length||bot.length)add(String(it.id),it.question||"",{gold,bot,run:k,i,verdict:it.verdict,name:r.name})}));
+  QS().forEach((s,k)=>s.rows.forEach(r=>{if(dhit(d,r.source))add(r.id,r.text||"",{gold:(r.pages||[]).map(Number),bot:[],set:k,name:s.name})}));return out}
+ $("dcT").textContent="문서";$("dcP").textContent="정답의 근거가 되는 문서예요. data/ 아래 PDF를 쪽마다 읽어서, 글자를 못 읽는 쪽과 그 쪽을 근거로 쓴 문항을 보여 줘요.";
+ $("dcq").placeholder="이 문서에서 글자 찾기";$("dcq").setAttribute("aria-label","이 문서에서 글자 찾기");$("dcn").addEventListener("input",e=>{dname=e.target.value;drawDocs()});
+ const dvis=()=>{const q=dnorm(dname);return DOCS().map(d=>({d,u:duse(d).length})).filter(x=>!q||dnorm(x.d.name).includes(q)).sort((a,b)=>b.u-a.u).slice(0,DSHOW)};
+ const dst=r=>{if(!r)return'<span class="st">읽기 전</span>';if(r.error)return`<span class="st fail">읽기 실패</span> <span class="m">${esc(r.error)}</span>`;const o=r.pages.filter(p=>p.ocr).map(p=>p.page);return o.length===r.pages.length?'<span class="ocr">OCR 필요 · 모든 쪽</span>':o.length?`<span class="st okk">읽기 완료</span><span class="ocr">OCR 필요 · ${o.slice(0,5).join(", ")}쪽${o.length>5?" 외 "+(o.length-5):""}</span>`:'<span class="st okk">읽기 완료</span>'};
+ async function dload(){const api=window.pywebview&&window.pywebview.api;if(dbusy||!api)return;dbusy=true;
+  try{for(;;){if($("v-docs").hidden)break;const sel=DOCS().find(d=>d.path===dsel),n=sel&&!DR[dsel]?sel:(dvis().find(x=>!DR[x.d.path])||{}).d;if(!n)break;
+   try{DR[n.path]=await api.read_document(n.path)}catch(e){DR[n.path]={error:"읽지 못했어요"}}drawDocs(true)}}finally{dbusy=false}}
+ window.addEventListener("pywebviewready",()=>{if(!$("v-docs").hidden)drawDocs()});
+ window.drawDocs=again=>{const all=DOCS(),vis=dvis(),has=all.length>0;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
+  if(!dsel||!all.some(d=>d.path===dsel))dsel=(vis[0]||{d:all[0]}).d.path;
+  const done=Object.values(DR).filter(r=>r.pages),pgs=done.flatMap(r=>r.pages);
+  $("dcMini").innerHTML=[[all.length,"문서"],[pgs.length,"읽은 쪽"],[pgs.filter(p=>p.ocr).length,"OCR이 필요한 쪽"]].map(([b,l])=>`<div><b>${b}</b><span>${l}</span></div>`).join("");
+  $("dcn").hidden=all.length<=DSHOW;$("dcMore").textContent=all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 문항이 근거로 쓴 문서가 먼저 나와요.`:"";
+  $("dcList").innerHTML=vis.map(({d,u})=>{const r=DR[d.path];return`<li><button type="button" data-p="${esc(d.path)}" aria-pressed="${d.path===dsel}"><span>${esc(d.name)}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">근거 문항 ${u}</span><span>${dst(r)}</span></button></li>`}).join("")||'<li class="m">이름이 맞는 문서가 없어요.</li>';
+  const d=all.find(x=>x.path===dsel),r=DR[dsel];$("dcName").textContent=d.name;
+  if(!r||r.error){$("chunks").innerHTML=`<p class="dcmsg">${r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`;$("chunkD").hidden=true;if(!r)dload();return}
+  const use=duse(d),on=p=>use.filter(x=>x.gold.includes(p)||x.bot.includes(p));
+  if(!r.pages.some(p=>p.page===dpg))dpg=(r.pages.find(p=>on(p.page).length)||r.pages[0]||{}).page;
+  const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop;
+  $("chunks").innerHTML=ps.map(p=>{const n=on(p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${p.ocr?'<span class="ocr">OCR 필요</span>':""}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"문항 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>';$("chunks").scrollTop=top;
+  const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(p.page);
+  $("chunkD").innerHTML=`<div class="dh"><span>${p.page}쪽${p.ocr?'<span class="ocr">OCR 필요</span>':""}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db"><div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. OCR(그림에서 글자 읽기)은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
+   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 문항</span><span>${us.length}</span></div>${us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${x.gold.includes(p.page)?"정답 근거":"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>'}</div></div>`}
+  if(!again)dload()};
+ $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dsel=b.dataset.p;dpg=null;dq=$("dcq").value="";$("chunks").scrollTop=0;drawDocs()}});
+ $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b){dpg=+b.dataset.c;drawDocs()}});
+ $("chunkD").addEventListener("click",e=>{const b=e.target.closest(".go");if(!b)return;if(b.dataset.s){cs=+b.dataset.s;qf="all";location.hash="questions"}else{loadRun(+b.dataset.r);R.jump=+b.dataset.i;R.page=Math.floor(R.jump/10);location.hash="results"}});
+ $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
+""",
+)
+rep(
+    "</style>",
+    """.dlist li{display:block;padding:0}.dlist li.m{padding:12px}.dlist button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.4fr) 70px 110px minmax(0,1.6fr);gap:16px;align-items:center;padding:11px 12px;font-size:13.5px}.dlist button:hover{background:var(--bg2)}.dlist button[aria-pressed=true],.chunk[aria-pressed=true]{background:var(--bg3)}.dlist button:focus-visible,.chunk:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+#v-docs .chunk .id,#v-docs .chunk .u,#v-docs .ocr{font-family:"Pretendard Variable",system-ui,sans-serif}#v-docs .m{color:var(--mute);font-size:12.5px}#dcMore{margin:8px 0 0}#dcn{margin:18px 0 0;max-width:420px}#v-docs h2{margin:34px 0 0}.dcgrid{margin-top:12px}#chunks{max-height:60vh;overflow:auto}.chunk{grid-template-columns:130px minmax(0,1fr) 60px}.dcmsg{margin:0;padding:16px 12px;color:var(--mute);font-size:13.5px}
+.dctext{white-space:pre-wrap;overflow-wrap:anywhere;max-height:44vh;overflow:auto;font-size:13.5px;line-height:1.65}.dcuse>div{padding:10px 0;border-top:1px solid var(--hair)}.dcuse>div:first-child{border-top:0}.dcuse p{margin:0 0 6px;font-size:13.5px}.dcuse p .mono{color:var(--mute)}.dcuse>div>div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.dcuse .go{margin-left:auto}
+</style>""",
+)
+
+# ── 결과 문항 줄 (12/18 조영동): 짧게 접고, 누르면 그 자리에서 펼친다. 같은 내용을 두 번 보여 주던 오른쪽 상세 칸은 뺀다
+rep(
+    " const shown=()=>p.shown();\n",
+    r""" const shown=()=>p.shown();
+ /* 결과 문항 줄: 접으면 봇 답 2줄 · 정답 1줄(틀렸을 때) · 이유 1줄, 펼치면 전부 + 봇 근거 */
+ const cell=(l,c,t)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";
+ function rowHTML(i,open){const d=D[i],it=IT[i]||{},x=xo(i),k=bucket(d[2]),bad=k==="bad"||k==="part",where=[it.goldSource,(it.goldPages||[]).length?it.goldPages.join(", ")+"쪽":""].filter(Boolean).join(" · "),src=it.sources||[];
+  return`<div class="ri ${d[2]?k:"fail"}${open?" open":""}" data-i="${i}"><span class="id">${qid(i)}</span><div class="rb"><button type="button" class="rq" aria-expanded="${!!open}"><span class="cl q">${esc(d[0])}</span></button><p class="rs">${esc([TYK[d[1]]||d[1],it.bot].filter(Boolean).join(" · "))}${warnTag(i)}</p>
+   ${cell("봇 답","a",d[6])}${bad||open?cell("정답","g"+(bad?"":" ro"),d[7]||(d[1]==="trap"?"문서에 없음. 없다고 답해야 함.":"정답 칸이 비어 있어요.")):""}${cell("이유","y",d[8])}
+   ${open?`<div class="rx">${where?`<p><span class="fl">정답 쪽</span>${esc(where)}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${esc(x.warn.map(w=>w[1]||w[0]).join(" / "))}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":"더 보기 ▾"}</span></div>
+   <div class="rt">${ctag(d[2])}<span>채점 ${esc(JK[d[4]]||d[4])}</span>${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
+ /* "더 보기"는 정말 잘린 줄에만 */
+ const clip=()=>$(p.rows).querySelectorAll(".ri:not(.open)").forEach(el=>{el.querySelector(".more").hidden=![...el.querySelectorAll(".cl")].some(c=>c.scrollHeight>c.clientHeight+1)});
+ new ResizeObserver(clip).observe($(p.rows));document.fonts&&document.fonts.ready.then(clip);
+ s.open=new Set();
+""",
+)
+rep_re(
+    r'cut\.map\(i=>\{const d=D\[i\];return`<button class="row.*?</button>`\}\)\.join\(""\)',
+    'cut.map(i=>rowHTML(i,s.open.has(i)||s.jump===i)).join("")',
+)
+rep_re(
+    r"  const d=D\[s\.sel\];\n  if\(!d\|\|s\.sel>=n\).*?</details></div>`\};\n",
+    r"""  if(s.jump!=null){s.open.add(s.jump);$(p.rows).querySelector(`[data-i="${s.jump}"]`)?.scrollIntoView({block:"center"});s.jump=null}clip()};
+""",
+)
+rep_re(
+    r' \$\(p\.rows\)\.addEventListener\("click",[^\n]*\n \$\(p\.rows\)\.addEventListener\("keydown",[^\n]*\n',
+    r""" $(p.rows).addEventListener("click",e=>{const el=e.target.closest(".ri");if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;const i=+el.dataset.i,foc=el.contains(document.activeElement);s.open.has(i)?s.open.delete(i):s.open.add(i);el.outerHTML=rowHTML(i,s.open.has(i));clip();if(foc)$(p.rows).querySelector(`[data-i="${i}"] .rq`).focus({preventScroll:true})});
+ $(p.rows).addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const l=[...$(p.rows).querySelectorAll(".rq")],n=l[l.indexOf(document.activeElement)+(e.key==="ArrowDown"?1:-1)];if(n){e.preventDefault();n.focus()}});
+""",
+)
+rep_re(
+    r" R\.sel=Math\.max\(0,IT\.findIndex[^\n]*\n",
+    ' R.open.clear();R.jump=null;R.filter="all";R.page=0}\n',
+)
+rep(
+    '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>사람 라벨</span><span>채점</span></div><div class="rows" id="rowsR" role="listbox" aria-label="Verdicts"></div>',
+    '<div class="rows" id="rowsR" aria-label="문항별 판정"></div>',
+)
+rep('<aside class="panel detail" id="detR" aria-live="polite"></aside>', "")
+rep(
+    "</style>",
+    """#v-results .grid2{grid-template-columns:minmax(0,1fr)}#rowsR{min-height:0;border-top:1px solid var(--hair)}
+.ri{display:grid;grid-template-columns:64px minmax(0,1fr) 168px;gap:14px;padding:13px 10px;border-bottom:1px solid var(--hair);cursor:pointer}.ri:hover{background:var(--bg2)}.ri.bad{box-shadow:inset 2px 0 0 var(--red)}.ri.part{box-shadow:inset 2px 0 0 var(--amber)}
+.ri .id{font:12px/1.8 "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere}.rb{min-width:0;max-width:110ch;overflow-wrap:anywhere;line-height:1.55}.rb p{margin:0}.rq{all:unset;cursor:pointer;display:block;max-width:100%;border-radius:3px}.rq:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.rb .rs{font-size:12px;color:var(--dim);margin:1px 0 5px}.rs .warn{margin-left:6px}.rb .a,.rb .g,.rb .y,.rx p{padding-left:56px}.rb .fl{display:inline-block;width:56px;margin-left:-56px;color:var(--dim);font-size:12px}.rb .a,.rb .g,.rb .y,.rx{font-size:13.5px;color:var(--mute);margin-top:3px}.ri.open .a,.ri.open .g,.ri.open .y{color:var(--ink);white-space:pre-wrap}
+.ri:not(.open) .cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}.ri:not(.open) .q,.ri:not(.open) .a{-webkit-line-clamp:2}
+.rx{display:grid;gap:4px}.rsrc{margin-left:56px;padding:8px 10px;border:1px solid var(--hair);border-radius:6px;display:grid;gap:3px}.rsrc b{font-weight:500;color:var(--ink)}.more{display:inline-block;margin-top:5px;font-size:12px;color:var(--mute)}.ri:hover .more{color:var(--ink)}
+.rt{width:168px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;color:var(--dim)}.rt .tag{max-width:100%}
 </style>""",
 )
 

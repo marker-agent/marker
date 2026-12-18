@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from ui.dashboard import build, render
@@ -624,7 +625,7 @@ def test_직접_묻기_화면은_연결됐다():
 
     html = TEMPLATE.read_text(encoding="utf-8")
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
-    assert todo == '"docs"'
+    assert todo == ""  # 문서까지 모든 메뉴가 연결됐다
     assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
 
 
@@ -694,3 +695,142 @@ def test_화면_스크립트는_문법이_맞다(tmp_path):
         f.write_text(js, encoding="utf-8")
         r = subprocess.run(["node", "--check", str(f)], capture_output=True)
         assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[:500]
+
+
+def test_비교는_봇_이름이_같아도_버전이_다르면_다른_봇으로_본다(tmp_path):
+    from ui.dashboard import build
+
+    files = []
+    for v in ("v1", "v2"):
+        row = {**verdict("q1", "grounded"), "botName": "연습봇", "botVersion": v}
+        _jl(tmp_path / v / "verdicts.jsonl", [row])
+        files.append(tmp_path / v / "verdicts.jsonl")
+    assert [r["botVersions"] for r in build(files)["runs"]] == [
+        ["연습봇 v1"],
+        ["연습봇 v2"],
+    ]
+
+
+# ── 문서: data/ 아래 PDF를 쪽마다 읽는다 (키 · LLM 없이) ──
+def test_문서_목록은_data_아래_PDF만이고_결과_폴더는_뺀다(tmp_path):
+    from ui.dashboard import document_files
+
+    for rel in ("data/docs/안내.pdf", "data/runs/a/x.pdf", "data/q.txt", "밖.pdf"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    assert [d["path"] for d in document_files(tmp_path)] == ["data/docs/안내.pdf"]
+
+
+def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_안_연다(tmp_path):
+    from pypdf import PdfWriter
+    from ui.dashboard import read_document
+
+    (tmp_path / "data").mkdir()
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    w.add_blank_page(200, 200)
+    w.write(tmp_path / "data" / "빈쪽.pdf")
+    w.write(tmp_path / "밖.pdf")
+    (tmp_path / "data" / "깨짐.pdf").write_bytes(b"not a pdf")
+
+    pages = read_document("data/빈쪽.pdf", tmp_path)["pages"]
+    assert [(p["page"], p["ocr"]) for p in pages] == [(1, True), (2, True)]
+    assert "글자 층 없음" in pages[0]["why"]
+    assert "열지 못했어요" in read_document("data/깨짐.pdf", tmp_path)["error"]
+    for bad in ("밖.pdf", "data/../밖.pdf", "data/없음.pdf"):
+        assert "없는 문서" in read_document(bad, tmp_path)["error"]
+
+
+# ── 결과 문항 줄: 진짜 브라우저로 그려서 긴 글에 깨지는지 본다 ──
+def _chrome():
+    names = ("google-chrome", "chromium", "chromium-browser", "chrome")
+    paths = (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    )
+    return next(
+        (x for x in (*map(shutil.which, names), *paths) if x and Path(x).exists()), None
+    )
+
+
+MEASURE = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const q=i=>document.querySelector(`#rowsR [data-i="${i}"]`),H=(i,c)=>{const e=q(i).querySelector(c);return Math.round(e.clientHeight/parseFloat(getComputedStyle(e).lineHeight))};
+ const wide=()=>[...document.querySelectorAll("#rowsR *")].filter(e=>e.getBoundingClientRect().right>q(0).getBoundingClientRect().right+1).length;
+ const o={lines:[H(0,".a"),H(0,".g"),H(0,".y")],more:[0,1].map(i=>!q(i).querySelector(".more").hidden),gold1:!!q(1).querySelector(".g"),tag:[0,1].map(i=>q(i).querySelector(".rt").offsetWidth),over:wide()};
+ q(0).querySelector(".a").click();
+ o.open=q(0).classList.contains("open");o.cut=[...q(0).querySelectorAll(".cl")].some(e=>e.scrollHeight>e.clientHeight+1);o.text=q(0).innerText;o.overOpen=wide();o.aria=q(0).querySelector(".rq").getAttribute("aria-expanded");
+ q(0).querySelector(".rq").click();o.closed=!q(0).classList.contains("open");
+ const m=document.getElementById("main");o.page=m.scrollWidth-m.clientWidth;
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+@pytest.mark.parametrize("width", [1320, 900])
+def test_결과_줄은_긴_답_이유_주소에도_안_깨진다(tmp_path, width):
+    import html as h
+
+    from ui.dashboard import build, render
+
+    url = "https://example.com/" + "a" * 400
+    long = "아주 긴 답이에요. " * 60 + url
+    v = [
+        {
+            **verdict("긴문항-" + "9" * 30, "hallucination"),
+            "reason": "이유 " * 200 + url,
+        },
+        {**verdict("q2", "grounded"), "reason": "맞음"},
+    ]
+    a = [
+        {
+            "questionId": v[0]["questionId"],
+            "botName": v[0].get("botName"),
+            "botVersion": v[0].get("botVersion"),
+            "question": "질문 " + url,
+            "answer": long + " 답끝",
+            "gold_answer": long + " 정답끝",
+            "gold_pages": [3],
+            "sources": [
+                {"source": "안내-" + "b" * 200 + ".pdf", "page": 7, "text": url}
+            ],
+        },
+        {
+            "questionId": "q2",
+            "botName": v[1].get("botName"),
+            "botVersion": v[1].get("botVersion"),
+            "question": "짧은 질문",
+            "answer": "짧은 답",
+            "gold_answer": "짧은 정답",
+        },
+    ]
+    _jl(tmp_path / "verdicts.jsonl", v)
+    _jl(tmp_path / "answers.jsonl", a)
+    page = render(build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl"))
+    f = tmp_path / "p.html"
+    f.write_text(page.replace("</body>", MEASURE + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            f"--window-size={width},900",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["lines"] == [2, 1, 1]  # 봇 답 2줄 · 정답 1줄 · 이유 1줄
+    assert o["more"] == [True, False]  # 잘린 줄에만 "더 보기"
+    assert o["gold1"] is False  # 맞은 문항은 접혔을 때 정답을 안 보여 준다
+    assert o["tag"] == [168, 168]
+    assert o["over"] == o["overOpen"] == o["page"] == 0
+    assert o["open"] and o["aria"] == "true" and o["closed"] and not o["cut"]
+    for s in ("답끝", "정답끝", "7쪽", "접기"):
+        assert s in o["text"]

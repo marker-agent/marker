@@ -202,7 +202,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 
 ## ui: 개발자 화면 (#213)
 
-서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 지금은 **문서**만 빼고 모든 메뉴(검사 목록 · 새 검사 · 실시간 · 결과 · 비교 · 시험지 · 직접 묻기)가 실제 값이에요.
+서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 모든 메뉴(검사 목록 · 새 검사 · 실시간 · 결과 · 비교 · 시험지 · 문서 · 직접 묻기)가 실제 값이에요.
 
 ```bash
 uv sync --extra ui    # 창(pywebview). 없으면 브라우저로 열어요
@@ -210,7 +210,8 @@ uv run --extra ui python -m ui.dashboard m2_run1.jsonl m2_run2.jsonl --answers a
 uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out dash.html   # 창 없이 파일만
 ```
 
-- 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. 줄을 누르면 그 검사 결과로 바뀌어요
+- 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. "결과 보기 →"를 누르면 그 검사 결과로 바뀌어요
+- 문서: `data/` 아래 PDF를 화면을 열 때 하나씩 읽어요 (`evidence/reader.py`, 표 찾기는 끔). 쪽 글 · OCR이 필요한 쪽 · 그 쪽을 근거로 쓴 문항(`gold_source` · `gold_pages`, 봇의 `sources`)이 보여요. 문서 이름은 `gold_source`와 맞춰요
 - 보여 주는 것: 오답 · 부분 · LLM으로 넘긴 비율 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
 - 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
 - 화면 틀 `ui/app.html`은 디자인 시안(개발자 화면 `ko.html`)을 `ui/build_template.py`로 고친 거예요. 시안이 바뀌면 그 스크립트를 다시 돌려요

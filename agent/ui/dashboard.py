@@ -190,6 +190,13 @@ def build_run(
         ),
         "markerVersion": version,
         "bots": sorted({str(r.get("botName") or r.get("botVersion")) for r in rows}),
+        # 비교 화면: 이름이 같아도 버전이 다르면 다른 봇이다
+        "botVersions": sorted(
+            {
+                " ".join(str(x) for x in (r.get("botName"), r.get("botVersion")) if x)
+                for r in rows
+            }
+        ),
         "setup": setup_of(rows),
         "summary": summarize(rows),
         "labels": label_card(rows, labels),
@@ -389,6 +396,59 @@ def _question_row(r: dict, keys: dict) -> dict:
     }
 
 
+def document_files(base: Path | None = None) -> list[dict]:
+    """문서 화면: base/data/ 아래 PDF 목록 (결과 폴더 data/runs/는 빼고). 여기서는 이름만, 읽기는 read_document."""
+    base = _places().base if base is None else base
+    root = base / "data"
+    if not root.is_dir():
+        return []
+    return [
+        {
+            "name": f.stem,
+            "path": f.relative_to(base).as_posix(),
+            "dir": f.parent.relative_to(base).as_posix(),
+        }
+        for f in sorted(root.rglob("*"))
+        if f.suffix.lower() == ".pdf" and "runs" not in f.relative_to(root).parts[:1]
+    ]
+
+
+_DOC_CACHE: dict[tuple, dict] = {}  # (경로, 고친 시각) → 읽은 결과. 창이 떠 있는 동안만
+
+
+def read_document(path: str, base: Path | None = None) -> dict:
+    """PDF 하나를 쪽마다 읽는다: 글 + OCR이 필요한 쪽 표시 (evidence.reader 규칙). LLM · 키 없이.
+
+    목록에 있는 파일만 연다. 표 찾기는 쪽당 0.3초라 끈다 (채점이 읽는 글은 표가 정리돼 있어 조금 다를 수 있다)."""
+    from evidence.reader import read_pdf
+
+    base = _places().base if base is None else base
+    if path not in {d["path"] for d in document_files(base)}:
+        return {"error": "data/ 아래에 없는 문서예요"}
+    f = base / path
+    key = (str(f), f.stat().st_mtime_ns)
+    if key not in _DOC_CACHE:
+        try:
+            pages = read_pdf(f, tables=False)
+        except (
+            Exception
+        ) as e:  # 깨진 파일 · 암호 걸린 파일: 화면에 "읽기 실패"로 보인다
+            return {"error": f"파일을 열지 못했어요 ({type(e).__name__})"}
+        _DOC_CACHE[key] = {
+            "pages": [
+                {
+                    "page": p["page"],
+                    "text": p["text"].strip(),
+                    "ocr": p["scan"]["needs_ocr"] or p["scan"]["image_rich"],
+                    "why": p["scan"]["reason"]
+                    or (["그림이 많은 쪽"] if p["scan"]["image_rich"] else []),
+                }
+                for p in pages
+            ]
+        }
+    return _DOC_CACHE[key]
+
+
 def find_question(text: str, base: Path | None = None) -> tuple[dict, str] | None:
     """직접 묻기: 시험지(data/ 질문 파일)에 글자가 똑같은 질문이 있으면 (문항, 파일 경로)."""
     want = " ".join(text.split())
@@ -496,6 +556,7 @@ def build(
         "keys": {name: bool(env.get(name)) for name in KEY_ENV},  # 값은 넣지 않음
         "setup": setup_options(),
         "questionSets": question_sets(),
+        "documents": document_files(),
     }
 
 
@@ -742,6 +803,9 @@ class WindowApi:
             file_types=("질문 파일 (*.jsonl;*.csv)",),
         )
         return picked_questions(Path(got[0]), base) if got else None
+
+    def read_document(self, path):
+        return read_document(str(path))
 
     def ask_bot(self, opts):
         return ask_once(opts or {})
