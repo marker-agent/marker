@@ -382,6 +382,8 @@ pre .k{color:var(--lime)}
 .menu a::before{display:none}.mi{display:block;width:17px;height:17px}
 .folded .menu a{padding:0 0 0 14px}.folded .menu a span,.folded .menu a em,.folded .menu a .dot{display:none}
 .gear{margin:4px 0 0 -7.5px}.folded .side .foot{padding:12px 0 2px}.folded .side .foot>div{display:none}.folded .gear{margin:4px 0 0 4.5px}
+.form .fld{display:grid;gap:6px;font-size:12.5px;color:var(--mute)}.form label small,.form .fld small{color:var(--dim);font-size:11.5px}.keyrow .no{color:var(--red)}
+.form input[readonly]{color:var(--mute)}.form .keyrow{white-space:nowrap;overflow:hidden}.submit .btn[disabled]{opacity:.45;cursor:not-allowed;white-space:nowrap}.form select:disabled{color:var(--dim)}.form .note{margin:0}
 </style>
 </head>
 <body>
@@ -421,31 +423,27 @@ pre .k{color:var(--lime)}
 
     <!-- 2 SETUP -->
     <section class="wrap" id="v-setup" hidden>
-      <div class="ph1"><div><h1>새 검사</h1><p>무엇을, 어떤 문서 기준으로, 어떻게 채점할지 정해요. <span class="mono">.marker.yml</span>에 저장돼요.</p></div></div>
+      <div class="ph1"><div><h1>새 검사</h1><p>봇 · 질문 · 채점 방식을 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p></div></div>
       <form class="form" id="setf">
-        <fieldset><legend><span>봇</span><span class="mono">bots/v1-finance.json</span></legend>
-          <label>봇 파일<select><option>v1-finance.json</option><option>v2-finance.json</option><option>korag-v2.json</option></select></label>
-          <label>연결 방식<select><option>http · REST API</option><option disabled>web · 위젯 (나중에)</option><option disabled>adb · 앱 (나중에)</option></select></label>
-          <label>응답 대기<select><option>30 s</option><option>60 s</option></select></label>
-          <label class="wide">엔드포인트<input class="mono" value="https://bot.example.com/chat"></label>
-          <label class="wide">헤더<input class="mono" value="Authorization: Bearer ${BOT_KEY}"></label>
-        </fieldset>
-        <fieldset><legend><span>근거 문서</span><span>파일 1개 · 조각 318개</span></legend>
-          <ul class="docs wide"><li>docs/policy.pdf<span>42쪽 · 읽기 완료</span><span class="ok">✓</span></li><li>docs/claims-form.pdf<span id="cfS">4 pages · scanned</span><span class="bad" id="cfB">Read failed · OCR needed</span></li></ul>
-          <div class="wide"><button type="button" class="tbtn">문서 추가…</button></div>
+        <fieldset><legend><span>봇</span><span class="mono" id="sBotF"></span></legend>
+          <label>봇 파일<select id="sBot"></select></label>
+          <label>연결 방식<select disabled><option>http · REST API</option></select></label>
+          <label>응답 대기<input id="sWait" readonly></label>
+          <label class="wide">엔드포인트<input class="mono" id="sUrl" readonly></label>
+          <label class="wide"><span>헤더 <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
         </fieldset>
         <fieldset><legend><span>질문</span></legend>
-          <label class="radio"><input type="radio" name="q" checked><span>문서에서 자동 생성<small>단답 · 조건 · 함정 · 모호 질문 30개</small></span></label>
-          <label class="radio"><input type="radio" name="q"><span>저장한 세트<small>finance-auto-1 · 30문항</small></span></label>
-          <label class="radio"><input type="radio" name="q"><span>JSONL 올리기<small>한 줄에 질문 + 기대 답</small></span></label>
+          <label class="wide"><span>질문 파일 <small>(JSONL, 한 줄에 질문 + 정답)</small></span><input class="mono" id="sQ" placeholder="data/questions.jsonl" spellcheck="false" autocomplete="off"></label>
+          <label>앞에서 몇 개만<input id="sLim" type="number" min="1" placeholder="전부"></label>
+          <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>
         </fieldset>
         <fieldset><legend><span>채점</span></legend>
-          <label>채점 방식<select><option>m1 · 규칙 → LLM (Jev는 준비 중)</option><option>m0 · 규칙만</option><option>LLM만</option></select></label>
-          <label>LLM<select><option>OpenAI · gpt-5-mini</option><option>Anthropic · claude-haiku-5-5</option><option>Google · gemini</option></select></label>
-          <label>LLM 키<div class="keyrow"><span class="ok">설정됨 ✓</span><small>···a1b2 · .env에서</small><button type="button">바꾸기</button></div></label>
-          <label>검사당 예산<select><option>$0.05</option><option>$0.20</option><option>제한 없음</option></select></label>
+          <label>채점 방식<select id="sJudge"></select></label>
+          <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
+          <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
+          <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
-        <div class="submit"><div><p>30문항 · 약 1분 · 약 $0.006</p><div class="cmd">= uv run marker run --bot bots/v1-finance.json --judge m1</div></div><button class="btn" type="submit">검사 시작</button></div>
+        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" disabled title="준비 중 (다음 조각)">검사 시작 · 준비 중</button></div>
       </form>
     </section>
 
@@ -693,7 +691,7 @@ $("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)re
 $("dt").addEventListener("click",e=>{if(e.target.id!=="rj")return;const b=e.target;let k=0;b.disabled=true;const t=setInterval(()=>{k+=25;b.textContent=`다시 채점 중… ${k}%`;if(k>=100){clearInterval(t);$("cA").value="r-1204-v1";compare()}},300)});
 
 /* ---- setup ---- */
-$("setf").addEventListener("submit",e=>{e.preventDefault();start();location.hash="live"});
+$("setf").addEventListener("submit",e=>e.preventDefault());
 
 /* ---- router ---- */
 const V={checks:"검사 목록",setup:"새 검사",live:"실시간",results:"결과",compare:"비교",questions:"시험지",docs:"문서",ask:"직접 묻기"};
@@ -702,8 +700,8 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  $("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
- if(key==="results")results()}
-const TODO=new Set(["setup","live","compare","questions","docs","ask"]);
+ if(key==="results")results();if(key==="setup")setupView()}
+const TODO=new Set(["live","compare","questions","docs","ask"]);
 addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
 {const T=o=>o[LANG]??o.en;
@@ -862,7 +860,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("chunkD").addEventListener("click",e=>{const a=e.target.closest("a[data-q]");if(a){R.sel=+a.dataset.q}});
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 {const L=o=>o[LANG]??o.en;
- $("cfS").textContent=L({en:"4 pages · scanned",ko:"4쪽 · 스캔본"});$("cfB").textContent=L({en:"Read failed · OCR needed",ko:"읽기 실패 · OCR 필요"});}
+ }
 /* pywebview 창 제목줄 · 크기 조절 */
 addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.documentElement.classList.add("framed");
  $("wc").addEventListener("mousedown",e=>e.stopPropagation());
@@ -888,6 +886,21 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
  let m0="";try{m0=localStorage.getItem("marker.mini")||""}catch(e){}set(!!m0);
  F.addEventListener("click",()=>set(!B.classList.contains("folded")));
  addEventListener("keydown",e=>{if(e.ctrlKey&&(e.key==="b"||e.key==="B")){e.preventDefault();set(!B.classList.contains("folded"))}})}
+/* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
+const qp=s=>/\s/.test(s)?'"'+s+'"':s;
+function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
+ if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+  $("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>'}
+ setupFill()}
+function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);
+ $("sBotF").textContent=b?b.path:"";$("sUrl").value=b?b.url:"";$("sWait").value=b&&b.timeoutSec?b.timeoutSec+" s":"기본";
+ $("sHead").value=b&&b.headers.length?b.headers.map(h=>h+": ***").join(" · "):"없음";
+ $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
+ $("sKey").innerHTML=!llm?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
+ const q=$("sQ").value.trim(),n=$("sLim").value.trim();
+ $("sCmd").textContent="= uv run marker run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"");
+ $("sNote").textContent=(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부")}
+["sBot","sJudge","sQ","sLim"].forEach(id=>$(id).addEventListener("input",setupFill));
 if(DATA&&DATA.runs.length){loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
  $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
  $("sbF").textContent=[DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("mdot").hidden=true;

@@ -167,3 +167,38 @@ def test_template_has_one_data_slot():
     from ui.dashboard import PLACEHOLDER, TEMPLATE
 
     assert TEMPLATE.read_text(encoding="utf-8").count(PLACEHOLDER) == 1
+
+
+# ── 새 검사 화면 (#235) ──────────────────────────────────
+
+
+def test_새_검사_봇_목록은_헤더_이름만_옮기고_값은_안_넣는다(tmp_path):
+    from ui.dashboard import bot_options
+
+    (tmp_path / "a.json").write_text(
+        json.dumps(
+            {
+                "name": "bot-a",
+                "version": "v1",
+                "url": "http://localhost:8001/chat",
+                "timeout_sec": 60,
+                "headers": {"Authorization": "Bearer sk-진짜같은값", "X-Team": "t"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "깨진.json").write_text("{", encoding="utf-8")
+    [b] = bot_options(tmp_path)
+    assert (b["file"], b["name"], b["timeoutSec"]) == ("a.json", "bot-a", 60)
+    assert b["headers"] == ["Authorization", "X-Team"]
+    assert "sk-" not in json.dumps(b, ensure_ascii=False)
+
+
+def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
+    from ui.dashboard import setup_options
+
+    s = setup_options()
+    assert [j["name"] for j in s["judges"]] == ["m0", "m1", "m2"]
+    assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
+    assert s["model"] == "gpt-5.4-mini"
+    assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
