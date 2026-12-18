@@ -418,6 +418,7 @@ pre .k{color:var(--lime)}
 .sugg{align-items:center}.sugg .m{font-size:12px;color:var(--dim)}.oval{overflow-wrap:anywhere;color:var(--mute)}.seg button[disabled]{opacity:.45;cursor:not-allowed}.side .foot .mono{overflow-wrap:anywhere}
 .pf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;border-top:1px solid var(--hair);padding-top:14px}.pfh,.pf details{grid-column:1/-1}.pfh{display:flex;align-items:center;gap:10px;font-size:13px}.pfh small,.pf summary small{color:var(--dim);font-size:11.5px;font-weight:400}.pfh span{margin-left:auto;font-size:12px;color:var(--mute)}.pfh span.bad{color:var(--red)}.pfh .tbtn[disabled]{opacity:.45;cursor:not-allowed}
 .pf summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content}.pf details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:10px}.pf textarea{resize:vertical;width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--hair);padding:9px 14px;color:var(--ink);font:13.5px/1.5 inherit;font-family:inherit}.pf textarea:focus-visible{outline:1px solid rgba(198,244,50,.5);outline-offset:0}.pf textarea[readonly]{color:var(--mute)}.askpf{margin:10px 0 0;font-size:12.5px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}.askpf:empty{display:none}
+#v-results.none>:not(.ph1),#v-results.none .acts{display:none}
 .app .wrap{max-width:none;margin:0;padding-left:32px;padding-right:32px}.form{max-width:none}
 .app #v-todo{padding-left:32px}.app .todo{margin-left:0;margin-right:0}
 .fi p{max-width:110ch}.ph1 p{max-width:90ch}
@@ -711,6 +712,7 @@ function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=
 function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("cN").textContent=rs.length;$("cRec").textContent=L0&&L0.n?pctx(L0.recall):"–";$("cPre").textContent=L0&&L0.n?pctx(L0.precision):"–";
  const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);$("cCost").textContent=usdx(tot);
+ if(!rs.length){$("runs").innerHTML='<tr><td colspan="9">아직 검사가 없어요. <a href="#setup">새 검사</a>에서 시작해요. 봇이 없으면 터미널에서 <span class="mono">marker demo</span>로 연습봇을 켜 볼 수 있어요.</td></tr>';return}
  $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td class="mono">${esc(DATA.answersFile||"–")}</td><td class="mono">${esc(r.markerVersion)}</td><td><span class="st">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
 $("runs").addEventListener("click",e=>{if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()});
 
@@ -727,7 +729,9 @@ function card(){const r=DATA.runs[RUN],L=r.labels,el=$("rCard"),v=esc(r.markerVe
  <div class="rp"><div><b>${pctx(L.recall)}</b><span>재현율 · 사람이 틀렸다고 한 답 중 잡은 비율 (${esc(L.recall_of)})</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
  <div><b>${pctx(L.precision)}</b><span>정밀도 · 채점이 틀렸다고 한 것 중 진짜 틀린 비율 (${esc(L.precision_of)})</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
  <p class="note">직접 라벨을 단 답으로 계산해요. 여기서는 부분도 틀림으로 셉니다. 전부 틀림으로 찍으면 정밀도 ${pctx(L.all_wrong_precision)}.${ex?" 계산에서 뺀 줄: "+ex+".":""}</p>`}
-function results(){const r=DATA.runs[RUN],s=r.summary,st=r.setup;
+function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
+ if(!DATA.runs.length){$("rDone").innerHTML='아직 검사 결과가 없어요. <a href="#setup">새 검사</a>에서 시작하면 여기에 나와요.';return}
+ const r=DATA.runs[RUN],s=r.summary,st=r.setup;
  $("rT").textContent="결과 · "+r.name;
  $("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;
  $("rSetup").innerHTML=`<div><dt>봇</dt><dd>${esc(r.bots.join(", "))}</dd></div>
@@ -793,7 +797,7 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key||TODO.has(k));$("v-todo").hidden=!TODO.has(key);if(TODO.has(key))$("todoT").textContent=V[key];
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
- $("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
+ $("wt").textContent="— "+V[key]+(key==="results"&&DATA.runs.length?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
  if(key==="results")results();if(key==="live")liveView();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS();if(key==="ask"&&window.askView)askView();if(key==="docs"&&window.drawDocs)drawDocs()}
 const TODO=new Set([]);
 addEventListener("hashchange",route);
@@ -1013,7 +1017,7 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
 const qp=s=>/\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
  if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
-  $("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>';pfFill()}
+  const j0=DATA.keys.OPENAI_API_KEY?S.defaultJudge:"m0";$("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>';pfFill()}
  pfBtn();setupFill()}
 function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);
  $("sBotF").textContent=b?b.path:"";$("sUrl").value=b?b.url:"";$("sWait").value=b&&b.timeoutSec?b.timeoutSec+" s":"기본";
@@ -1068,10 +1072,10 @@ function limFill(){const el=$("sLim"),q=$("sQ").value.trim(),s=(DATA.questionSet
  el.innerHTML=`<option value="">전체${n?" ("+n+"문항)":""}</option>`+[5,10,15,30,50,100].map(k=>`<option value="${k}"${n&&k>n?" disabled":""}>${k}문항</option>`).join("");
  el.value=cur;if(el.selectedIndex<0||el.options[el.selectedIndex].disabled)el.value=""}
 $("sLim").addEventListener("wheel",e=>{e.preventDefault();const el=$("sLim"),d=e.deltaY>0?1:-1;let i=el.selectedIndex+d;while(el.options[i]&&el.options[i].disabled)i+=d;if(el.options[i]){el.selectedIndex=i;setupFill()}},{passive:false});
-if(DATA&&DATA.runs.length){loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
+if(DATA){if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
  $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
- $("sbF").textContent=[DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("sbV").textContent="v"+DATA.about.version;$("mDir").textContent=DATA.about.folder;$("mDir").title=DATA.about.base;$("mdot").hidden=true;
- if(!location.hash)location.hash="results";route()}
+ $("sbF").textContent=[DATA.runs[0]&&DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("sbV").textContent="v"+DATA.about.version;$("mDir").textContent=DATA.about.folder;$("mDir").title=DATA.about.base;$("mdot").hidden=true;
+ if(!location.hash)location.hash=DATA.runs.length?"results":"checks";route()}
 else{document.querySelector(".main").innerHTML='<section class="wrap"><div class="todo"><h1>결과 파일이 없어요</h1><p>uv run python -m ui.dashboard &lt;판정.jsonl&gt; --answers &lt;답.jsonl&gt;</p></div></section>'}
 </script>
 </body>

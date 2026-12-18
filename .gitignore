@@ -24,4 +24,5 @@ Thumbs.db
 
 # 데이터 (원본 문서·정답 라벨은 커밋하지 않음)
 data/
+/bots/
 *.log

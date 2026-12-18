@@ -319,7 +319,10 @@ def test_레포면_기준이_레포_맨_위(tmp_path):
 
     here = places(cwd=tmp_path, agent_dir=tmp_path / "repo" / "agent", in_repo=True)
     assert here.base == tmp_path / "repo" and here.command == "uv run marker"
-    assert here.bot_dirs == ((tmp_path / "repo" / "agent" / "connect" / "bots", False),)
+    assert here.bot_dirs == (
+        (tmp_path / "repo" / "agent" / "connect" / "bots", False),
+        (tmp_path / "repo" / "bots", False),
+    )
 
 
 def test_설치본_봇_목록은_내_봇_먼저_예시는_뒤에_예시로(tmp_path):

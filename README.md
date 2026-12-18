@@ -37,6 +37,10 @@
 
 자세한 건 [docs/team-context.md](docs/team-context.md).
 
+## 써 보기
+
+서버 · DB · API 키 없이 내 PC에서 바로 돌려 볼 수 있어요: [깔고 5분 따라 하기](agent/README.md#처음-써-보기-깔고-5분-서버--db--api-키-없이)
+
 ## 개발 환경
 
 DB·작업 큐는 도커로 한 번에 띄웁니다: `docker compose up -d` → 자세한 건 [docs/setup.md](docs/setup.md)

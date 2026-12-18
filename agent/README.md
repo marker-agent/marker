@@ -2,6 +2,59 @@
 
 기술 스택이 정해지면 여기에 시작 방법을 적습니다. 파이썬 환경은 레포 맨 위에서 `uv sync` 한 번이면 돼요 ([setup.md](../docs/setup.md)).
 
+## 처음 써 보기: 깔고 5분 (서버 · DB · API 키 없이)
+
+레포를 받지 않아도 돼요. 빈 폴더 하나에서 따라 해요. 윈도 · 맥 둘 다 돼요.
+
+**1. uv 깔기** (이미 있으면 넘어가요). 깐 뒤에는 터미널을 새로 열어요
+
+```powershell
+# 윈도 (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+```bash
+# 맥
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**2. MARKER 깔기** (git이 필요해요. 파이썬 3.11은 uv가 알아서 받아요)
+
+```bash
+uv tool install --python 3.11 "marker[ui] @ git+https://github.com/marker-agent/marker@dev"
+```
+
+- `marker`를 못 찾는다고 나오면 `uv tool update-shell`을 한 번 치고 터미널을 새로 열어요
+- 새 버전으로 바꾸기: 같은 명령에 `--reinstall`을 붙여요. 지우기: `uv tool uninstall marker`
+
+**3. 연습봇 켜기.** 빈 폴더를 만들고 그 안에서 쳐요. 이 터미널은 켜 둬요
+
+```bash
+marker demo
+```
+
+지어낸 연습 파일이 생겨요: 봇 설정 `bots/practice-v1.json` · `practice-v2.json`, 질문 `data/practice.jsonl` (6문항).
+
+**4. 화면 열기.** 같은 폴더에서 터미널을 하나 더 열어요
+
+```bash
+marker ui
+```
+
+1. **새 검사** → 봇 파일 `practice-v1.json`, 질문 파일 `data/practice.jsonl`(Tab으로 채움), 채점 방식 `m0`
+2. **검사 시작** → 실시간 화면에서 문항이 하나씩 채점돼요. 끝나면 "결과 보기"
+3. 봇 파일만 `practice-v2.json`으로 바꿔 한 번 더 → **비교**에서 무엇이 나아졌는지 봐요 (v1은 6개 중 2개, v2는 5개 맞혀요)
+
+화면 없이 명령으로만 돌릴 수도 있어요.
+
+```bash
+marker run --bot bots/practice-v1.json --questions data/practice.jsonl --judge m0
+```
+
+**키가 필요한가요?** `m0`은 규칙으로만 채점해서 키도 비용도 없어요. `m1` · `m2`는 LLM이 채점해서 지금 폴더의 `.env`에 `OPENAI_API_KEY`가 있어야 하고 **비용이 들어요**. `--judge`를 안 적으면 `m2`예요.
+
+**내 봇으로 해 보기:** `bots/`에 봇 설정 파일을 하나 더 만들어요. 모양은 아래 [connect: 봇 연결](#connect-봇-연결)를 봐요.
+
 ## marker 명령 (#233)
 
 레포 맨 위에서 `uv sync` 한 번 하면 어디서든 `uv run marker …`로 써요. 아래 두 부품을 짧게 부르는 이름이에요.
@@ -10,6 +63,7 @@
 uv run marker run --bot agent/connect/bots/v1-alvin777-max.json --questions <질문.jsonl> --limit 3   # = pipeline.run
 uv run marker ui                      # data/runs/의 결과 폴더 전부, 최신 순 (첫 폴더가 지금 검사)
 uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 verdicts.jsonl · answers.jsonl을 알아서 찾음
+uv run marker demo                    # 연습 파일을 만들고 연습봇을 켬 (레포 맨 위 bots/ · data/, 커밋 안 됨)
 ```
 
 - 설치되는 건 `agent/marker_cli` 하나예요. 나머지 부품은 `server/engine.py`처럼 `agent/`를 경로에 넣어 불러요
@@ -23,7 +77,7 @@ uv run marker ui <결과 폴더> [...]     # 고른 폴더만. 폴더 안의 ver
 | --- | --- | --- |
 | 키 (`.env`) | 레포 맨 위 `.env` | 지금 폴더의 `.env` |
 | 결과 폴더 | 레포 맨 위 `data/runs/` | 지금 폴더의 `data/runs/` |
-| 봇 설정 | `agent/connect/bots/` | 지금 폴더의 `bots/*.json` 먼저, 예시 봇은 "예시 ·"로 뒤에 |
+| 봇 설정 | `agent/connect/bots/`, 그다음 레포 맨 위 `bots/`(커밋 안 됨) | 지금 폴더의 `bots/*.json` 먼저, 예시 봇은 "예시 ·"로 뒤에 |
 | 질문 파일 상대 경로 | 레포 맨 위 기준 | 지금 폴더 기준 |
 
 "레포인가 설치본인가"는 `marker_cli.places()` 한 곳에서 정해요. `marker ui` 화면(봇 목록 · 키 상태 · 검사 시작)도 이걸 불러 써요.

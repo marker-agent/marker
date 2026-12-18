@@ -1003,7 +1003,10 @@ def serve(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="MARKER 개발자 화면 (결과 파일만 읽음)")
     p.add_argument(
-        "verdicts", nargs="+", type=Path, help="판정 jsonl. 첫 파일이 지금 실행"
+        "verdicts",
+        nargs="*",
+        type=Path,
+        help="판정 jsonl. 첫 파일이 지금 실행. 없으면 빈 화면",
     )
     p.add_argument(
         "--answers",

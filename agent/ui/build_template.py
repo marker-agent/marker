@@ -979,6 +979,41 @@ rep(
 </style>""",
 )
 
+# ── 결과가 하나도 없을 때 (처음 깐 사람): 빈 화면으로 열고 새 검사로 갈 수 있게
+rep(
+    "if(DATA&&DATA.runs.length){loadRun(0);runsTable();",
+    "if(DATA){if(DATA.runs.length)loadRun(0);runsTable();",
+)
+rep("[DATA.runs[0].file,", "[DATA.runs[0]&&DATA.runs[0].file,")
+rep(
+    'if(!location.hash)location.hash="results";',
+    'if(!location.hash)location.hash=DATA.runs.length?"results":"checks";',
+)
+rep(
+    '(key==="results"?" · "+DATA.runs[RUN].name:"")',
+    '(key==="results"&&DATA.runs.length?" · "+DATA.runs[RUN].name:"")',
+)
+rep(
+    "function results(){const r=DATA.runs[RUN],",
+    """function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
+ if(!DATA.runs.length){$("rDone").innerHTML='아직 검사 결과가 없어요. <a href="#setup">새 검사</a>에서 시작하면 여기에 나와요.';return}
+ const r=DATA.runs[RUN],""",
+)
+rep(
+    '$("runs").innerHTML=rs.map(',
+    """if(!rs.length){$("runs").innerHTML='<tr><td colspan="9">아직 검사가 없어요. <a href="#setup">새 검사</a>에서 시작해요. 봇이 없으면 터미널에서 <span class="mono">marker demo</span>로 연습봇을 켜 볼 수 있어요.</td></tr>';return}
+ $("runs").innerHTML=rs.map(""",
+)
+# 키가 없으면 키 없이 도는 m0을 먼저 골라 둔다 (m2로 시작하면 바로 멈춰서)
+rep(
+    '$("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===S.defaultJudge?" selected":""}>',
+    'const j0=DATA.keys.OPENAI_API_KEY?S.defaultJudge:"m0";$("sJudge").innerHTML=S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>',
+)
+rep(
+    "</style>",
+    "#v-results.none>:not(.ph1),#v-results.none .acts{display:none}\n</style>",
+)
+
 # ── 폭 (12/18 조영동): 창을 키우면 본문이 가운데로 몰려 양옆이 비던 것. 왼쪽 여백은 고정하고 창 끝까지 쓴다.
 # 제목 · 구분선 · 섹션은 같은 폭. 새 검사는 넓으면 2단(봇 | 질문 · 채점)이라 입력칸이 너무 길어지지 않는다
 rep(
