@@ -453,10 +453,10 @@ pre .k{color:var(--lime)}
 
     <!-- 3 LIVE -->
     <section class="wrap" id="v-live" hidden>
-      <div class="ph1"><div><h1>r-1205-v1</h1><p>보험 약관 상담봇 · 30문항 · <span class="mono">docs/policy.pdf</span> 기준 채점</p></div>
-        <div class="acts"><div class="live" id="lv"><i></i><span id="lvT">진행 중</span></div><div class="prog"><div class="lb"><span id="pT">채점 중</span><span class="mono" id="pN">0 / 30</span></div><div class="bar"><i id="pB"></i></div></div><button class="tbtn" id="pause" type="button">일시정지</button></div></div>
+      <div class="ph1"><div><h1 id="lvH">실시간</h1><p id="lvP"></p></div>
+        <div class="acts"><div class="live" id="lv"><i></i><span id="lvT">진행 중</span></div><div class="prog"><div class="lb"><span id="pT">채점 중</span><span class="mono" id="pN">0 / 30</span></div><div class="bar"><i id="pB"></i></div></div><button class="tbtn" id="pause" type="button" disabled>멈추기</button></div></div>
       <section class="nums" aria-label="Live summary">
-        <div><b id="nAvg">–</b><span>평균 근거 일치율</span></div>
+        <div><b id="nAvg">–</b><span>지금까지 정답률</span></div>
         <div class="w"><b id="nWrong">0</b><span>지금까지 틀림</span></div>
         <div><b id="nPart">0</b><span>부분</span></div>
         <div><b id="nEsc">0</b><span>규칙에서 LLM으로 넘김</span></div>
@@ -621,14 +621,22 @@ let shown=0,timer=null,paused=false,finishedAt=null;
 const L=List({chips:"chipsL",rows:"rowsL",pager:"pagerL",det:"detL",shown:()=>shown,follow:true});
 const R=List({chips:"chipsR",rows:"rowsR",pager:"pagerR",det:"detR",shown:()=>D.length,sel:4});
 const sum=a=>{const n=a.length;return{avg:n?Math.round(a.reduce((x,d)=>x+d[3],0)/n):null,wrong:a.filter(d=>BAD.has(d[2])).length,part:a.filter(d=>d[2]==="partial").length,esc:a.filter(d=>d[4]==="llm").length,cost:a.reduce((x,d)=>x+(d[4]==="llm"?0.000355:0.00004),0)}};
-function liveNums(){const s=sum(D.slice(0,shown)),done=shown>=D.length;
- $("nAvg").textContent=s.avg===null?"–":s.avg+"%";$("nWrong").innerHTML=s.wrong+"<s>/"+shown+"</s>";$("nPart").textContent=s.part;$("nEsc").textContent=s.esc;$("nCost").textContent="$"+s.cost.toFixed(4);
- $("pN").textContent=shown+" / 30";$("pB").style.width=shown/30*100+"%";$("lv").classList.toggle("done",done);$("lvT").textContent=done?"완료":paused?"일시정지됨":"진행 중";$("pT").textContent=done?"완료":"채점 중";
- $("pause").textContent=done?"다시 실행":paused?"계속":"일시정지";$("mdot").hidden=done;$("sb1").textContent=done?"대기 · 마지막 검사 완료":(paused?"일시정지 ":"검사 중 ")+shown+" / 30";
- runsTable()}
-function step(){if(paused)return;if(shown>=D.length){clearInterval(timer);timer=null;finishedAt=new Date();liveNums();return}const i=shown++;if(BAD.has(D[i][2])&&(L.sel===0||!BAD.has(D[L.sel][2])))L.sel=i;L.render(i);liveNums()}
-function start(){clearInterval(timer);shown=0;L.sel=0;L.filter="all";L.page=0;L.follow=true;paused=false;if(rm){shown=D.length;L.sel=4;L.render();liveNums();return}L.render();liveNums();timer=setInterval(step,420)}
-$("pause").addEventListener("click",()=>{if(shown>=D.length){start();return}paused=!paused;liveNums()});
+/* 실시간 (#247): LIVE = 마지막 check_status. 판정이 들어오면 D를 잠깐 이 검사의 판정으로 바꾼다 (LIVED) */
+let LIVE=null,LIVED=false;
+function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.running,asked=st.asked||0,judged=st.judged||0;
+ const phase=!st.outDir?"대기":run?(judged?"채점 중":"봇에 묻는 중"):st.code===0?"완료":"멈춤",n=run&&!judged?asked:judged;
+ $("lvH").textContent=st.outDir||"실시간";
+ $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}`:"지금 돌고 있는 검사가 없어요. <a href=\"#setup\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
+ $("pT").textContent=phase;$("pN").textContent=n+" / "+tot;$("pB").style.width=(tot?Math.min(100,n/tot*100):0)+"%";
+ $("lv").classList.toggle("done",!run);$("lvT").textContent=run?"진행 중":phase;$("pause").disabled=!run;
+ const its=st.items||[],ok=its.filter(x=>GOOD.has(x.verdict)).length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
+ $("nAvg").textContent=its.length?Math.round(ok/its.length*100)+"%":"–";$("nWrong").innerHTML=its.filter(x=>BAD.has(x.verdict)).length+"<s>/"+its.length+"</s>";
+ $("nPart").textContent=its.filter(x=>x.verdict==="partial").length;$("nEsc").textContent=its.filter(x=>x.judge==="llm").length;$("nCost").textContent=cost?"$"+cost.toFixed(4):"$0";
+ $("mdot").hidden=!run;$("sb1").textContent=run?phase+" · "+n+" / "+tot:"대기 · 결과 파일 읽음";
+ if(its.length&&location.hash==="#live"){setItems(its);LIVED=true;shown=D.length;L.render()}else if(location.hash==="#live"&&!its.length){shown=0;L.render()}}
+async function liveView(){const api=window.pywebview&&window.pywebview.api;if(LIVE){liveDraw(LIVE);return}
+ if(api)liveDraw(await api.check_status());else liveDraw({})}
+$("pause").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(!api)return;const r=await api.stop_check();if(!r.ok)$("lvT").textContent=r.error});
 
 /* ---- checks (실제 결과) ---- */
 const pctx=x=>x==null?"–":Math.round(x*1000)/10+"%";
@@ -636,12 +644,13 @@ const usdx=x=>x==null?"–":"$"+(x<0.01?x.toFixed(5):x.toFixed(4));
 const HK={"정답":"정답","부분":"부분","오답":"오답"};
 const hbin=h=>h==="정답"?"맞음":(h==="부분"||h==="오답")?"틀림":null;
 function hcell(i){const h=H[i],it=IT[i];if(!h)return`<span class="hm d">–</span>`;const off=it&&it.binary&&hbin(h)&&hbin(h)!==it.binary;return`<span class="hm" title="${off?"사람 라벨이 MARKER 채점과 다름":"사람 라벨이 MARKER 채점과 같음"}">${esc(HK[h]||h)}${off?`<i class="hm-off">다름</i>`:""}</span>`}
-function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};
- r.items.forEach((it,i)=>{const pg=(it.goldPages||[])[0];
+function setItems(items){D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};
+ items.forEach((it,i)=>{const pg=(it.goldPages||[])[0];
   D.push([it.question||it.id,it.type||"short",it.verdict,null,it.judge||"llm",pg==null?null:pg,it.answer||"(답 없음)",it.gold||null,it.reason||""]);
   H.push(it.human);SRC.push(it.goldSource||"");IT.push(it);
   const warn=(it.flags||[]).filter(f=>f!=="judge_failed").map(f=>[f,(it.flagNotes||{})[f]||""]);
-  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}});
+  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}})}
+function loadRun(k){RUN=k;setItems(DATA.runs[k].items);LIVED=false;
  R.sel=Math.max(0,IT.findIndex(it=>it.human&&it.binary&&hbin(it.human)!==it.binary));R.filter="all";R.page=Math.floor(R.sel/10)}
 function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("cN").textContent=rs.length;$("cRec").textContent=L0&&L0.n?pctx(L0.recall):"–";$("cPre").textContent=L0&&L0.n?pctx(L0.precision):"–";
@@ -716,8 +725,8 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  $("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
- if(key==="results")results();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}
-const TODO=new Set(["live","docs","ask"]);
+ if(key==="results"){if(LIVED)loadRun(RUN);results()}if(key==="live")liveView();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}
+const TODO=new Set(["docs","ask"]);
 addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
 {const T=o=>o[LANG]??o.en;
@@ -926,8 +935,8 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
 async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING)return;
  const r=await api.start_check({bot:$("sBot").value,questions:$("sQ").value,judge:$("sJudge").value,limit:$("sLim").value});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
- RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";
- const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");
+ RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";
+ const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");liveDraw(st);
   if(st.running){setTimeout(tick,1000);return}
   RUNNING=false;setupFill();
   if(!st.hasResult){M.className="smsg bad";M.textContent="결과를 못 만들었어요. 아래 줄을 확인해 주세요";return}

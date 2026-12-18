@@ -268,6 +268,10 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     data = api.reload_with_last()
     assert [x["name"] for x in data["runs"]] == [r["outDir"]]
     assert data["runs"][0]["markerVersion"] == "m0"
+    # 실시간 화면 (#247): 문항 수 · 받은 답 · 판정 · 들어온 판정 목록
+    assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
+    assert (st["asked"], st["judged"]) == (1, 1)
+    assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -455,3 +459,61 @@ def test_시험지_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert '"questions"' not in todo
     assert "finance-auto-1" not in html and "DATA.questionSets" in html
+
+
+# ── 실시간 (#247) ──
+
+
+def test_실시간_진행은_끝까지_쓴_줄만_센다(tmp_path):
+    from ui.dashboard import CheckRunner
+
+    runner = CheckRunner(tmp_path, tmp_path / "runs")
+    out = tmp_path / "runs" / "r1"
+    out.mkdir(parents=True)
+    runner.out_dir = out
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "기한은?",
+        "answer": "30일",
+    }
+    _jl(out / "answers.jsonl", [a, {**a, "questionId": "q2"}])
+    v = verdict("q1", "grounded", judge="rule")
+    # 두 번째 판정은 쓰는 중(줄바꿈 전)이라 아직 안 셈
+    (out / "verdicts.jsonl").write_text(
+        json.dumps(v, ensure_ascii=False) + "\n" + '{"questionId": "q2", "verd',
+        encoding="utf-8",
+    )
+    st = runner.status()
+    assert (st["asked"], st["judged"]) == (2, 1)
+    assert st["items"][0]["answer"] == "30일" and st["running"] is False
+
+
+def test_실시간_멈추기(tmp_path, fake_bot):
+    import time
+
+    bot = fake_bot([(200, {"answer": "늦은 답", "sources": []}, {"delay": 3})])
+    runner, q = _runner_files(tmp_path, bot.url)
+    assert runner.stop()["ok"] is False  # 돌고 있는 검사가 없으면
+    assert runner.start({"bot": "0", "questions": str(q), "judge": "m0"})["ok"]
+    assert runner.stop()["ok"] is True
+    for _ in range(100):
+        if runner.status()["done"]:
+            break
+        time.sleep(0.05)
+    st = runner.status()
+    assert st["done"] and st["code"] != 0 and not st["hasResult"]
+    assert "멈췄어요" in st["lines"][-1]
+
+
+def test_실시간_화면은_연결됐고_가짜_시뮬레이션은_없다():
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
+    assert '"live"' not in todo
+    assert "function liveDraw(" in html and "timer=setInterval(step" not in html
+    assert "r-1205-v1" not in re.search(
+        r'<section class="wrap" id="v-live".*?</section>', html, re.S
+    ).group(0)

@@ -469,5 +469,57 @@ rep(
     'if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS()}',
 )
 
+# ── 실시간 (#247): 검사 시작으로 돌린 marker run을 1초마다 읽어 진행 · 들어오는 판정을 보여 준다 (가짜 시뮬레이션 대신)
+rep(
+    '<h1>r-1205-v1</h1><p>보험 약관 상담봇 · 30문항 · <span class="mono">docs/policy.pdf</span> 기준 채점</p>',
+    '<h1 id="lvH">실시간</h1><p id="lvP"></p>',
+)
+rep(
+    '<button class="tbtn" id="pause" type="button">일시정지</button>',
+    '<button class="tbtn" id="pause" type="button" disabled>멈추기</button>',
+)
+rep(
+    '<div><b id="nAvg">–</b><span>평균 근거 일치율</span></div>',
+    '<div><b id="nAvg">–</b><span>지금까지 정답률</span></div>',
+)
+rep(
+    "function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};\n r.items.forEach(",
+    "function setItems(items){D.length=0;H.length=0;SRC.length=0;IT.length=0;X={};\n items.forEach(",
+)
+rep(
+    "  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}});\n R.sel=",
+    "  X[i]={miss:(it.missingPoints||[]).length?it.missingPoints:undefined,warn:warn.length?warn:undefined}})}\nfunction loadRun(k){RUN=k;setItems(DATA.runs[k].items);LIVED=false;\n R.sel=",
+)
+rep_re(
+    r"function liveNums\(\)\{.*?\n\$\(\"pause\"\)\.addEventListener\(\"click\",[^\n]*\n",
+    """/* 실시간 (#247): LIVE = 마지막 check_status. 판정이 들어오면 D를 잠깐 이 검사의 판정으로 바꾼다 (LIVED) */
+let LIVE=null,LIVED=false;
+function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.running,asked=st.asked||0,judged=st.judged||0;
+ const phase=!st.outDir?"대기":run?(judged?"채점 중":"봇에 묻는 중"):st.code===0?"완료":"멈춤",n=run&&!judged?asked:judged;
+ $("lvH").textContent=st.outDir||"실시간";
+ $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}`:"지금 돌고 있는 검사가 없어요. <a href=\\"#setup\\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
+ $("pT").textContent=phase;$("pN").textContent=n+" / "+tot;$("pB").style.width=(tot?Math.min(100,n/tot*100):0)+"%";
+ $("lv").classList.toggle("done",!run);$("lvT").textContent=run?"진행 중":phase;$("pause").disabled=!run;
+ const its=st.items||[],ok=its.filter(x=>GOOD.has(x.verdict)).length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
+ $("nAvg").textContent=its.length?Math.round(ok/its.length*100)+"%":"–";$("nWrong").innerHTML=its.filter(x=>BAD.has(x.verdict)).length+"<s>/"+its.length+"</s>";
+ $("nPart").textContent=its.filter(x=>x.verdict==="partial").length;$("nEsc").textContent=its.filter(x=>x.judge==="llm").length;$("nCost").textContent=cost?"$"+cost.toFixed(4):"$0";
+ $("mdot").hidden=!run;$("sb1").textContent=run?phase+" · "+n+" / "+tot:"대기 · 결과 파일 읽음";
+ if(its.length&&location.hash==="#live"){setItems(its);LIVED=true;shown=D.length;L.render()}else if(location.hash==="#live"&&!its.length){shown=0;L.render()}}
+async function liveView(){const api=window.pywebview&&window.pywebview.api;if(LIVE){liveDraw(LIVE);return}
+ if(api)liveDraw(await api.check_status());else liveDraw({})}
+$("pause").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(!api)return;const r=await api.stop_check();if(!r.ok)$("lvT").textContent=r.error});
+""",
+)
+rep(
+    'if(key==="results")results();if(key==="setup")setupView()',
+    'if(key==="results"){if(LIVED)loadRun(RUN);results()}if(key==="live")liveView();if(key==="setup")setupView()',
+)
+rep('const TODO=new Set(["live",', "const TODO=new Set([")
+# 검사 시작을 누르면 실시간으로 가서 진행을 보고, 끝나면 결과로 간다
+rep(
+    ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");',
+    ' RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";\n const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\\n");liveDraw(st);',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
