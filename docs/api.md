@@ -163,7 +163,7 @@
 
 ### 시험지 올리기 `POST /api/projects/{projectId}/question-sets`
 
-- 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등).
+- 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등). 2주차부터 시험지 · 열쇠가 나뉜 파일은 `id`로 합쳐서 올려요 ("시험지 · 열쇠 · 지어낸 답").
 - 화면이 받을 때는 정답이 `expectedAnswer`예요 (DB `question.expected_answer`).
 
 ```json
