@@ -1,7 +1,7 @@
 """MARKER MCP 서버 (stdio). Claude Code · Codex 같은 호스트가 MARKER Agent를 도구로 부른다.
 
     uv sync --extra agent
-    claude mcp add marker -- uv run --directory <레포> python -m marker_agent mcp --runs runs
+    claude mcp add marker -- uv run --directory <레포> python -m agentic mcp --runs runs
 
 도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드)
     inspect_documents  문서 묶음 확인: 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽
@@ -23,8 +23,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from marker_agent.runtime import Runtime
-from marker_agent.state import Budget
+from agentic.runtime import Runtime
+from agentic.state import Budget
 
 
 def load_json(path: str):
@@ -45,11 +45,11 @@ class Tools:
         self.rt = rt
 
     def inspect_documents(self, docs: str) -> dict:
-        """문서 묶음(PDF 폴더 경로)을 읽고 문서 · 쪽 · 표 수와, 엔진이 읽지 못한 그림 · 스캔 쪽 목록을 돌려줍니다."""
+        """문서 묶음(PDF 폴더 경로)을 읽고 문서 · 쪽 · 표 수, 그림 · 스캔 쪽을 OCR · VLM으로 읽은 수, 그래도 못 읽은 쪽 목록을 돌려줍니다 (처음엔 OCR 때문에 몇 분 걸릴 수 있음)."""
         return self.rt.inspect(docs)
 
     def submit_page_text(self, docs: str, doc_id: str, page: int, text: str) -> dict:
-        """inspect_documents가 알려 준 그림 · 스캔 쪽을 호스트가 직접 읽어 글로 넘기면, 그 쪽에 덧붙여 근거로 씁니다 (출처: 호스트)."""
+        """inspect_documents의 stillUnread(OCR · VLM으로도 못 읽은 쪽)를 호스트가 직접 읽어 글로 넘기면, 그 쪽에 덧붙여 근거로 씁니다 (출처: 호스트)."""
         cid = self.rt.load_docs(docs).add_text(doc_id, page, text)
         return {
             "ok": True,

@@ -17,7 +17,7 @@
 - state.py     실행 상태 · 저장 (runs/<run_id>/)
 - report.py    리포트 · 실행 비교
 - mcp_server.py  MCP 도구 (선택 설치 --extra agent)
-- cli.py       명령줄: python -m marker_agent ...
+- cli.py       명령줄: python -m agentic ...
 
 채점 규칙과 판정 이름은 docs/judging.md · data-format.md 그대로. 근거는 MARKER가 직접 찾은 원문 쪽만 쓴다.
 """

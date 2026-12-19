@@ -16,9 +16,9 @@ from judge.expected import make_expected, quote_found
 from judge.grade import grade_answer, pick_condition
 from prompts import load
 
-from marker_agent.checks import direction_clash
-from marker_agent.llm import S, ask_json, schema
-from marker_agent.rag import Library
+from agentic.checks import direction_clash
+from agentic.llm import S, ask_json, schema
+from agentic.rag import Library
 
 PROMPTS = {"agent.direct-judge": "v1.0"}
 DIRECT_SYSTEM = load("agent.direct-judge", PROMPTS["agent.direct-judge"])

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from prompts import load
 
-from marker_agent.llm import S, ask_json, schema
+from agentic.llm import S, ask_json, schema
 
 PROMPTS = {"agent.planner": "v1.0"}
 SYSTEM = load("agent.planner", PROMPTS["agent.planner"])

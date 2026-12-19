@@ -559,7 +559,7 @@
   "why": "기준선 A(70~79%)가 m3.2.4와 다른 유형을 잡음 → Fusion",
   "result": "",
   "file": "agent.direct-judge.v1.0.txt",
-  "loadedBy": "agent/marker_agent"
+  "loadedBy": "agent/agentic"
  },
  {
   "id": "agent.planner.v1.0",
@@ -575,7 +575,7 @@
   "why": "약점을 따라 파고드는 탐색 루프 (Explore 모드)",
   "result": "",
   "file": "agent.planner.v1.0.txt",
-  "loadedBy": "agent/marker_agent"
+  "loadedBy": "agent/agentic"
  },
  {
   "id": "agent.probe.v1.0",
@@ -591,7 +591,7 @@
   "why": "고정 시험지보다 약점을 더 찾는지 증명",
   "result": "",
   "file": "agent.probe.v1.0.txt",
-  "loadedBy": "agent/marker_agent"
+  "loadedBy": "agent/agentic"
  },
  {
   "id": "agent.rewrite.v1.0",
@@ -607,6 +607,6 @@
   "why": "질문 말투와 문서 말투가 달라 근거를 못 찾는 경우",
   "result": "",
   "file": "agent.rewrite.v1.0.txt",
-  "loadedBy": "agent/marker_agent"
+  "loadedBy": "agent/agentic"
  }
 ]

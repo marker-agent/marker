@@ -4,21 +4,22 @@
 """
 
 import json
+from pathlib import Path
 
 import pytest
+from agentic.agent import Runner
+from agentic.checks import direction_clash
+from agentic.harness import Harness
+from agentic.jev import JevDecider
+from agentic.llm import BudgetExceeded, Meter, Metered
+from agentic.mcp_server import Tools
+from agentic.planner import Planner
+from agentic.probes import make_probes
+from agentic.rag import Library
+from agentic.report import build_report, compare
+from agentic.runtime import Runtime
+from agentic.state import Budget, RunState, Store
 from judge.llm import Reply
-from marker_agent.agent import Runner
-from marker_agent.checks import direction_clash
-from marker_agent.harness import Harness
-from marker_agent.jev import JevDecider
-from marker_agent.llm import BudgetExceeded, Meter, Metered
-from marker_agent.mcp_server import Tools
-from marker_agent.planner import Planner
-from marker_agent.probes import make_probes
-from marker_agent.rag import Library
-from marker_agent.report import build_report, compare
-from marker_agent.runtime import Runtime
-from marker_agent.state import Budget, RunState, Store
 
 P1 = "제3조(환불) ① 일반 상품은 수령 후 14일 이내에 환불할 수 있습니다. ② 주문 제작 상품은 단순 변심으로 환불할 수 없습니다. 불량 상품은 별표 2에 따릅니다."
 P2 = "별표 2 불량 상품 환불 기준: 불량 상품은 수령 후 30일 이내에 환불 또는 교환할 수 있습니다."
@@ -512,7 +513,7 @@ def test_mcp_stdio_server_lists_tools_and_answers_inspect(tmp_path):
     sample = agent_dir / "tests" / "fixtures" / "scan-sample.pdf"
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "marker_agent", "--runs", str(tmp_path / "runs"), "mcp"],
+        args=["-m", "agentic", "--runs", str(tmp_path / "runs"), "mcp"],
         cwd=str(agent_dir),
         env={**__import__("os").environ, "MARKER_OCR": "off"},
     )
@@ -538,5 +539,72 @@ def test_mcp_stdio_server_lists_tools_and_answers_inspect(tmp_path):
     assert (
         data["documents"] == ["scan-sample"]
         and data["pages"] >= 3
-        and data["unreadCount"] >= 1
+        and data["imagePages"] >= 1
+        and data["stillUnreadCount"] >= 1  # OCR 끔: 그림 쪽은 못 읽음
+    )
+
+
+def test_inspect_separates_pages_read_by_ocr_from_still_unread(tmp_path):
+    """규칙 v4가 고른 그림 쪽 중 OCR · VLM 글이 붙은 쪽은 읽음, 둘 다 비면 그래도 못 읽음 (12/13 결정)."""
+    pages = [
+        {
+            "doc_id": "d",
+            "source": "d.pdf",
+            "page": 1,
+            "text": "",
+            "scan": {
+                "needs_ocr": True,
+                "image_rich": False,
+                "reason": ["글자 층 없음"],
+            },
+            "ocr": {
+                "mode": "both",
+                "engines": {"rapidocr": {"chars": 0}, "vlm": {"chars": 0}},
+            },
+        },
+        {
+            "doc_id": "d",
+            "source": "d.pdf",
+            "page": 2,
+            "text": "그래프 [그림에서 읽은 글 · vlm] 2024 3.5%",
+            "scan": {"needs_ocr": False, "image_rich": True, "reason": []},
+            "ocr": {
+                "mode": "both",
+                "engines": {"rapidocr": {"chars": 10}, "vlm": {"chars": 30}},
+            },
+        },
+        {
+            "doc_id": "d",
+            "source": "d.pdf",
+            "page": 3,
+            "text": "| 구분 | 값 |",
+            "scan": {"needs_ocr": False, "image_rich": False, "tables": 1},
+        },
+    ]
+    rt = Runtime(
+        tmp_path / "runs", chat_factory=lambda: None, page_reader=lambda d: pages
+    )
+    info = rt.inspect("docs")
+    assert info["tables"] == 1 and info["imagePages"] == 2 and info["readByOcr"] == 1
+    assert [x["page"] for x in info["stillUnread"]] == [1] and info["ocrEngines"] == [
+        "rapidocr",
+        "vlm",
+    ]
+
+
+def test_read_docs_reuses_saved_pages_for_same_file(tmp_path, monkeypatch):
+    """OCR · VLM은 느리고 돈이 들어서 같은 파일 · 같은 방식이면 저장한 결과를 씀."""
+    import evidence.reader as reader
+    from agentic.runtime import read_docs
+
+    calls = []
+    real = reader.read_pdf
+    monkeypatch.setattr(
+        reader, "read_pdf", lambda *a, **k: calls.append(1) or real(*a, **k)
+    )
+    sample = Path(__file__).parent / "fixtures" / "scan-sample.pdf"
+    first = read_docs(sample, cache_dir=tmp_path / "docs")
+    second = read_docs(sample, cache_dir=tmp_path / "docs")
+    assert (
+        len(calls) == 1 and first == second and list((tmp_path / "docs").glob("*.json"))
     )

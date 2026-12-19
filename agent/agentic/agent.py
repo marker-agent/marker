@@ -24,12 +24,12 @@ from dataclasses import asdict
 from connect.clarify import converse
 from evidence.index import chunk_id
 
-from marker_agent.harness import Harness, page_block
-from marker_agent.llm import BudgetExceeded, Meter
-from marker_agent.planner import Planner
-from marker_agent.probes import make_probes
-from marker_agent.rag import Library
-from marker_agent.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
+from agentic.harness import Harness, page_block
+from agentic.llm import BudgetExceeded, Meter
+from agentic.planner import Planner
+from agentic.probes import make_probes
+from agentic.rag import Library
+from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
 
 KIND_OF = {"probe_boundary": "boundary", "probe_exception": "exception"}
 

@@ -31,7 +31,10 @@ MARKER Agent
 ## 설치 (데스크톱)
 
 ```
-uv sync --extra agent --extra pymupdf --extra embed   # embed · pymupdf는 선택
+uv sync --extra agent --extra pymupdf --extra ocr --extra embed   # embed는 선택
+```
+문서 읽기는 12/13 결정대로: 쪽마다 규칙 v4로 글자 · 표 · 그림을 가르고, 표는 PyMuPDF 표 구조화, 그림 · 스캔 쪽만 RapidOCR + gpt-5.4-nano로 읽어 덧붙임. 결과는 runs/_docs/에 저장해 다시 씀.
+```
 ```
 `.env`에 `OPENAI_API_KEY` (필수), `JEV_API_KEY` (Jev를 쓸 때만).
 
@@ -39,26 +42,26 @@ uv sync --extra agent --extra pymupdf --extra embed   # embed · pymupdf는 선�
 
 ```
 cd agent
-uv run python -m marker_agent inspect --docs ../data/rag-dec2026/public/pdfs
-uv run python -m marker_agent explore --bot connect/bots/v-public-01.json --docs ../data/rag-dec2026/public/pdfs \
+uv run python -m agentic inspect --docs ../data/rag-dec2026/public/pdfs
+uv run python -m agentic explore --bot connect/bots/v-public-01.json --docs ../data/rag-dec2026/public/pdfs \
     --seeds seeds.jsonl --max-questions 20 --max-usd 1.0
-uv run python -m marker_agent regression --bot connect/bots/v-public-01.json --docs ... --suite runs/<run_id>/suite.json
-uv run python -m marker_agent report <run_id>
-uv run python -m marker_agent compare <이전 run_id> <새 run_id>
+uv run python -m agentic regression --bot connect/bots/v-public-01.json --docs ... --suite runs/<run_id>/suite.json
+uv run python -m agentic report <run_id>
+uv run python -m agentic compare <이전 run_id> <새 run_id>
 ```
 시드 질문 파일은 JSONL 한 줄에 `{"id", "text", "clarifyWith"}` (튜닝 시험지 그대로 써도 됨). 없으면 문서에서 basic 질문을 만듦.
 
 ## Claude Code에 붙이기 (MCP)
 
 ```
-claude mcp add marker -- uv run --directory <레포>/agent --extra agent python -m marker_agent mcp --runs runs
+claude mcp add marker -- uv run --directory <레포>/agent --extra agent python -m agentic --runs runs mcp
 ```
 그다음 Claude Code에 "공공 봇 v-public-01을 공공 문서로 검증해 줘, 질문 20개 · $1 안에서"처럼 말하면 호스트가
 `inspect_documents` → `start_explore` → `get_status` → `get_report` · `explain_failure` 순서로 부릅니다.
 
 | 도구 | 입력 | 돌려주는 것 |
 | --- | --- | --- |
-| `inspect_documents` | docs | 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽 |
+| `inspect_documents` | docs | 문서 · 쪽 · 표 수, 그림 · 스캔 쪽을 OCR · VLM으로 읽은 수, 그래도 못 읽은 쪽 |
 | `submit_page_text` | docs, doc_id, page, text | 호스트가 읽은 그림 쪽 글을 덧붙임 (출처 표시) |
 | `start_explore` | bot_config, docs, seeds, max_questions, max_usd, max_steps | run_id (백그라운드) |
 | `start_regression` | bot_config, docs, suite, max_usd | run_id |

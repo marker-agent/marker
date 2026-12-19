@@ -14,8 +14,8 @@ import re
 from judge.expected import quote_found
 from prompts import load
 
-from marker_agent.harness import page_block
-from marker_agent.llm import S, ask_json, obj, schema
+from agentic.harness import page_block
+from agentic.llm import S, ask_json, obj, schema
 
 PROMPTS = {"agent.probe": "v1.0"}
 SYSTEM = load("agent.probe", PROMPTS["agent.probe"])

@@ -82,3 +82,10 @@ def fake_bot():
     yield start
     for bot in started:
         bot.stop()
+
+
+@pytest.fixture(autouse=True)
+def _ocr_off_by_default(monkeypatch):
+    """OCR(선택 설치)이 깔린 PC와 CI에서 문서 읽기 결과가 같게, 테스트에서는 기본으로 끈다 (#221).
+    OCR 테스트는 read_pdf(ocr=...)나 add_page_text로 직접 켠다."""
+    monkeypatch.setenv("MARKER_OCR", "off")

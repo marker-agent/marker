@@ -1,10 +1,10 @@
 """명령줄.
 
-    uv run python -m marker_agent inspect --docs <PDF 폴더>
-    uv run python -m marker_agent explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
-    uv run python -m marker_agent regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
-    uv run python -m marker_agent report <run_id> | explain <run_id> <qid> | compare <이전> <새>
-    uv run python -m marker_agent mcp [--runs runs] [--jev]
+    uv run python -m agentic inspect --docs <PDF 폴더>
+    uv run python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
+    uv run python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
+    uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
+    uv run python -m agentic mcp [--runs runs] [--jev]
 
 agent 폴더에서 실행하거나(--directory agent), PYTHONPATH에 agent를 넣어 주세요.
 """
@@ -17,15 +17,15 @@ import sys
 
 from dotenv import load_dotenv
 
-from marker_agent.mcp_server import Tools, load_json, serve
-from marker_agent.runtime import Runtime
-from marker_agent.state import Budget
+from agentic.mcp_server import Tools, load_json, serve
+from agentic.runtime import Runtime
+from agentic.state import Budget
 
 
 def main(argv=None):
     load_dotenv()
     ap = argparse.ArgumentParser(
-        prog="marker_agent",
+        prog="agentic",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

@@ -15,10 +15,10 @@ import threading
 from dataclasses import asdict
 from pathlib import Path
 
-from marker_agent.llm import Meter, Metered
-from marker_agent.rag import Library
-from marker_agent.report import build_report, compare, explain
-from marker_agent.state import Budget, RunState, Store, new_run_id
+from agentic.llm import Meter, Metered
+from agentic.rag import Library
+from agentic.report import build_report, compare, explain
+from agentic.state import Budget, RunState, Store, new_run_id
 
 MODEL, EFFORT = "gpt-5.4-mini", "low"
 
@@ -32,14 +32,37 @@ def default_chat(cache: Path):
     )
 
 
-def read_docs(path: str | Path) -> list[dict]:
-    from evidence.reader import read_pdf
+def read_docs(path: str | Path, cache_dir: str | Path | None = None) -> list[dict]:
+    """PDF 폴더 → 쪽 목록. 12/13 결정대로 쪽마다 코드가 먼저 가름 (evidence.reader 규칙 v4):
+    글자 쪽은 그대로, 표는 PyMuPDF 표 구조화(#185), 그림 · 스캔 쪽만 RapidOCR + gpt-5.4-nano로 읽어 덧붙임(#221).
+    OCR · VLM은 느리고(쪽당 ~10초) 돈이 들어서, 같은 파일 · 같은 방식이면 cache_dir에 저장한 결과를 다시 씀."""
+    import hashlib
+    import json
+
+    from evidence.ocr import available_mode
+    from evidence.reader import available_engine, read_pdf
 
     p = Path(path)
     files = sorted(p.glob("*.pdf")) if p.is_dir() else [p]
     if not files:
         raise FileNotFoundError(f"PDF가 없어요: {p}")
-    return [pg for f in files for pg in read_pdf(f, doc_id=f.stem.split(" ")[0])]
+    mode, engine = available_mode(), available_engine()
+    out = []
+    for f in files:
+        doc_id = f.stem.split(" ")[0]
+        cache = None
+        if cache_dir is not None:
+            digest = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+            cache = Path(cache_dir) / f"{doc_id}.{digest}.{engine}.{mode}.json"
+            if cache.exists():
+                out += json.loads(cache.read_text(encoding="utf-8"))
+                continue
+        pages = read_pdf(f, doc_id=doc_id, engine=engine, ocr=mode)
+        if cache is not None:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
+        out += pages
+    return out
 
 
 class Runtime:
@@ -49,7 +72,7 @@ class Runtime:
         chat_factory=None,
         embedder=None,
         use_jev: bool = False,
-        page_reader=read_docs,
+        page_reader=None,
     ):
         self.store = Store(runs_dir)
         self.chat_factory = chat_factory or (
@@ -58,7 +81,10 @@ class Runtime:
         self._chat = None
         self.embedder = embedder
         self.use_jev = use_jev
-        self.page_reader = page_reader
+        self.page_reader = page_reader or (
+            lambda d: read_docs(d, cache_dir=Path(runs_dir) / "_docs")
+        )
+        self.raw: dict[str, list[dict]] = {}
         self.libraries: dict[str, Library] = {}
         self.runners: dict[str, object] = {}
         self.threads: dict[str, threading.Thread] = {}
@@ -71,40 +97,61 @@ class Runtime:
 
     def load_docs(self, docs: str) -> Library:
         if docs not in self.libraries:
+            self.raw[docs] = self.page_reader(docs)
             self.libraries[docs] = Library(
-                self.page_reader(docs),
+                [dict(p) for p in self.raw[docs]],
                 embedder=self.embedder,
                 chat=None,  # LLM은 실행을 시작할 때(build) 붙임: 문서 확인만 할 땐 키가 없어도 됨
             )
         return self.libraries[docs]
 
     def inspect(self, docs: str) -> dict:
-        lib = self.load_docs(docs)
-        unread = [
+        """문서 · 쪽 · 표 수 + 그림 · 스캔 쪽을 OCR · VLM으로 읽었는지. 그래도 못 읽은 쪽만 호스트에게 맡김(submit_page_text)."""
+        self.load_docs(docs)
+        raw = self.raw[docs]
+        flagged = [
+            p
+            for p in raw
+            if (p.get("scan") or {}).get("needs_ocr")
+            or (p.get("scan") or {}).get("image_rich")
+        ]
+
+        def got_text(p):
+            eng = (p.get("ocr") or {}).get("engines", {})
+            return any((v or {}).get("chars", 0) > 0 for v in eng.values())
+
+        read = [p for p in flagged if got_text(p)]
+        still = [
             {
                 "doc": p["doc_id"],
                 "page": p["page"],
                 "why": (p.get("scan") or {}).get("reason") or ["그림 많음"],
+                "ocr": p.get("ocr") or {"mode": "off"},
             }
-            for p in lib.pages
-            if (p.get("scan") or {}).get("needs_ocr")
-            or (p.get("scan") or {}).get("image_rich")
+            for p in flagged
+            if not got_text(p)
         ]
-        docs_ = sorted({p["doc_id"] for p in lib.pages})
+        engines = sorted(
+            {e for p in flagged for e in ((p.get("ocr") or {}).get("engines") or {})}
+        )
         return {
-            "documents": docs_,
-            "pages": len(lib.pages),
-            "tables": sum(bool((p.get("scan") or {}).get("tables")) for p in lib.pages),
-            "unreadPages": unread[:200],
-            "unreadCount": len(unread),
+            "documents": sorted({p["doc_id"] for p in raw}),
+            "pages": len(raw),
+            "tables": sum(bool((p.get("scan") or {}).get("tables")) for p in raw),
+            "imagePages": len(flagged),
+            "readByOcr": len(read),
+            "ocrEngines": engines,
+            "stillUnread": still[:200],
+            "stillUnreadCount": len(still),
+            "note": "그림 · 스캔 쪽은 규칙 v4로 골라 OCR · VLM으로 읽어 덧붙였어요. 그래도 비어 있는 쪽(빈 표지 등)만 submit_page_text로 채우면 돼요.",
         }
 
     def build(self, bot: dict, docs: str, budget: Budget):
         from connect.clarify import LLMClassifier
 
-        from marker_agent.agent import Runner
-        from marker_agent.harness import Harness
-        from marker_agent.planner import Planner
+        from agentic.agent import Runner
+        from agentic.harness import Harness
+        from agentic.planner import Planner
 
         meter = Meter(max_usd=budget.max_usd)
         lib = self.load_docs(docs)
@@ -116,7 +163,7 @@ class Runtime:
         )
         decider = None
         if self.use_jev:
-            from marker_agent.jev import JevDecider
+            from agentic.jev import JevDecider
 
             decider = JevDecider()
         planner = Planner(Metered(self.chat, meter, "planner"), decider=decider)

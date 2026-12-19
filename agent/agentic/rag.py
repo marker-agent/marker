@@ -20,7 +20,7 @@ from collections.abc import Callable
 from evidence.index import EvidenceIndex, chunk_id
 from prompts import load
 
-from marker_agent.llm import S, ask_json, schema
+from agentic.llm import S, ask_json, schema
 
 PROMPTS = {"agent.rewrite": "v1.0"}
 REWRITE_SYSTEM = load("agent.rewrite", PROMPTS["agent.rewrite"])
