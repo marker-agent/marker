@@ -2,7 +2,10 @@
 
 - LLM은 verdict · reason · missingPoints 세 칸만 낸다. 나머지 판정 칸은 코드가 채운다
   (m1은 근거를 찾지 않아서 evidenceChunkId는 null, 확신 정도 score는 아직 없어서 null)
-- OpenAI JSON 스키마 모드로 판정 이름을 고르게 한다. unknown_ok는 함정 질문, clarified는 애매한 질문일 때만 선택지에 넣는다
+- OpenAI JSON 스키마 모드로 판정 이름을 고르게 한다. unknown_ok는 함정 질문일 때만 선택지에 넣는다
+- clarified는 LLM이 고르지 않는다 (#173 리뷰). "되묻고 → 조건을 받은 뒤 → 맞게 답함"(data-format)은 대화 기록이 있어야
+  알 수 있어서, 대화로 물었을 때 코드(judge/dialogue.py)가 grounded를 clarified로 바꾼다.
+  예전에는 설명이 "조건을 되물음"뿐이라, 한 번만 물어도 봇이 되묻기만 하면 clarified가 나왔다 (공공 W1-38 · 39)
 - 판정은 judge/check.py로 검사한다 (걸리면 한 번 더, 또 걸리면 judge_failed)
 
 연결 실패와 판정 실패는 다르다 (#94, 영동님 리뷰)
@@ -29,7 +32,6 @@ from judge.check import ONLY_FOR_TYPE, judge_checked
 LLM_VERDICTS = (
     "grounded",
     "unknown_ok",
-    "clarified",
     "partial",
     "contradiction",
     "hallucination",
@@ -39,13 +41,16 @@ LLM_VERDICTS = (
 # 쓰는 프롬프트 버전 (agent/prompts/, #197). 바꿀 땐 새 파일을 더하고 여기 번호만 올린다.
 # 실행 설정(judge_run.config)의 "prompts"에 그대로 남는다
 PROMPTS = {
-    "judge.system": "v1.3",
-    "judge.type-note": "v1.0",
-    "judge.user-template": "v2.0",  # 틀은 아래 build_messages 코드 안 (파일은 기록용)
+    "judge.system": "v1.4",  # m4 (#173): clarified는 LLM 선택지에서 빼고 코드가 붙임, 애매 질문 규칙
+    "judge.type-note": "v1.1",
+    "judge.user-template": "v2.1",  # 틀은 아래 build_messages 코드 안 (파일은 기록용)
+    "judge.clarify-note": "v1.0",
 }
 SYSTEM = load("judge.system", PROMPTS["judge.system"])
 # {질문 종류: 안내}와 그 밖의 경우 안내 (사용자 메시지의 <question_type>)
 TYPE_NOTE, DEFAULT_TYPE_NOTE = load_notes("judge.type-note", PROMPTS["judge.type-note"])
+# 대화에서 되묻고 조건을 받은 뒤의 답일 때만 붙는 안내 (m4, #170)
+CLARIFY_NOTE = load("judge.clarify-note", PROMPTS["judge.clarify-note"])
 
 
 class LLMUnavailable(Exception):
@@ -65,7 +70,7 @@ class Reply:
 
 
 def allowed_verdicts(question_type: str | None) -> list[str]:
-    """이 질문 종류에서 고를 수 있는 판정 (unknown_ok · clarified는 짝이 맞을 때만)."""
+    """이 질문 종류에서 고를 수 있는 판정 (unknown_ok는 함정 질문일 때만. clarified는 LLM 선택지에 없음)."""
     return [
         v
         for v in LLM_VERDICTS
@@ -102,8 +107,10 @@ def build_messages(
     answer: str | None,
     question_type: str | None,
     warnings: str = "",
+    clarified_with: str | None = None,
 ) -> list[dict]:
-    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트."""
+    """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트.
+    clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
     user = (
         f"<question>{question}</question>\n"
         f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
@@ -112,6 +119,8 @@ def build_messages(
     )
     if warnings:
         user += "\n" + warnings
+    if clarified_with:
+        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -123,6 +132,7 @@ def prompt_id() -> str:
             SYSTEM,
             TYPE_NOTE,
             DEFAULT_TYPE_NOTE,
+            CLARIFY_NOTE,
             list(LLM_VERDICTS),
             build_messages("{question}", "{gold}", "{answer}", None),
             response_schema(None),
@@ -300,11 +310,15 @@ def judge_llm(
     chat: Callable[[list[dict], dict], Reply],
     clock=time.perf_counter,
     warnings: str = "",
+    clarified_with: str | None = None,
 ) -> tuple[dict, Usage]:
     """LLM으로 답 하나를 판정한다. 연결 실패(LLMUnavailable) · 멈춤(LLMFatal)은 그대로 위로 올린다.
 
-    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트."""
-    messages = build_messages(question, gold, answer, question_type, warnings)
+    warnings: m2 grep 경고 글. 비어 있으면 m1과 같은 프롬프트.
+    clarified_with: 대화에서 봇이 되물어 준 조건 (m4). 있으면 "그 조건에 대한 답"으로 채점하게 안내한다."""
+    messages = build_messages(
+        question, gold, answer, question_type, warnings, clarified_with
+    )
     fmt = response_schema(question_type)
     fixed = {
         "questionId": question_id,

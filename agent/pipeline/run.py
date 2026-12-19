@@ -38,9 +38,16 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from connect.run_ask import REPO_ENV, load_bot, load_questions
+from connect.run_ask import (
+    CLARIFY_MODEL,
+    REPO_ENV,
+    load_bot,
+    load_questions,
+    make_classifier,
+)
 from connect.run_ask import run as ask_all
 from judge import run_m1
+from judge.dialogue import apply_clarify
 from judge.rule import judge
 from judge.run_m0 import load_answers
 
@@ -174,10 +181,12 @@ def run_pipeline(
     chat=None,
     model: str = DEFAULT_MODEL,
     sleep=time.sleep,
+    classify=None,
 ) -> dict:
     """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다.
 
     judge_name: JUDGES의 이름. m1 · m2는 chat(LLM 심판)이 있어야 한다.
+    classify: 되묻기 판단 함수 (m4, #170). 주면 질문마다 대화로 묻고, 판정에 되묻기 규칙(judge/dialogue.py)을 입힌다.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
@@ -193,7 +202,12 @@ def run_pipeline(
     # 받는 대로 채점해 한 줄씩 쌓는다. 점수는 아래 JUDGES가 다시 모아 정한다 (m0는 새로 쓰고,
     # m1 · m2는 이미 채점한 답을 건너뛰어 LLM을 두 번 부르지 않는다)
     asked = ask_all(
-        bot, questions, out_dir / "answers.jsonl", sleep=sleep, on_row=judge_now
+        bot,
+        questions,
+        out_dir / "answers.jsonl",
+        sleep=sleep,
+        on_row=judge_now,
+        classify=classify,
     )
 
     # 같은 폴더에 다른 봇이나 이번에 안 고른 질문의 답이 있어도 섞이지 않게, 이번 것만 질문 순서대로 고른다
@@ -209,6 +223,18 @@ def run_pipeline(
         chat=chat,
         model=model,
     )
+    if (
+        classify is not None
+    ):  # m4: 대화로 물었으면 판정에 되묻기 규칙을 입히고 파일도 고쳐 씀
+        by_id = {str(a["id"]): a for a in answers}
+        verdicts = [
+            apply_clarify(v, by_id[str(v["questionId"])])
+            if str(v.get("questionId")) in by_id
+            else v
+            for v in verdicts
+        ]
+        with open(verdicts_file, "w", encoding="utf-8") as fp:
+            fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in verdicts)
 
     report = build_report(
         bot,
@@ -260,6 +286,12 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     p.add_argument(
         "--open", action="store_true", help="끝나면 리포트를 브라우저로 열기"
     )
+    p.add_argument(
+        "--clarify",
+        action="store_true",
+        help="m4 되묻기: 대화로 묻고 봇이 되물으면 clarifyWith를 줌 (되묻기 판단에 OpenAI 키 필요)",
+    )
+    p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
     a = p.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -293,6 +325,11 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
         f"[1/3] {bot['name']} · {bot['version']}에 질문 {len(questions)}개 묻는 중",
         flush=True,
     )
+    classify = (
+        make_classifier(a.clarify_model, out_dir / "answers.jsonl")
+        if a.clarify
+        else None
+    )
     try:
         report = run_pipeline(
             bot,
@@ -303,6 +340,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
             chat=chat,
             model=a.model,
             sleep=sleep,
+            classify=classify,
         )
     except run_m1.SetupMismatch as e:
         print(f"멈춤: {e}", file=sys.stderr)
