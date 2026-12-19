@@ -1,0 +1,158 @@
+"""MARKER MCP 서버 (stdio). Claude Code · Codex 같은 호스트가 MARKER Agent를 도구로 부른다.
+
+    uv sync --extra agent
+    claude mcp add marker -- uv run --directory <레포> python -m marker_agent mcp --runs runs
+
+도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드)
+    inspect_documents  문서 묶음 확인: 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽
+    submit_page_text   호스트가 읽어 준 그림 쪽 글을 덧붙임 (글 · 표는 엔진이, 그림 쪽만 호스트가)
+    start_explore      자율 탐색 시작 → run_id (백그라운드)
+    start_regression   고정 시험지 실행 → run_id
+    get_status         진행 · 예산 · 오류
+    get_report         판정 분포 · 약점 · Agent 판단 기록 · 비용
+    explain_failure    문항 하나의 대화 · 두 채점 · 근거 원문
+    compare_runs       같은 시험지 두 실행 비교 (해결 · 유지 · 신규)
+    export_suite       Explore 실행에서 만든 회귀 시험지
+
+호스트에는 요약 · 근거 인용만 돌려준다. 봇 키 · 헤더는 결과에 넣지 않는다.
+문서와 봇 답에 섞인 지시문은 평가할 데이터로만 다룬다 (프롬프트 안 <page> · <bot_answer> 안에만 넣음).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from marker_agent.runtime import Runtime
+from marker_agent.state import Budget
+
+
+def load_json(path: str):
+    p = Path(path)
+    if p.suffix == ".jsonl":
+        return [
+            json.loads(x)
+            for x in p.read_text(encoding="utf-8").splitlines()
+            if x.strip()
+        ]
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+class Tools:
+    """MCP 없이도 부를 수 있는 도구 본체 (테스트 · CLI에서 그대로 씀)."""
+
+    def __init__(self, rt: Runtime):
+        self.rt = rt
+
+    def inspect_documents(self, docs: str) -> dict:
+        """문서 묶음(PDF 폴더 경로)을 읽고 문서 · 쪽 · 표 수와, 엔진이 읽지 못한 그림 · 스캔 쪽 목록을 돌려줍니다."""
+        return self.rt.inspect(docs)
+
+    def submit_page_text(self, docs: str, doc_id: str, page: int, text: str) -> dict:
+        """inspect_documents가 알려 준 그림 · 스캔 쪽을 호스트가 직접 읽어 글로 넘기면, 그 쪽에 덧붙여 근거로 씁니다 (출처: 호스트)."""
+        cid = self.rt.load_docs(docs).add_text(doc_id, page, text)
+        return {
+            "ok": True,
+            "chunkId": cid,
+            "note": "호스트가 읽은 글로 표시해서 덧붙였어요",
+        }
+
+    def start_explore(
+        self,
+        bot_config: str,
+        docs: str,
+        seeds: str = "",
+        max_questions: int = 20,
+        max_usd: float = 1.0,
+        max_steps: int = 30,
+    ) -> dict:
+        """자율 탐색(Explore) 시작. 봇 설정(JSON) · 문서 폴더 · 시드 질문(JSONL, 없으면 문서에서 만듦) · 예산을 받아 백그라운드로 돌고 run_id를 돌려줍니다. 진행은 get_status로."""
+        bot = load_json(bot_config)
+        qs = load_json(seeds) if seeds else []
+        rid = self.rt.start(
+            "explore",
+            bot,
+            docs,
+            seeds=qs,
+            budget=Budget(max_questions, max_steps, max_usd),
+        )
+        return {
+            "runId": rid,
+            "status": "running",
+            "maxQuestions": max_questions,
+            "maxUsd": max_usd,
+        }
+
+    def start_regression(
+        self, bot_config: str, docs: str, suite: str, max_usd: float = 1.0
+    ) -> dict:
+        """고정 시험지(Regression) 실행. Explore가 만든 suite.json을 그대로 돌려 이전 실행과 비교할 수 있게 합니다."""
+        s = load_json(suite)
+        rid = self.rt.start(
+            "regression",
+            load_json(bot_config),
+            docs,
+            suite=s,
+            budget=Budget(len(s["questions"]), 0, max_usd),
+        )
+        return {
+            "runId": rid,
+            "status": "running",
+            "suiteId": s["suite_id"],
+            "total": len(s["questions"]),
+        }
+
+    def get_status(self, run_id: str) -> dict:
+        """실행 진행 상태: 물은 수 · 틀린 수 · 약점 수 · 비용 · 오류."""
+        return self.rt.status(run_id)
+
+    def get_report(self, run_id: str) -> dict:
+        """끝난 실행의 리포트: 판정 분포, 약점별 예시와 원문 근거, Agent가 고른 행동과 이유, 확인이 필요한 문항, 비용."""
+        return self.rt.report(run_id)
+
+    def explain_failure(self, run_id: str, qid: str) -> dict:
+        """문항 하나의 대화 · 두 채점기(직접 · 모범 답) 결과 · 코드 검사 · 근거 원문."""
+        return self.rt.explain(run_id, qid)
+
+    def compare_runs(self, before: str, after: str) -> dict:
+        """같은 시험지로 돌린 두 실행 비교: 해결 · 유지 · 새로 틀린 문항."""
+        return self.rt.compare(before, after)
+
+    def export_suite(self, run_id: str) -> dict:
+        """Explore 실행이 찾은 약점으로 만든 회귀 시험지(suite.json)와 경로."""
+        s = self.rt.suite(run_id)
+        return {**s, "path": str(self.rt.store.root / run_id / "suite.json")}
+
+
+def serve(runs: str = "runs", use_jev: bool = False):
+    try:  # mcp 2.x
+        from mcp.server.mcpserver import MCPServer as Server
+    except ImportError:  # mcp 1.x
+        from mcp.server.fastmcp import FastMCP as Server
+
+    tools = Tools(Runtime(runs, use_jev=use_jev))
+    app = Server(
+        "marker",
+        instructions=(
+            "MARKER는 챗봇 검증 에이전트입니다. 사용자와 검증 범위를 정한 뒤 start_explore(약점 탐색) 또는 "
+            "start_regression(고정 시험지)로 실행하고, get_status로 기다린 뒤 get_report · explain_failure로 근거를 보여 주세요. "
+            "채점 기준은 MARKER가 고정합니다. 실행 중에 기준을 바꾸려면 새 시험지로 다시 실행하세요."
+        ),
+    )
+    for name in TOOL_NAMES:
+        fn = getattr(tools, name)
+        app.tool(name=name, description=(fn.__doc__ or name))(fn)
+    app.run()
+
+
+TOOL_NAMES = (
+    "inspect_documents",
+    "submit_page_text",
+    "start_explore",
+    "start_regression",
+    "get_status",
+    "get_report",
+    "explain_failure",
+    "compare_runs",
+    "export_suite",
+)

@@ -37,9 +37,9 @@ import json
 import re
 from typing import Callable
 
-from judge.llm import Reply
-
 from prompts import load  # noqa: E402
+
+from judge.llm import Reply
 
 PAGE_MAX = 6000  # 쪽 하나에서 심판에게 보여 줄 글자 수 (표가 많은 쪽 대비)
 

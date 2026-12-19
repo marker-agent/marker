@@ -86,7 +86,10 @@ def test_expected_prompt_moved_to_file_unchanged():
     from judge import expected
 
     sha = lambda t: hashlib.sha256(t.encode("utf-8")).hexdigest()[:12]  # noqa: E731
-    assert expected.PROMPTS == {"expected.system": "v3.4", "expected.branch-note": "v1.0"}
+    assert expected.PROMPTS == {
+        "expected.system": "v3.4",
+        "expected.branch-note": "v1.0",
+    }
     assert sha(prompts.load("expected.system", "v3.1")) == EXPECTED_V31_SHA
     assert sha(expected.SYSTEM) == "848090e94a6e"
     assert sha(expected.BRANCH_NOTE) == "bb4b9956ac12"

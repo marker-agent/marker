@@ -1,0 +1,171 @@
+"""실행 상태와 저장. 실행 하나 = runs/<run_id>/ 폴더 하나.
+
+    state.json    지금 상태 (진행 · 예산 · 질문 · 판정 · 약점 · Agent 판단 기록)
+    events.jsonl  한 줄에 사건 하나 (Agent가 무엇을 왜 했는지 그대로 남김 → 재현 · 설명용)
+    report.json   끝난 뒤 리포트
+    suite.json    Explore에서 찾은 약점으로 만든 회귀 시험지 (Regression 입력)
+
+Agent의 판단은 LLM이라 매번 다를 수 있어서, 판단과 그 이유를 전부 events에 남긴다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+import uuid
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+BAD = {"partial", "contradiction", "hallucination", "missed"}
+
+
+@dataclass
+class Budget:
+    max_questions: int = 20  # 봇에게 보낼 질문 수 (시드 포함)
+    max_steps: int = 30  # Agent 판단 횟수
+    max_usd: float = 1.0  # MARKER LLM 비용
+
+
+@dataclass
+class Item:
+    """질문 하나와 그 결과."""
+
+    qid: str
+    question: str
+    origin: str  # seed · boundary · exception · similar · suite
+    parent: str = ""  # 이 질문을 낳은 약점 · 질문 id
+    intended: str = ""  # 탐색 질문을 만들 때 원문 기준으로 의도한 답
+    intended_quote: str = ""
+    chunk_id: str = ""
+    clarify_with: str = ""
+    answer: str | None = None
+    turns: list = field(default_factory=list)
+    verdict: dict = field(default_factory=dict)  # harness 결과
+    error: str = ""
+
+
+@dataclass
+class Finding:
+    """찾은 약점 하나 (틀린 답 하나 이상으로 뒷받침)."""
+
+    fid: str
+    kind: str  # 판정 원인 묶음 (예: 값의 방향이 다름, 다른 조건을 섞음, 필수 누락, 근거 밖 단정, 거절)
+    summary: str
+    items: list[str] = field(default_factory=list)
+    chunk_ids: list[str] = field(default_factory=list)
+
+
+@dataclass
+class RunState:
+    run_id: str
+    mode: str  # explore · regression
+    bot: dict
+    budget: Budget
+    status: str = "queued"  # queued · running · done · failed · stopped
+    started: float = 0.0
+    ended: float = 0.0
+    items: list[Item] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+    steps: list[dict] = field(default_factory=list)  # Agent 판단 기록
+    evidence: dict = field(
+        default_factory=dict
+    )  # chunk_id → 쪽 글 (Agent가 더 모은 근거)
+    usage: dict = field(default_factory=dict)
+    suite_id: str = ""
+    suite_hash: str = ""
+    error: str = ""
+
+    def asked(self) -> list[str]:
+        return [i.question for i in self.items]
+
+    def wrong(self) -> list[Item]:
+        return [i for i in self.items if i.verdict.get("verdict") in BAD]
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["bot"] = {
+            k: v for k, v in self.bot.items() if k in ("name", "version", "url")
+        }  # 키 · 헤더는 저장 안 함
+        return d
+
+
+def new_run_id(prefix: str = "run") -> str:
+    return f"{prefix}-{time.strftime('%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}"
+
+
+class Store:
+    """runs 폴더 읽고 쓰기. 같은 실행을 여러 스레드가 고쳐도 파일이 깨지지 않게 잠금."""
+
+    def __init__(self, root: str | Path):
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def dir(self, run_id: str) -> Path:
+        d = self.root / run_id
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def save(self, st: RunState):
+        with self._lock:
+            p = self.dir(st.run_id) / "state.json"
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps(st.to_dict(), ensure_ascii=False, indent=1), encoding="utf-8"
+            )
+            tmp.replace(p)
+
+    def event(self, run_id: str, kind: str, **data):
+        with self._lock:
+            with (self.dir(run_id) / "events.jsonl").open("a", encoding="utf-8") as fp:
+                fp.write(
+                    json.dumps(
+                        {"t": round(time.time(), 2), "kind": kind, **data},
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+
+    def load(self, run_id: str) -> dict:
+        p = self.root / run_id / "state.json"
+        if not p.exists():
+            raise FileNotFoundError(f"실행 {run_id}이 없어요")
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def events(self, run_id: str) -> list[dict]:
+        p = self.root / run_id / "events.jsonl"
+        return (
+            [
+                json.loads(x)
+                for x in p.read_text(encoding="utf-8").splitlines()
+                if x.strip()
+            ]
+            if p.exists()
+            else []
+        )
+
+    def write(self, run_id: str, name: str, data):
+        (self.dir(run_id) / name).write_text(
+            json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+
+    def list(self) -> list[str]:
+        return sorted(
+            p.name for p in self.root.iterdir() if (p / "state.json").exists()
+        )
+
+
+def suite_hash(questions: list[dict]) -> str:
+    """시험지 내용 확인값. 같은 질문 · 조건이면 같은 값 → 비교할 수 있는 실행인지 판단."""
+    core = [
+        {k: q.get(k, "") for k in ("qid", "question", "clarify_with")}
+        for q in questions
+    ]
+    return (
+        "sha256:"
+        + hashlib.sha256(
+            json.dumps(core, ensure_ascii=False, sort_keys=True).encode()
+        ).hexdigest()[:16]
+    )

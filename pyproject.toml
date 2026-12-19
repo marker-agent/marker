@@ -42,6 +42,9 @@ ui = [
 pymupdf = [
     "pymupdf>=2.2",
 ]
+agent = [
+    "mcp>=2.4.0",
+]
 
 [dependency-groups]
 dev = [
