@@ -488,3 +488,55 @@ def test_mcp_tools_work_without_mcp_package(fake_bot, tmp_path):
     assert t.get_report(run["runId"])["verdicts"] == {"grounded": 1}
     assert t.explain_failure(run["runId"], "S1")["direct"]["verdict"] == "grounded"
     assert t.submit_page_text("docs", "shop", 3, "그림 속 글")["chunkId"] == "shop-p3"
+
+
+# ── MCP 프로토콜 한 바퀴 (선택 설치 --extra agent가 있을 때만) ──
+
+HAS_MCP = __import__("importlib.util").util.find_spec("mcp") is not None
+
+
+@pytest.mark.skipif(
+    not HAS_MCP,
+    reason="MCP SDK가 없음 (선택 설치 --extra agent, CI는 기본 설치라 건너뜀)",
+)
+def test_mcp_stdio_server_lists_tools_and_answers_inspect(tmp_path):
+    """진짜 MCP 클라이언트가 서버를 stdio로 띄워 도구 목록을 받고 inspect_documents를 부른다 (LLM · 봇 없음)."""
+    import asyncio
+    import sys
+    from pathlib import Path
+
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    agent_dir = Path(__file__).resolve().parents[1]
+    sample = agent_dir / "tests" / "fixtures" / "scan-sample.pdf"
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "marker_agent", "--runs", str(tmp_path / "runs"), "mcp"],
+        cwd=str(agent_dir),
+        env={**__import__("os").environ, "MARKER_OCR": "off"},
+    )
+
+    async def go():
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                tools = await s.list_tools()
+                got = await s.call_tool("inspect_documents", {"docs": str(sample)})
+                return [t.name for t in tools.tools], got
+
+    names, got = asyncio.run(asyncio.wait_for(go(), 120))
+    assert set(names) >= {
+        "inspect_documents",
+        "start_explore",
+        "start_regression",
+        "get_report",
+        "compare_runs",
+    }
+    text = got.content[0].text
+    data = json.loads(text)
+    assert (
+        data["documents"] == ["scan-sample"]
+        and data["pages"] >= 3
+        and data["unreadCount"] >= 1
+    )

@@ -72,7 +72,9 @@ class Runtime:
     def load_docs(self, docs: str) -> Library:
         if docs not in self.libraries:
             self.libraries[docs] = Library(
-                self.page_reader(docs), embedder=self.embedder, chat=self.chat
+                self.page_reader(docs),
+                embedder=self.embedder,
+                chat=None,  # LLM은 실행을 시작할 때(build) 붙임: 문서 확인만 할 땐 키가 없어도 됨
             )
         return self.libraries[docs]
 
