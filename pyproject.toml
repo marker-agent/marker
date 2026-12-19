@@ -25,6 +25,9 @@ pymupdf = [
 ui = [
     "pywebview>=6.2.1",
 ]
+agent = [
+    "mcp>=2.4.0",
+]
 
 [dependency-groups]
 dev = [

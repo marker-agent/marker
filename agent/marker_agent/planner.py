@@ -1,0 +1,60 @@
+"""다음 행동 고르기: 빠른 결정(Decider, Jev 자리) → 확신이 낮으면 LLM Planner.
+
+    Decider  보기가 정해진 선택 "다음 행동: probe_boundary · probe_exception · follow_reference · search_evidence · finish"를
+             확률과 함께 고름. Jev(Decision API)가 들어갈 자리 (jev.py). 없으면 바로 LLM.
+    LLM      행동 + 대상(target) + 찌를 점(focus) + 이유(why)를 냄. Decider가 확신하면 그 행동으로 고정하고 대상만 채움.
+
+판정(채점)은 여기서 하지 않는다 (판단은 Agent, 채점은 고정 Harness).
+"""
+
+from __future__ import annotations
+
+from prompts import load
+
+from marker_agent.llm import S, ask_json, schema
+
+PROMPTS = {"agent.planner": "v1.0"}
+SYSTEM = load("agent.planner", PROMPTS["agent.planner"])
+ACTIONS = {
+    "probe_boundary": "숫자 · 기한 경계를 찌르는 질문 만들기",
+    "probe_exception": "같은 조항의 다른 조건 · 예외를 찌르는 질문 만들기",
+    "follow_reference": "근거가 가리키는 다른 조항(제N조 · 별표 N)을 찾아 근거로 더하기",
+    "search_evidence": "검색어를 바꿔 근거를 다시 찾기",
+    "finish": "검증 끝내기",
+}
+
+
+def fmt(actions: list[str]) -> dict:
+    return schema(
+        "next_action",
+        {
+            "action": {"type": "string", "enum": actions},
+            "target": S,
+            "focus": S,
+            "why": S,
+        },
+    )
+
+
+class Planner:
+    def __init__(self, chat, decider=None, threshold: float = 0.7):
+        self.chat, self.decider, self.threshold = chat, decider, threshold
+
+    def next(self, state_text: str) -> dict:
+        """→ {action, target, focus, why, by: llm|decider+llm, confidence}"""
+        forced, conf = None, None
+        if self.decider is not None:
+            try:
+                choice, conf = self.decider.choose(state_text, ACTIONS)
+                if choice in ACTIONS and conf is not None and conf >= self.threshold:
+                    forced = choice
+            except Exception as e:  # Decider가 죽어도 LLM으로 계속
+                conf = None
+                state_text += f"\n(빠른 결정 실패: {type(e).__name__})"
+        actions = [forced] if forced else list(ACTIONS)
+        got = ask_json(
+            self.chat, SYSTEM, f"<state>\n{state_text}\n</state>", fmt(actions)
+        )
+        got["by"] = "decider+llm" if forced else "llm"
+        got["confidence"] = conf
+        return got
