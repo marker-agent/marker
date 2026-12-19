@@ -79,13 +79,14 @@ def test_judge_config_records_prompt_versions_once_per_run():
 
 
 def test_expected_prompt_moved_to_file_unchanged():
-    """#193으로 dev에 들어온 모범 답안 프롬프트(v3.1)도 파일에서 읽음. 글자 그대로인지 해시로 고정"""
+    """모범 답안 프롬프트를 파일에서 읽음. 글자 그대로인지 해시로 고정
+    (v3.1: #193으로 dev에 들어온 판 / v3.4 · 갈래 안내 v1.0: m3.2.4 feat/m3-goldless-grade e1492f6 상수 그대로)"""
     import hashlib
 
     from judge import expected
 
-    assert expected.PROMPTS == {"expected.system": "v3.1"}
-    assert (
-        hashlib.sha256(expected.SYSTEM.encode("utf-8")).hexdigest()[:12]
-        == EXPECTED_V31_SHA
-    )
+    sha = lambda t: hashlib.sha256(t.encode("utf-8")).hexdigest()[:12]  # noqa: E731
+    assert expected.PROMPTS == {"expected.system": "v3.4", "expected.branch-note": "v1.0"}
+    assert sha(prompts.load("expected.system", "v3.1")) == EXPECTED_V31_SHA
+    assert sha(expected.SYSTEM) == "848090e94a6e"
+    assert sha(expected.BRANCH_NOTE) == "bb4b9956ac12"

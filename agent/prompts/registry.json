@@ -512,5 +512,37 @@
   "result": "팀 시험지 찾을 수 있는 사실 96.8% (PyMuPDF 100%, OCR 오타). 올거나이즈 그림 문항은 RapidOCR + nano 덧붙이기로 87.7%",
   "file": "exp.page-ocr-vlm.v1.0.txt",
   "loadedBy": null
+ },
+ {
+  "id": "expected.system.v3.4",
+  "name": "expected.system",
+  "version": "v3.4",
+  "group": "MARKER 채점",
+  "where": "정답지 없는 판정 ① 모범 답안 (#186, MARKER m3.1 · m3.2)",
+  "status": "실험",
+  "date": "12/17",
+  "source": "feat/m3-goldless-grade e1492f6 agent/judge/expected.py SYSTEM",
+  "parent": "expected.system.v3.1",
+  "change": "v3.2 필수를 하윤 채점 가이드로 좁힘 · v3.3 애매 갈래 · v3.4 point마다 answers_question",
+  "why": "m3.2.x 정답지 없는 판정 (#186)",
+  "result": "공공 80 최종 라벨 m3.2.4 79% · 94%",
+  "file": "expected.system.v3.4.txt",
+  "loadedBy": "agent/judge/expected.py"
+ },
+ {
+  "id": "expected.branch-note.v1.0",
+  "name": "expected.branch-note",
+  "version": "v1.0",
+  "group": "MARKER 채점",
+  "where": "애매 질문 갈래 다시 모으기 안내 (v3.3~)",
+  "status": "실험",
+  "date": "12/17",
+  "source": "feat/m3-goldless-grade babef18 BRANCH_NOTE",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "영동 W1-39 애매 갈래 빠짐",
+  "result": "m3.2.2",
+  "file": "expected.branch-note.v1.0.txt",
+  "loadedBy": "agent/judge/expected.py"
  }
 ]
