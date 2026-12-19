@@ -16,6 +16,20 @@ uv run python -m pipeline.run --bot connect/bots/v1-alvin777-max.json --question
 - 봇이 한 번도 답하지 못하면 리포트를 만들지 않고 알려 줘요. 중간에 멈추면 받은 답까지만 채점하고 리포트에 적어요
 - 채점은 아직 m0(규칙)만 돼요. 형광펜은 채점기가 틀린 위치를 알려 주는 버전부터 넣어요
 
+### 되묻기까지 보기 (m4, #170)
+
+```bash
+uv run python -m pipeline.run --bot connect/bots/v-public-temp1.json --questions <질문.jsonl> --clarify --open
+```
+
+- 질문 하나를 **대화 하나**로 물어요. 봇이 조건을 되물으면 질문 파일의 `clarifyWith`를 한 번에 주고, 같은 대화(`session_id`)로 이어서 물어요. 조건 칸이 없는 질문이면 "질문에 조건이 다 있어요"
+- 되물었는지는 **MARKER가 LLM으로 판단**해요 (기본 `gpt-5.4-mini` low, `--clarify-model`로 바꿈). 외부 봇은 답 종류 표시를 안 주니까요. 봇이 주는 표시(`meta.status` 등)는 기록만 해요. 판단은 `answers.clarify-cache.jsonl`에 남아서 다시 돌려도 같아요
+- 되묻기는 3번까지. 4번째도 되물으면 멈추고 `missed`
+- 판정: 애매한 질문에 되물은 뒤 맞게 답함 → `clarified`, 일부만 · 틀림은 그대로 `partial` · `hallucination`. 판정마다 `clarifyCount`
+- 답 파일에 `turns`(대화 모든 줄) · `clarifyCount` · `clarifyExhausted` · `sessionId`가 붙어요 ([data-format.md](../docs/data-format.md) "답")
+- 봇 설정: 대화 번호 칸 이름이 다르면 `request.session_field`, 틀을 쓰는 외부 봇은 `request.body`에 `"{session_id}"`
+- `--clarify` 없이 돌리면 예전처럼 한 번만 물어요 (애매한 질문은 리포트에 경고)
+
 ## judge: 채점
 
 | 버전 | 파일 | 방식 |
@@ -76,6 +90,7 @@ uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels 
 - 판정이 `partial`이 아닌데 LLM이 `missingPoints`를 채우면 코드가 `[]`로 비워요 (판정 이름은 그대로, 영동님 12/8 결정). 비운 답 수는 요약 `cleared_missing_points`
 - **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort low` (생각 단계. 12/11 실험에서 minimal보다 low가 재현율 +3~4문항)
 - **캐시**: LLM 답을 `<out>.cache.jsonl`에 저장해요. 같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 다시 안 부르고 저장한 답을 써서, 같은 답에는 같은 판정이 나오고 돈도 안 들어요 (요약 `cost.cached_tries`). 끄려면 `--no-cache`, 다른 곳에 두려면 `--cache <경로>`
+- **프롬프트 (#197)**: 프롬프트 글은 `prompts/`의 `이름.버전.txt`에서 읽어요 (`judge.system` v1.3 · `judge.type-note` v1.0 · m2 `grep-warning.head` v1.0). 쓰는 버전은 `judge/llm.py` · `judge/grep_warn.py`의 `PROMPTS`에 있고, 실행마다 `<out>.config.json`(= DB `judge_run.config`)의 `"prompts"`에 남아요. 바꿀 땐 새 버전 파일을 더하고 `registry.json`에 왜 · 결과를 적은 뒤 `PROMPTS` 번호만 올려요 (옛 파일은 지우지 않기)
 - **심판 모델 (12/14)**: 원래 공식이던 gpt-5-mini가 12/11에 종료돼서(API 404) **gpt-5.4-mini · low**로 바꿨어요. 대체 후보 비교(korag 164, 사람 라벨 r4, m2, 각 2회): gpt-5.4-mini low 재현율 94.6% · 정밀도 81.5% · $0.24 / gpt-5.4-nano low 94.6% · 약 75% · $0.07 / gpt-4.1-mini 91~93% · 67% (바닥선 70% 아래) · $0.09
 
 ```bash

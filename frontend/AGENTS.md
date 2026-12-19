@@ -27,7 +27,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **데이터는 `@/lib/api`에서만 가져와요.** 페이지 · 부품에서 `fetch`를 직접 부르지 않아요.
   - `lib/api/client.ts` = 진짜 서버, `lib/api/fake.ts` = `fixtures/`의 가짜 데이터. `.env`의 `NEXT_PUBLIC_USE_FAKE=true`면 가짜를 써요.
 - **타입은 `lib/api/types.ts`에만 적어요.** 칸 이름은 [docs/api.md](../docs/api.md) · [docs/data-format.md](../docs/data-format.md)와 똑같이 (`camelCase`).
-- **부품(`components/`)은 받은 값을 그리기만 해요.** 데이터를 가져오거나 점수를 다시 계산하지 않아요. 나중에 개발자용 `marker ui`에서도 같은 부품을 써요.
+- **부품(`components/`)은 받은 값을 그리기만 해요.** 데이터를 가져오거나 점수를 다시 계산하지 않아요. 개발자용 `marker ui`는 이 부품을 쓰지 않고 따로 만들어요 (pywebview 창, #195).
 
 ## 이름
 

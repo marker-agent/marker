@@ -10,6 +10,8 @@ m2 (--grep, #114): m1 심판에 grep 경고(정답 · 봇 답 숫자 · 날짜 �
 - 판정은 한 줄씩 바로 저장한다. 멈춰도 앞 결과는 남고, 다시 돌리면 이미 채점한 답은 건너뛴다 (이어 하기)
 - 판정마다 모델 · 설정 · 프롬프트 표시(m1.setup)를 남긴다. 같은 --out에 이 중 하나라도 바꿔 돌리면
   예전 점수를 그대로 쓰지 않도록 아무것도 안 하고 멈춘다 → 새 --out으로 돌리기 (#100 리뷰)
+- 실행마다 <out 이름>.config.json에 실행 설정(= DB judge_run.config)을 남긴다: setup + 쓴 프롬프트 이름 · 버전
+  ("prompts", agent/prompts/ 레지스트리, #197). 버전은 판정 줄마다가 아니라 여기 한 번만
 - 정답 칸이 비어 있으면 LLM에 묻지 않고 채점 못 함으로 센다. 함정 질문(trap)은 정답이 없는 게 정상이라 채점
 - 연결 실패(타임아웃 · 429 · 5xx)는 판정으로 적지 않고 건너뛴다 → 요약에 "채점 못 함 N개"
   연달아 max_consecutive_failures문항 실패하면 서버가 멈춘 걸로 보고 멈춘다
@@ -27,7 +29,10 @@ from collections import Counter
 from pathlib import Path
 
 from judge import rule
+from judge.dialogue import apply_clarify
+from judge.grep_warn import PROMPTS as GREP_PROMPTS
 from judge.grep_warn import format_for_prompt, grep_id, grep_warnings
+from judge.llm import PROMPTS as JUDGE_PROMPTS
 from judge.llm import (
     CachedChat,
     LLMFatal,
@@ -87,6 +92,23 @@ def make_setup(model: str, chat=None, *, grep: bool = False, **extra) -> dict:
     return setup
 
 
+def judge_config(setup: dict, *, grep: bool = False) -> dict:
+    """채점 실행 하나의 설정 = DB judge_run.config (#197, docs/api.md judgeConfig).
+
+    판정 줄의 setup(모델 · LLM 설정 · 프롬프트 해시)에 쓴 프롬프트 이름 · 버전을 더한다.
+    버전은 판정마다가 아니라 실행마다 한 번만 남긴다 (12/17 팀 결정). m2면 grep 경고 머리말 버전도.
+    """
+    prompts = dict(JUDGE_PROMPTS)
+    if grep:
+        prompts.update(GREP_PROMPTS)
+    return {**setup, "prompts": prompts}
+
+
+def config_path(out: Path) -> Path:
+    """판정 파일 옆에 두는 실행 설정 파일 (예: m2.jsonl → m2.config.json)."""
+    return out.with_name(out.stem + ".config.json")
+
+
 def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
     """이미 있는 판정이 지금과 같은 표시로 채점됐는지. 다르면 SetupMismatch."""
     for r in rows:
@@ -106,6 +128,17 @@ def check_setup(rows: list[dict], setup: dict, out: Path) -> None:
                 f"{out}에 다른 {what}(으)로 채점한 판정이 있어요 ({detail}). "
                 "예전 점수가 섞이지 않게 멈춰요. 새 --out 파일로 돌려 주세요"
             )
+
+
+def clarified_with(a: dict) -> str | None:
+    """대화로 물었고 봇이 되물었으면, MARKER가 준 조건(마지막 되묻기 다음 MARKER 말). 아니면 None (m4, #170)."""
+    turns = a.get("turns") or []
+    if not a.get("clarifyCount") or a.get("clarifyExhausted"):
+        return None
+    given = [
+        t["text"] for t in turns if t.get("role") == "marker" and t.get("seq", 0) > 1
+    ]
+    return given[-1] if given else None
 
 
 def no_gold(a: dict) -> bool:
@@ -234,6 +267,7 @@ def run(
                     question_type=a.get("type"),
                     chat=chat,
                     warnings=format_for_prompt(warnings),
+                    clarified_with=clarified_with(a),
                 )
             except LLMFatal as e:
                 report["stopped"] = f"멈춤: {e}"
@@ -262,6 +296,9 @@ def run(
                     "grep": [w.to_dict() for w in warnings],
                     "rule": rule_detail(a),
                 }
+            row = apply_clarify(
+                row, a
+            )  # m4 되묻기 (#170): 대화로 받은 답이면 clarifyCount · clarified · missed 규칙
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 멈춰도 여기까지는 남게
             report["judged"] += 1
@@ -500,13 +537,19 @@ def main(argv: list[str] | None = None) -> int:
         setup=setup,
         grep=a.grep,
     )
+    config = judge_config(setup, grep=a.grep)
+    config_path(a.out).write_text(
+        json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     labels = load_labels(a.labels) if a.labels else None
     summary = summarize_m1(answers, load_done(a.out), labels)
     if labels:
         summary["labels_source"] = a.labels_note or "사람 라벨"
     print(
         json.dumps(
-            {"this_run": report, "summary": summary}, ensure_ascii=False, indent=2
+            {"config": config, "this_run": report, "summary": summary},
+            ensure_ascii=False,
+            indent=2,
         )
     )
     line = metrics_line(summary)
