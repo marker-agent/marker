@@ -85,6 +85,18 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 
 아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
 
+## 시험지 올리기 · 질문 목록
+
+| API | 무엇 |
+| --- | --- |
+| `POST /api/projects/{projectId}/question-sets` | `multipart/form-data`: `name`(필수) · `split`(`tune` · `test`, 기본 `tune`) · `file`(시험지 JSONL) · `keyFile`(2주차 열쇠 JSONL, 선택) → `201 {questionSetId, name, total, withAnswer}` |
+| `GET /api/question-sets/{questionSetId}/questions` | 질문 목록. 정답은 `expectedAnswer` |
+
+- 1주차 파일은 `file` 하나, 2주차는 시험지 + 열쇠를 `id`로 합쳐 한 줄로 넣어요 (`server/question_file.py`). 칸 매핑은 data-format "DB 저장 (009)"
+- 한 트랜잭션이라 하나라도 틀리면 아무것도 안 들어가요. 파일은 하나에 5MB까지 (`MAX_FILE_BYTES`)
+- 400 `invalid_jsonl`(몇 번째 줄) · `invalid_question` · `duplicate_question_id` · `question_key_mismatch` · `file_too_large` · `source_chunk_not_found`, 404 `project_not_found`, 409 `question_set_name_taken`
+- 사람이 올린 시험지는 문서와 잇지 않아요 (`question_set_document`는 질문 만들기에서만)
+
 ## 결과 보기 (읽기만)
 
 모양과 칸 이름은 [docs/api.md](../docs/api.md) C · D · B "질문마다 지금 상태"를 따라요. `grade` · 합계 · 비율은 DB에 저장하지 않고 볼 때 세요 (`server/report.py`).
