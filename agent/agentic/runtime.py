@@ -173,6 +173,7 @@ class Runtime:
             Metered(self.chat, meter, "judge.direct"),
             Metered(self.chat, meter, "judge.expected"),
         )
+        harness.chat_intent = Metered(self.chat, meter, "judge.intent")
         decider = None
         if self.use_jev:
             from agentic.jev import JevDecider

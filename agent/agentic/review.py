@@ -52,6 +52,13 @@ def review_reasons(v: dict) -> list[str]:
         out.append("A 이유가 원문과 부딪혀 A 판정을 뺌")
     if v.get("clash") and a not in BAD and b not in BAD:
         out.append("코드 방향 검사만 틀렸다고 함")
+    if v.get("intentMismatch"):
+        out.append(
+            "출제 의도와 다름 · 독립 채점은 맞음 → 의도가 틀렸거나 다른 해석일 수 있음"
+        )
+    ind = (v.get("independent") or {}).get("verdict")
+    if v.get("intentOverride") and a in BAD and b in BAD:
+        out.append(f"출제 의도엔 맞지만 독립 채점 둘 다 틀림 (원래 {ind})")
     if v.get("clarifyNote") == "ambiguous_question" and v.get("verdict") in BAD:
         out.append(
             "봇이 되물었는데 줄 조건이 없음 · 모범 답도 조건이 필요하다고 봄 → 질문이 애매했을 수 있음"

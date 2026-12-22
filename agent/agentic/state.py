@@ -45,6 +45,7 @@ class Item:
     clarified: str = ""
     persona: str = ""  # 누가 묻는 질문인지 (페르소나 이름, agentic.personas)
     clarify_count: int = 0  # 봇이 되물은 횟수 (0~3, 봇 비교용)
+    skill: str = ""  # 시험할 능력 = 질의 유형 (출제 의도 카드, agentic.intent.SKILLS)
     answer: str | None = None
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과

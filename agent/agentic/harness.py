@@ -101,6 +101,9 @@ class Harness:
             chat_b,
         )  # Metered로 감싼 채팅 (부품마다 비용을 따로 셈)
         self.kq, self.ka = k_question, k_answer
+        self.chat_intent = (
+            chat_a  # ③ 의도 채점 LLM (runtime이 따로 계량하는 채팅으로 바꿔 끼움)
+        )
         # 표 행 검사 (evidence.table_rows): 켜면 주장 값이 표의 어느 행 · 열인지와 경고를 결과에 붙임.
         # 판정은 안 바꿈 (12/21, 채점 기준 변경은 차등 비교 뒤). 기본 꺼짐
         self.table_check = False

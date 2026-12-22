@@ -32,6 +32,24 @@ def build_report(st: dict) -> dict:
             o: {"asked": n, "wrong": wrong_by_origin.get(o, 0)}
             for o, n in by_origin.items()
         },
+        # ③ 채점 결론 (agentic.intent): 맞음 · 틀림 · 확인 필요(출제 의도와 다름, 오답에 안 셈)
+        "decisions": dict(Counter(i["verdict"].get("decision", "") for i in graded)),
+        # 질의 유형(출제 의도 카드의 skill)별: 물은 수 · 틀림 · 확인 필요
+        "bySkill": {
+            s: {
+                "asked": n,
+                "wrong": sum(
+                    i.get("skill", "") == s and i["verdict"].get("verdict") in BAD
+                    for i in graded
+                ),
+                "review": sum(
+                    i.get("skill", "") == s
+                    and i["verdict"].get("decision") == "확인 필요"
+                    for i in graded
+                ),
+            }
+            for s, n in Counter(i.get("skill", "") for i in items).items()
+        },
         # 봇이 되물은 질문 수와 결과 (agentic.dialogue, 봇 비교용)
         "clarify": dialogue.summary(items),
         # 누가 묻는 질문에서 틀렸나 (페르소나 없는 사람 시드는 "")

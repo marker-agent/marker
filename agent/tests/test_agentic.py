@@ -100,11 +100,26 @@ def direct(bad_words):
     return f
 
 
+def intent_judge(bad_words):
+    def f(user):
+        ans = user.split("<bot_answer>")[1].split("</bot_answer>")[0]
+        bad = any(w in ans for w in bad_words)
+        return {
+            "verdict": "contradiction" if bad else "grounded",
+            "reason": "가짜 의도 채점",
+            "missingPoints": [],
+        }
+
+    return f
+
+
 def handlers(**over):
     h = {
         "expected_answer": expected_for,
         "grade_facts": grade_facts(lambda u: "14일 미만" not in u),
         "direct_verdict": direct(["14일 미만"]),
+        # ③ 의도 채점 (judge.llm 스키마 이름 verdict): 의도한 답 기준, 기본은 직접 채점 가짜와 같은 기준
+        "verdict": intent_judge(["14일 미만"]),
         "rewrite": lambda u: {"queries": ["환불 기한", "수령 후 환불"]},
         # 2단계(사용자 말로 바꾸기): 기본은 그대로 돌려줌
         "paraphrase": lambda u: {

@@ -720,5 +720,21 @@
   "result": "",
   "file": "agent.persona.v1.1.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.probe.v1.3",
+  "name": "agent.probe",
+  "version": "v1.3",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/22",
+  "where": "탐색 질문 만들기 + 출제 의도 카드의 질의 유형(skill)",
+  "source": "이전 판 고침",
+  "parent": "agent.probe.v1.2",
+  "change": "skill 칸: 질의 확장 · 다중 질의 · 하위 질의 · 질의 변환 · 질의 구성 중 하나",
+  "why": "하윤 12/22: 챗봇이 질문 의도를 잘 파악해 답하는지 평가 → 질문마다 출제 의도 카드, 유형별 리포트",
+  "result": "",
+  "file": "agent.probe.v1.3.txt",
+  "loadedBy": "agent/agentic"
  }
 ]

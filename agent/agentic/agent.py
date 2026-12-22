@@ -29,7 +29,7 @@ from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from agentic import dialogue
+from agentic import dialogue, intent
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
 from agentic.personas import normalize, pick
@@ -102,7 +102,18 @@ class Runner:
                 and (orig.clarified or "") == (clarified or "")
             ):
                 return {**orig.verdict, "sameAnswerAs": orig.qid}
-        return self.h.grade(item.question, item.answer, clarified)
+        v = self.h.grade(item.question, item.answer, clarified)
+        # ③ 채점 (agentic.intent): 출제 의도 카드가 있으면 의도한 답으로도 채점해 엮음
+        c = intent.card(item)
+        if c is None:
+            return {
+                **v,
+                "decision": intent.WRONG if v.get("verdict") in BAD else intent.OK,
+            }
+        iv = intent.judge_intent(
+            item.question, item.answer or "", c, self.h.chat_intent, clarified
+        )
+        return intent.combine(v, c, iv)
 
     def _with_dialogue(self, item: Item, v: dict) -> dict:
         """되묻기 결과를 판정에 덧입힘 (agentic.dialogue, m4). 모범 답은 채점 때 만든 것(캐시)이라 LLM 안 부름."""
@@ -400,6 +411,7 @@ class Runner:
                         clarify_with=q.get("clarify_with", ""),
                         level=q.get("level", ""),
                         persona=q.get("persona", ""),
+                        skill=q.get("skill", ""),
                     )
                     for q in questions
                 ]
@@ -410,7 +422,9 @@ class Runner:
                         q.get("text") or q["question"],
                         "seed",
                         clarify_with=q.get("clarifyWith") or "",
-                        intended=q.get("intended", ""),
+                        # 사람 시험지 시드는 정답지가 곧 출제 의도 (gold_answer)
+                        intended=q.get("intended") or q.get("gold_answer") or "",
+                        skill=q.get("skill", ""),
                         intended_quote=q.get("intended_quote", ""),
                         chunk_id=q.get("chunk_id", ""),
                         level=q.get("level", ""),
@@ -597,6 +611,8 @@ class Runner:
                 chunk_id=p["chunkId"],
                 level=p.get("level", ""),
                 persona=(p.get("persona") or {}).get("name", ""),
+                skill=p.get("skill")
+                or ("질의 구성" if p.get("kind") == "table_row" else ""),
             )
             for i, p in enumerate(probes, len(st.items) + 1)
         ]
@@ -710,6 +726,7 @@ class Runner:
                 clarify_with=it.clarify_with,
                 level=level,
                 persona=it.persona,
+                skill="다중 질의",  # 같은 뜻을 다른 말로 다시 물어 답이 일관한가
             )
         ]
 
@@ -746,6 +763,7 @@ class Runner:
                 "chunk_id": p.get("chunkId", ""),
                 "level": p.get("level", ""),
                 "persona": (p.get("persona") or {}).get("name", ""),
+                "skill": p.get("skill", ""),
             }
             for i, p in enumerate(probes)
         ]
@@ -773,6 +791,7 @@ class Runner:
                 "chunk_id": i.chunk_id,
                 "level": i.level,
                 "persona": i.persona,
+                "skill": i.skill,
                 "finding": next((f.fid for f in st.findings if i.qid in f.items), ""),
             }
             for i in keep
