@@ -7,7 +7,7 @@ MARKER 채점에 붙일 때는 **경고 · 힌트만** 주고, 판정은 지금�
 
 | 파일 | 줄 | 내용 | 출처 |
 | --- | ---: | --- | --- |
-| `law_abbrev.csv` | 5,437 | 법령 정식 이름(`대표`) + 약칭(`same`) 2,718쌍 | 법제처 Open API `lsAbrv` |
+| `law_abbrev.csv` | 5,437 | 법령 2,671개의 정식 이름(`대표`) + 약칭(`same`) 2,723개 | 법제처 Open API `lsAbrv` |
 | `synonyms_candidates.csv` | 583 | 1주차 튜닝 시험지 정답 명사 258개 중 163개의 **동의어** | 법제처 Open API `lstrmRlt` · `dlytrmRlt` |
 | `not_same.csv` | 26 | 다른 말 짝 (법률 · 숫자 · 금융 · 커머스 · 교육 · 의학) | 사람이 씀 |
 
