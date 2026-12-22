@@ -1,4 +1,4 @@
-# MARKER Agent (실험, 12/19)
+# MARKER Agent (실험)
 
 약점을 따라 파고드는 챗봇 검증 에이전트. **판단은 Agent, 채점은 고정 Harness.**
 
@@ -6,6 +6,7 @@
 사용자 ↔ Claude Code · Codex (호스트)
             ↕ MCP (stdio)
 MARKER Agent
+├─ LangGraph (탐색과 회귀 실행, 예산에 따른 종료)
 ├─ Planner (LLM) + Decider(Jev 자리): 다음 행동 · 끝내기
 ├─ Modular RAG (탐색용): Hybrid · Query Rewriting · Adaptive · Iterative · Recursive(참조 따라가기)
 ├─ 고정 채점 Harness: 직접 채점(A) + 모범 답 채점(m3.2.4) Fusion + 코드 방향 검사
@@ -21,21 +22,39 @@ MARKER Agent
 | `probes.py` | 탐색 질문 (경계값 · 예외 · 비슷한 약점 · 기본). 원문 인용이 없으면 버림 |
 | `planner.py` | 다음 행동: probe_boundary · probe_exception · follow_reference · search_evidence · finish |
 | `jev.py` | Jev Decision API (`JEV_API_KEY`). 확신 ≥ 0.7이면 그 행동으로 고정, 아니면 LLM |
-| `agent.py` | Explore · Regression 루프, 약점 묶기, 회귀 시험지 내보내기 |
+| `agent.py` | LangGraph 실행, 약점 묶기, 회귀 시험지 내보내기 |
 | `report.py` | 리포트 · 실행 비교 · 실패 근거 |
 | `mcp_server.py` | MCP 도구 9개 |
 | `__main__.py` | 명령줄 |
 
 프롬프트는 `agent/prompts/agent.*.v1.0.txt` (레지스트리 등록).
 
+## 실행 흐름
+
+```text
+prepare → ask_and_grade (대기 질문을 하나씩 처리)
+             ├─ 회귀 → 고정 시험지 소진 시 종료
+             └─ 탐색 → plan
+                       ├─ probe → 새 질문을 ask_and_grade에 전달
+                       ├─ follow_reference → 참조 조항을 모아 다시 plan
+                       ├─ search_evidence → 검색어를 바꿔 근거를 모아 다시 plan
+                       └─ finish → 종료
+```
+
+질문 수, 판단 횟수, 비용 한도와 중지 요청을 확인합니다. 결과는 기존 `runs/<run_id>/`에 저장합니다.
+LangSmith 추적은 꺼져 있습니다. 웹 서버 작업자와는 독립적으로 실행합니다.
+
 ## 설치 (데스크톱)
 
 ```
-uv sync --extra agent --extra pymupdf --extra ocr --extra embed   # embed는 선택
+uv sync --extra agent --extra pymupdf --extra ocr --extra embed
 ```
 문서 읽기는 12/13 결정대로: 쪽마다 규칙 v4로 글자 · 표 · 그림을 가르고, 표는 PyMuPDF 표 구조화, 그림 · 스캔 쪽만 RapidOCR + gpt-5.4-nano로 읽어 덧붙임. 결과는 runs/_docs/에 저장해 다시 씀.
-```
-```
+`inspect`는 임베딩을 만들지 않습니다. 탐색과 회귀를 시작하면 배경 작업에서 색인을 준비합니다.
+기본 검색은 BM25 50%와 `dragonkue/BGE-m3-ko` 50%입니다. 첫 실행에 모델 가중치 약 2.3GB를 받고, 여러 조각으로 나뉜 문서의 벡터는 `runs/_embeddings/`에 저장합니다.
+CPU를 지정하려면 `python -m agentic --device cpu explore ...`처럼 하위 명령 앞에 옵션을 넣습니다.
+BM25만 쓰려면 `--extra embed`를 빼고 `python -m agentic --no-embed explore ...` 또는 `python -m agentic --no-embed mcp`로 실행하세요. 모델 로딩이 실패하면 오류를 기록하고 실행을 중단합니다.
+
 `.env`에 `OPENAI_API_KEY` (필수), `JEV_API_KEY` (Jev를 쓸 때만).
 
 ## 명령줄 (agent 폴더에서)
@@ -43,9 +62,9 @@ uv sync --extra agent --extra pymupdf --extra ocr --extra embed   # embed는 선
 ```
 cd agent
 uv run python -m agentic inspect --docs ../data/rag-dec2026/public/pdfs
-uv run python -m agentic explore --bot connect/bots/v-public-01.json --docs ../data/rag-dec2026/public/pdfs \
+uv run --extra embed python -m agentic explore --bot connect/bots/v-public-01.json --docs ../data/rag-dec2026/public/pdfs \
     --seeds seeds.jsonl --max-questions 20 --max-usd 1.0
-uv run python -m agentic regression --bot connect/bots/v-public-01.json --docs ... --suite runs/<run_id>/suite.json
+uv run --extra embed python -m agentic regression --bot connect/bots/v-public-01.json --docs ... --suite runs/<run_id>/suite.json
 uv run python -m agentic report <run_id>
 uv run python -m agentic compare <이전 run_id> <새 run_id>
 ```
@@ -54,7 +73,7 @@ uv run python -m agentic compare <이전 run_id> <새 run_id>
 ## Claude Code에 붙이기 (MCP)
 
 ```
-claude mcp add marker -- uv run --directory <레포>/agent --extra agent python -m agentic --runs runs mcp
+claude mcp add marker -- uv run --directory <레포>/agent --extra agent --extra embed --extra pymupdf --extra ocr python -m agentic --runs runs mcp
 ```
 그다음 Claude Code에 "공공 봇 v-public-01을 공공 문서로 검증해 줘, 질문 20개 · $1 안에서"처럼 말하면 호스트가
 `inspect_documents` → `start_explore` → `get_status` → `get_report` · `explain_failure` 순서로 부릅니다.

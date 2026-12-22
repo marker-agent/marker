@@ -15,6 +15,8 @@ import threading
 from dataclasses import asdict
 from pathlib import Path
 
+from evidence.embed import SentenceEmbedder
+
 from agentic.llm import Meter, Metered
 from agentic.rag import Library
 from agentic.report import build_report, compare, explain
@@ -73,6 +75,9 @@ class Runtime:
         embedder=None,
         use_jev: bool = False,
         page_reader=None,
+        *,
+        use_embed: bool = True,
+        device: str | None = None,
     ):
         self.store = Store(runs_dir)
         self.chat_factory = chat_factory or (
@@ -80,6 +85,10 @@ class Runtime:
         )
         self._chat = None
         self.embedder = embedder
+        if self.embedder is None and use_embed:
+            self.embedder = SentenceEmbedder(
+                device=device, cache_dir=self.store.root / "_embeddings"
+            )
         self.use_jev = use_jev
         self.page_reader = page_reader or (
             lambda d: read_docs(d, cache_dir=Path(runs_dir) / "_docs")
@@ -99,7 +108,7 @@ class Runtime:
         if docs not in self.libraries:
             self.raw[docs] = self.page_reader(docs)
             self.libraries[docs] = Library(
-                [dict(p) for p in self.raw[docs]],
+                self.raw[docs],
                 embedder=self.embedder,
                 chat=None,  # LLM은 실행을 시작할 때(build) 붙임: 문서 확인만 할 땐 키가 없어도 됨
             )

@@ -161,7 +161,9 @@ def test_adaptive_widens_only_when_not_enough():
 
 def test_host_page_text_is_appended_and_searchable():
     lib = Library(PAGES)
+    old_index = lib.index
     lib.add_text("shop", 3, "그림 속 표: 제주 지역 배송비 5,000원")
+    assert PAGES[2]["text"] == P3 and lib.index is not old_index
     assert lib.hybrid("제주 배송비", 1)[0]["chunk_id"] == "shop-p3"
     assert "호스트가 읽은" in lib.get("shop-p3")["text"]
 
@@ -334,6 +336,102 @@ def runner_for(chat, store, actions):
     )
 
 
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_three_refunds_through_report(fake_bot, tmp_path, monkeypatch, hybrid):
+    from evidence.embed import SentenceEmbedder
+
+    calls = []
+
+    def encode(self, texts):
+        calls.append((self.model_id, self.cache_dir, texts))
+        return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr(SentenceEmbedder, "load_model", lambda self: None)
+    monkeypatch.setattr(SentenceEmbedder, "encode", encode)
+    bot = fake_bot(
+        [
+            (200, {"answer": "네, 14일 이내라서 가능해요."}),
+            (200, {"answer": "14일 미만만 가능합니다."}),
+            (200, {"answer": "네, 수령 후 14일 이내라면 됩니다."}),
+        ]
+    )
+    rt = Runtime(
+        tmp_path,
+        chat_factory=lambda: FakeChat(handlers()),
+        page_reader=lambda _: PAGES,
+        use_embed=hybrid,
+    )
+    assert rt.inspect("shop")["pages"] == 3 and not calls
+    rid = rt.start(
+        "explore",
+        bot_conf(bot.url),
+        "shop",
+        seeds=[{"text": f"일반 상품 {d}일째 환불돼요?"} for d in (10, 14, 3)],
+        budget=Budget(max_questions=3),
+        background=False,
+    )
+    report = rt.report(rid)
+    assert rt.status(rid)["status"] == "done"
+    assert report["verdicts"] == {"grounded": 2, "contradiction": 1}
+    assert [q["qid"] for q in rt.suite(rid)["questions"]] == ["S002"]
+    if hybrid:
+        assert calls[0] == (
+            "dragonkue/BGE-m3-ko",
+            tmp_path / "_embeddings",
+            [P1, P2, P3],
+        )
+        assert any("10일째" in texts[0] for _, _, texts in calls[1:])
+    else:
+        assert not calls
+
+
+def test_mcp_uses_bge_by_default_and_allows_bm25(tmp_path, monkeypatch):
+    from agentic import __main__ as cli
+
+    monkeypatch.setattr(cli, "serve", lambda rt: rt)
+    args = ["--runs", str(tmp_path)]
+    assert cli.main([*args, "mcp"]).embedder.model_id == "dragonkue/BGE-m3-ko"
+    assert cli.main([*args, "--device", "cpu", "mcp"]).embedder.device == "cpu"
+    assert cli.main([*args, "--no-embed", "mcp"]).embedder is None
+
+
+def test_model_error_aborts_before_bot_even_with_cached_pages(tmp_path, monkeypatch):
+    chat = FakeChat(handlers())
+    rt = Runtime(tmp_path, chat_factory=lambda: chat, page_reader=lambda _: PAGES)
+
+    def fail():
+        raise ImportError("missing embed")
+
+    monkeypatch.setattr(rt.embedder, "load_model", fail)
+    monkeypatch.setattr(rt.embedder, "encode", lambda texts: [[1.0]] * len(texts))
+    rid = rt.start("explore", {}, "shop", seeds=[{"text": "환불?"}], background=False)
+    status = rt.status(rid)
+    assert status["status"] == "failed" and "missing embed" in status["error"]
+    assert status["asked"] == 0 and not chat.calls
+
+
+def test_search_loop_uses_step_budget_beyond_default_graph_limit(fake_bot, tmp_path):
+    bot = fake_bot([(200, {"answer": "14일 이내라면 됩니다."})])
+    action = {"action": "search_evidence", "target": "", "focus": "환불", "why": ""}
+    r = runner_for(
+        FakeChat(handlers()), Store(tmp_path), [dict(action) for _ in range(60)]
+    )
+    r.bot = bot_conf(bot.url)
+    st = RunState("long", "explore", r.bot, Budget(max_steps=55))
+    r.explore(st, [{"text": "환불돼요?"}])
+    assert st.status == "done" and len(st.steps) == 55
+    assert "shop-p1" in st.evidence and st.steps[-1]["result"]
+
+
+def test_stop_before_auto_seeding_never_calls_llm(tmp_path):
+    chat = FakeChat(handlers())
+    r = runner_for(chat, Store(tmp_path), [])
+    r.stop_requested = True
+    st = RunState("stop", "explore", r.bot, Budget())
+    r.explore(st, [])
+    assert st.status == "stopped" and not chat.calls
+
+
 def test_explore_probes_weakness_records_finding_and_exports_suite(fake_bot, tmp_path):
     bot = fake_bot(
         [
@@ -467,6 +565,7 @@ def test_mcp_tools_work_without_mcp_package(fake_bot, tmp_path):
     rt = Runtime(
         tmp_path / "runs",
         chat_factory=lambda: chat,
+        use_embed=False,
         page_reader=lambda d: [dict(p) for p in PAGES],
     )
     t = Tools(rt)

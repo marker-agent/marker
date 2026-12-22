@@ -1,7 +1,7 @@
 """MARKER MCP 서버 (stdio). Claude Code · Codex 같은 호스트가 MARKER Agent를 도구로 부른다.
 
-    uv sync --extra agent
-    claude mcp add marker -- uv run --directory <레포> python -m agentic mcp --runs runs
+    uv sync --extra agent --extra embed
+    claude mcp add marker -- uv run --directory <레포>/agent --extra agent --extra embed python -m agentic --runs runs mcp
 
 도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드)
     inspect_documents  문서 묶음 확인: 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽
@@ -124,13 +124,13 @@ class Tools:
         return {**s, "path": str(self.rt.store.root / run_id / "suite.json")}
 
 
-def serve(runs: str = "runs", use_jev: bool = False):
+def serve(runtime: Runtime):
     try:  # mcp 2.x
         from mcp.server.mcpserver import MCPServer as Server
     except ImportError:  # mcp 1.x
         from mcp.server.fastmcp import FastMCP as Server
 
-    tools = Tools(Runtime(runs, use_jev=use_jev))
+    tools = Tools(runtime)
     app = Server(
         "marker",
         instructions=(

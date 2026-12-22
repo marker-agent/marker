@@ -20,9 +20,12 @@ from __future__ import annotations
 
 import time
 from dataclasses import asdict
+from typing import TypedDict
 
 from connect.clarify import converse
 from evidence.index import chunk_id
+from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
 
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
@@ -32,6 +35,14 @@ from agentic.rag import Library
 from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
 
 KIND_OF = {"probe_boundary": "boundary", "probe_exception": "exception"}
+
+
+class Flow(TypedDict):
+    """그래프 안의 작업 대기열. 봇 설정과 실행 기록은 기존 RunState에만 둔다."""
+
+    pending: list[Item]
+    cursor: int
+    step: dict
 
 
 class Runner:
@@ -149,7 +160,7 @@ class Runner:
         ids = []
         f = next((f for f in st.findings if f.fid == target), None)
         if f:
-            ids = f.chunk_ids
+            ids = list(f.chunk_ids)
             for qid in f.items:
                 it = next((i for i in st.items if i.qid == qid), None)
                 if it:
@@ -166,42 +177,35 @@ class Runner:
             )
             if p:
                 pages.append(p)
-        if not pages and st.wrong():  # 대상이 없으면 가장 최근 틀린 답의 근거
-            return self._pages_for_target(st, st.wrong()[-1].qid)
+        if not pages and (wrong := st.wrong()) and target != wrong[-1].qid:
+            return self._pages_for_target(st, wrong[-1].qid)
         return pages[:4]
 
-    # ── Explore ──
     def explore(self, st: RunState, seeds: list[dict]) -> RunState:
+        self._run(st, seeds)
+        self.export_suite(st)
+        return st
+
+    def regression(self, st: RunState, suite: dict) -> RunState:
+        questions = suite["questions"]
+        st.suite_id = suite["suite_id"]
+        st.suite_hash = suite.get("hash") or suite_hash(questions)
+        st.budget = Budget(len(questions), 0, st.budget.max_usd)
+        return self._run(st, questions)
+
+    def _run(self, st: RunState, questions: list[dict]) -> RunState:
         st.status, st.started = "running", time.time()
         self.store.save(st)
         try:
-            if not seeds:
-                seeds = self.seed_from_docs(st)
-            for s in seeds:
-                if self.budget_left(st) <= 0 or self.stop_requested:
-                    break
-                self.ask_and_grade(
-                    st,
-                    Item(
-                        s.get("id") or self._qid(st, "S"),
-                        s.get("text") or s["question"],
-                        "seed",
-                        clarify_with=s.get("clarifyWith") or "",
-                    ),
+            # 질문 한 건당 한 노드, 판단 한 번당 최대 두 노드(계획 + 행동).
+            limit = (
+                max(0, st.budget.max_questions) + 2 * max(0, st.budget.max_steps) + 5
+            )
+            with tracing_context(enabled=False):
+                self._graph(st, questions).invoke(
+                    {"pending": [], "cursor": 0, "step": {}},
+                    config={"recursion_limit": limit},
                 )
-            while (
-                self.budget_left(st) > 0
-                and len(st.steps) < st.budget.max_steps
-                and not self.stop_requested
-            ):
-                step = self.planner.next(self.state_text(st))
-                step["at"] = len(st.items)
-                st.steps.append(step)
-                self.store.event(st.run_id, "decide", **step)
-                if step["action"] == "finish":
-                    break
-                self.act(st, step)
-                self.store.save(st)
             st.status = "stopped" if self.stop_requested else "done"
         except BudgetExceeded as e:
             st.status, st.error = "done", f"예산 소진: {e}"
@@ -209,54 +213,148 @@ class Runner:
             st.status, st.error = "failed", f"{type(e).__name__}: {e}"[:500]
         st.ended, st.usage = time.time(), self.meter.snapshot()
         self.store.save(st)
-        self.export_suite(st)
         return st
 
-    def act(self, st: RunState, step: dict):
-        a = step["action"]
-        if a in KIND_OF:
-            pages = self._pages_for_target(st, step.get("target", ""))
-            if not pages:
-                step["result"] = "근거 없음"
-                return
-            probes, dropped = make_probes(
-                self.probe_chat,
-                pages,
-                step.get("focus", ""),
-                KIND_OF[a],
-                st.asked(),
-                n=min(3, self.budget_left(st)),
-            )
-            step["result"] = f"질문 {len(probes)}개 (버림 {len(dropped)})"
-            self.store.event(st.run_id, "probes", made=probes, dropped=dropped)
-            parent = step.get("target", "")
-            for p in probes:
-                if self.budget_left(st) <= 0:
-                    break
-                self.ask_and_grade(
-                    st,
+    def _graph(self, st: RunState, questions: list[dict]):
+        def prepare(flow: Flow):
+            if self.stop_requested or self.budget_left(st) <= 0:
+                return {}
+            # 백그라운드에서 색인을 먼저 준비한다. 모델 로딩 실패 시 봇을 호출하지 않는다.
+            _ = self.lib.index
+            if self.stop_requested:
+                return {}
+            if st.mode == "regression":
+                pending = [
                     Item(
-                        self._qid(st, "P"),
-                        p["question"],
-                        p["kind"],
-                        parent=parent,
-                        intended=p["intended_answer"],
-                        intended_quote=p["quote"],
-                        chunk_id=p["chunkId"],
-                    ),
-                )
-        elif a == "follow_reference":
+                        q["qid"],
+                        q["question"],
+                        "suite",
+                        intended=q.get("intended", ""),
+                        clarify_with=q.get("clarify_with", ""),
+                    )
+                    for q in questions
+                ]
+            else:
+                pending = [
+                    Item(
+                        q.get("id") or f"S{i:03d}",
+                        q.get("text") or q["question"],
+                        "seed",
+                        clarify_with=q.get("clarifyWith") or "",
+                    )
+                    for i, q in enumerate(
+                        (questions or self.seed_from_docs(st))[: self.budget_left(st)],
+                        len(st.items) + 1,
+                    )
+                ]
+            return {"pending": pending}
+
+        def route(flow: Flow):
+            if self.stop_requested or self.budget_left(st) <= 0:
+                return END
+            if flow["cursor"] < len(flow["pending"]):
+                return "ask_and_grade"
+            if st.mode == "explore" and len(st.steps) < st.budget.max_steps:
+                return "plan"
+            return END
+
+        def ask(flow: Flow):
+            i = flow["cursor"]
+            self.ask_and_grade(st, flow["pending"][i])
+            return {"cursor": i + 1}
+
+        def plan(flow: Flow):
+            step = self.planner.next(self.state_text(st))
+            step["at"] = len(st.items)
+            st.steps.append(step)
+            self.store.event(st.run_id, "decide", **step)
+            return {"step": step}
+
+        def action(flow: Flow):
+            return "finish" if self.stop_requested else flow["step"]["action"]
+
+        def probe(flow: Flow):
+            pending = self._probes(st, flow["step"])
+            self.store.save(st)
+            return {"pending": pending, "cursor": 0}
+
+        def follow(flow: Flow):
+            step = flow["step"]
             got = []
             for p in self._pages_for_target(st, step.get("target", "")):
                 for r in self.lib.follow_references(p):
                     st.evidence.setdefault(r["chunk_id"], r["text"])
                     got.append(f"{r['ref']}→{r['chunk_id']}")
             step["result"] = ", ".join(got) or "참조 없음"
-        elif a == "search_evidence":
+            self.store.save(st)
+            return {"step": step}
+
+        def search(flow: Flow):
+            step = flow["step"]
             hits = self.lib.iterative(step.get("focus") or step.get("target", ""), k=3)
             for h in hits:
                 st.evidence.setdefault(h["chunk_id"], h["text"])
             step["result"] = ", ".join(h["chunk_id"] for h in hits) or "없음"
+            self.store.save(st)
+            return {"step": step}
+
+        graph = StateGraph(Flow)
+        graph.add_node("prepare", prepare)
+        graph.add_node("ask_and_grade", ask)
+        graph.add_node("plan", plan)
+        graph.add_node("probe", probe)
+        graph.add_node("follow_reference", follow)
+        graph.add_node("search_evidence", search)
+        graph.add_edge(START, "prepare")
+        graph.add_conditional_edges(
+            "plan",
+            action,
+            {
+                "probe_boundary": "probe",
+                "probe_exception": "probe",
+                "follow_reference": "follow_reference",
+                "search_evidence": "search_evidence",
+                "finish": END,
+            },
+        )
+        for node in (
+            "prepare",
+            "ask_and_grade",
+            "probe",
+            "follow_reference",
+            "search_evidence",
+        ):
+            graph.add_conditional_edges(node, route, ["ask_and_grade", "plan", END])
+        return graph.compile()
+
+    def _probes(self, st: RunState, step: dict) -> list[Item]:
+        parent = step.get("target", "")
+        pages = self._pages_for_target(st, parent)
+        if not pages:
+            step["result"] = "근거 없음"
+            return []
+        probes, dropped = make_probes(
+            self.probe_chat,
+            pages,
+            step.get("focus", ""),
+            KIND_OF[step["action"]],
+            st.asked(),
+            n=min(3, self.budget_left(st)),
+        )
+        step["result"] = f"질문 {len(probes)}개 (버림 {len(dropped)})"
+        self.store.event(st.run_id, "probes", made=probes, dropped=dropped)
+        return [
+            Item(
+                f"P{i:03d}",
+                p["question"],
+                p["kind"],
+                parent=parent,
+                intended=p["intended_answer"],
+                intended_quote=p["quote"],
+                chunk_id=p["chunkId"],
+            )
+            for i, p in enumerate(probes, len(st.items) + 1)
+        ]
 
     def seed_from_docs(self, st: RunState, n: int = 3) -> list[dict]:
         """시드 질문이 없으면 문서 곳곳의 쪽으로 basic 질문을 만든다 (문서마다 고르게)."""
@@ -311,42 +409,6 @@ class Runner:
         }
         self.store.write(st.run_id, "suite.json", suite)
         return suite
-
-    # ── Regression ──
-    def regression(self, st: RunState, suite: dict) -> RunState:
-        st.status, st.started = "running", time.time()
-        st.suite_id, st.suite_hash = (
-            suite["suite_id"],
-            suite.get("hash") or suite_hash(suite["questions"]),
-        )
-        st.budget = Budget(
-            max_questions=len(suite["questions"]),
-            max_steps=0,
-            max_usd=st.budget.max_usd,
-        )
-        self.store.save(st)
-        try:
-            for q in suite["questions"]:
-                if self.stop_requested:
-                    break
-                self.ask_and_grade(
-                    st,
-                    Item(
-                        q["qid"],
-                        q["question"],
-                        "suite",
-                        intended=q.get("intended", ""),
-                        clarify_with=q.get("clarify_with", ""),
-                    ),
-                )
-            st.status = "stopped" if self.stop_requested else "done"
-        except BudgetExceeded as e:
-            st.status, st.error = "done", f"예산 소진: {e}"
-        except Exception as e:
-            st.status, st.error = "failed", f"{type(e).__name__}: {e}"[:500]
-        st.ended, st.usage = time.time(), self.meter.snapshot()
-        self.store.save(st)
-        return st
 
 
 def item_dict(i: Item) -> dict:

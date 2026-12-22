@@ -1,10 +1,10 @@
 """명령줄.
 
     uv run python -m agentic inspect --docs <PDF 폴더>
-    uv run python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
-    uv run python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
+    uv run --extra embed python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
+    uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
-    uv run python -m agentic mcp [--runs runs] [--jev]
+    uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
 
 agent 폴더에서 실행하거나(--directory agent), PYTHONPATH에 agent를 넣어 주세요.
 """
@@ -30,6 +30,11 @@ def main(argv=None):
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--runs", default="runs")
+    search = ap.add_mutually_exclusive_group()
+    search.add_argument("--no-embed", action="store_true", help="BM25만 사용")
+    search.add_argument(
+        "--device", help="BGE-m3-ko 실행 장치 (cpu, cuda 등, 기본 자동)"
+    )
     ap.add_argument(
         "--jev",
         action="store_true",
@@ -61,9 +66,9 @@ def main(argv=None):
     sub.add_parser("mcp")
     a = ap.parse_args(argv)
 
+    rt = Runtime(a.runs, use_jev=a.jev, use_embed=not a.no_embed, device=a.device)
     if a.cmd == "mcp":
-        return serve(a.runs, use_jev=a.jev)
-    rt = Runtime(a.runs, use_jev=a.jev)
+        return serve(rt)
     t = Tools(rt)
     if a.cmd == "inspect":
         out = t.inspect_documents(a.docs)
@@ -95,6 +100,8 @@ def main(argv=None):
     else:
         out = rt.compare(a.before, a.after)
     print(json.dumps(out, ensure_ascii=False, indent=1))
+    if out.get("status") == "failed":
+        return 1
 
 
 if __name__ == "__main__":

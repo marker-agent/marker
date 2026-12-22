@@ -20,7 +20,7 @@
 | --- | --- |
 | `frontend/` | 화면 (Next.js App Router) |
 | `server/` | API 서버 |
-| `agent/` | 평가 엔진 (질문 생성 · 대화 · 근거 검색 · 판정. LangGraph는 m3부터 넣을 계획) |
+| `agent/` | 평가 엔진 (질문 생성 · 대화 · 근거 검색 · 판정). [통합 실험본](agent/agentic/README.md)은 LangGraph로 탐색과 회귀를 실행합니다. |
 | `docs/` | 설계 · 부품 사이 약속(데이터 형식) |
 
 부품이 이어지는 그림은 [docs/architecture.md](docs/architecture.md). 기술 스택은 진행하며 정합니다. 자세한 설계와 회의록은 팀 노션에 있습니다.

@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from functools import cached_property
 
+from evidence.embed import SentenceEmbedder
 from evidence.index import EvidenceIndex, chunk_id
 from prompts import load
 
@@ -40,10 +42,18 @@ class Library:
     """문서 쪽 목록 + 색인. 쪽은 evidence.reader.read_pdf 결과 모양 ({doc_id, source, page, text, ...})."""
 
     def __init__(self, pages: list[dict], embedder=None, chat=None):
-        self.pages = [p for p in pages if p.get("text", "").strip()]
-        self.index = EvidenceIndex(self.pages, embedder=embedder)
+        self.pages = [dict(p) for p in pages if p.get("text", "").strip()]
+        self.embedder = embedder
         self.by_id = {chunk_id(p): p for p in self.pages}
         self.chat = chat  # Query Rewriting에만 씀. 없으면 rewrite는 빈 목록
+
+    @cached_property
+    def index(self) -> EvidenceIndex:
+        """문서 확인 중에는 모델을 불러오지 않고 실행 시 한 번 색인한다."""
+        if isinstance(self.embedder, SentenceEmbedder):
+            # 문서 벡터가 캐시에 있어도 질문과 봇 답을 인코딩할 모델이 필요하다.
+            self.embedder.load_model()
+        return EvidenceIndex(self.pages, embedder=self.embedder)
 
     def get(self, cid: str) -> dict | None:
         p = self.by_id.get(cid)
@@ -66,7 +76,7 @@ class Library:
                     "text": "[호스트가 읽은 그림 쪽 글]\n" + text,
                 }
             )
-        self.index = EvidenceIndex(self.pages, embedder=self.index.embedder)
+        self.__dict__.pop("index", None)
         self.by_id = {chunk_id(p): p for p in self.pages}
         return f"{doc_id}-p{page}"
 
