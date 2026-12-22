@@ -45,7 +45,14 @@
 | `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
 | `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
 | `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
-| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 그 id의 봇 · 시험지 · 평가가 없음 |
+| `invalid_jsonl` | 400 | 시험지 파일의 JSON이 깨짐 (몇 번째 줄인지 `message`에) · UTF-8 아님 · 빈 파일 |
+| `invalid_question` | 400 | 질문 한 줄이 틀림: `id` 빠짐 · `type`이 5가지 밖 · `text` 빔 · `trap`에 정답 있음 · `clarifyWith` · `clarify`가 `ambiguous`가 아닌 질문에 있음 · `media` · `goldFacts` · `gold_pages` 모양 |
+| `duplicate_question_id` | 400 | 시험지에 같은 `id`가 두 번 |
+| `question_key_mismatch` | 400 | 시험지와 열쇠의 `id`가 안 맞거나 `type`이 다름 |
+| `file_too_large` | 400 | 올린 파일 하나가 5MB를 넘음 |
+| `source_chunk_not_found` | 400 | `sourceChunkId`가 MARKER 문서 조각에 없음 |
+| `question_set_name_taken` | 409 | 같은 프로젝트에 같은 이름의 시험지가 있음 |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` · `project_not_found` | 404 | 그 id의 봇 · 시험지 · 평가 · 프로젝트가 없음 |
 | `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
 | `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
 
@@ -183,12 +190,34 @@
 
 - 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등). 2주차부터 시험지 · 열쇠가 나뉜 파일은 `id`로 합쳐서 올려요 ("시험지 · 열쇠 · 지어낸 답").
 - 화면이 받을 때는 정답이 `expectedAnswer`예요 (DB `question.expected_answer`).
+- 보내는 모양은 `multipart/form-data`예요 (#260).
+
+| 폼 칸 | 내용 |
+| --- | --- |
+| `name` (필수) | 시험지 이름 (1~100자, 같은 프로젝트 안에서 겹치면 `409 question_set_name_taken`) |
+| `split` | `tune`(기본) · `test` |
+| `file` (필수) | 시험지 JSONL (1주차는 이 파일 하나) |
+| `keyFile` | 2주차 열쇠 JSONL (선택). 있으면 시험지와 `id`로 합쳐요. 열쇠에서는 `type` · `media` · `clarify`만 가져와요 |
 
 ```json
 { "questionSetId": 1, "name": "finance-1", "total": 30, "withAnswer": 26 }
 ```
 
 - `withAnswer`: 정답이 있는 질문 수. 함정 질문은 원래 정답이 비어 있어요.
+- 한 줄이라도 틀리면 아무것도 넣지 않아요 (한 트랜잭션).
+- 사람이 올린 시험지는 문서와 잇지 않아요. 문서를 지워도 시험지는 남아요 (12/12).
+
+### 시험지 질문 목록 `GET /api/question-sets/{questionSetId}/questions`
+
+```json
+[ { "questionId": "q12", "type": "short", "text": "보험금은 언제까지 청구할 수 있어요?",
+    "expectedAnswer": "사고일부터 3년 이내", "goldFacts": [ { "text": "3년 이내", "required": true } ],
+    "goldSource": "약관.pdf", "goldPages": [12], "sourceChunkId": null,
+    "media": null, "clarifyWith": null, "clarify": null } ]
+```
+
+- 순서는 올린 순서예요. `questionId`는 시험지 파일의 `id`예요.
+- `split=test` 시험지도 정답이 보여요. 웹 사용자가 자기가 올린 시험지라서예요 (12/22). 대신 **우리 팀 봉인 시험지는 팀 DB에 올리지 않아요.**
 
 ### 질문 만들기 `POST /api/projects/{projectId}/question-sets/generate`
 
