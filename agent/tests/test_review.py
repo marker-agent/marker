@@ -28,6 +28,7 @@ def test_solid_needs_both_judges_wrong():
     assert solid({"verdict": "missed", "a": {}, "b": {}})
     # A가 자기모순으로 빠지면 안 셈
     assert not solid(v("partial", "partial", "partial", aDropped=True))
+    assert not solid(v("partial", "partial", "partial", sameAnswerAs="P001"))
 
 
 def test_review_reasons():

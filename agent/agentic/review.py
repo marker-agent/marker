@@ -21,10 +21,10 @@ def solid(v: dict) -> bool:
     - 대화에서 정해진 판정(되묻기만 계속, 채점기 안 거침): 예
     - A · B가 둘 다 틀림 (종류는 달라도 됨): 예
     - 코드 방향 검사가 걸리고 A · B 중 하나 이상도 틀림: 예 (코드 검사는 흔들리지 않음)
-    - A가 자기모순으로 빠짐, A · B 엇갈림: 아니오 (사람 확인)
+    - A가 자기모순으로 빠짐, A · B 엇갈림, 같은 답 복사(sameAnswerAs): 아니오
     """
-    if v.get("verdict") not in BAD:
-        return False
+    if v.get("verdict") not in BAD or v.get("sameAnswerAs"):
+        return False  # 같은 답을 복사한 판정은 독립 근거가 아님
     a = (v.get("a") or {}).get("verdict")
     b = (v.get("b") or {}).get("verdict")
     if a is None and b is None:
