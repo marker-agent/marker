@@ -228,7 +228,7 @@ def guess_version(path: Path) -> str:
 JUDGE_LABELS = {
     "m0": "규칙만 (키 없이)",
     "m1": "LLM만",
-    "m2": "LLM + 숫자 · 날짜 대조 경고",
+    "m2": "LLM + 숫자 · 날짜 대조",
 }
 
 

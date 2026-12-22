@@ -915,3 +915,29 @@ def test_봇_설명서는_봇에게_보내지_않는다():
     bot = {**BOT_WITH_KEY, "profile": {"topic": "비밀주제 ${NO_SUCH_KEY}"}}
     env = {"BOT_KEY": "k"}
     assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)
+
+
+def test_판정은_쉬운_이름과_코드_이름을_같이_보여_준다():
+    from judge.run_m0 import VERDICT_TO_BINARY
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    names = re.search(r"const VK=\{(.*?)\};", html).group(1)
+    assert set(re.findall(r"(\w+):", names)) == set(VERDICT_TO_BINARY)
+    assert "<small>${VK[v]||v}</small><code>${v}</code>" in html
+
+
+def test_실제_값이_없는_시안_화면은_안_들어간다():
+    """12/22 시안의 고칠 점 추천 · 실험 비교 · MCP/CI 글은 예시 값이라, 실제 값이 생길 때까지 뺀다."""
+    from ui.dashboard import TEMPLATE
+
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for fake in (
+        "const STG=",
+        "RECO=",
+        "top_k",
+        'id="exp"',
+        "mcpServers",
+        "--min-score",
+    ):
+        assert fake not in html, fake
