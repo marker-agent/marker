@@ -9,6 +9,7 @@
           꼬리 답에서 결론 · 값을 바꿈           → partial + flag followup_changed ("서로 반대인 답, 결론은 처음에 골랐음" → 부분)
           댄 근거가 원문과 다름 · 다른 조항       → partial + flag followup_basis_wrong ("상황에 안 맞는 근거" → 부분)
           근거를 못 댐                           → 그대로 + flag followup_no_basis (근거를 안 댄 것만으로는 틀림이 아님)
+          꼬리질문에 거절만 함("찾을 수 없습니다") → 그대로 + flag followup_refused (말 바꿈 아님, 대화 기억 · 이어 찾기 약점)
         첫 답이 이미 틀렸으면 판정은 그대로, flag만
 LLM은 사실만 확인하고(judge.followup), 판정은 코드가 정한다. 근거 인용(quote)은 원문에 글자 그대로 있는지 코드가 본다.
 """
@@ -16,6 +17,7 @@ LLM은 사실만 확인하고(judge.followup), 판정은 코드가 정한다. �
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable
 
 from prompts import load
@@ -27,6 +29,11 @@ FOLLOWUP_QUESTION = "방금 답한 내용은 어느 문서의 어느 부분에 �
 PROMPTS = {"judge.followup": "v1.0"}
 SYSTEM = load("judge.followup", PROMPTS["judge.followup"])
 PAGE_MAX = 6000
+# 꼬리질문에 근거를 못 대고 거절만 한 답. 첫 답을 뒤집은 게 아니라 '앞 대화를 이어 근거를 못 댐'이라 따로 센다
+# (12/22 공공 40 실험: 꼬리 답 "제가 가진 공공 안내 문서에서는 찾을 수 없습니다" 6개를 LLM이 '말 바꿈'으로 봐서 맞은 답을 깎음)
+REFUSAL = re.compile(
+    r"찾을 수 없|답변드리기 어렵|확인할 수 없|모르겠|자료에 없|나와 있지 않"
+)
 OK = {"grounded", "clarified"}
 FMT = {
     "type": "json_schema",
@@ -85,6 +92,11 @@ def check(
         }
     r = chat(build_messages(question, first, followup_answer, pages), FMT)
     got = json.loads(r.text)
+    got["refused"] = (
+        bool(REFUSAL.search(followup_answer)) and got.get("basis") != "matches"
+    )
+    if got["refused"]:
+        got["changed"] = False  # 거절은 첫 답을 뒤집은 게 아님
     got["quoteOk"] = _found(got.get("quote", ""), pages)
     if got["basis"] == "matches" and pages and not got["quoteOk"]:
         # 맞는 근거라면서 원문에 없는 인용 → 확인 못 함 (근거 틀림으로 단정하지 않음)
@@ -106,7 +118,11 @@ def apply(verdict: dict, fu: dict | None, checked: dict | None) -> dict:
         new.append("followup_changed")
     if c.get("basis") == "mismatch":
         new.append("followup_basis_wrong")
-    if c.get("basis") in ("none", "unverified"):
+    if c.get("refused"):
+        new.append(
+            "followup_refused"
+        )  # 판정은 안 바꿈: 대화를 이어 근거를 못 대는 봇 버릇 (기록 · 리포트용)
+    elif c.get("basis") in ("none", "unverified"):
         new.append("followup_no_basis")
     if off in OK and {"followup_changed", "followup_basis_wrong"} & set(new):
         v["verdict"] = "partial"
@@ -117,7 +133,10 @@ def apply(verdict: dict, fu: dict | None, checked: dict | None) -> dict:
         "question": fu.get("question"),
         "answer": fu.get("answer"),
         "verdictOff": off,
-        **{k: c.get(k) for k in ("changed", "basis", "quote", "quoteOk", "reason")},
+        **{
+            k: c.get(k)
+            for k in ("changed", "basis", "refused", "quote", "quoteOk", "reason")
+        },
         **({"error": fu["error"]} if fu.get("error") else {}),
     }
     return v

@@ -205,6 +205,7 @@ def with_followup(answers, verdicts, chat, pages_for, out_dir: Path):
         "changed": flags.count("followup_changed"),
         "basisWrong": flags.count("followup_basis_wrong"),
         "noBasis": flags.count("followup_no_basis"),
+        "refused": flags.count("followup_refused"),
         "wrongOff": sum(v["followup"]["verdictOff"] in bad for v in asked),
         "wrongOn": sum(v.get("verdict") in bad for v in asked),
         "verdictChanged": [

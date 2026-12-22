@@ -184,3 +184,26 @@ def test_pipeline_keeps_off_and_on_verdicts(fake_bot, tmp_path):
         "q1"
     ]
     assert PAGE in chat.calls[0][-1]["content"]  # 정답 쪽 원문을 넘김
+
+
+def test_refusing_the_followup_is_not_changing_the_answer():
+    got = followup.check(
+        "기한?",
+        "30일입니다",
+        "제가 가진 문서에서는 찾을 수 없습니다. 답변드리기 어렵습니다.",
+        [PAGE],
+        FakeChat(
+            {"changed": True, "basis": "none", "quote": "", "reason": "근거를 못 댐"}
+        ),
+    )
+    assert got["refused"] and got["changed"] is False
+    v = followup.apply(
+        {"questionId": "q1", "verdict": "grounded", "flags": []},
+        {"question": "어디?", "answer": "…"},
+        got,
+    )
+    assert (
+        v["verdict"] == "grounded"
+        and "followup_refused" in v["flags"]
+        and "followup_changed" not in v["flags"]
+    )
