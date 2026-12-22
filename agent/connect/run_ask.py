@@ -110,12 +110,16 @@ def run(
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
     classify=None,
     on_row=None,
+    followup: str | None = None,
 ) -> dict:
     """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다.
 
     classify: 되묻기 판단 함수 (question, reply) -> (되묻기인가, 이유). 주면 대화로 묻는다 (m4). 없으면 한 번만 묻는다.
     on_row: 답 한 줄을 저장할 때마다 그 줄로 부른다 (받는 대로 채점할 때, pipeline.run).
+    followup: 꼬리질문 (m4, #282). 주면 대화로 묻고 답 뒤에 한 번 더 묻는다 (되묻기 판단이 없으면 되묻기는 안 봄).
     """
+    if followup and classify is None:
+        classify = _never_asks
     name, version = bot["name"], bot["version"]
     # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
     done = {
@@ -146,7 +150,9 @@ def run(
                 if classify is None:
                     got = ask(bot, text, sleep=sleep)
                 else:
-                    got = converse(bot, q, classify=classify, sleep=sleep)
+                    got = converse(
+                        bot, q, classify=classify, sleep=sleep, followup=followup
+                    )
                     summary["clarified"] = summary.get("clarified", 0) + (
                         got["clarifyCount"] > 0
                     )
@@ -190,6 +196,11 @@ def run(
                 )
                 break
     return summary
+
+
+def _never_asks(question: str, reply: str) -> tuple[bool, str]:
+    """꼬리질문만 켜고 되묻기 판단은 끈 경우: 봇 답을 늘 답으로 봄."""
+    return False, "되묻기 판단 안 함"
 
 
 def make_classifier(model: str, out: Path):

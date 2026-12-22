@@ -514,5 +514,21 @@
   "result": "팀 시험지 찾을 수 있는 사실 96.8% (PyMuPDF 100%, OCR 오타). 올거나이즈 그림 문항은 RapidOCR + nano 덧붙이기로 87.7%",
   "file": "exp.page-ocr-vlm.v1.0.txt",
   "loadedBy": null
+ },
+ {
+  "id": "judge.followup.v1.0",
+  "name": "judge.followup",
+  "version": "v1.0",
+  "group": "MARKER 채점",
+  "status": "실험 (m4 #282)",
+  "date": "12/22",
+  "where": "꼬리질문 답 확인: 말을 바꿨나 · 댄 근거가 정답 쪽 원문과 맞나 (판정은 코드)",
+  "source": "새로",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "team-context 12/10 · 12/17 꼬리질문 켬/끔 비교",
+  "result": "",
+  "file": "judge.followup.v1.0.txt",
+  "loadedBy": "agent/judge/followup.py SYSTEM"
  }
 ]

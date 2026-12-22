@@ -193,6 +193,13 @@
 - `sessionId`: MARKER가 만든 대화 번호. 봇 설정 `request.session_field`(기본 `session_id`) 칸이나 `request.body` 틀의 `"{session_id}"` 자리에 넣어 보내요.
 - 질문 파일의 `clarifyWith`도 답 파일에 옮겨 적어요 (채점 · 리포트용).
 
+**꼬리질문을 켰을 때 더 붙는 칸** (m4, #282. `pipeline.run --followup`, 끄면 없어요)
+
+- 답 파일 `followup`: `{"question": "방금 답한 내용은 어느 문서의 어느 부분에 나와요? …", "answer": "…"}`. 마지막 답을 받은 뒤 같은 대화(`sessionId`)에서 한 번 더 물은 것. 봇이 실패하면 `answer: null` + `error`. **채점할 답(`answer`)은 꼬리질문 전 답 그대로**예요.
+- `turns`에 MARKER 줄 · 봇 줄이 하나씩 더 붙고 둘 다 `kind: "followup"` (DB `turn.kind` = `followup`).
+- 판정: `verdicts.jsonl`은 그대로(끔), `verdicts-followup.jsonl`이 켬 판정이에요. 켬 판정의 `followup` 칸: `verdictOff`(끔 판정) · `changed`(꼬리 답에서 결론 · 값을 바꿨나) · `basis`(`matches` · `mismatch` · `none` · `unverified`, 댄 근거가 정답 쪽 원문과 맞나) · `quote` · `quoteOk` · `reason`. 첫 답이 맞았는데 `changed`거나 `mismatch`면 `partial`, flags에 `followup_changed` · `followup_basis_wrong` · `followup_no_basis`.
+- 리포트 `followup`: 물은 수 · 말 바꿈 · 근거 틀림 · 근거 못 댐 · 끔/켬 틀린 수 · 판정이 바뀐 문항.
+
 ## 판정 (④ 채점이 만든다)
 
 ```json

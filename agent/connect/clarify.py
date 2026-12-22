@@ -97,6 +97,7 @@ def converse(
     new_session=lambda: uuid.uuid4().hex,
     ask_fn=ask,
     condition_for: Callable[[dict], str | None] | None = None,
+    followup: str | None = None,
 ) -> dict:
     """질문 하나로 대화를 하고, 마지막 봇 답(채점할 답)과 대화 기록을 돌려준다.
 
@@ -105,6 +106,9 @@ def converse(
           latency_ms · attempts는 대화 전체 합
     condition_for: 시험지에 clarifyWith가 없을 때 줄 조건을 고르는 함수 (정답지 없는 판정, 12/17).
           예: 원문으로 만든 모범 답(m3.1)의 갈래 중 하나 → judge.grade.pick_condition. None이면 "조건이 다 있어요"
+    followup: 꼬리질문 (m4, #282). 주면 마지막 답을 받은 뒤 같은 대화에서 한 번 더 묻고 결과의 followup에 남긴다.
+          채점할 답(answer)은 꼬리질문 전 답 그대로. 되묻기만 계속해서 멈췄으면 묻지 않음.
+          꼬리질문에서 봇이 실패해도 앞 답은 살리고 followup.error에만 적는다
     봇 오류(BotError)는 그대로 올린다 (run_ask가 그 질문을 실패로 적음). 올리기 전에 실패한 봇 줄(error)까지의
     turns와 sessionId를 예외의 turns · session_id에 붙인다.
     봇 줄마다 latency_ms · sources를 남긴다 (봇을 한 번 부른 값. 맨 위 latency_ms는 대화 전체 합, sources는 마지막 답).
@@ -166,8 +170,45 @@ def converse(
         got = call(reply)
         latency += got.get("latency_ms", 0)
         attempts += got.get("attempts", 1)
+    fu = None
+    if followup and not exhausted:
+        turns.append(
+            {
+                "seq": len(turns) + 1,
+                "role": "marker",
+                "text": followup,
+                "kind": "followup",
+            }
+        )
+        try:
+            fgot = ask_fn(bot, followup, sleep=sleep, session_id=sid)
+            turns.append(
+                {
+                    "seq": len(turns) + 1,
+                    "role": "bot",
+                    "text": fgot["answer"],
+                    "kind": "followup",
+                    "latency_ms": fgot.get("latency_ms", 0),
+                    "sources": fgot.get("sources", []),
+                }
+            )
+            latency += fgot.get("latency_ms", 0)
+            attempts += fgot.get("attempts", 1)
+            fu = {"question": followup, "answer": fgot["answer"]}
+        except BotError as e:
+            turns.append(
+                {
+                    "seq": len(turns) + 1,
+                    "role": "bot",
+                    "text": None,
+                    "kind": "followup",
+                    "error": str(e)[:300],
+                }
+            )
+            fu = {"question": followup, "answer": None, "error": str(e)[:300]}
     return {
         **got,
+        **({"followup": fu} if fu else {}),
         "latency_ms": latency,
         "attempts": attempts,
         "sessionId": sid,

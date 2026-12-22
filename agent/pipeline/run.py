@@ -46,6 +46,7 @@ from connect.run_ask import (
     make_classifier,
 )
 from connect.run_ask import run as ask_all
+from judge import followup as followup_mod
 from judge import run_m1
 from judge.dialogue import apply_clarify
 from judge.rule import judge
@@ -174,6 +175,65 @@ def make_chat(model: str, effort: str | None, cache: Path):
     )
 
 
+def with_followup(answers, verdicts, chat, pages_for, out_dir: Path):
+    """꼬리 답 확인 → 켬 판정 목록 + 켬 · 끔 요약. 켬 판정은 verdicts-followup.jsonl에 따로 (끔 파일은 그대로 두어
+    이어 하기 · 다시 채점이 섞이지 않게)."""
+    by = {str(a["id"]): a for a in answers}
+    out = []
+    for v in verdicts:
+        a = by.get(str(v.get("questionId")), {})
+        fu = a.get("followup")
+        if not fu:
+            out.append(v)
+            continue
+        pages = pages_for(a) if pages_for else []
+        checked = followup_mod.check(
+            a.get("question") or "",
+            a.get("answer") or "",
+            fu.get("answer"),
+            pages,
+            chat,
+        )
+        out.append(followup_mod.apply(v, fu, checked))
+    with open(out_dir / "verdicts-followup.jsonl", "w", encoding="utf-8") as fp:
+        fp.writelines(json.dumps(v, ensure_ascii=False) + "\n" for v in out)
+    bad = {"partial", "contradiction", "hallucination", "missed"}
+    asked = [v for v in out if v.get("followup")]
+    flags = [f for v in asked for f in v.get("flags") or []]
+    summary = {
+        "asked": len(asked),
+        "changed": flags.count("followup_changed"),
+        "basisWrong": flags.count("followup_basis_wrong"),
+        "noBasis": flags.count("followup_no_basis"),
+        "wrongOff": sum(v["followup"]["verdictOff"] in bad for v in asked),
+        "wrongOn": sum(v.get("verdict") in bad for v in asked),
+        "verdictChanged": [
+            v["questionId"]
+            for v in asked
+            if v.get("verdict") != v["followup"]["verdictOff"]
+        ],
+    }
+    return out, summary
+
+
+def load_pages(path: Path):
+    """--followup-pages: 문서 쪽 글 jsonl({source, page, text}, data/m3/table2/corpus_tables.jsonl 모양) →
+    답 한 줄의 gold_source(문서 이름) · gold_pages(쪽 번호)로 원문을 찾는 함수."""
+    by: dict[tuple[str, int], str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            p = json.loads(line)
+            by[(p["source"].split()[0], int(p["page"]))] = p["text"]
+
+    def pages_for(a: dict) -> list[str]:
+        doc = (a.get("gold_source") or "").split()[0] if a.get("gold_source") else ""
+        return [
+            by[(doc, int(n))] for n in a.get("gold_pages") or [] if (doc, int(n)) in by
+        ]
+
+    return pages_for
+
+
 def run_pipeline(
     bot: dict,
     questions: list[dict],
@@ -185,12 +245,17 @@ def run_pipeline(
     model: str = DEFAULT_MODEL,
     sleep=time.sleep,
     classify=None,
+    followup_chat=None,
+    pages_for=None,
 ) -> dict:
     """질문 → 답 → 판정 → 리포트. 리포트 dict를 돌려준다. 봇이 하나도 답하지 못하면 리포트 파일은 만들지 않는다.
 
     judge_name: JUDGES의 이름. m1 · m2는 chat(LLM 심판)이 있어야 한다.
     classify: 되묻기 판단 함수 (m4, #170). 주면 질문마다 대화로 묻고, 판정에 되묻기 규칙(judge/dialogue.py)을 입힌다
       (m0는 judge_rule · live_rule이, m1 · m2는 run_m1.run이 apply_clarify를 부름).
+    followup_chat: 주면 꼬리질문을 켠다 (m4, #282). 답 뒤에 "어디에 나와요?"를 한 번 더 묻고, 그 LLM으로 꼬리 답을
+      확인해 켬 판정(verdicts-followup.jsonl, 리포트)과 끔 판정(verdicts.jsonl, followup.verdictOff)을 둘 다 남긴다.
+    pages_for: 답 한 줄 → 정답 쪽 원문들 (꼬리 답의 근거를 맞춰 볼 곳). 없으면 근거 확인 없이 말 바꿈만 봄.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
@@ -212,6 +277,7 @@ def run_pipeline(
         sleep=sleep,
         classify=classify,
         on_row=judge_now,
+        followup=followup_mod.FOLLOWUP_QUESTION if followup_chat else None,
     )
 
     # 같은 폴더에 다른 봇이나 이번에 안 고른 질문의 답이 있어도 섞이지 않게, 이번 것만 질문 순서대로 고른다
@@ -227,6 +293,11 @@ def run_pipeline(
         chat=chat,
         model=model,
     )
+    fu_summary = None
+    if followup_chat is not None:
+        verdicts, fu_summary = with_followup(
+            answers, verdicts, followup_chat, pages_for, out_dir
+        )
 
     report = build_report(
         bot,
@@ -238,6 +309,8 @@ def run_pipeline(
         started=started,
         stopped=asked["stopped"] or judge_stopped,
     )
+    if fu_summary is not None:
+        report["followup"] = fu_summary
     if any(not a.get("error") for a in answers):
         (out_dir / "report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -284,6 +357,16 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
         help="m4 되묻기: 대화로 묻고 봇이 되물으면 clarifyWith를 줌 (되묻기 판단에 OpenAI 키 필요)",
     )
     p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
+    p.add_argument(
+        "--followup",
+        action="store_true",
+        help="m4 꼬리질문 (#282): 답 뒤에 '어디에 나와요?'를 한 번 더 묻고 켬 · 끔 판정을 둘 다 남김 (OpenAI 키 필요)",
+    )
+    p.add_argument(
+        "--followup-pages",
+        type=Path,
+        help="꼬리 답의 근거를 맞춰 볼 문서 쪽 글 jsonl ({source, page, text}). 없으면 말 바꿈만 봄",
+    )
     a = p.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -333,6 +416,12 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
             model=a.model,
             sleep=sleep,
             classify=classify,
+            followup_chat=(
+                make_chat(a.model, a.reasoning_effort, out_dir / "followup.cache.jsonl")
+                if a.followup
+                else None
+            ),
+            pages_for=load_pages(a.followup_pages) if a.followup_pages else None,
         )
     except run_m1.SetupMismatch as e:
         print(f"멈춤: {e}", file=sys.stderr)
