@@ -54,7 +54,9 @@ def read_jsonl(data: bytes, label: str) -> list[tuple[int, dict]]:
     except UnicodeDecodeError:
         raise BadQuestionFile("invalid_jsonl", f"{label} 파일이 UTF-8이 아니에요")
     rows = []
-    for no, line in enumerate(text.splitlines(), start=1):
+    # splitlines()는 U+2028 · U+0085 같은 글자에서도 줄을 잘라서, JSONL 줄바꿈으로만 나눈다
+    for no, line in enumerate(text.split("\n"), start=1):
+        line = line.removesuffix("\r")
         if not line.strip():
             continue
         try:
@@ -154,6 +156,32 @@ def _pages(v, where: str) -> list[int] | None:
     return v
 
 
+def _check_clarify(clarify: dict, where: str) -> None:
+    """열쇠 clarify 모양만 가볍게 본다 (data-format "시험지 · 열쇠 · 지어낸 답"):
+    {"botShouldAsk": 글자, "branches": [{"userReply", "gold_answer", "goldFacts", "gold_pages"}, ...]}"""
+    ask = clarify.get("botShouldAsk")
+    if not isinstance(ask, str) or not ask.strip():
+        raise BadQuestionFile(
+            "invalid_question",
+            f"{where}: clarify.botShouldAsk(되물어야 할 것)가 비어 있어요",
+        )
+    branches = clarify.get("branches")
+    if not isinstance(branches, list) or not branches:
+        raise BadQuestionFile(
+            "invalid_question",
+            f"{where}: clarify.branches는 가지가 하나 이상인 목록이에요",
+        )
+    for i, b in enumerate(branches, start=1):
+        at = f"{where}: clarify.branches {i}번째"
+        if not isinstance(b, dict):
+            raise BadQuestionFile("invalid_question", f"{at}가 객체가 아니에요")
+        for k in ("userReply", "gold_answer"):
+            if not isinstance(b.get(k), str) or not b[k].strip():
+                raise BadQuestionFile("invalid_question", f"{at}의 {k}가 비어 있어요")
+        _gold_facts(b.get("goldFacts"), at)
+        _pages(b.get("gold_pages"), at)
+
+
 def to_question(code: str, obj: dict, where: str) -> Question:
     """합친 한 줄(시험지 칸 + 열쇠 칸)을 DB 한 줄로 바꾸며 검사한다."""
     qtype = obj.get("type")
@@ -185,6 +213,8 @@ def to_question(code: str, obj: dict, where: str) -> Question:
             "invalid_question",
             f"{where}: clarifyWith · clarify는 애매한(ambiguous) 질문에만 넣어요",
         )
+    if clarify is not None:
+        _check_clarify(clarify, where)
 
     media = obj.get("media")
     if media is not None and media not in MEDIA:
