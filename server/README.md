@@ -56,7 +56,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 확인: http://127.0.0.1:8000/docs 에서
 
 1. `POST /api/runs` `{"botId": 2, "questionSetId": 1}` → `202` `{"runId", "judgeRunId", "status": "queued", "warnings": []}`
-   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
+   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`, Jev 효용이 없으면 `m5`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
 2. `GET /api/runs/{runId}` → `status`가 `queued` → `running` → `done`(또는 `failed`). `total`(질문 수) · `answered`(답 수) · `judged`(판정 수) · `startedAt` · `finishedAt`
 
 평가 흐름 (작업자):
