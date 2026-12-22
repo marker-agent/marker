@@ -9,6 +9,7 @@ import { shortDate } from "@/lib/date";
 import CompareTable from "@/components/CompareTable";
 import ComparePicker from "@/components/ComparePicker";
 import CompareNumbers from "@/components/CompareNumbers";
+import Notice from "@/components/Notice";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
@@ -33,16 +34,18 @@ export default async function ComparePage({ searchParams }) {
   if (!target || !base)
     return (
       <>
-        <header>
-          <p className={ui.eyebrow}>비교</p>
-          <h1 className={ui.title}>비교할 지난 검사가 없어요</h1>
-        </header>
-        <p>봇을 고친 뒤 같은 시험지로 한 번 더 검사하면, 좋아진 답과 나빠진 답을 볼 수 있어요.</p>
-        <div>
-          <Link href="/runs" className={ui.btn}>
+        <h1 className={ui.title}>비교</h1>
+        <Notice
+          as="h2"
+          title="비교할 지난 검사가 없어요"
+          text="봇을 고친 뒤 같은 시험지로 한 번 더 검사하면, 좋아진 답과 나빠진 답을 볼 수 있어요."
+          memo="한 번 더 검사하면 채워져요"
+          drawn={24}
+        >
+          <Link href="/runs" className={ui.btnDark}>
             검사 기록 보기
           </Link>
-        </div>
+        </Notice>
       </>
     );
 
@@ -65,9 +68,10 @@ export default async function ComparePage({ searchParams }) {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>비교</p>
-          <h1 className={ui.title}>{target.botName}</h1>
-          <p className={ui.meta}>두 버전에 같은 질문 {target.total}개를 물어봤어요</p>
+          <h1 className={ui.title}>비교</h1>
+          <p className={ui.meta}>
+            {target.botName}의 두 버전에 같은 질문 {target.total}개를 물어봤어요
+          </p>
         </div>
         <Link href={`/reports/${target.judgeRunId}`} className={ui.btn}>
           채점 리포트 보기
