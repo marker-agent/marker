@@ -40,6 +40,36 @@ _YES = re.compile(r"^\s*(?:네|예)\b|가능(?:합니다|해요|함|$)|할 수 �
 _NO = re.compile(r"^\s*(?:아니요|아니오|아뇨)\b|불가|할 수 없|안 ?(?:됩니다|돼요|됨)")
 
 
+NEAR_DUP = 0.7  # 이미 물은 질문과 글자 2개 조각 겹침(자카드) 이 이상이면 같은 질문 (12/22 E2: P004 ≈ P007)
+
+
+def similarity(a: str, b: str) -> float:
+    """두 질문의 글자 2개 조각 자카드 유사도 (0~1)."""
+    x, y = set(char2(a or "")), set(char2(b or ""))
+    return len(x & y) / max(len(x | y), 1)
+
+
+def _vals(text: str) -> set:
+    return {(v.amount, v.unit) for v in extract_values(text or "")}
+
+
+def duplicate_of(probe: dict, asked: list) -> str:
+    """이미 물은 질문(Item 목록) 중 같은 내용이면 그 qid. 표현이 달라도
+    ① 근거 쪽이 같고 의도한 답의 값이 같거나, ② 글자 겹침이 NEAR_DUP 이상이면 같은 질문으로 봄."""
+    pv = _vals(probe.get("intended_answer", ""))
+    for it in asked:
+        if (
+            pv
+            and probe.get("chunkId")
+            and probe.get("chunkId") == getattr(it, "chunk_id", "")
+            and pv == _vals(getattr(it, "intended", ""))
+        ):
+            return it.qid
+        if similarity(probe["question"], it.question) >= NEAR_DUP:
+            return it.qid
+    return ""
+
+
 def standalone_issue(question: str) -> str:
     """① 걸린 말을 돌려준다 (없으면 "")."""
     m = _DEICTIC.search(question or "")

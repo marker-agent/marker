@@ -15,7 +15,9 @@ WRONG = (200, {"answer": "14일 미만만 가능합니다."})
 RIGHT = (200, {"answer": "네, 14일 이내라서 가능해요."})
 
 
-def _run(fake_bot, tmp_path, actions, answers, chat=None, pages=None, rid="exp-w"):
+def _run(
+    fake_bot, tmp_path, actions, answers, chat=None, pages=None, rid="exp-w", seeds=None
+):
     bot = fake_bot(answers)
     chat = chat or FakeChat(handlers())
     store = Store(tmp_path / "runs")
@@ -42,7 +44,7 @@ def _run(fake_bot, tmp_path, actions, answers, chat=None, pages=None, rid="exp-w
     st = RunState(
         rid, "explore", r.bot, Budget(max_questions=5, max_steps=4, max_usd=5.0)
     )
-    r.explore(st, SEED)
+    r.explore(st, seeds or SEED)
     assert st.status == "done", st.error
     return st, chat, store
 
@@ -196,3 +198,135 @@ def test_probe_table_row_needs_a_table_and_puts_rows_in_focus(fake_bot, tmp_path
     )
     call = [m for name, m in chat.calls if name == "probes"][0][-1]["content"]
     assert "원하는 kind: table_row" in call and "표:" in call and "불량 상품" in call
+
+
+# ── 12/22 E2에서 드러난 반복 질문 고치기 ──
+
+
+def test_duplicate_of_catches_same_content_and_near_same_text():
+    from agentic.state import Item
+    from agentic.vet import duplicate_of
+
+    asked = [
+        Item(
+            "P007",
+            "집주인 주소를 몰라서 공고해 둔 빈집은, 공고한 날부터 며칠 안에 안 치우면 철거할 수 있어요?",
+            "similar",
+            intended="공고한 날부터 60일",
+            chunk_id="PUB-D09-p18",
+        ),
+    ]
+    same_val = {
+        "question": "주인 연락이 안 되는 빈집은 신문 공고 뒤 얼마 지나야 허물 수 있나요?",
+        "intended_answer": "60일이 지나면",
+        "chunkId": "PUB-D09-p18",
+    }
+    near = {
+        "question": "집주인 주소를 몰라서 공고해 놓은 빈집은, 공고한 날부터 며칠 안에 안 치우면 바로 철거할 수 있어요?",
+        "intended_answer": "",
+        "chunkId": "X",
+    }
+    other = {
+        "question": "빈집 철거 보상비는 누가 정해요?",
+        "intended_answer": "감정평가 2곳 평균",
+        "chunkId": "PUB-D09-p21",
+    }
+    assert duplicate_of(same_val, asked) == "P007"  # 표현이 달라도 같은 쪽 · 같은 값
+    assert duplicate_of(near, asked) == "P007"  # 글자 거의 같음
+    assert duplicate_of(other, asked) == ""
+
+
+def test_probe_similar_looks_at_other_pages_not_the_weakness_page(fake_bot, tmp_path):
+    st, chat, _ = _run(
+        fake_bot,
+        tmp_path,
+        [
+            {
+                "action": "probe_similar",
+                "target": "F1",
+                "focus": "같은 기한 혼동",
+                "why": "넓혀 보기",
+            }
+        ],
+        [WRONG, WRONG],
+    )
+    call = [m for name, m in chat.calls if name == "probes"][0][-1]["content"]
+    assert '<page id="shop-p1">' not in call  # 약점이 나온 쪽(채점 A가 인용한 쪽)은 뺌
+    assert '<page id="shop-p2">' in call or '<page id="shop-p3">' in call
+    assert "찾은 약점" in call
+
+
+def test_repeated_reworded_probe_is_rejected_as_same_content(fake_bot, tmp_path):
+    n = {"i": 0}
+
+    def probes(u):
+        n["i"] += 1
+        q = (
+            "정확히 14일째인데 환불돼요?"
+            if n["i"] == 1
+            else "정확히 14일째 되는 날인데 환불돼요?"
+        )
+        return {
+            "probes": [
+                {
+                    "question": q,
+                    "kind": "boundary",
+                    "intended_answer": "14일 이내라 가능",
+                    "quote": "일반 상품은 수령 후 14일 이내에 환불할 수 있습니다.",
+                    "chunkId": "shop-p1",
+                }
+            ]
+        }
+
+    act = {
+        "action": "probe_boundary",
+        "target": "shop-p1",
+        "focus": "14일 경계",
+        "why": "경계",
+    }
+    st, _, store = _run(
+        fake_bot,
+        tmp_path,
+        [act, dict(act)],
+        [WRONG, WRONG, WRONG],
+        chat=FakeChat(handlers(probes=probes)),
+    )
+    assert [i.origin for i in st.items].count("boundary") == 1
+    ev = [e for e in store.events("exp-w") if e["kind"] == "probes"]
+    assert ev[1]["rejected"] and "같은 내용" in ev[1]["rejected"][0]["why"]
+
+
+def test_recheck_skips_barely_changed_question(fake_bot, tmp_path):
+    q = "집주인 주소를 몰라서 신문이랑 홈페이지에 공고해 둔 빈집은, 공고한 날부터 며칠 안에 안 치우면 철거할 수 있어요?"
+    same = q.replace("있어요?", "있나요?")  # E2 P007 → P008
+    chat = FakeChat(handlers(paraphrase=lambda u: {"questions": [same]}))
+    st, _, _ = _run(
+        fake_bot,
+        tmp_path,
+        [{"action": "probe_paraphrase", "target": "S001", "focus": "", "why": "확인"}],
+        [WRONG],
+        chat=chat,
+        seeds=[{"id": "S001", "text": q}],
+    )
+    assert len(st.items) == 1 and "거의 안 바뀜" in st.steps[0]["result"]
+
+
+def test_planner_state_lists_already_probed_rules(fake_bot, tmp_path):
+    st, chat, _ = _run(
+        fake_bot,
+        tmp_path,
+        [
+            {
+                "action": "probe_boundary",
+                "target": "shop-p1",
+                "focus": "14일 경계",
+                "why": "경계",
+            }
+        ],
+        [WRONG, WRONG],
+    )
+    plans = [m for name, m in chat.calls if name == "next_action"]
+    assert (
+        "이미 찌른 근거 쪽" in plans[-1][-1]["content"]
+        and "shop-p1" in plans[-1][-1]["content"]
+    )

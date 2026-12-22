@@ -35,7 +35,9 @@ from agentic.planner import Planner
 from agentic.probes import make_probes, paraphrase
 from agentic.rag import Library
 from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
-from agentic.vet import standalone_issue, vet
+from agentic.vet import duplicate_of, similarity, standalone_issue, vet
+
+RECHECK_MAX_SIM = 0.8  # 말투 바꿔 다시 묻기: 원래 질문과 이보다 비슷하면 안 물음 (12/22 E2 P008 "있어요→있나요")
 
 KIND_OF = {
     "probe_boundary": "boundary",
@@ -181,6 +183,15 @@ class Runner:
             )
         if st.evidence:
             L.append("더 모은 근거: " + ", ".join(list(st.evidence)[-10:]))
+        probed: dict[str, set] = {}
+        for i in st.items:
+            if i.chunk_id:
+                probed.setdefault(i.chunk_id, set()).add(i.intended[:20] or "?")
+        if probed:
+            L.append(
+                "이미 찌른 근거 쪽 · 의도한 답 (같은 것을 또 묻지 말 것): "
+                + " / ".join(f"{c}: {', '.join(sorted(v))}" for c, v in probed.items())
+            )
         L.append("지금까지 행동: " + " → ".join(s["action"] for s in st.steps[-10:]))
         return "\n".join(L)
 
@@ -368,7 +379,11 @@ class Runner:
 
     def _probes(self, st: RunState, step: dict) -> list[Item]:
         parent = step.get("target", "")
-        pages = self._pages_for_target(st, parent)
+        pages = (
+            self._similar_pages(st, step)
+            if step["action"] == "probe_similar"
+            else self._pages_for_target(st, parent)
+        )
         if not pages:
             step["result"] = "근거 없음"
             return []
@@ -397,7 +412,23 @@ class Runner:
         # 봇에게 묻기 전에 '답할 수 있는 질문'인지 거른다 (vet.py). 버린 질문은 오류 수에 안 들어감
         kept, rejected = [], []
         for p in probes:
-            why = vet(p, self.lib, self.h)
+            # 내용이 같은 질문은 표현이 달라도 버림 (이미 물은 것 + 이번에 남긴 것)
+            batch = [
+                Item(
+                    f"(이번 {j + 1})",
+                    q["question"],
+                    q["kind"],
+                    intended=q["intended_answer"],
+                    chunk_id=q["chunkId"],
+                )
+                for j, q in enumerate(kept)
+            ]
+            dup = duplicate_of(p, st.items + batch)
+            why = (
+                f"이미 물은 질문과 같은 내용 ({dup})"
+                if dup
+                else vet(p, self.lib, self.h)
+            )
             (rejected.append({**p, "why": why}) if why else kept.append(p))
         probes = kept
         step["result"] = (
@@ -420,6 +451,30 @@ class Runner:
             for i, p in enumerate(probes, len(st.items) + 1)
         ]
 
+    def _similar_pages(self, st: RunState, step: dict) -> list[dict]:
+        """probe_similar: 약점이 나온 쪽과 이미 찌른 쪽은 빼고, 같은 버릇이 나올 만한 **다른 조항**을 찾는다 (12/22).
+        E2에서 약점 쪽을 그대로 넘겨 같은 규칙만 반복해 물었음 (P004 ≈ P007 · P005 ≈ P006 ≈ P009)."""
+        t = step.get("target", "")
+        f = next((f for f in st.findings if f.fid == t), None)
+        its = [i for i in st.items if (f and i.qid in f.items) or i.qid == t]
+        skip = set(f.chunk_ids if f else [])
+        skip |= {i.chunk_id for i in st.items if i.chunk_id}
+        query = [step.get("focus", ""), f.kind if f else ""]
+        for i in its[:3]:
+            skip.add((i.verdict.get("a") or {}).get("chunkId", ""))
+            query.append((i.verdict.get("a") or {}).get("evidence") or i.intended_quote)
+        hits = self.lib.hybrid(" ".join(q for q in query if q), 12)
+        pages = [
+            self.lib.get(h["chunk_id"]) for h in hits if h["chunk_id"] not in skip
+        ][:3]
+        if its and pages:
+            ex = its[0]
+            step["focus"] = (
+                f"{step.get('focus', '')}\n찾은 약점: {f.kind if f else ''} — 예: '{ex.question}' → 봇 '{(ex.answer or '')[:60]}'. "
+                "이 쪽들에서 같은 종류의 실수를 할 만한 다른 조항을 골라 물으세요."
+            ).strip()
+        return pages
+
     def _recheck(self, st: RunState, step: dict) -> list[Item]:
         """probe_paraphrase: 틀린 질문 하나를 내용 그대로, 말투만 바꿔 다시 묻기 (약점 후보 확인).
         target = 질문 id 또는 약점 id(그 약점의 첫 질문). 의도한 답 · 근거 쪽은 원래 질문 것을 그대로 씀."""
@@ -437,10 +492,12 @@ class Runner:
             level,
         )[0]["question"]
         asked = {re.sub(r"[\s?.!,·]", "", q) for q in st.asked()}
+        sim = similarity(got, it.question)
         why = (
             "말이 안 바뀜"
             if got.strip() == it.question.strip()
-            or re.sub(r"[\s?.!,·]", "", got) in asked
+            else f"말이 거의 안 바뀜 (겹침 {sim:.2f})"
+            if sim > RECHECK_MAX_SIM or re.sub(r"[\s?.!,·]", "", got) in asked
             else (f"질문만으로 안 읽힘: '{w}'" if (w := standalone_issue(got)) else "")
         )
         self.store.event(
