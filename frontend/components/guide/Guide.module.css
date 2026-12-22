@@ -56,6 +56,7 @@
 }
 .header .bar {
   min-height: 84px;
+  row-gap: 16px;
 }
 .logo {
   font-size: 30px;
@@ -69,34 +70,6 @@
   background: var(--color-point);
   font-weight: 600;
 }
-.header nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 32px;
-}
-.header nav a {
-  text-decoration: none;
-  white-space: nowrap;
-}
-.header nav a[aria-current="page"] {
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 8px;
-  text-decoration-thickness: 2px;
-}
-.register {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 48px;
-  padding: 0 20px;
-  border-radius: var(--radius-lg);
-  background: var(--color-ink);
-  color: #fff;
-  font-weight: 600;
-}
-
 .pane {
   max-width: 1360px;
   margin: 0 auto;
@@ -476,8 +449,8 @@
 
   .bar,
   .footer > div {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: 20px;
+    padding-right: 20px;
   }
   .header {
     position: static;
@@ -485,10 +458,6 @@
   .header .bar {
     padding-top: 12px;
     padding-bottom: 12px;
-  }
-  .header nav {
-    gap: 8px 18px;
-    font-size: 16px;
   }
   .pane {
     padding: 40px 18px 64px;

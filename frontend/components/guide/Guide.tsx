@@ -2,6 +2,7 @@
 // 자세히 보기의 탭. 주소의 # 뒤 이름으로 어느 탭인지 정해서, 링크로 바로 그 탭을 열 수 있어요.
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import SiteNav from "../SiteNav";
 import styles from "./Guide.module.css";
 import { HowItWorks, Usage, Trust, Pricing } from "./panes";
 
@@ -33,16 +34,7 @@ export default function Guide() {
           <Link href="/" className={styles.logo}>
             MARKER<b>.</b>
           </Link>
-          <nav aria-label="자세히 보기 메뉴">
-            {TABS.map((t) => (
-              <a key={t.id} href={`#${t.id}`} aria-current={t.id === current ? "page" : undefined}>
-                {t.label}
-              </a>
-            ))}
-            <Link href="/login" className={styles.register}>
-              봇 등록하기 <span className={styles.point}>→</span>
-            </Link>
-          </nav>
+          <SiteNav current={current} />
         </div>
       </header>
       <main>

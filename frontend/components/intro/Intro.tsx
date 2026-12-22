@@ -4,6 +4,7 @@
 // 움직임 계산은 animation.ts에, 아래쪽 칸들은 IntroSections.tsx에 따로 뒀어요.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import SiteNav from "../SiteNav";
 import styles from "./Intro.module.css";
 import { IntroDrawing, MarkerPen } from "./IntroDrawing";
 import { drawIntro, drawScene, DUR, FLY, SCENE_MS } from "./animation";
@@ -172,18 +173,7 @@ export default function Intro() {
                 .
               </span>
             </span>
-            <nav aria-label="소개 메뉴" className={styles.topNav}>
-              <Link href="/guide#how-it-works">작동 방식</Link>
-              <Link href="/guide#usage">사용법</Link>
-              <Link href="/guide#trust">검증 방식</Link>
-              <Link href="/guide#pricing">요금</Link>
-              <Link href="/login" className={styles.login}>
-                로그인
-              </Link>
-              <Link href="/login" className={styles.register}>
-                봇 등록하기 <span className={styles.arrow}>→</span>
-              </Link>
-            </nav>
+            <SiteNav />
           </div>
         </header>
 
