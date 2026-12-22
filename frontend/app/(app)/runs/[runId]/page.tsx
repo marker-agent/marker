@@ -15,6 +15,15 @@ import styles from "./page.module.css";
 const isWrong = (turn: RunTurn) => turn.grade === "wrong" || turn.grade === "missed";
 const isFinished = (turn: RunTurn) => turn.state !== "waiting" && turn.state !== "judging";
 
+// 막대 한 칸의 색. 채점 리포트 막대와 같은 색이에요
+function tickStyle(turn: RunTurn): string | undefined {
+  if (turn.state === "waiting") return undefined;
+  if (turn.state === "judging") return styles.current;
+  if (isWrong(turn)) return styles.wrong;
+  if (turn.grade === "partial") return styles.partial;
+  return turn.grade === "correct" ? styles.correct : styles.none;
+}
+
 export default async function RunPage({ params }) {
   const runId = Number((await params).runId);
   const [run, turns, runs] = await Promise.all([
@@ -54,18 +63,7 @@ export default async function RunPage({ params }) {
         aria-label={`질문 ${run.total}개 중 ${run.judged}개 채점`}
       >
         {turns.map((turn) => (
-          <i
-            key={`${turn.questionId}-${turn.attempt}`}
-            className={
-              turn.state === "judging"
-                ? styles.current
-                : isWrong(turn)
-                  ? styles.bad
-                  : isFinished(turn)
-                    ? styles.done
-                    : undefined
-            }
-          />
+          <i key={`${turn.questionId}-${turn.attempt}`} className={tickStyle(turn)} />
         ))}
       </div>
 
@@ -77,12 +75,15 @@ export default async function RunPage({ params }) {
           <b>{run.judged}</b> / {run.total} 채점
         </div>
         <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.correct}`} />
           정답 <b>{correct}</b>
         </div>
         <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.partial}`} />
           부분 <b>{count("partial")}</b>
         </div>
         <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.wrong}`} />
           오답 <b>{count("wrong") + count("missed")}</b>
         </div>
         {run.judged > 0 && (
