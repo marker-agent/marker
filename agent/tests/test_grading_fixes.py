@@ -149,6 +149,16 @@ def test_paraphrase_in_explore_uses_original_expected(fake_bot, tmp_path):
     assert all("산 지 열흘" not in c[1][-1]["content"] for c in asked)
 
 
+def test_source_page_is_added_to_expected_pages():
+    chat = FakeChat(handlers())
+    h, _ = make_harness(chat)  # 검색은 1쪽만
+    q = "배송은 며칠 걸려요?"
+    h.set_source(q, "shop-p2")
+    h.grade(q, "3일이요")
+    first = next(c for c in chat.calls if c[0] == "expected_answer")
+    assert 'id="shop-p2"' in first[1][-1]["content"]
+
+
 # ── 다시 채점 ─────────────────────────────────────────────
 
 

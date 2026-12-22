@@ -78,7 +78,9 @@ class Runner:
 
     # ── 공통: 하나 묻고 채점 ──
     def _share(self, st: RunState, item: Item):
-        """다시 묻기(paraphrase)는 원래 질문의 모범 답을 같이 씀 (Harness.share_expected)."""
+        """출제 쪽을 모범 답 근거에 넣고(Harness.set_source), 다시 묻기(paraphrase)는 원래 질문의 모범 답을 같이 씀."""
+        if item.chunk_id:
+            self.h.set_source(item.question, item.chunk_id)
         if item.origin == "paraphrase" and item.parent:
             orig = next((i for i in st.items if i.qid == item.parent), None)
             if orig is not None:

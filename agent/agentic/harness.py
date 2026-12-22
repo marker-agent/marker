@@ -105,9 +105,10 @@ class Harness:
         # 판정은 안 바꿈 (12/21, 채점 기준 변경은 차등 비교 뒤). 기본 꺼짐
         self.table_check = False
         self._expected: dict[str, dict] = {}
-        self._same: dict[
-            str, str
-        ] = {}  # 말만 바꾼 질문 → 원래 질문 (모범 답을 같이 씀)
+        # 말만 바꾼 질문 → 원래 질문 (모범 답을 같이 씀)
+        self._same: dict[str, str] = {}
+        # 탐색 질문 → 출제에 쓴 원문 쪽 id (모범 답 근거에 꼭 넣음)
+        self._source: dict[str, str] = {}
 
     def share_expected(self, question: str, original: str):
         """말투만 바꿔 다시 묻는 질문(probe_paraphrase)은 원래 질문의 모범 답으로 채점한다.
@@ -116,11 +117,22 @@ class Harness:
         if question and original and question != original:
             self._same[question] = self._same.get(original, original)
 
+    def set_source(self, question: str, chunk_id: str):
+        """탐색 질문을 만들 때 쓴 원문 쪽: 모범 답을 만들 때 근거에 꼭 넣는다 (검색에 안 걸려도).
+        E2b P010(12/22): 출제 쪽(농어촌정비법 p20)이 검색 5쪽에 없어 모범 답이 다른 법(빈집특례법) 기준만
+        필수로 잡음 → 원문 그대로 답한 봇을 '다름'으로 채점. 사람 정답 · 라벨이 아니라 MARKER가 출제 때 본 쪽."""
+        if question and chunk_id:
+            self._source[question] = chunk_id
+
     # 모범 답(m3.1): 질문마다 한 번 (같은 질문을 다시 채점해도 같은 기준)
     def expected(self, question: str) -> dict:
         question = self._same.get(question, question)
         if question not in self._expected:
             pages = self.lib.hybrid(question, self.kq)
+            src = self._source.get(question)
+            if src and src not in {p["chunk_id"] for p in pages}:
+                page = self.lib.get(src)
+                pages = pages + ([page] if page else [])
 
             def widen(q, have):
                 ids = {p["chunk_id"] for p in have}
