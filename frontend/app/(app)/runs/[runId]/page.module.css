@@ -1,5 +1,12 @@
-/* 질문마다 한 칸. 색은 채점 리포트 막대와 같고, 검은 테두리 = 지금, 회색 = 아직 */
+/* 막대와 숫자를 흰 카드 하나에 담아요. 회색 "정답"이 종이 배경 위에서는 안 보여요 */
+.board {
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}
+
+/* 질문마다 한 칸. 색은 아래 표의 배지와 같고, 검은 테두리 = 지금, 빈 칸 = 아직 */
 .ticks {
+  padding: 18px 22px 2px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -9,12 +16,18 @@
 .ticks i {
   height: 14px;
   border-radius: 2px;
-  background: var(--color-line);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.ticks .correct,
+.ticks .partial,
+.ticks .wrong {
+  box-shadow: none;
 }
 
 .ticks .correct,
 .dot.correct {
-  background: var(--color-ink);
+  background: var(--marker-ok);
 }
 
 .ticks .partial,
@@ -29,8 +42,8 @@
 
 /* 채점하지 못해서 점수에서 뺀 질문 */
 .ticks .none {
-  background: var(--color-paper);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  border: 1px dashed var(--color-ink-muted);
+  box-shadow: none;
 }
 
 .dot {

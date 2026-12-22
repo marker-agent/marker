@@ -30,7 +30,7 @@
 }
 
 .correct {
-  background: var(--color-ink);
+  background: var(--marker-ok);
 }
 
 .partial {
