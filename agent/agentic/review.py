@@ -22,9 +22,12 @@ def solid(v: dict) -> bool:
     - A · B가 둘 다 틀림 (종류는 달라도 됨): 예
     - 코드 방향 검사가 걸리고 A · B 중 하나 이상도 틀림: 예 (코드 검사는 흔들리지 않음)
     - A가 자기모순으로 빠짐, A · B 엇갈림, 같은 답 복사(sameAnswerAs): 아니오
+    - 봇이 되물었는데 줄 조건이 없고 모범 답도 조건이 필요하다고 봄(질문이 애매했을 수 있음): 아니오
     """
     if v.get("verdict") not in BAD or v.get("sameAnswerAs"):
         return False  # 같은 답을 복사한 판정은 독립 근거가 아님
+    if v.get("clarifyNote") == "ambiguous_question":
+        return False
     a = (v.get("a") or {}).get("verdict")
     b = (v.get("b") or {}).get("verdict")
     if a is None and b is None:
@@ -49,4 +52,8 @@ def review_reasons(v: dict) -> list[str]:
         out.append("A 이유가 원문과 부딪혀 A 판정을 뺌")
     if v.get("clash") and a not in BAD and b not in BAD:
         out.append("코드 방향 검사만 틀렸다고 함")
+    if v.get("clarifyNote") == "ambiguous_question" and v.get("verdict") in BAD:
+        out.append(
+            "봇이 되물었는데 줄 조건이 없음 · 모범 답도 조건이 필요하다고 봄 → 질문이 애매했을 수 있음"
+        )
     return out

@@ -29,6 +29,7 @@ from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
+from agentic import dialogue
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
 from agentic.personas import normalize, pick
@@ -103,6 +104,11 @@ class Runner:
                 return {**orig.verdict, "sameAnswerAs": orig.qid}
         return self.h.grade(item.question, item.answer, clarified)
 
+    def _with_dialogue(self, item: Item, v: dict) -> dict:
+        """되묻기 결과를 판정에 덧입힘 (agentic.dialogue, m4). 모범 답은 채점 때 만든 것(캐시)이라 LLM 안 부름."""
+        exp = self.h.expected(item.question) if item.clarify_count else None
+        return dialogue.apply(v, item.clarify_count, item.clarified or None, exp)
+
     def ask_and_grade(self, st: RunState, item: Item) -> Item:
         self._share(
             st, item
@@ -123,6 +129,7 @@ class Runner:
             item.answer, item.turns = got.get("answer"), got.get("turns", [])
             clarified = got.get("clarifiedWith")
             item.clarified = clarified or ""
+            item.clarify_count = int(got.get("clarifyCount") or 0)
             if got.get("clarifyExhausted"):
                 item.verdict = {
                     "verdict": "missed",
@@ -130,9 +137,12 @@ class Runner:
                     "a": {},
                     "b": {},
                     "clash": [],
+                    "clarifyCount": item.clarify_count,
                 }
             else:
-                item.verdict = self._grade(st, item, clarified)
+                item.verdict = self._with_dialogue(
+                    item, self._grade(st, item, clarified)
+                )
         except BudgetExceeded:
             raise
         except Exception as e:  # 봇 오류 · 채점 실패는 그 질문만 실패로 적고 계속
@@ -193,8 +203,10 @@ class Runner:
             or (item.verdict.get("a") or {}).get("chunkId")
             or next(iter(item.verdict.get("pages", [])), "")
         )
-        for f in st.findings:  # 같은 원인 + 같은 근거 쪽이면 같은 약점
-            if f.kind == cause and (cid in f.chunk_ids or not cid):
+        # 같은 원인 + 같은 근거 쪽이면 같은 약점. 조항과 상관없는 봇 버릇(되묻고 답 안 함 등)은 원인만으로 묶음
+        anywhere = cause in dialogue.BEHAVIOR_CAUSES
+        for f in st.findings:
+            if f.kind == cause and (anywhere or cid in f.chunk_ids or not cid):
                 f.items.append(item.qid)
                 sure = [i for i in st.items if i.qid in f.items and solid(i.verdict)]
                 if len(sure) >= 2:
@@ -228,13 +240,17 @@ class Runner:
                 item.verdict, item.error = {}, d.get("error", "")
                 if not item.clarified:
                     item.clarified = _clarified_from_turns(item.turns)
+                if not item.clarify_count:
+                    item.clarify_count = dialogue.from_turns(item.turns)[0]
                 self._share(st, item)
                 if d.get("error") or item.answer is None:
                     item.verdict = d.get("verdict") or {}
                 elif (d.get("verdict") or {}).get("cause") == "되묻기만 계속함":
                     item.verdict = d["verdict"]  # 대화에서 정해진 판정 (채점기 안 거침)
                 else:
-                    item.verdict = self._grade(st, item, item.clarified or None)
+                    item.verdict = self._with_dialogue(
+                        item, self._grade(st, item, item.clarified or None)
+                    )
                 st.items.append(item)
                 self.update_findings(st, item)
                 st.usage = self.meter.snapshot()

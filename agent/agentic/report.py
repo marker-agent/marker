@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from agentic import dialogue
 from agentic.review import review_reasons, solid
 
 BAD = {"partial", "contradiction", "hallucination", "missed"}
@@ -31,6 +32,8 @@ def build_report(st: dict) -> dict:
             o: {"asked": n, "wrong": wrong_by_origin.get(o, 0)}
             for o, n in by_origin.items()
         },
+        # 봇이 되물은 질문 수와 결과 (agentic.dialogue, 봇 비교용)
+        "clarify": dialogue.summary(items),
         # 누가 묻는 질문에서 틀렸나 (페르소나 없는 사람 시드는 "")
         "personas": st.get("personas", []),
         "byPersona": {

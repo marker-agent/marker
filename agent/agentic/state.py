@@ -44,6 +44,7 @@ class Item:
     # 봇이 되물어서 MARKER가 준 조건 (없으면 "") — 다시 채점할 때 그대로 씀
     clarified: str = ""
     persona: str = ""  # 누가 묻는 질문인지 (페르소나 이름, agentic.personas)
+    clarify_count: int = 0  # 봇이 되물은 횟수 (0~3, 봇 비교용)
     answer: str | None = None
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과
