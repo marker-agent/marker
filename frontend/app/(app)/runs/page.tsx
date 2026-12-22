@@ -72,8 +72,9 @@ export default async function RunsPage() {
                             <Link
                               href={`/compare?base=${previous.judgeRunId}&target=${run.judgeRunId}`}
                               className={ui.btn}
+                              aria-label={`${run.botName} ${run.botVersion} 지난 버전과 비교`}
                             >
-                              지난 버전과 비교 →
+                              비교 →
                             </Link>
                           )}
                           <RunLink run={run} />
