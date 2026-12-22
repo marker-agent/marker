@@ -1,6 +1,229 @@
-// B. 실시간 테스트 (주소 /runs/3)
-import ComingSoon from "@/components/ComingSoon";
+// B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
+// 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
+import Link from "next/link";
+import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
+import { shortDate } from "@/lib/date";
+import { TYPE_NAMES } from "@/lib/labels";
+import { orNotFound } from "@/lib/orNotFound";
+import { percent } from "@/lib/runs";
+import AutoRefresh from "@/components/AutoRefresh";
+import GradeChip from "@/components/GradeChip";
+import RunStatusLabel from "@/components/RunStatus";
+import ui from "@/components/ui.module.css";
+import styles from "./page.module.css";
 
-export default function RunPage() {
-  return <ComingSoon title="실시간 테스트" />;
+const isWrong = (turn: RunTurn) => turn.grade === "wrong" || turn.grade === "missed";
+const isFinished = (turn: RunTurn) => turn.state !== "waiting" && turn.state !== "judging";
+
+export default async function RunPage({ params }) {
+  const runId = Number((await params).runId);
+  const [run, turns, runs] = await Promise.all([
+    orNotFound(getRun(runId)),
+    orNotFound(getRunTurns(runId)),
+    getJudgeRuns(),
+  ]);
+  const info = runs.find((r) => r.runId === runId);
+  const active = run.status === "queued" || run.status === "running";
+  const finished = turns.filter(isFinished);
+  const current = turns.find((turn) => turn.state === "judging");
+  const count = (grade: Grade) => turns.filter((turn) => turn.grade === grade).length;
+  const correct = count("correct");
+  const files = [...new Set(turns.flatMap((t) => t.evidence?.filename ?? []))];
+
+  return (
+    <>
+      {active && <AutoRefresh seconds={5} />}
+      <header className={ui.head}>
+        <div>
+          <p className={ui.eyebrow}>실시간 테스트</p>
+          <h1 className={ui.title}>{info?.botName ?? "검사 진행"}</h1>
+          <p className={ui.meta}>
+            {info && <span>{info.botVersion}</span>}
+            <RunStatusLabel status={run.status} />
+            <span>{shortDate(run.startedAt)} 시작</span>
+          </p>
+        </div>
+        {run.status === "done" && (
+          <Link href={`/reports/${run.judgeRunId}`} className={ui.btnDark}>
+            리포트 보기 →
+          </Link>
+        )}
+      </header>
+
+      <div
+        className={styles.ticks}
+        role="img"
+        aria-label={`질문 ${run.total}개 중 ${run.judged}개 채점`}
+      >
+        {turns.map((turn) => (
+          <i
+            key={`${turn.questionId}-${turn.attempt}`}
+            className={
+              turn.state === "judging"
+                ? styles.current
+                : isWrong(turn)
+                  ? styles.bad
+                  : isFinished(turn)
+                    ? styles.done
+                    : undefined
+            }
+          />
+        ))}
+      </div>
+
+      <div className={ui.sum}>
+        <div>
+          <b>{run.judged}</b> / {run.total} 채점
+        </div>
+        <div>
+          정답 <b>{correct}</b>
+        </div>
+        <div>
+          부분 <b>{count("partial")}</b>
+        </div>
+        <div>
+          오답 <b>{count("wrong") + count("missed")}</b>
+        </div>
+        {run.judged > 0 && (
+          <div>
+            <small>
+              {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
+              {active && " · 끝나면 확정"}
+            </small>
+          </div>
+        )}
+      </div>
+
+      {active && run.judged === 0 && (
+        <p className={ui.note}>
+          지금은 검사가 다 끝나야 결과가 한꺼번에 나와요. 이 화면을 켜 두면 알아서 바뀌어요.
+        </p>
+      )}
+      {run.status === "failed" && (
+        <p className={ui.note}>검사가 중간에 멈췄어요. 봇이 켜져 있는지 확인해 주세요.</p>
+      )}
+
+      <div className={styles.grid}>
+        <section aria-labelledby="talk" className={styles.chat}>
+          <div className={ui.tableTop}>
+            <h2 id="talk">지금 대화</h2>
+            {current && <span className={ui.note}>{TYPE_NAMES[current.type]}</span>}
+          </div>
+          <div className={styles.messages}>
+            {current ? (
+              <>
+                <div className={styles.ask}>
+                  <small>MARKER</small>
+                  <p>{current.question}</p>
+                </div>
+                <div className={styles.answer}>
+                  <small>{info?.botName ?? "봇"}</small>
+                  <p className={styles.typing} role="img" aria-label="답을 기다리는 중">
+                    <i />
+                    <i />
+                    <i />
+                  </p>
+                </div>
+                <p className={styles.status}>봇 답을 받아 문서와 맞춰 보는 중이에요</p>
+              </>
+            ) : (
+              <p className={styles.status}>
+                {run.status === "done"
+                  ? "검사가 끝났어요. 질문을 누르면 나눈 대화를 볼 수 있어요."
+                  : active
+                    ? "봇에게 질문하고 있어요"
+                    : "진행 중인 대화가 없어요"}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="list" className={ui.tableCard}>
+          <div className={ui.tableTop}>
+            <h2 id="list">질문 {turns.length}개</h2>
+          </div>
+          <div className={styles.rows}>
+            <table className={ui.table}>
+              <thead>
+                <tr>
+                  <th scope="col">질문</th>
+                  <th scope="col">결과</th>
+                </tr>
+              </thead>
+              <tbody>
+                {turns.map((turn) => (
+                  <tr key={`${turn.questionId}-${turn.attempt}`}>
+                    <td>
+                      {run.status === "done" && turn.turnId !== null ? (
+                        <Link href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
+                          {turn.question}
+                        </Link>
+                      ) : (
+                        turn.question
+                      )}
+                      {turn.evidence && (
+                        <span className={ui.sub}>
+                          {turn.evidence.filename} {turn.evidence.page}쪽
+                        </span>
+                      )}
+                    </td>
+                    <td className={ui.nowrap}>
+                      <TurnState turn={turn} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div className={styles.low}>
+        <section className={ui.pad}>
+          <h2>질문 종류별 진행</h2>
+          {Object.entries(TYPE_NAMES).map(([type, name]) => {
+            const all = turns.filter((turn) => turn.type === type).length;
+            const done = finished.filter((turn) => turn.type === type).length;
+            if (all === 0) return null;
+            return (
+              <label key={type} className={styles.progress}>
+                <span>{name}</span>
+                <progress max={all} value={done} />
+                <span>
+                  {done} / {all}
+                </span>
+              </label>
+            );
+          })}
+        </section>
+        <section className={ui.pad}>
+          <h2>근거가 나온 문서</h2>
+          {files.length === 0 ? (
+            <p className={ui.note}>채점한 답이 나오면 여기에 문서가 보여요.</p>
+          ) : (
+            <ul className={styles.files}>
+              {files.map((file) => {
+                const same = turns.filter((turn) => turn.evidence?.filename === file);
+                return (
+                  <li key={file}>
+                    <span>{file}</span>
+                    <b>
+                      질문 {same.length}개 · 오답 {same.filter(isWrong).length}개
+                    </b>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function TurnState({ turn }: { turn: RunTurn }) {
+  if (turn.state === "waiting") return <span className={ui.note}>대기</span>;
+  if (turn.state === "judging") return <span className={ui.now}>채점 중</span>;
+  if (turn.state === "excluded") return <span className={ui.note}>점수에서 뺌</span>;
+  return <GradeChip turn={turn} />;
 }
