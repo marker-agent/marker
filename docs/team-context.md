@@ -114,13 +114,15 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 
 **만든 봇** (장건웅이 봇을 낼 때마다 이 표를 고칩니다. 자세한 건 봇 README)
 
-지금 3개 (계획 개수는 12/15 회의에서 정함). 특징 번호는 그 봇이 시험하는 MARKER 기능입니다: 1 숫자 · 조건, 2 근거, 3 표 · 이미지, 4 모른다, 5 되묻기, 6 주장 쪼개기, 7 앞 대화 기억(꼬리질문), 8 정밀도(헛경보).
+지금 5개, P(`v-paraphrase-01`)는 12/29 장건웅 (12/22). 봇은 주마다 장르를 돌아가며 맡아서 봇마다 4장르 색인을 넣습니다 (12/22, 주차별 표는 [marker-bots README](https://github.com/marker-agent/marker-bots#장르별-봇-만들기)). 특징 번호는 그 봇이 시험하는 MARKER 기능입니다: 1 숫자 · 조건, 2 근거, 3 표 · 이미지, 4 모른다, 5 되묻기, 6 주장 쪼개기, 7 앞 대화 기억(꼬리질문), 8 정밀도(헛경보).
 
 | 봇 | 장르 | 답변 LLM | 특징 번호 | 한 줄 |
 | --- | --- | --- | --- | --- |
-| [v-supreme-01](https://github.com/marker-agent/marker-bots/tree/dev/v-supreme-01) | 공공 | `gemini-3.5-flash-lite` | 모범생 기준 + 7 | 하이브리드 검색 + 리랭커, 근거 번호 · 모른다 · 되묻기 · 앞 대화 기억 |
-| [v-numeric-01](https://github.com/marker-agent/marker-bots/tree/dev/v-numeric-01) | 공공 | `gemini-3.5-flash-lite` | 1 | 숫자 · 예/아니요만 뽑고 계산은 코드, 아주 짧은 답 |
-| [v-verbose-01](https://github.com/marker-agent/marker-bots/tree/dev/v-verbose-01) | 교육 | `gpt-4o-mini` (요약은 로컬 `gemma4:e2b`) | 6, 2 | Map-Reduce: 조각 12개를 하나씩 요약해 모아 길게 답함, 지어낸 주장 · 엉뚱한 학교급 근거가 섞임 |
+| [v-supreme-01](https://github.com/marker-agent/marker-bots/tree/dev/v-supreme-01) | 공공 → 4장르 | `gemini-3.5-flash-lite` → 바꿀 예정 (12/22, Gemini 무료 한도) | 모범생 기준 + 7 | 하이브리드 검색 + 리랭커, 근거 번호 · 모른다 · 되묻기 · 앞 대화 기억 |
+| [v-numeric-01](https://github.com/marker-agent/marker-bots/tree/dev/v-numeric-01) | 공공 → 4장르 | `gemini-3.5-flash-lite` | 1 | 숫자 · 예/아니요만 뽑고 계산은 코드, 아주 짧은 답 |
+| [v-verbose-01](https://github.com/marker-agent/marker-bots/tree/dev/v-verbose-01) | 교육 → 4장르 | `gpt-4o-mini` (요약은 로컬 `gemma4:e2b`) | 6, 2 | Map-Reduce: 조각 12개를 하나씩 요약해 모아 길게 답함, 지어낸 주장 · 엉뚱한 학교급 근거가 섞임 |
+| [v-table-01](https://github.com/marker-agent/marker-bots/tree/dev/v-table-01) | 4장르 (`GENRE`로 고름) | `gpt-5.4-nano` | 3 | 표 · 그림 조각은 제대로 찾고, LLM에 넘기기 전에 일부(70%)만 잘못 읽은 것처럼 바꿈 |
+| [v-overconfident-01](https://github.com/marker-agent/marker-bots/tree/dev/v-overconfident-01) | 금융 → 4장르 | `gemini-3.5-flash-lite` | 4, 5 | CRAG 거꾸로: 근거가 없거나 애매하면 학습 지식으로 채우고, 되묻지 않고 단정 |
 
 **이름 바뀐 내역 (12/17)**
 
@@ -129,9 +131,9 @@ AI 코딩 도구와 새로 들어온 사람이 "지금 팀이 어디까지 정�
 | v-supreme-01 | 모범생 기준 + 7 | v-public-temp1 | v-public-01 | 있음 |
 | v-numeric-01 | 1 | v-public-temp2 | v-public-02 | 있음 |
 | v-verbose-01 | 6 + 2 | - | v-education-01 | 있음 ([#87](https://github.com/marker-agent/marker-bots/pull/87)) |
-| v-table-01 | 3 | - | v-commerce-01 | 색인 PR [#91](https://github.com/marker-agent/marker-bots/pull/91) 진행 중 |
-| v-overconfident-01 | 4 + 5 | - | (계획만 있었던 v-finance-01, A) | 새로 만듦 |
-| v-paraphrase-01 | 8 | - | (계획만 있었던 v-finance-02, D) | 새로 만듦 |
+| v-table-01 | 3 | - | v-commerce-01 | 있음 (#99 · #101 · #103) |
+| v-overconfident-01 | 4 + 5 | - | (계획만 있었던 v-finance-01, A) | 있음 (#97 · #105) |
+| v-paraphrase-01 | 8 | - | (계획만 있었던 v-finance-02, D) | 12/29 (장건웅), Gemini 말고 다른 모델로 (12/22) |
 
 | MARKER | 무엇 |
 | --- | --- |
