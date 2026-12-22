@@ -1,0 +1,135 @@
+.side {
+  flex: none;
+  width: 260px;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-side);
+}
+
+.inner {
+  position: sticky;
+  top: var(--space-6);
+  height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: var(--space-6) 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: url("/img/side-sketch.webp") center bottom / cover no-repeat;
+}
+
+.logo {
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -1px;
+  text-decoration: none;
+}
+
+.logo b {
+  margin-left: 2px;
+  padding: 0 2px;
+  background: var(--color-point);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupName {
+  padding: 0 14px var(--space-1);
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+}
+
+.item,
+.soon {
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.item {
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--color-chip);
+}
+
+.item[aria-current="page"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: 700;
+}
+
+.soon {
+  color: var(--color-ink-muted);
+}
+
+.soon small {
+  margin-left: var(--space-1);
+  font-size: 0.75rem;
+}
+
+.account {
+  margin-top: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  font-size: 0.875rem;
+}
+
+.account a {
+  font-weight: 700;
+}
+
+/* 좁은 화면: 메뉴를 위로 올리고, 만든 화면만 옆으로 넘겨 보게 */
+@media (max-width: 900px) {
+  .side {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .inner {
+    position: static;
+    height: auto;
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+    background: none;
+  }
+
+  .nav {
+    flex-direction: row;
+    gap: var(--space-1);
+    overflow-x: auto;
+  }
+
+  .group {
+    flex-direction: row;
+  }
+
+  .groupName,
+  .soon {
+    display: none;
+  }
+
+  .account {
+    margin: 0;
+    padding: 0;
+    flex-direction: row;
+    justify-content: space-between;
+    background: none;
+  }
+}
