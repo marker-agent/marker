@@ -65,7 +65,8 @@ def build_report(
                 "answer": a.get("answer"),
                 "error": a.get("error"),
                 "verdict": v["verdict"] if v else None,
-                "group": GROUP[v["verdict"]] if v else None,
+                # 판정 실패(verdict null, m1 · m2)는 점수에서 빼고 "채점 안 함"으로
+                "group": GROUP.get(v["verdict"]) if v else None,
                 "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
                 "flags": v["flags"] if v else [],
                 # 정답의 핵심값(숫자 · 날짜 · 기관명) 중 봇 답에 있는 것과 빠진 것. 리포트에서 색칠할 때 쓴다

@@ -183,3 +183,53 @@ def test_따옴표_없는_두_자리는_그대로(text):
 
 def test_두_자리_연도와_네_자리_연도는_같은_값():
     assert missing_values("2021년 기준 99개 기관", "'21년 기준 99개 기관") == []
+
+
+# ── #191: 영업일 · 점 날짜 (#120 리뷰) ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    "text, unit",
+    [("30영업일", "영업일"), ("14 영업일", "영업일"), ("5근무일", "근무일")],
+)
+def test_영업일은_일과_다른_단위(text, unit):
+    v = one(text)
+    assert v.unit == unit and v.amount == int(text.strip("영업근무일 "))
+
+
+def test_30일과_30영업일은_다른_값():
+    # 단위가 둘 다 있고 다르면 값이 같아도 다른 값 (한쪽에만 단위가 없을 때만 값만 비교)
+    assert missing_values("처리 기한은 30일", "처리 기한은 30영업일") != []
+
+
+@pytest.mark.parametrize(
+    "text", ["2026.3.1", "2026. 3. 1.", "'26.3.1", "시행일 2026.03.01부터"]
+)
+def test_점_날짜는_숫자로_읽지_않음(text):
+    # 날짜는 rule.DATE_RE가 따로 읽음. 숫자 도구가 2026.3(소수)로 읽으면 날짜와 엇갈림
+    assert extract_values(text) == []
+
+
+def test_소수는_그대로():
+    assert one("3.5%") == Value(Decimal("3.5"), "%")
+    assert one("부채비율 183.0%").amount == Decimal("183.0")
+
+
+# ── #192 리뷰 Nit (12/17 영동): 거래일 · 두 자리 연도 점 날짜 ─────────────
+
+
+def test_거래일도_일과_다른_단위():
+    # 정답 "2일 뒤" · 봇 "2거래일 뒤" → 예전엔 "2거래일"을 단위 없는 2로 읽어 경고가 안 났음
+    assert one("3거래일") == Value(Decimal("3"), "거래일")
+    assert missing_values("2일 뒤에 입금돼요", "2거래일 뒤에 입금돼요") != []
+
+
+def test_문장끝_소수_뒤_숫자는_날짜로_지우지_않음():
+    # "평균 12.5. 3년 후" — 두 자리 + 점 + 숫자를 날짜로 지워서 12.5와 3년이 같이 사라졌음
+    vals = extract_values("평균 12.5. 3년 후에 다시 봐요")
+    assert [v.amount for v in vals] == [Decimal("12.5"), Decimal("3")]
+
+
+def test_두자리_연도_점_날짜는_따옴표가_있을_때만():
+    assert extract_values("'26.3.1") == []  # 따옴표 있으면 날짜
+    assert extract_values("’26. 3. 1.") == []

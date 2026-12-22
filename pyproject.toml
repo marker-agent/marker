@@ -10,20 +10,38 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pypdf>=7.3.1",
     "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.37",
     "rank-bm25>=0.2.2",
+    "rq>=3.1.0",
     "scikit-learn>=1.9.1",
     "uvicorn[standard]>=0.57.0",
 ]
+
+[project.scripts]
+# 개발자 모드 명령 (#233). 설치되는 건 agent/marker_cli 하나, 나머지 agent/ 부품은 이 안에서 경로를 넣어 부름
+marker = "marker_cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent/marker_cli"]
+
+# 설치본(uv tool install 등)에는 agent/ 부품 전체를 marker_agent/ 상자 하나로 넣는다 (#233).
+# 부품 이름(ui · judge …)을 맨 바깥에 두면 남의 파이썬과 부딪혀서. 레포의 uv sync(편집 가능 설치)에는 영향 없음
+[tool.hatch.build.targets.wheel.force-include]
+"agent" = "marker_agent"
 
 [project.optional-dependencies]
 embed = [
     "sentence-transformers>=6.3.0",
 ]
-pymupdf = [
-    "pymupdf>=2.2",
-]
 ui = [
     "pywebview>=6.2.1",
+]
+pymupdf = [
+    "pymupdf>=2.2",
 ]
 
 [dependency-groups]

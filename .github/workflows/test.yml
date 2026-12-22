@@ -25,3 +25,23 @@ jobs:
       - name: agent 테스트
         working-directory: agent
         run: uv run pytest -q
+      - name: server 테스트
+        run: uv run pytest server/tests -q
+
+  # 개발자 모드(marker 명령 · 한 줄 흐름 · 개발자 화면)는 팀원 PC에서 돌아서 윈도 · 맥에서도 검사.
+  # 리눅스는 위 test 잡이 전체를 돌리니 여기선 뺌. 느린 OS라 전체가 아니라 이 세 파일만
+  dev-mode:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: 의존성 맞추기
+        run: uv sync --locked
+      - name: 개발자 모드 테스트
+        working-directory: agent
+        run: uv run pytest -q tests/test_marker_cli.py tests/test_pipeline.py tests/test_dashboard.py

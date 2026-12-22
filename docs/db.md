@@ -15,7 +15,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 
 - **MARKER는 `chatbot` 스키마를 읽지 않아요.** 두 스키마 사이에는 FK가 없어요. 챗봇 답은 `/chat`으로, 문서는 업로드 · URL · 봇의 `/documents`로만 받아요. 그래야 MARKER가 "아무 챗봇이나 채점하는 도구"로 남아요.
 - **답은 한 번 받아 얼리고, 채점은 여러 번 해요.** 그래서 답을 받은 기록(`run`)과 채점한 기록(`judge_run`)을 나눴어요. MARKER 버전(m0, m1 …)을 비교할 때는 같은 답을 다시 채점해요.
-- **같은 질문을 여러 번 물을 때(흔들림 보기)는 한 `run` 안에서 `turn.attempt`(1, 2, 3)로 나눠요.** `seq`는 한 대화 안의 몇 번째 말(되묻기용)이라 섞지 않아요 ([004](../server/sql/004_attempt_clarify.sql), 12/9 합의).
+- **같은 질문을 여러 번 물을 때(흔들림 보기)는 한 `run` 안에서 `turn.attempt`(1, 2, 3)로 나눠요.** `seq`는 한 대화 안의 몇 번째 주고받음(되묻기용)이라 섞지 않아요 ([004](../server/sql/004_attempt_clarify.sql), 12/9 합의).
 - **판정은 최종 하나만 저장해요.** 판정 검사에 걸려 다시 시킨 판정, Jev → LLM 2단의 중간 값은 같은 줄의 `detail`(JSONB)에 남겨요.
 - **문서를 지우면 그 문서로 만든 시험지와, 그 문서를 쓴 평가(답 · 판정 · 라벨)도 같이 지워요.** 잘못된 문서로 낸 점수는 믿을 수 없어서요. 사람이 올린 시험지는 남기고 그 문서를 쓴 평가만 지워요. DB가 줄줄이 지우지 않고 서버가 순서대로 지워요 (순서는 [006](../server/sql/006_run_document.sql) 끝). 다른 시험지의 질문 · 판정이 그 문서 조각을 가리키면 질문 · 판정은 남기고 가리키는 칸만 비워요.
 - **재료만 저장하고, 합계 · 비율은 리포트를 띄울 때 SQL로 계산해요.** 합계를 따로 저장하면 다시 채점할 때 숫자가 서로 안 맞게 돼요.
@@ -33,10 +33,10 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |
 | `question_set_document` | 시험지를 어느 문서(여러 개 가능)로 만들었나. 문서를 지울 때 같이 지울 시험지를 찾는 데 씀 ([005](../server/sql/005_kind_status_set_document.sql)) |
-| `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림. 애매한 질문은 되물으면 줄 조건(`clarify_with`)을 같이 둠 |
+| `question` | 시험지의 질문 하나. 질문 종류(`type`)에 따라 채점이 갈림. 2주차부터는 시험지와 열쇠 파일을 `id`로 합쳐 한 줄에 넣음: 정답 핵심 · 곁가지(`gold_facts`), 정답이 표 · 그림에 있나(`media`), 애매한 질문의 되묻기 가지(`clarify`). 1주차 시험지의 되물으면 줄 조건(`clarify_with`)도 그대로 둠 ([009](../server/sql/009_exam_format_v2.sql)) |
 | `run` | 봇 하나가 시험지 하나를 푼 1회 (답안지) |
 | `run_document` | 평가가 채점할 때 쓴 문서(여러 개 가능). 평가를 시작할 때 적음. 문서를 지울 때 같이 지울 평가를 찾는 데 씀 ([006](../server/sql/006_run_document.sql)) |
-| `turn` | 봇과 주고받은 한 번. `attempt` = 같은 질문을 몇 번째로 물었나, `seq` = 그 대화 안 몇 번째 말 (1이 첫 질문, 2부터 되묻기 뒤 이어진 말), `kind` = 첫 질문이 아닌 턴의 종류 (`clarify` 되묻기에 조건을 줌 · `followup` 꼬리질문) |
+| `turn` | 봇과 주고받은 한 번 = MARKER가 한 말(`prompt`) + 봇 답(`answer`) 한 쌍 (봇을 한 번 부른 것). `attempt` = 같은 질문을 몇 번째로 물었나, `seq` = 그 대화 안 몇 번째 주고받음 (1이 첫 질문과 그 답, 2부터 되묻기에 조건을 준 말과 그 답. 예시는 [data-format.md](data-format.md) "대화 · 되묻기"), `kind` = 첫 질문이 아닌 턴의 종류 (`clarify` 되묻기에 조건을 줌 · `followup` 꼬리질문) |
 | `turn_source` | 봇이 "이 조각 봤어요"라고 준 근거. 봇 쪽 조각이라 `chunk`와 FK 없음 |
 | `judge_run` | 답안지 하나를 MARKER 한 버전으로 채점한 1회 |
 | `verdict` | 질문 × attempt마다 최종 판정 한 줄 (되묻기가 있어도 대화 전체에 하나, `turn_id`는 그 대화의 `seq = 1` 턴). 중간 판정은 `detail`, 되묻기 횟수는 `clarify_count` |
@@ -69,12 +69,15 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `verdict.judge` | `rule` · `jev` · `llm` (누가 최종 판정을 냈나) | data-format.md |
 | `verdict.score` | NULL 또는 0~1 | judging.md 코드 검사 표 |
 | `verdict.clarify_count` | 0~3 (되묻기 횟수, 없으면 0) | data-format.md |
-| `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL | data-format.md |
+| `question.clarify_with` | `type = 'ambiguous'`일 때만 값, 나머지는 NULL (1주차 시험지) | data-format.md |
+| `question.clarify` | `type = 'ambiguous'`일 때만, JSON 객체 `{botShouldAsk, branches: [{userReply, gold_answer, goldFacts, gold_pages}]}` (2주차부터, [009](../server/sql/009_exam_format_v2.sql)) | data-format.md "시험지 · 열쇠 · 지어낸 답" |
+| `question.gold_facts` | JSON 배열 `[{text, required}]` (시험지 `goldFacts`). 없으면 NULL | data-format.md |
+| `question.media` | `table` · `image`, 글이면 NULL (열쇠 `media`) | data-format.md |
 | `turn.kind` | `clarify` · `followup`, 첫 질문은 NULL | api.md |
 | `document.status` | `queued`(기본) · `running` · `done` · `failed` | api.md |
 | `verdict.flags` | `not_in_bot_sources` · `judge_failed` · `no_answer` · 경고 딱지 `style_issue` · `off_question` (없으면 `{}`). `verdict`가 NULL이면 `judge_failed`가 꼭 있고, 있으면 NULL이에요. 경고 딱지는 점수와 따로예요 ([008](../server/sql/008_flags_style_off.sql)) | data-format.md |
 | `label.human_verdict` | `correct` · `partial` · `wrong` | data-format.md |
-| `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` | data-format.md |
+| `question.type` | `short`(기본) · `condition` · `trap` · `ambiguous` · `false_premise`(틀린 전제, 2주차부터, [009](../server/sql/009_exam_format_v2.sql)) | data-format.md |
 | `question_set.split` | `tune` · `test` | |
 | `document.source_type` | `upload` · `url` · `bot_api` | 12/3 회의 |
 
@@ -90,7 +93,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | `bot` | 프로젝트 · 이름 · 버전 | 같은 봇이 두 번 등록돼 결과가 나뉨 |
 | `question` | 시험지 · 질문 코드 | 같은 시험지에 같은 질문이 두 번 |
 | `turn` | 시험 · 질문 · 몇 번째 물음(`attempt`) · 순서(`seq`) | 봇 답이 두 번 저장돼 점수가 두 번 세짐 |
-| `verdict` | 채점 실행 · 턴 | 한 답에 판정이 두 개 붙음 (재채점 · m2 · m5도 최종만 한 줄) |
+| `verdict` | 채점 실행 · 턴 | 한 답에 판정이 두 개 붙음 (재채점 · m2 · m6도 최종만 한 줄) |
 | `label` | 턴 · 사람 · 차수(`round`) | 한 사람이 같은 답에 라벨을 두 번 남김. 2차 라벨은 `round = 2`로 따로 |
 | `document` | 프로젝트 · 봇 · 내용 해시 | 같은 문서가 두 번 들어가 검색 결과가 겹침. 봇이 없는 공통 문서끼리도 막도록 `NULLS NOT DISTINCT` |
 

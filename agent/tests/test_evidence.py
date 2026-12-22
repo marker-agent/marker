@@ -174,7 +174,8 @@ def test_decide_rules_without_image_size():
         pytest.param(
             "pymupdf",
             marks=pytest.mark.skipif(
-                not HAS_PYMUPDF, reason="PyMuPDF는 선택 설치 (uv sync --extra pymupdf)"
+                not HAS_PYMUPDF,
+                reason="PyMuPDF가 없음 (선택 설치 --extra pymupdf, CI는 기본 설치라 건너뜀)",
             ),
         ),
     ],
@@ -227,3 +228,52 @@ def test_engine_falls_back_to_pypdf_and_can_be_forced(monkeypatch):
     monkeypatch.setenv("MARKER_PDF_ENGINE", "fitz")
     with pytest.raises(ValueError):
         available_engine()
+
+
+TABLE = (
+    Path(__file__).parent / "fixtures" / "table-sample.pdf"
+)  # make_table_sample.py로 만든 합친 칸 표
+
+
+@pytest.mark.skipif(not HAS_PYMUPDF, reason="PyMuPDF가 없음")
+def test_table_merged_cells_filled_and_headers_joined():
+    """합친 칸을 칸 좌표로 채우고(세로 '2025년부터' · 가로 '수수료(원)'), 두 줄 열 제목을 합침."""
+    import pymupdf
+    from evidence.tables import fill_table
+
+    with pymupdf.open(TABLE) as d:
+        t = fill_table(d[0].find_tables().tables[0])
+    assert t["header"] == ["구분", "수수료(원) · 평일", "수수료(원) · 주말", "적용시기"]
+    assert t["rows"] == [
+        ["관광", "100", "150", "2025년부터"],
+        ["유학", "200", "250", "2025년부터"],  # 세로로 합친 칸이 아래 줄에도 채워짐
+        ["취업", "300", "350", "2026년부터"],
+    ]
+
+
+@pytest.mark.skipif(not HAS_PYMUPDF, reason="PyMuPDF가 없음")
+def test_read_pdf_puts_markdown_table_in_place():
+    """표 영역의 글은 빼고 그 자리에 제목이 붙은 마크다운 표. 표 위 · 아래 글은 그대로."""
+    p = read_pdf(TABLE, engine="pymupdf")[0]
+    lines = p["text"].splitlines()
+    i = lines.index("| 구분 | 수수료(원) · 평일 | 수수료(원) · 주말 | 적용시기 |")
+    assert lines[i - 1] == "[표] 표 1. 은하 체류 수수료 기준 [단위: 원]"
+    assert "| 유학 | 200 | 250 | 2025년부터 |" in lines
+    assert (
+        lines[0] == "표 1. 은하 체류 수수료 기준"
+        and lines[-1] == "수수료는 입국 심사 때 냅니다."
+    )
+    assert p["text"].count("관광") == 1  # 표 안 글이 줄글로 한 번 더 들어가지 않음
+    assert p["scan"]["tables"] == 1
+    assert read_pdf(TABLE, engine="pymupdf", tables=False)[0]["text"].count("|") == 0
+
+
+@pytest.mark.skipif(not HAS_PYMUPDF, reason="PyMuPDF가 없음")
+def test_page_without_table_is_unchanged():
+    """표가 없는 쪽은 예전 글(get_text)과 똑같음 → 12/13 근거 검색 점수가 그대로."""
+    import pymupdf
+
+    with pymupdf.open(SAMPLE) as d:
+        raw = [pg.get_text() for pg in d]
+    assert [p["text"] for p in read_pdf(SAMPLE, engine="pymupdf")] == raw
+    assert read_pdf(SAMPLE, engine="pypdf")[0]["scan"]["tables"] is None

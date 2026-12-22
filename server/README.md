@@ -7,7 +7,17 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `main.py` | 앱 만들기, `/api` 라우터 붙이기, 시작 · 종료 때 DB 연결 풀 열고 닫기 |
 | `config.py` | 레포 맨 위 `.env`에서 설정 읽기 |
 | `db.py` | DB 연결 풀 (`get_pool`로 꺼냄) |
+| `worker.py` | 작업 큐 (RQ + Redis `REDIS_URL`). 큐 이름 · 시간 제한 상수, `enqueue_evaluation`, 작업자(`MarkerWorker`, `python -m server.worker`) |
+| `tasks.py` | 작업자가 부르는 함수. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 · `fail_stale_on_start()`: 오래된 running 정리 |
+| `evaluation.py` | 평가 흐름: DB에서 봇 · 질문 읽기 → 엔진(`agent/`) 실행 → 결과 저장. DB 일과 엔진은 밖에서 넣음 |
+| `engine.py` | 엔진(`agent/pipeline/run.py`의 `run_pipeline`)을 고치지 않고 불러 씀. 지원 채점기 버전(`m0`) |
+| `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
+| `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
+| `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
+| `routes/results.py` | 결과 보기 (읽기만): 리포트 · 문항 상세 · 질문마다 상태 · 지난 채점 · 비교 (아래 "결과 보기") |
+| `results_db.py` | 결과 보기 SQL (읽기만) |
+| `report.py` | 결과 보기 계산 (순수 함수): `grade` 매핑 · 점수 세기 · 정렬 · 비교 |
 | `sql/` | 표를 만들고 바꾸는 SQL (번호 순서대로, 001~). 설명은 [docs/db.md](../docs/db.md) |
 | `tests/` | 서버 테스트 (가짜 DB로 돌아요) |
 
@@ -20,7 +30,88 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
    - http://127.0.0.1:8000/health → `{"status": "ok", "db": "ok"}`. DB에 못 붙으면 `503`과 `{"status": "error", "db": "down"}`
    - http://127.0.0.1:8000/docs → API 목록
 
-테스트: `uv run pytest server/tests -q` (실제 DB 없이 돌아요)
+테스트: `uv run pytest server/tests -q` (실제 DB · Redis 없이 돌아요)
+
+## 평가 돌리기 (RQ + Redis)
+
+평가(봇에 질문 → 채점 → 저장)는 오래 걸려서 서버가 직접 하지 않고 작업 큐(RQ)에 넘겨요. 작업자(worker)가 Redis 큐 `marker`에서 일을 꺼내 처리해요.
+엔진 · DB 연결이 모두 동기 함수라 RQ 작업으로 그대로 넣어요 (12/18 Celery → RQ).
+
+준비: Redis 켜기 (`docker compose up -d`), 레포 맨 위 `.env`에 `DATABASE_URL` · `REDIS_URL` (`REDIS_URL`이 없으면 `redis://localhost:26379/0`을 써요). 봇 설정의 `${이름}`(봇 키)도 같은 `.env`에서 읽어요.
+
+터미널 두 개를 열어요 (둘 다 레포 맨 위에서).
+
+| 터미널 | 명령 | 하는 일 |
+| --- | --- | --- |
+| 1 | `uv run uvicorn server.main:app --reload` | API 서버 |
+| 2 | `docker compose up --build worker` | 작업자 (도커, 윈도 · 맥 · 리눅스) |
+
+- **RQ 작업자는 윈도에서 직접 안 돌아요** (fork를 써요). 그래서 `docker-compose.yml`의 `worker` 서비스로 띄워요. `docker compose up -d`로는 안 뜨고(`profiles: worker`) 위처럼 따로 켜요.
+- 리눅스 · 맥이면 도커 없이 직접 켜도 돼요: `uv run python -m server.worker` (또는 `uv run rq worker -w server.worker.MarkerWorker --url <REDIS_URL> marker`)
+- 도커 작업자는 `.env`에서 `DATABASE_URL` · 봇 키(`BOT_...`)를 읽고, Redis는 compose 안의 `redis`를 써요. 컨테이너 안에서 내 PC는 `localhost`가 아니라 `host.docker.internal`이에요 (로컬 DB나 내 PC에 띄운 봇 주소를 쓸 때).
+- 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 다시 만들어 켜야 해요: `docker compose up --build worker` (`--reload`는 API 서버에만 걸려요).
+- 평가 하나의 시간 제한은 2시간(`worker.JOB_TIMEOUT`)이에요. 작업이 에러로 끝나면 RQ 실패 기록(`FailedJobRegistry`)에 30일 남아요 (`rq info --url <REDIS_URL>`로 볼 수 있어요).
+- 같은 평가는 두 번 돌지 않아요. 작업자는 `queued`인 평가만 집어요.
+
+확인: http://127.0.0.1:8000/docs 에서
+
+1. `POST /api/runs` `{"botId": 2, "questionSetId": 1}` → `202` `{"runId", "judgeRunId", "status": "queued", "warnings": []}`
+   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`, Jev 효용이 없으면 `m5`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
+2. `GET /api/runs/{runId}` → `status`가 `queued` → `running` → `done`(또는 `failed`). `total`(질문 수) · `answered`(답 수) · `judged`(판정 수) · `startedAt` · `finishedAt`
+
+평가 흐름 (작업자):
+
+1. run · judge_run → `running`, `started_at`을 지금 시각으로 다시 찍음 (큐에 넣은 시각이 아니라 작업자가 집은 시각)
+   - 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않으면 엔진을 부르지 않고 `failed` (아래 "봇 키 이름 규칙")
+2. DB 봇 줄(`endpoint` · `config`)로 엔진 봇 설정, 질문 줄로 엔진 질문을 만들어 임시 폴더에서 `run_pipeline` 실행 (질문 전부 묻기 → m0 채점)
+3. 결과를 **한 트랜잭션으로** 저장: turn(attempt 1 · seq 1) · turn_source · verdict · run.llm · run_document(시험지를 만든 문서가 있을 때만)
+4. 봇이 한 번이라도 답했고 끝까지 돌았으면 `done`. 하나도 못 답했거나 중간에 멈췄으면 받은 답까지 저장하고 `failed`. 그 밖의 에러면 저장 없이 `failed` (에러 원문은 응답에 안 넣고, 로그에는 에러 종류만). 실패 이유는 `judge_run.config`의 `fail_reason`에 짧게 적어요 (`bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` · `stale_running` · `error: 에러 종류`)
+5. `running`인 채로 **2시간**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자(`MarkerWorker`)가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
+
+| 에러 `code` | 상태 | 언제 |
+| --- | --- | --- |
+| `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
+| `marker_version_not_supported` | 400 | 지금 엔진이 못 하는 채점기 버전 (지금은 `m0`만) |
+| `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트 |
+| `bot_not_connectable` | 400 | 봇 주소(`endpoint`)가 없거나 아직 안 되는 연결 방식 (`http`만 돼요) |
+| `bot_config_env_not_allowed` | 400 | 봇 설정에 `BOT_`로 시작하지 않는 `${이름}`이 있음. 메시지에는 이름만 (값은 안 넣음) |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 없는 id |
+| `db_unavailable` · `queue_unavailable` | 503 | DB · Redis에 못 붙음 (작업을 못 넘기면 만든 run은 `failed`) |
+
+### 봇 키 이름 규칙
+
+봇 설정(주소 · 헤더 · 보내는 모양 전체)의 `${이름}`은 **`BOT_`로 시작하는 이름만** 써요 (예: `${BOT_KORAG_KEY}`). 규칙은 `server/convert.py`의 `ALLOWED_ENV_PREFIX` 한 곳이에요.
+사용자가 헤더에 `${OPENAI_API_KEY}`를 적고 주소를 자기 서버로 하면 서버 `.env`의 키가 새어 나가서 막아요. 평가 시작 때(`400`) 한 번, 작업자가 엔진을 부르기 전에 한 번 더 봐요.
+
+아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
+
+## 시험지 올리기 · 질문 목록
+
+| API | 무엇 |
+| --- | --- |
+| `POST /api/projects/{projectId}/question-sets` | `multipart/form-data`: `name`(필수) · `split`(`tune` · `test`, 기본 `tune`) · `file`(시험지 JSONL) · `keyFile`(2주차 열쇠 JSONL, 선택) → `201 {questionSetId, name, total, withAnswer}` |
+| `GET /api/question-sets/{questionSetId}/questions` | 질문 목록. 정답은 `expectedAnswer` |
+
+- 1주차 파일은 `file` 하나, 2주차는 시험지 + 열쇠를 `id`로 합쳐 한 줄로 넣어요 (`server/question_file.py`). 칸 매핑은 data-format "DB 저장 (009)"
+- 한 트랜잭션이라 하나라도 틀리면 아무것도 안 들어가요. 파일은 하나에 5MB까지 (`MAX_FILE_BYTES`)
+- 400 `invalid_jsonl`(몇 번째 줄) · `invalid_question` · `duplicate_question_id` · `question_key_mismatch` · `file_too_large` · `source_chunk_not_found`, 404 `project_not_found`, 409 `question_set_name_taken`
+- 사람이 올린 시험지는 문서와 잇지 않아요 (`question_set_document`는 질문 만들기에서만)
+
+## 결과 보기 (읽기만)
+
+모양과 칸 이름은 [docs/api.md](../docs/api.md) C · D · B "질문마다 지금 상태"를 따라요. `grade` · 합계 · 비율은 DB에 저장하지 않고 볼 때 세요 (`server/report.py`).
+
+| API | 무엇 |
+| --- | --- |
+| `GET /api/judge-runs/{judgeRunId}/report` | 요약 · 종류별 표 · 시험지의 모든 문항 (오답 → 모름 → 부분 → 정답 → 채점 못 함 → 봇 응답 없음). 문항마다 `state`: `judged` · `failed` · `excluded` · `no_response` |
+| `GET /api/judge-runs/{judgeRunId}/turns/{turnId}` | 리포트 한 줄 + 대화 전체(`conversation`) · 봇 근거(`botSources`) |
+| `GET /api/runs/{runId}/turns` | 질문마다 상태. 지금은 끝날 때 한 번에 저장해서 도는 동안에는 모두 `waiting` |
+| `GET /api/projects/{projectId}/judge-runs` | 지난 채점 목록 (최근 것 먼저) |
+| `GET /api/compare?base=&target=` | 두 채점 비교. 시험지가 다르면 `409 different_question_set`. `byType.total`은 시험지의 질문 수, `excludedCount`는 한쪽이라도 채점 못 했거나 답이 없어 비교에서 뺀 문항 수 |
+
+- 문항 = 질문 × `attempt`. 판정 줄이 없으면 `notJudged`, 판정이 NULL이면 `judgeFailed`, `duplicate`면 `excluded`예요. `total` = `judged` + 이 셋.
+- 다른 채점기로 다시 채점 · `too_many_changes` · 채점기 버전 검사는 안 해요 (12/18, 사용자 웹은 채점기 하나). 문서 없이 평가 확인을 아직 안 해서 `warnings`는 늘 `[]`예요.
+- 없는 id는 `404` `judge_run_not_found` · `turn_not_found` · `run_not_found` · `project_not_found`.
 
 ## DB에 데이터 넣기
 

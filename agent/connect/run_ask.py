@@ -24,7 +24,10 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
+import re
 import sys
 import time
 from datetime import datetime
@@ -55,6 +58,41 @@ def load_jsonl(path: Path) -> list[dict]:
     ]
 
 
+def load_questions(path: Path) -> list[dict]:
+    """질문 파일. jsonl은 그대로, csv(엑셀에서 저장한 표)는 첫 줄을 칸 이름으로 읽는다.
+
+    csv 칸: text(또는 question)는 꼭, id · type · gold_answer · gold_source · gold_pages는 선택.
+    id가 없으면 q1, q2 … 순서로 붙인다. gold_pages는 "3, 4"처럼 적는다.
+    """
+    if path.suffix.lower() != ".csv":
+        return load_jsonl(path)
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp949")  # 한국어 엑셀의 "CSV(쉼표로 분리)"
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    names = [(n or "").strip() for n in reader.fieldnames or []]
+    if not {"text", "question"} & set(names):
+        raise ValueError(
+            f"{path.name}: 첫 줄에 text(또는 question) 칸이 없어요. "
+            "칸 이름: id, type, text, gold_answer, gold_source, gold_pages"
+        )
+    reader.fieldnames = names
+    rows = []
+    for i, r in enumerate(reader, 1):
+        row = {k: v.strip() for k, v in r.items() if k and isinstance(v, str)}
+        if not (row.get("text") or row.get("question")):
+            continue
+        row["id"] = row.get("id") or f"q{i}"
+        if "gold_pages" in row:
+            row["gold_pages"] = [int(n) for n in re.findall(r"\d+", row["gold_pages"])]
+        if not row.get("type"):
+            row.pop("type", None)
+        rows.append(row)
+    return rows
+
+
 def load_bot(path: Path) -> dict:
     bot = json.loads(path.read_text(encoding="utf-8"))
     missing = [k for k in ("name", "version", "url") if not bot.get(k)]
@@ -71,10 +109,13 @@ def run(
     sleep=time.sleep,
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
     classify=None,
+    on_row=None,
 ) -> dict:
     """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다.
 
-    classify: 되묻기 판단 함수 (question, reply) -> (되묻기인가, 이유). 주면 대화로 묻는다 (m4). 없으면 한 번만 묻는다."""
+    classify: 되묻기 판단 함수 (question, reply) -> (되묻기인가, 이유). 주면 대화로 묻는다 (m4). 없으면 한 번만 묻는다.
+    on_row: 답 한 줄을 저장할 때마다 그 줄로 부른다 (받는 대로 채점할 때, pipeline.run).
+    """
     name, version = bot["name"], bot["version"]
     # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
     done = {
@@ -140,6 +181,8 @@ def run(
             row.update({k: q[k] for k in PASS_THROUGH if k in q})
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 꺼져도 여기까지는 남게
+            if on_row:
+                on_row(row)
 
             if streak >= max_consecutive_failures:
                 summary["stopped"] = (
@@ -186,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv(REPO_ENV)
 
     bot = load_bot(a.bot)
-    questions = load_jsonl(a.questions)[: a.limit]
+    questions = load_questions(a.questions)[: a.limit]
     print(
         f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}"
         f"{' · 되묻기 판단 ' + a.clarify_model if a.clarify else ''}",

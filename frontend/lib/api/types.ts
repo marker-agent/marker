@@ -17,6 +17,16 @@ export type Verdict =
   | "missed"
   | "duplicate";
 
+/** 화면 칩 3칸에 쓰는 판정 (api.md "판정 칸"). 서버가 verdict에서 정해 줘요.
+ *  missed(답이 있는데 모른다고 함)는 화면에서 "오답" 칩으로 보여 줘요. null은 채점 못 함 */
+export type Grade = "correct" | "partial" | "wrong" | "missed";
+
+/** 문항 옆 "주의" 딱지 (api.md "판정 칸"). 점수와 따로예요. note는 이유, 없으면 null */
+export type Caution = {
+  code: "style_issue" | "off_question";
+  note: string | null;
+};
+
 /** 답에서 형광펜을 칠할 글자 위치. 0부터, end는 포함 안 함 */
 export type Highlight = { start: number; end: number };
 
@@ -59,20 +69,23 @@ export type Evidence = {
   text: string;
 };
 
-export type WrongTurn = {
+/** 리포트의 문항 한 줄. 예전 WrongTurn이에요 (12/17부터 틀린 것만이 아니라 전부) */
+export type ReportTurn = {
   turnId: number;
   questionId: string;
   attempt: number;
   type: QuestionType;
   question: string;
   answer: string;
-  verdict: Verdict;
+  grade: Grade | null; // 칩에 쓰는 3칸 판정. null = 채점 못 함
+  verdict: Verdict | null; // 칩 옆 작은 세부 이름
   reason: string;
   highlights: Highlight[]; // 위치를 모르면 [] (지금 채점기는 늘 [])
   expectedAnswer: string | null;
   evidence: Evidence | null; // 없으면 화면이 expectedAnswer를 보여 줘요
   missingPoints: string[]; // partial일 때만 채워져요
   clarifyCount: number;
+  cautions: Caution[]; // 지금 채점기는 늘 []
 };
 
 export type Report = {
@@ -84,5 +97,5 @@ export type Report = {
   warnings: string[];
   summary: ReportSummary;
   byType: TypeRow[];
-  wrongTurns: WrongTurn[];
+  turns: ReportTurn[]; // 채점한 문항 전부. 오답 → 모름 → 부분 → 정답 → 채점 못 함 순서
 };

@@ -33,6 +33,8 @@ import time
 import urllib.error
 import urllib.request
 
+from connect.redact import redact, secrets_of
+
 ENV_RE = re.compile(
     r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}"
 )  # 봇 설정의 ${이름} → .env 값 (키를 설정 파일에 안 적게)
@@ -246,7 +248,17 @@ def ask(
     sleep: 기다리는 함수. 테스트에서는 진짜로 기다리지 않게 바꿔 넣는다.
     env: ${이름}을 찾을 곳 (기본 os.environ, 테스트에서 바꿔 넣음)
     session_id: 같은 대화로 이어 보낼 때 (m4 되묻기). 없으면 한 번만 묻기
+    봇 오류(BotError)의 문구에서는 봇 주소 · 헤더 · 키 값을 가린다 (#203: 문구가 화면 · DB까지 감).
     """
+    env = os.environ if env is None else env
+    try:
+        return _ask(bot, text, sleep=sleep, env=env, session_id=session_id)
+    except BotError as e:
+        e.args = (redact(str(e), secrets_of(bot, env)),)
+        raise
+
+
+def _ask(bot: dict, text: str, *, sleep, env, session_id: str | None = None) -> dict:
     body, headers = build_request(
         bot, text, env, session_id
     )  # 키 이름이 없으면 묻기 전에 BotConfigError

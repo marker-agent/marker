@@ -11,6 +11,7 @@ from judge.run_m1 import config_path, judge_config
 # (dev v1.3은 p-f07175ab0a, m4 #173의 v1.4는 p-82d3f50bee: 12/17 korag 차등 비교에 쓴 판)
 PROMPT_ID_BEFORE = "p-82d3f50bee"
 GREP_ID_BEFORE = "g-1d318772e4"
+EXPECTED_V31_SHA = "6dc90cb7cc92"
 
 
 def test_moving_to_files_keeps_prompts_byte_for_byte():
@@ -58,7 +59,13 @@ def test_registry_entries_match_files():
 
 def test_versions_used_by_code_are_in_registry():
     ids = {e["id"] for e in prompts.registry()}
-    for name, version in {**llm.PROMPTS, **grep_warn.PROMPTS}.items():
+    from judge import expected
+
+    for name, version in {
+        **llm.PROMPTS,
+        **grep_warn.PROMPTS,
+        **expected.PROMPTS,
+    }.items():
         assert f"{name}.{version}" in ids
 
 
@@ -69,3 +76,16 @@ def test_judge_config_records_prompt_versions_once_per_run():
     assert m2["prompts"] == {**llm.PROMPTS, **grep_warn.PROMPTS}
     assert m2["model"] == "m" and m2["grep"] == "g-x"
     assert config_path(Path("data/m2.jsonl")) == Path("data/m2.config.json")
+
+
+def test_expected_prompt_moved_to_file_unchanged():
+    """#193으로 dev에 들어온 모범 답안 프롬프트(v3.1)도 파일에서 읽음. 글자 그대로인지 해시로 고정"""
+    import hashlib
+
+    from judge import expected
+
+    assert expected.PROMPTS == {"expected.system": "v3.1"}
+    assert (
+        hashlib.sha256(expected.SYSTEM.encode("utf-8")).hexdigest()[:12]
+        == EXPECTED_V31_SHA
+    )
