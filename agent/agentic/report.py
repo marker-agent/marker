@@ -34,11 +34,16 @@ def build_report(st: dict) -> dict:
             {
                 "id": f["fid"],
                 "weakness": f["kind"],
+                "status": f.get("status", "candidate"),  # confirmed(확인됨) 먼저
+                "notes": f.get("notes", []),
                 "questions": len(f["items"]),
                 "evidence": f["chunk_ids"],
                 "examples": [_brief(i) for i in items if i["qid"] in f["items"]][:3],
             }
-            for f in st["findings"]
+            for f in sorted(
+                st["findings"],
+                key=lambda f: f.get("status", "candidate") != "confirmed",
+            )
         ],
         "agentSteps": [
             {
@@ -123,4 +128,42 @@ def compare(a: dict, b: dict) -> dict:
         "excluded": sorted(set(va) ^ set(vb)),
         "wrongBefore": sum(v in BAD for v in va.values()),
         "wrongAfter": sum(v in BAD for v in vb.values()),
+    }
+
+
+def summarize(rep: dict, paths: dict) -> dict:
+    """호스트에 돌려줄 짧은 리포트 (12/21, Code Mode 대비).
+
+    전체 리포트는 파일(report.json)로 남기고, 대화에는 숫자 · 약점 이름 · 문항 id · 파일 경로만 넣는다.
+    자세한 건 호스트가 explain_failure(문항 하나)로 보거나, 코드로 파일을 읽어 필요한 것만 거른다.
+    """
+    return {
+        k: rep.get(k)
+        for k in (
+            "runId",
+            "mode",
+            "status",
+            "questions",
+            "graded",
+            "wrong",
+            "verdicts",
+            "byOrigin",
+            "needsReview",
+            "cost",
+        )
+    } | {
+        "failedToGrade": len(rep.get("failedToGrade", [])),
+        "findings": [
+            {
+                "id": f["id"],
+                "weakness": f["weakness"],
+                "status": f.get("status", "candidate"),
+                "questions": f["questions"],
+                "exampleQids": [e["qid"] for e in f["examples"]],
+            }
+            for f in rep.get("findings", [])
+        ],
+        "agentSteps": len(rep.get("agentSteps", [])),
+        "files": paths,
+        "next": "문항 하나는 explain_failure, 전체는 files.report(JSON)를 코드로 읽어 거르기",
     }

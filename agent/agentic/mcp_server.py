@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from agentic.report import summarize
 from agentic.runtime import Runtime
 from agentic.state import Budget
 
@@ -106,9 +107,11 @@ class Tools:
         """실행 진행 상태: 물은 수 · 틀린 수 · 약점 수 · 비용 · 오류."""
         return self.rt.status(run_id)
 
-    def get_report(self, run_id: str) -> dict:
-        """끝난 실행의 리포트: 판정 분포, 약점별 예시와 원문 근거, Agent가 고른 행동과 이유, 확인이 필요한 문항, 비용."""
-        return self.rt.report(run_id)
+    def get_report(self, run_id: str, full: bool = False) -> dict:
+        """끝난 실행의 리포트 요약: 판정 분포, 약점 이름과 예시 문항 id, 확인이 필요한 문항, 비용, 결과 파일 경로.
+        전체(약점별 원문 근거 · Agent 판단 기록)는 files.report 파일에 있음. 코드를 실행할 수 있는 호스트는 그 파일을 읽어 필요한 것만 거르고, 아니면 full=true."""
+        rep = self.rt.report(run_id)
+        return rep if full else summarize(rep, self.rt.paths(run_id))
 
     def explain_failure(self, run_id: str, qid: str) -> dict:
         """문항 하나의 대화 · 두 채점기(직접 · 모범 답) 결과 · 코드 검사 · 근거 원문."""
@@ -136,7 +139,9 @@ def serve(runtime: Runtime):
         instructions=(
             "MARKER는 챗봇 검증 에이전트입니다. 사용자와 검증 범위를 정한 뒤 start_explore(약점 탐색) 또는 "
             "start_regression(고정 시험지)로 실행하고, get_status로 기다린 뒤 get_report · explain_failure로 근거를 보여 주세요. "
-            "채점 기준은 MARKER가 고정합니다. 실행 중에 기준을 바꾸려면 새 시험지로 다시 실행하세요."
+            "채점 기준은 MARKER가 고정합니다. 실행 중에 기준을 바꾸려면 새 시험지로 다시 실행하세요. "
+            "get_report는 요약과 결과 파일 경로를 줍니다. 코드를 실행할 수 있으면 파일을 읽어 필요한 것만 거르세요 "
+            "(파이썬: from agentic.api import Marker)."
         ),
     )
     for name in TOOL_NAMES:

@@ -249,6 +249,19 @@ class Runtime:
         self.store.write(run_id, "report.json", rep)
         return rep
 
+    def paths(self, run_id: str) -> dict:
+        """실행 결과 파일 경로 (호스트가 코드로 읽을 때)."""
+        d = self.store.root / run_id
+        return {
+            n: str(d / f)
+            for n, f in (
+                ("state", "state.json"),
+                ("events", "events.jsonl"),
+                ("report", "report.json"),
+                ("suite", "suite.json"),
+            )
+        }
+
     def explain(self, run_id: str, qid: str) -> dict:
         return explain(self.store.load(run_id), qid)
 
