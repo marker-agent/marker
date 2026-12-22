@@ -1,7 +1,8 @@
 """탐색 질문 만들기: 약점 근처를 찌르는 질문 + 원문 기준 의도한 답.
 
 - LLM은 근거 쪽만 보고 질문 · 의도한 답 · 원문 인용을 낸다 (agent.probe)
-- 인용이 원문에 글자 그대로 없으면 버린다 (judge.expected.quote_found, 지어낸 근거로 만든 질문 막기)
+- 인용이 원문에 (거의) 글자 그대로 없으면 버린다 (judge.expected.quote_close, 지어낸 근거로 만든 질문 막기.
+  끝 마침표 같은 머리 · 꼬리 차이는 봐주고 숫자 · 방향 말이 바뀌면 버림 — 12/22 E2p: '있습니다.' 마침표 하나로 3개 다 버려짐)
 - 이미 물은 질문과 같으면 버린다
 - 의도한 답은 채점에 쓰지 않는다: 채점은 Harness가 질문만 보고 따로 한다 (같은 눈 편향 막기).
 - 봇에게 묻기 전에 vet.py가 한 번 더 거른다: 혼자 읽히나 · 질문만으로 근거 쪽을 찾나 · 따로 만든 모범 답과
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 import re
 
-from judge.expected import quote_found
+from judge.expected import quote_close
 from prompts import load
 
 from agentic.harness import page_block
@@ -86,8 +87,8 @@ def make_probes(
     for p in got:
         if not p["question"].strip():
             continue
-        ok_quote = quote_found(p["quote"], by.get(p["chunkId"], "")) or any(
-            quote_found(p["quote"], t) for t in by.values()
+        ok_quote = quote_close(p["quote"], by.get(p["chunkId"], "")) or any(
+            quote_close(p["quote"], t) for t in by.values()
         )
         if not ok_quote:
             drop.append({**p, "why": "인용이 원문에 없음"})
@@ -96,7 +97,7 @@ def make_probes(
         else:
             if p["chunkId"] not in by:  # 인용이 있는 쪽으로 바로잡기
                 p["chunkId"] = next(
-                    c for c, t in by.items() if quote_found(p["quote"], t)
+                    c for c, t in by.items() if quote_close(p["quote"], t)
                 )
             seen.add(_key(p["question"]))
             named = {x["name"]: x for x in personas or []}

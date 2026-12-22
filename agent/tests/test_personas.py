@@ -284,3 +284,33 @@ def test_prompt_versions():
 
     assert probes.PROMPTS == {"agent.probe": "v1.2", "agent.paraphrase": "v1.1"}
     assert personas.PROMPTS == {"agent.persona": "v1.1"}
+
+
+def test_probe_quote_with_extra_period_is_kept():
+    from agentic.probes import make_probes
+
+    page = "철거 예정일 7일 전까지 철거통지서를 송달받을 수 있습니다(「시행령」 제9조)."
+    base = {"kind": "boundary", "intended_answer": "7일 전", "chunkId": "x-p1"}
+    chat = FakeChat(
+        handlers(
+            probes=lambda u: {
+                "probes": [
+                    {
+                        **base,
+                        "question": "며칠 전에 알려 줘요?",
+                        "quote": "철거 예정일 7일 전까지 철거통지서를 송달받을 수 있습니다.",
+                    },
+                    {
+                        **base,
+                        "question": "언제까지 알려 줘요?",
+                        "quote": "철거 예정일 7일 이내에 철거통지서를 송달받을 수 있습니다.",
+                    },
+                ]
+            }
+        )
+    )
+    keep, drop = make_probes(
+        chat, [{"chunk_id": "x-p1", "text": page}], "경계", "boundary", [], n=2
+    )
+    assert [k["question"] for k in keep] == ["며칠 전에 알려 줘요?"]
+    assert drop[0]["why"] == "인용이 원문에 없음"  # 전까지 → 이내로 바뀐 인용은 버림
