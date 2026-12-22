@@ -14,6 +14,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
 | `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
+| `routes/bots.py` | 프로젝트 · 봇 등록 · 봇 목록 · 연결 시험 (아래 "봇 등록") |
 | `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
 | `routes/results.py` | 결과 보기 (읽기만): 리포트 · 문항 상세 · 질문마다 상태 · 지난 채점 · 비교 (아래 "결과 보기") |
 | `results_db.py` | 결과 보기 SQL (읽기만) |
@@ -84,6 +85,21 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 사용자가 헤더에 `${OPENAI_API_KEY}`를 적고 주소를 자기 서버로 하면 서버 `.env`의 키가 새어 나가서 막아요. 평가 시작 때(`400`) 한 번, 작업자가 엔진을 부르기 전에 한 번 더 봐요.
 
 아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
+
+## 봇 등록
+
+모양은 [docs/api.md](../docs/api.md) A · "봇 등록"을 따라요. `connector` · `headers` · `request` · `response`는 `bot.config`(JSONB) 한 칸에, `endpoint`는 따로 저장해요.
+
+| API | 무엇 |
+| --- | --- |
+| `POST /api/projects` `{name}` | `201 {projectId, name}`. 같은 이름이면 `409 project_name_taken` |
+| `GET /api/projects` | `[{projectId, name}]` (만든 순서) |
+| `POST /api/projects/{projectId}/bots` | `201 {botId, projectId, name, version, connector, endpoint, headers, request, response}`. 같은 이름 · 버전이면 `409 bot_version_taken`, 없는 프로젝트 `404 project_not_found` |
+| `GET /api/projects/{projectId}/bots` | 위 봇 모양의 목록 (만든 순서) |
+| `POST /api/bots/{botId}/test` `{question?}` | 질문 하나를 봇에 보내고 `{question, answer, llm, sources, latencyMs}`. DB에 저장 안 해요. 한 번만 묻고 30초(`TEST_TIMEOUT_SEC`)까지 기다려요 |
+
+- 키 값은 받지 않아요. `${이름}`은 `BOT_`로 시작해야 하고(`400 bot_config_env_not_allowed`), 키를 그대로 적은 것 같으면(`sk-…` · `Bearer 긴글` · 영어와 숫자가 섞인 24자 넘는 글 · 이름이 Authorization · key · token · secret · password · cookie인 칸에 `${이름}` 말고 다른 글) `400 bot_config_secret_not_allowed`. 메시지에는 위치(`headers.Authorization`)만 적어요.
+- 연결 시험 에러: `.env`에 이름이 없음 `400 bot_env_missing`(이름만), 봇이 응답 안 함 · 시간 초과 `502 bot_unreachable`, 봇이 4xx `502 bot_error`(상태 번호만), 답 칸이 없음 `502 bot_bad_response`. 주소 · 헤더 · 키 · 봇 에러 원문은 넣지 않아요.
 
 ## 결과 보기 (읽기만)
 
