@@ -1,0 +1,27 @@
+concept,domain,name,relation,source,status,note
+—,law,과태료 ↔ 벌금,not_same,사람,candidate,과태료는 행정 처분이고 벌금은 형벌
+—,law,과태료 ↔ 과료,not_same,사람,candidate,과료는 형벌(소액). 법제처 연계는 과태료의 동의어로 묶음
+—,law,벌금 ↔ 과료,not_same,사람,candidate,둘 다 형벌이지만 금액 기준이 다름
+—,law,과징금 ↔ 과태료,not_same,사람,candidate,과징금은 이익 환수 성격의 행정 제재
+—,law,징역 ↔ 금고,not_same,사람,candidate,금고는 노역이 없음
+—,law,고소 ↔ 고발,not_same,사람,candidate,고소는 피해자 등이 하고 고발은 제3자가 함
+—,law,해제 ↔ 해지,not_same,사람,candidate,해제는 처음부터 없던 일이 되고 해지는 앞으로만 끝남
+—,law,무효 ↔ 취소,not_same,사람,candidate,무효는 처음부터 효력이 없고 취소는 취소해야 효력이 없어짐
+—,law,신고 ↔ 허가,not_same,사람,candidate,신고는 알리면 되고 허가는 받아야 함
+—,law,허가 ↔ 인가,not_same,사람,candidate,인가는 다른 사람의 법률행위를 보충해 효력을 완성함
+—,number,이하 ↔ 미만,not_same,사람,candidate,이하는 그 수를 포함하고 미만은 포함하지 않음
+—,number,이상 ↔ 초과,not_same,사람,candidate,이상은 그 수를 포함하고 초과는 포함하지 않음
+—,number,이내 ↔ 미만,not_same,사람,candidate,이내는 그 수를 포함함
+—,finance,원금 ↔ 이자,not_same,사람,candidate,
+—,finance,이자 ↔ 금리,not_same,사람,candidate,이자는 금액이고 금리는 비율. 법제처 연계는 동의어로 묶음
+—,finance,금리 ↔ 수익률,not_same,사람,candidate,
+—,finance,예금 ↔ 적금,not_same,사람,candidate,예금은 한 번에 넣고 적금은 나눠 넣음
+—,finance,보증 ↔ 담보,not_same,사람,candidate,보증은 사람이 서고 담보는 물건을 잡음
+—,finance,연체이자 ↔ 약정이자,not_same,사람,candidate,
+—,commerce,환불 ↔ 교환,not_same,사람,candidate,
+—,commerce,교환 ↔ 수리,not_same,사람,candidate,
+—,commerce,품질보증기간 ↔ 부품보유기간,not_same,사람,candidate,COM-D16 표에서 둘이 나란히 나옴
+—,commerce,유통기한 ↔ 소비기한,not_same,사람,candidate,
+—,education,휴학 ↔ 자퇴,not_same,사람,candidate,
+—,medical,주의 ↔ 금기,not_same,사람,candidate,DUR 구분 (md 예시)
+—,general,이로 인해 ↔ 함께,not_same,사람,candidate,원인과 결과 대 동시 발생. korag 000811에서 m1이 같은 뜻으로 봄
