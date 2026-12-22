@@ -1,5 +1,5 @@
 // 진짜 API. FastAPI 서버를 fetch로 불러요.
-import type { ApiError, Report } from "./types";
+import type { ApiError, Report, TurnDetail } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -19,4 +19,8 @@ async function request<T>(path: string): Promise<T> {
 
 export function getReport(judgeRunId: number): Promise<Report> {
   return request(`/judge-runs/${judgeRunId}/report`);
+}
+
+export function getTurn(judgeRunId: number, turnId: number): Promise<TurnDetail> {
+  return request(`/judge-runs/${judgeRunId}/turns/${turnId}`);
 }

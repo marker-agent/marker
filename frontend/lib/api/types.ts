@@ -71,15 +71,15 @@ export type Evidence = {
 
 /** 리포트의 문항 한 줄. 예전 WrongTurn이에요 (12/17부터 틀린 것만이 아니라 전부) */
 export type ReportTurn = {
-  turnId: number;
+  turnId: number | null; // 봇 응답이 없으면 null
   questionId: string;
   attempt: number;
   type: QuestionType;
   question: string;
-  answer: string;
+  answer: string | null; // 봇 응답이 없으면 null
   grade: Grade | null; // 칩에 쓰는 3칸 판정. null = 채점 못 함
   verdict: Verdict | null; // 칩 옆 작은 세부 이름
-  reason: string;
+  reason: string | null;
   highlights: Highlight[]; // 위치를 모르면 [] (지금 채점기는 늘 [])
   expectedAnswer: string | null;
   evidence: Evidence | null; // 없으면 화면이 expectedAnswer를 보여 줘요
@@ -98,4 +98,22 @@ export type Report = {
   summary: ReportSummary;
   byType: TypeRow[];
   turns: ReportTurn[]; // 채점한 문항 전부. 오답 → 모름 → 부분 → 정답 → 채점 못 함 순서
+};
+
+// ── C-1. 문항 상세  GET /api/judge-runs/{judgeRunId}/turns/{turnId} ──
+
+/** 대화 한 번. kind: null = 첫 질문, clarify = 되묻기, followup = 꼬리 질문 */
+export type ConversationTurn = {
+  seq: number;
+  kind: "clarify" | "followup" | null;
+  prompt: string; // MARKER가 보낸 말
+  answer: string | null; // 봇이 한 말
+};
+
+export type BotSource = { source: string; page: number | null; text: string | null };
+
+/** 리포트 turns 한 줄과 같은 칸 + 대화 전체 + 봇이 댄 근거 */
+export type TurnDetail = ReportTurn & {
+  conversation: ConversationTurn[];
+  botSources: BotSource[];
 };

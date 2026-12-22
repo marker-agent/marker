@@ -10,11 +10,15 @@
   --marker-ok: var(--color-chip); /* 맞음 (형광펜 없이 회색) */
 
   /* 글자 · 바탕 */
-  --color-ink: #141414; /* 기본 글자, 왼쪽 메뉴 바탕 */
-  --color-ink-soft: #b8b5ad; /* 흐린 글자 */
+  --color-ink: #141414; /* 기본 글자, 선택된 메뉴 바탕 */
+  --color-ink-soft: #b8b5ad; /* 흐린 글자 (어두운 바탕 위) */
+  --color-ink-muted: #56534c; /* 흐린 글자 (밝은 바탕 위, 대비 4.5:1 이상) */
   --color-paper: #ffffff; /* 카드 */
   --color-bg: #e6e8e1; /* 앱 바탕 */
   --color-line: #d6d3cb; /* 구분선 */
+  --color-desk: #c9d1c3; /* 앱 바깥 바탕 */
+  --color-side: #f1ede3; /* 왼쪽 메뉴 종이 */
+  --color-soft: #f4f3ef; /* 카드 안 옅은 칸 */
   --color-chip: #e7e5df; /* 기본 배지 */
 
   /* 글꼴 (layout.tsx에서 next/font가 변수를 채워요) */
