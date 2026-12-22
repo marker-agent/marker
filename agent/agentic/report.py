@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from agentic.review import review_reasons, solid
+
 BAD = {"partial", "contradiction", "hallucination", "missed"}
 
 
@@ -29,7 +31,7 @@ def build_report(st: dict) -> dict:
             o: {"asked": n, "wrong": wrong_by_origin.get(o, 0)}
             for o, n in by_origin.items()
         },
-        "needsReview": [i["qid"] for i in graded if i["verdict"].get("disagree")],
+        "needsReview": _review(graded, st["findings"]),
         "findings": [
             {
                 "id": f["fid"],
@@ -64,6 +66,34 @@ def build_report(st: dict) -> dict:
         "suiteId": st.get("suite_id", ""),
         "error": st.get("error", ""),
     }
+
+
+def _review(graded: list[dict], findings: list[dict]) -> list[dict]:
+    """사람 확인 목록: 심판이 갈린 틀림 · 다시 묻기에서 원인이 바뀐 틀림 · 확인됨 약점을 정한 문항.
+    (12/22 Claude · Astra 합의. 예전에는 A · B 엇갈림만 → 둘 다 틀렸다고 한 헛경보(E2b P010)가 빠졌음)"""
+    by = {i["qid"]: i for i in graded}
+    why: dict[str, list[str]] = {}
+    for i in graded:
+        v = i["verdict"]
+        r = review_reasons(v)
+        p = by.get(i.get("parent") or "")
+        if (
+            i.get("origin") == "paraphrase"
+            and p
+            and v.get("verdict") in BAD
+            and p["verdict"].get("verdict") in BAD
+            and v.get("cause") != p["verdict"].get("cause")
+        ):
+            r.append(
+                f"다시 묻기에서 원인 바뀜 ({p['verdict'].get('cause')} → {v.get('cause')})"
+            )
+        if r:
+            why[i["qid"]] = r
+    for f in findings:
+        if f.get("status") == "confirmed":
+            for q in [q for q in f["items"] if q in by and solid(by[q]["verdict"])][:2]:
+                why.setdefault(q, []).append(f"확인됨 약점 {f['fid']}의 근거")
+    return [{"qid": q, "why": w} for q, w in why.items()]
 
 
 def _brief(i: dict) -> dict:

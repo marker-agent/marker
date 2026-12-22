@@ -34,6 +34,7 @@ from agentic.llm import BudgetExceeded, Meter
 from agentic.planner import Planner
 from agentic.probes import make_probes, paraphrase
 from agentic.rag import Library
+from agentic.review import solid
 from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
 from agentic.vet import duplicate_of, similarity, standalone_issue, vet
 
@@ -152,7 +153,9 @@ class Runner:
 
     def update_findings(self, st: RunState, item: Item):
         """약점 묶기. 한 번 틀리면 후보(candidate), 같은 원인 · 같은 근거로 두 번 이상 틀리거나
-        말투를 바꿔 다시 물어도 틀리면 확인됨(confirmed). 다시 물었는데 맞히면 반대 증거로 notes에 남김 (12/21)."""
+        말투를 바꿔 다시 물어도 틀리면 확인됨(confirmed). 다시 물었는데 맞히면 반대 증거로 notes에 남김 (12/21).
+        확인됨으로 올릴 때는 두 심판이 같은 종류로 틀렸다고 한 문항(review.solid)만 센다 (12/22 Astra 합의):
+        한쪽만 틀렸다고 했거나 종류가 갈린 문항은 묶되 확인 근거로 안 씀 → 사람 확인 목록."""
         bad = item.verdict.get("verdict") in BAD
         if item.origin == "paraphrase":  # 다시 묻기: 원래 질문이 든 약점에 붙임
             f = next((f for f in st.findings if item.parent in f.items), None)
@@ -169,8 +172,14 @@ class Runner:
                     )
                 elif bad:
                     f.items.append(item.qid)
-                    f.status = "confirmed"
-                    f.notes.append(f"{item.qid}: 말을 바꿔도 틀림 ({item.level})")
+                    orig = next((i for i in st.items if i.qid == item.parent), None)
+                    if solid(item.verdict) and orig is not None and solid(orig.verdict):
+                        f.status = "confirmed"
+                        f.notes.append(f"{item.qid}: 말을 바꿔도 틀림 ({item.level})")
+                    else:
+                        f.notes.append(
+                            f"{item.qid}: 말을 바꿔도 틀림, 심판이 갈려 확인 보류 ({item.level})"
+                        )
                 else:
                     f.notes.append(f"{item.qid}: 말을 바꾸니 맞힘 ({item.level})")
                 return
@@ -186,8 +195,13 @@ class Runner:
         for f in st.findings:  # 같은 원인 + 같은 근거 쪽이면 같은 약점
             if f.kind == cause and (cid in f.chunk_ids or not cid):
                 f.items.append(item.qid)
-                if len(f.items) >= 2:
+                sure = [i for i in st.items if i.qid in f.items and solid(i.verdict)]
+                if len(sure) >= 2:
                     f.status = "confirmed"
+                elif f.status != "confirmed":
+                    f.notes.append(
+                        f"{item.qid}: 같은 원인 {len(f.items)}번째, 심판 일치는 {len(sure)}개라 확인 보류"
+                    )
                 return
         st.findings.append(
             Finding(
@@ -339,9 +353,13 @@ class Runner:
                     Item(
                         q["qid"],
                         q["question"],
-                        "suite",
+                        "paraphrase" if q.get("origin") == "paraphrase" else "suite",
+                        parent=q.get("parent", ""),
                         intended=q.get("intended", ""),
+                        intended_quote=q.get("intended_quote", ""),
+                        chunk_id=q.get("chunk_id", ""),
                         clarify_with=q.get("clarify_with", ""),
+                        level=q.get("level", ""),
                     )
                     for q in questions
                 ]
@@ -633,6 +651,11 @@ class Runner:
                 "clarify_with": i.clarify_with,
                 "origin": i.origin,
                 "intended": i.intended,
+                # 다시 채점 · 회귀에서도 같은 기준이 되도록 (12/22 Astra 검토): 부모 · 출제 쪽 · 말투
+                "parent": i.parent,
+                "intended_quote": i.intended_quote,
+                "chunk_id": i.chunk_id,
+                "level": i.level,
                 "finding": next((f.fid for f in st.findings if i.qid in f.items), ""),
             }
             for i in keep
