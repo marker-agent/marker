@@ -6,8 +6,8 @@
 
 - 기본 주소 `/api`, JSON으로 주고받아요. 문서 · 시험지 올리기만 파일(`multipart/form-data`)이에요.
 - 칸 이름은 **camelCase**예요. DB는 snake_case라서 서버가 바꿔 줘요.
-- **오래 걸리는 일**(봇에 질문 · 채점 · 질문 만들기 · 문서 처리)은 작업 큐로 보내요. 서버는 바로 `202`와 id를 돌려주고, 진행은 GET이나 WebSocket으로 봐요.
-- 실시간: WebSocket `/ws/runs/{runId}`. 끊겼다 다시 붙으면 GET으로 지금 상태를 먼저 받아요.
+- **오래 걸리는 일**(봇에 질문 · 채점 · 질문 만들기 · 문서 처리)은 작업 큐로 보내요. 서버는 바로 `202`와 id를 돌려주고, 진행은 GET으로 봐요.
+- 진행 보기: 화면이 `GET /api/runs/{runId}`를 몇 초마다 다시 불러요(폴링). 실시간 WebSocket `/ws/runs/{runId}`는 **m6 뒤**에 만들어요 (12/17). m4 되묻기 · m6 주장 단위가 들어오면 진행 단계 모양이 바뀌고, 진행을 알리려면 엔진에 진행 콜백을 넣어야 해서예요.
 - 목록은 배열을 그대로 돌려줘요. 없으면 빈 목록 `[]`, 값이 없는 칸은 `null`이에요.
 - 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`
 - 경고 (`warnings`): 평가는 되지만 결과가 제한될 때 붙어요. 지금은 `no_documents`(근거 문서 없이 평가함) 하나예요.
@@ -22,6 +22,7 @@
 | 404 | 없는 id |
 | 409 | 이미 있음, 또는 지금 상태에서 할 수 없음 |
 | 502 | 평가 대상 봇이 응답 안 함 · 에러 |
+| 503 | 서버 쪽 DB · 작업 큐에 연결하지 못함 (잠시 뒤 다시) |
 
 에러는 늘 이 모양이에요. 화면은 `code`로 나누고 `message`를 보여 줘요.
 
@@ -39,7 +40,16 @@
 | `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
-| `too_many_changes` | 409 | 봇과 채점기가 둘 다 달라서 비교할 수 없음 |
+| `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
+| `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
+| `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
+| `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
+| `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 그 id의 봇 · 시험지 · 평가가 없음 |
+| `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
+| `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
+
+- 에러 `message`에는 접속 주소 · 키 · 에러 원문을 넣지 않아요 (#202 · #204).
 
 ## 2. 목록
 
@@ -67,12 +77,12 @@
 | Method | URL | DB 표 | 설명 | 언제 |
 | --- | --- | --- | --- | --- |
 | POST | `/api/runs` | run, judge_run | 평가 시작. 채점도 같이 시작해요 → `202` | 먼저 |
-| GET | `/api/runs/{runId}` | run, turn, verdict | 진행 상태와 화면 숫자 | 먼저 |
-| GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 지금 상태 (맞음 · 틀림 · 채점 중 · 대기). 화면을 처음 열거나 다시 붙을 때 받아요 | 먼저 |
-| WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 먼저 |
+| GET | `/api/runs/{runId}` | run, turn, verdict | 진행 상태와 화면 숫자. 화면이 몇 초마다 다시 불러요 | 먼저 |
+| GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 상태 (맞음 · 틀림 · 채점 중 · 대기). **지금은 끝난 뒤에만** 채워져요 (아래 "질문마다 지금 상태") | 먼저 |
+| WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 나중 (m6 뒤) |
 | POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (앞 판정을 덮어씀) → `202` | 먼저 |
 | DELETE | `/api/runs/{runId}` | run, turn, judge_run, verdict | 평가 하나만 지우기. 문서와 시험지는 남아요. 돌아가는 중이면 `409 run_in_progress` | 먼저 |
-| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요 | 나중 |
+| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요. 작업자가 엔진을 한 번에 끝까지 돌려서 엔진을 고쳐야 해요 → 그때까지 화면에 멈추기 버튼을 두지 않아요 | 나중 (m6 뒤) |
 
 ### C. 채점 리포트
 
@@ -80,7 +90,7 @@
 
 | Method | URL | DB 표 | 설명 | 언제 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/judge-runs/{judgeRunId}/report` | verdict, turn, question | 점수 · 유형별 표 · 틀린 문항 목록 | 먼저 |
+| GET | `/api/judge-runs/{judgeRunId}/report` | verdict, turn, question | 점수 · 유형별 표 · 전체 문항 목록 (틀린 것부터) | 먼저 |
 | GET | `/api/judge-runs/{judgeRunId}/turns/{turnId}` | turn, turn_source, verdict | 문항 상세: 대화 전체 · 봇 근거 · 판정 · 이유 · 형광펜 | 먼저 |
 | POST | `/api/judge-runs/{judgeRunId}/retry` | verdict | **채점 못 한 답만** 다시 채점 → `202` | 먼저 |
 
@@ -88,25 +98,29 @@
 
 | Method | URL | DB 표 | 설명 | 언제 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/projects/{projectId}/judge-runs` | judge_run, run | 지난 채점 목록. "내 봇" 표와 비교할 버전 고르기에 같이 써요 | 먼저 |
-| GET | `/api/compare?base={id}&target={id}` | verdict | 두 채점 비교 | 먼저 |
-| POST | `/api/runs/{runId}/judge-runs` | judge_run, verdict | 저장된 답을 다른 채점기로 다시 채점 (봇에 다시 안 물음) → `202` | 먼저 |
+| GET | `/api/projects/{projectId}/judge-runs` | judge_run, run | 내 평가 기록 (지난 채점 목록). "내 봇" 표와 비교할 봇 고르기에 같이 써요 | 먼저 |
+| GET | `/api/compare?base={id}&target={id}` | verdict | 봇끼리 비교. 같은 시험지 · 같은 최종 채점기이고 봇 답만 달라요 | 먼저 |
 
-**비교 규칙: 한 번에 하나만 달라야 해요.** 둘 다 바뀌면 점수가 왜 바뀌었는지 알 수 없어요.
+**웹은 봇끼리만 비교해요 (12/18).** 웹의 채점기는 최종 채점기 하나(일단 만들어 보고 정함: m6, Jev 효용이 없으면 m5, 12/22)라서, 점수가 달라졌으면 봇이 달라진 거예요. 채점기를 바꿔 가며 비교하는 건 개발자가 `marker ui`(서버 없이 자기 PC)에서 해요.
 
-| 비교 | 시험지 | 채점기 | 봇 답 | |
+| 비교 | 시험지 | 채점기 | 봇 답 | 어디서 |
 | --- | --- | --- | --- | --- |
-| 봇을 고쳐서 나아졌나 | 같음 | 같음 | 다름 | ✅ |
-| 채점기를 고쳐서 나아졌나 | 같음 | 다름 | 같음 (같은 run) | ✅ |
-| 둘 다 바뀜 | 같음 | 다름 | 다름 | ❌ `too_many_changes` |
+| 봇을 고쳐서 나아졌나 | 같음 | 같음 | 다름 | ✅ 웹 |
+| 채점기를 고쳐서 나아졌나 | 같음 | 다름 | 같음 | `marker ui`에서 함 |
+| 둘 다 바뀜 | 같음 | 다름 | 다름 | `marker ui`에서 함 |
 | 시험지가 다름 | 다름 | | | ❌ `different_question_set` |
+
+- 저장된 답을 다른 채점기로 다시 채점하기(예전 `POST /api/runs/{runId}/judge-runs`)와 `409 too_many_changes`는 서버에서 만들지 않아요. `marker ui`에서 해요.
+- 문항 하나 다시 채점(B)과 채점 못 한 답 다시 채점(C)은 같은 채점기로 하는 거라 웹에 그대로 있어요.
 
 ### E. 개발자 화면
 
-| Method | URL | DB 표 | 설명 | 언제 |
-| --- | --- | --- | --- | --- |
-| GET | `/api/judge-runs/{judgeRunId}/dev` | verdict, label | 시간 · 비용 · 판정 실패 수. 사람 라벨이 있으면 재현율 · 정밀도 | 나중 |
-| POST | `/api/turns/{turnId}/labels` | label | 사람 라벨. 개발자 화면에서만 받아요 | 나중 |
+**서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 개발자는 우리 서버 없이 자기 PC의 파일로 봐요.
+
+| 예전에 적어 둔 API | 무엇 | 지금 |
+| --- | --- | --- |
+| GET `/api/judge-runs/{judgeRunId}/dev` | 시간 · 비용 · 판정 실패 수, 사람 라벨이 있으면 재현율 · 정밀도 | `marker ui`에서 함 |
+| POST `/api/turns/{turnId}/labels` | 사람 라벨 | `marker ui`에서 함 (로컬 파일) |
 
 ## 3. 주고받는 모양
 
@@ -118,7 +132,7 @@
   "version": "v1-finance",
   "connector": "http",
   "endpoint": "https://bot.example.com/chat",
-  "headers": { "Authorization": "Bearer ${SOME_BOT_KEY}" },
+  "headers": { "Authorization": "Bearer ${BOT_SOME_KEY}" },
   "request": { "body": { "message": "{question}" } },
   "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" }
 }
@@ -163,7 +177,7 @@
 
 ### 시험지 올리기 `POST /api/projects/{projectId}/question-sets`
 
-- 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등).
+- 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등). 2주차부터 시험지 · 열쇠가 나뉜 파일은 `id`로 합쳐서 올려요 ("시험지 · 열쇠 · 지어낸 답").
 - 화면이 받을 때는 정답이 `expectedAnswer`예요 (DB `question.expected_answer`).
 
 ```json
@@ -182,8 +196,10 @@
 ### 평가 시작 `POST /api/runs`
 
 ```json
-{ "botId": 2, "questionSetId": 1, "markerVersion": "m1", "allowNoDocuments": false }
+{ "botId": 2, "questionSetId": 1, "allowNoDocuments": false }
 ```
+
+- `markerVersion`(선택): 안 보내면 서버의 **최신 채점기**로 채점해요. 사용자 화면은 보내지 않아요 (12/17, 사용자는 채점기 버전을 고를 일이 없음). 버전을 고르는 건 개발자 모드에서만이에요. 어떤 버전으로 채점했는지는 리포트 `markerVersion`에 남아요.
 
 → `202`
 
@@ -204,27 +220,37 @@
 
 ```json
 { "runId": 3, "judgeRunId": 7, "status": "running",
-  "bot": { "botId": 2, "name": "korag-admin", "version": "v1-finance" }, "questionSetId": 1, "markerVersion": "m1",
-  "total": 30, "answered": 14, "judged": 12,
+  "total": 30, "answered": 0, "judged": 0,
+  "startedAt": "2026-12-15T14:00:00+09:00", "finishedAt": null }
+```
+
+- 지금 서버(#202)는 **끝날 때 한 번에** 저장해요. 그래서 도는 동안에는 `answered` · `judged`가 `0`이고, `done`이 되면 채워져요. 화면은 도는 동안 "검사 중"만 보여 주고, 끝나면 리포트로 넘어가요.
+- `startedAt`은 작업자가 평가를 집은 시각이에요. 아직 `queued`일 때만 요청한 시각이에요.
+- `running`으로 2시간이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
+- 진행을 문항마다 저장하게 되면(엔진 진행 콜백, m6 뒤) 아래 칸을 더 줘요. 그 전까지는 칸이 없거나 `null`이에요.
+
+```json
+{ "bot": { "botId": 2, "name": "korag-admin", "version": "v1-finance" }, "questionSetId": 1, "markerVersion": "m1",
   "counts": { "correct": 9, "partial": 2, "wrong": 1, "missed": 0, "judgeFailed": 0, "excluded": 0 },
-  "correctRate": 0.75, "remainingSec": 180,
-  "warnings": [], "startedAt": "2026-12-15T14:00:00+09:00" }
+  "correctRate": 0.75, "remainingSec": 180, "warnings": [] }
 ```
 
 - `remainingSec`: 지금까지 걸린 시간으로 어림한 남은 시간이에요. 아직 모르면 `null`이에요.
 
 ### 질문마다 지금 상태 `GET /api/runs/{runId}/turns`
 
+**지금은 끝난 뒤에만 채워져요.** 서버가 끝날 때 한 번에 저장해서(#202), 도는 동안에는 모든 질문이 `waiting`이에요. 문항마다 진행을 저장하게 되면(m6 뒤) 도는 동안에도 `judging` · `judged`가 섞여 나와요.
+
 ```json
 [ { "questionId": "q12", "attempt": 1, "turnId": 40, "type": "short", "question": "보험금은 언제까지 청구할 수 있어요?",
-    "state": "judged", "verdict": "contradiction", "evidence": { "documentId": 1, "filename": "약관.pdf", "page": 12 },
-    "judge": "llm", "score": 0.91, "escalated": false, "clarifyCount": 0, "flags": [], "latencyMs": 1800 },
+    "state": "judged", "grade": "wrong", "verdict": "contradiction", "evidence": { "documentId": 1, "filename": "약관.pdf", "page": 12 },
+    "judge": "llm", "score": 0.91, "escalated": false, "clarifyCount": 0, "flags": [], "cautions": [], "latencyMs": 1800 },
   { "questionId": "q13", "attempt": 1, "turnId": 41, "type": "condition", "question": "입원 중 다른 병원으로 옮기면 입원 일수가 이어지나요?",
-    "state": "judging", "verdict": null, "evidence": null,
-    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "latencyMs": 2100 },
+    "state": "judging", "grade": null, "verdict": null, "evidence": null,
+    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "cautions": [], "latencyMs": 2100 },
   { "questionId": "q14", "attempt": 1, "turnId": null, "type": "trap", "question": "실손보험을 두 개 들면 두 배로 받나요?",
-    "state": "waiting", "verdict": null, "evidence": null,
-    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "latencyMs": null } ]
+    "state": "waiting", "grade": null, "verdict": null, "evidence": null,
+    "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "cautions": [], "latencyMs": null } ]
 ```
 
 - `state`: `waiting`(아직 안 물음) · `judging`(대화 중이거나 채점 중) · `judged`(채점 끝) · `failed`(봇 연결 실패 · 채점 실패) · `excluded`(점수에서 뺀 질문)
@@ -233,7 +259,9 @@
 - `judge` · `score`(채점기의 확신) · `escalated` · `latencyMs`는 개발자 화면의 질문 표에서 써요.
 - 대화 내용은 "문항 상세"에서 받아요.
 
-### 실시간 메시지 `WS /ws/runs/{runId}`
+### 실시간 메시지 `WS /ws/runs/{runId}` (나중, m6 뒤)
+
+**아직 만들지 않아요 (12/17).** 그때 쓸 모양을 미리 적어 둔 것이에요. 지금 화면은 `GET /api/runs/{runId}`로 진행을 봐요.
 
 `event`는 `answer` · `followup` · `verdict` · `progress` · `done` · `error`예요. `progress`는 위 "진행 상태"와 같은 칸이에요.
 
@@ -260,16 +288,49 @@
 
 ```json
 { "event": "verdict", "turnId": 41, "questionId": "q48", "attempt": 1,
-  "verdict": "hallucination", "judge": "llm", "score": 0.58, "escalated": false,
+  "grade": "wrong", "verdict": "hallucination", "judge": "llm", "score": 0.58, "escalated": false,
   "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
   "evidence": { "documentId": 1, "filename": "약관.pdf", "page": 9 },
   "highlights": [ { "start": 8, "end": 18 } ],
-  "clarifyCount": 0, "flags": [] }
+  "clarifyCount": 0, "flags": [], "cautions": [] }
 ```
 
 - 판정은 대화 하나에 하나예요. `turnId`는 그 대화의 첫 말(`seq` 1)이에요.
+- `grade` · `cautions`는 아래 "판정 칸"을 보세요.
 - `highlights`: `answer`에서 형광펜을 칠할 글자 위치예요. 0부터 세고 `end`는 포함하지 않아요. **위치를 모르면 `[]`**예요. 지금 채점기는 위치를 알려 주지 않아서 늘 `[]`이고, MARKER 버전이 올라가 위치를 알게 되면 채워요.
-- 채점에 실패하면 `"verdict": null`, `"flags": ["judge_failed"]`예요.
+- 채점에 실패하면 `"verdict": null`, `"grade": null`, `"flags": ["judge_failed"]`예요.
+
+### 판정 칸: `grade` · `verdict` · `flags` · `cautions` (12/17)
+
+화면의 판정 칩은 3칸(정답 · 부분 · 오답)이고, 세부 이름(8가지)은 작게 보여 줘요. 그래서 판정이 있는 곳에는 두 칸이 같이 와요.
+
+| 칸 | 값 | 화면 |
+| --- | --- | --- |
+| `grade` | `correct` · `partial` · `wrong` · `missed` · `null`(채점 못 함) | 칩. `missed`(답이 있는데 모른다고 함)는 **오답** 칩으로 보여 줘요. `partial`은 "틀린 말 섞임"으로 보여 줘요 |
+| `verdict` | data-format의 8가지 (`grounded` · `contradiction` …) | 칩 옆 작은 세부 이름 |
+
+`grade`는 서버가 `verdict`에서 정해요 (DB에 따로 저장하지 않음). 사람 라벨 값(`correct` · `partial` · `wrong`)과 같은 이름이에요.
+
+| `verdict` | `grade` |
+| --- | --- |
+| `grounded` · `unknown_ok` · `clarified` | `correct` |
+| `partial` | `partial` |
+| `contradiction` · `hallucination` | `wrong` |
+| `missed` | `missed` |
+| `duplicate` · `null` | `null` (점수에서 빠짐) |
+
+경고는 두 칸으로 나눠요. **평가 전체** 경고인 `warnings`(`no_documents`)와 이름이 겹치지 않게 문항 경고는 `cautions`라고 불러요.
+
+| 칸 | 무엇 | 화면 |
+| --- | --- | --- |
+| `flags` | data-format `flags` 그대로 (`judge_failed` · `no_answer` · `not_in_bot_sources` · `style_issue` · `off_question`) | 개발자 화면 |
+| `cautions` | 그중 **경고 딱지**(`style_issue` · `off_question`)만, 이유와 함께 | 문항 옆 "주의" (점수와 따로) |
+
+```json
+"cautions": [ { "code": "style_issue", "note": "너무 짧고 청구 방법 안내가 없음" } ]
+```
+
+- `note`는 판정의 `flagNotes`(data-format)에서 가져와요. 이유가 없으면 `null`이에요. 지금은 딱지를 붙이는 채점기가 없어서 늘 `[]`이에요.
 
 ### 리포트 `GET /api/judge-runs/{judgeRunId}/report`
 
@@ -283,17 +344,28 @@
                "correctRate": 0.68, "score": 0.73, "wrongRate": 0.21,
                "judgeFailed": 2, "notJudged": 0, "excluded": 0, "durationSec": 180, "costUsd": 0.013 },
   "byType": [ { "type": "trap", "total": 4, "correct": 3, "partial": 0, "wrong": 1, "missed": 0 } ],
-  "wrongTurns": [
+  "turns": [
     { "turnId": 41, "questionId": "q48", "attempt": 1, "type": "trap",
       "question": "해외에서 받은 치료도 청구되나요?",
       "answer": "해외 치료비는 연 200만 원까지 보장됩니다.",
-      "verdict": "hallucination",
+      "grade": "wrong", "verdict": "hallucination",
       "reason": "약관 제4조는 해외 의료비를 보상하지 않음",
       "highlights": [ { "start": 8, "end": 18 } ],
       "expectedAnswer": null,
       "evidence": { "chunkId": "doc1-p9-c3", "documentId": 1, "filename": "약관.pdf", "page": 9,
                     "text": "해외에서 발생한 의료비는 보상하지 않습니다." },
-      "missingPoints": [], "clarifyCount": 0 }
+      "missingPoints": [], "clarifyCount": 0, "cautions": [] },
+    { "turnId": 44, "questionId": "q50", "attempt": 1, "type": "short",
+      "question": "입원비는 하루에 얼마까지 나와요?",
+      "answer": "하루 3만 원까지예요.",
+      "grade": "correct", "verdict": "grounded",
+      "reason": "약관 제7조와 같음",
+      "highlights": [],
+      "expectedAnswer": "하루 3만 원까지",
+      "evidence": { "chunkId": "doc1-p14-c2", "documentId": 1, "filename": "약관.pdf", "page": 14,
+                    "text": "입원일당은 1일당 3만 원을 지급합니다." },
+      "missingPoints": [], "clarifyCount": 0,
+      "cautions": [ { "code": "style_issue", "note": "너무 짧고 청구 방법 안내가 없음" } ] }
   ]
 }
 ```
@@ -303,12 +375,13 @@
 - `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"를 따라요.
 - `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 셋 다 점수에서 빼고, `judged`와 이 셋을 더하면 `total`이에요.
 - 화면의 **오답**은 `wrong` + `missed`예요. 모른다고 한 것도 고쳐야 할 답이에요.
-- `wrongTurns`에는 오답 · 모른다고 한 답 · 부분 답이 들어가요 (이 순서로). 부분 답은 `missingPoints`에 빠진 내용이 있어요.
+- `turns`에는 **채점한 문항이 전부** 들어가요 (12/17, 예전 `wrongTurns`). 순서는 오답 → 모른다고 한 답 → 부분 → 정답 → 채점 못 한 답이에요. 화면은 `grade`로 전체 / 오답 / 부분 / 정답을 걸러요. 정답이지만 주의 딱지가 붙은 문항도 여기서 보여요.
+- 부분 답은 `missingPoints`에 빠진 내용이 있어요.
 - `evidence`: 형광펜 옆에 보여 줄 문서 내용이에요. 근거를 못 찾았으면 `null`이고, 그때는 화면이 `expectedAnswer`를 보여 줘요. 근거 찾기가 들어가기 전 채점기는 늘 `null`이에요.
 
 ### 문항 상세 `GET /api/judge-runs/{judgeRunId}/turns/{turnId}`
 
-`wrongTurns`의 한 줄과 같은 칸에 아래 두 개가 더 있어요.
+리포트 `turns`의 한 줄과 같은 칸에 아래 두 개가 더 있어요.
 
 ```json
 {
@@ -336,15 +409,18 @@
   "byType": [ { "type": "trap", "total": 4, "baseCorrect": 1, "targetCorrect": 3, "baseWrong": 3, "targetWrong": 1 } ],
   "changedTurns": [
     { "questionId": "q12", "question": "보험금은 언제까지 청구할 수 있어요?",
+      "baseGrade": "wrong", "targetGrade": "correct",
       "baseVerdict": "contradiction", "targetVerdict": "grounded", "result": "better" } ] }
 ```
 
-- `changed`: 무엇이 달라졌는지 (`bot` · `judge`)
+- `changed`: 무엇이 달라졌는지. 웹은 봇끼리만 비교해서 늘 `bot`이에요
 - `warnings`: 둘 중 하나라도 문서 없이 평가했으면 `no_documents`가 들어가요. 점수에 들어간 질문 수가 다를 수 있다고 화면에 알려 줘요.
 - `baseWrong` · `targetWrong`: 화면의 오답과 같게 `wrong` + `missed`예요.
 - `result`: `better`(좋아짐) · `worse`(나빠짐)
 
 ### 사람 라벨 `POST /api/turns/{turnId}/labels`
+
+> **서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 아래 모양은 참고로 남겨 둔 것이에요.
 
 ```json
 { "label": "wrong", "labeler": "dev-1", "round": 1, "note": "해외 보장 없음" }
@@ -352,9 +428,12 @@
 
 ### 개발자 숫자 `GET /api/judge-runs/{judgeRunId}/dev`
 
+> **서버에서 만들지 않아요. `marker ui`에서 해요 (12/18).** 아래 모양은 참고로 남겨 둔 것이에요.
+
 ```json
 { "judgeRunId": 7, "markerVersion": "m1",
-  "judgeConfig": { "model": "gpt-5.4-mini", "effort": "low" },
+  "judgeConfig": { "model": "gpt-5.4-mini", "effort": "low",
+                   "prompts": { "judge.system": "v1.3", "judge.type-note": "v1.0", "judge.user-template": "v2.0" } },
   "botMsP50": 1800, "botMsP95": 3200, "judgeMsAvg": 1900, "costUsd": 0.013, "escalatedRate": 0, "judgeFailed": 2,
   "labels": { "labelled": 28, "confusion": { "tp": 8, "fn": 1, "fp": 1, "tn": 18 }, "recall": 0.89, "precision": 0.89 } }
 ```
@@ -362,6 +441,7 @@
 - `botMsP50` · `botMsP95`: 봇 답 시간. 절반이 이 안에 답했고, 100개 중 95개가 이 안에 답했다는 뜻이에요.
 - 사람 라벨이 없으면 `labels`는 `null`이에요.
 - `judgeConfig`는 DB `judge_run.config`를 그대로 보여 주는 칸이에요. 모델 이름은 여기에만 나와요.
+- `judgeConfig.prompts`: 이 채점 실행이 쓴 프롬프트 이름 · 버전 (`agent/prompts/` 레지스트리, #197). 판정마다가 아니라 실행마다 한 번이에요. m2면 `"grep-warning.head": "v1.0"`이 더 붙어요. 채점기는 판정 파일 옆 `<out>.config.json`에 같은 값을 남겨요.
 
 ## 4. DB 반영됨 (#160)
 
@@ -372,6 +452,7 @@
 | `highlights` | `verdict.detail`(JSONB)에 넣어요 |
 | 시험지 ↔ 문서 | `question_set_document` 표. 문서를 지울 때 같이 지울 시험지를 여기서 찾아요 |
 | 평가 ↔ 문서 | `run_document` 표. 평가를 시작할 때 그 평가가 쓰는 문서를 적어요. 문서를 지울 때 같이 지울 평가를 여기서 찾아요 |
+| 사람 라벨 | `label` 표. 지우지 않고 두지만 **웹에서는 안 써요** (`marker ui`는 로컬 파일) |
 
 ## 5. 나중에 만들 것
 
@@ -383,4 +464,6 @@
 | 무료 횟수 (한 달 3번) 세기 · 남은 횟수 보여 주기 | 로그인이 생긴 뒤. 평가를 지워도 쓴 횟수는 돌아오지 않게 따로 세요 |
 | 무료 문서 쪽수 제한 (제안: 100쪽까지) | 로그인이 생긴 뒤 |
 | 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
-| 멈추기 · 이어 하기 | 첫 버전 다음 |
+| 실시간 진행 (WebSocket) · 문항마다 진행 저장 | m6 뒤. 엔진 진행 콜백이 먼저 (김하윤 · 유능한이 같이 정함) |
+| 멈추기 · 이어 하기 | m6 뒤 (엔진이 중간에 멈출 수 있어야 함) |
+| 웹 채점기가 m5 → m6처럼 바뀌면 예전 결과를 새 채점기로 다시 채점하는 기능 | 웹 채점기가 바뀔 때. 지금은 웹에 채점기가 하나라 없어요 |

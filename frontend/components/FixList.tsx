@@ -1,4 +1,4 @@
-// 고칠 곳 목록: 오답 · 모른다고 한 답을 한 줄씩. 줄을 누르면 문항 상세(C-1)로 가요.
+// 고칠 곳 목록: 오답 · 모른다고 한 답 · 부분 답을 한 줄씩. 줄을 누르면 문항 상세(C-1)로 가요.
 import Link from "next/link";
 import styles from "./FixList.module.css";
 
@@ -9,9 +9,11 @@ function sourceLabel(turn) {
   return "정답지 기준"; // 근거를 못 찾았으면 화면은 expectedAnswer로 비교해요 (api.md)
 }
 
-export default function FixList({ judgeRunId, wrongTurns }) {
-  // wrongTurns에는 부분 답도 들어 있어요. "고칠 곳"은 오답 · 모름만 보여 줘요.
-  const turns = wrongTurns.filter((turn) => turn.verdict !== "partial");
+export default function FixList({ judgeRunId, turns: allTurns }) {
+  // 리포트의 turns에는 정답 · 부분까지 전부 들어 있어요 (api.md 12/17).
+  // "고칠 곳"은 틀림(wrong) · 모름(missed, 화면에선 오답) · 부분(partial, "틀린 말 섞임")만 보여 줘요.
+  const FIX_GRADES = ["wrong", "missed", "partial"];
+  const turns = allTurns.filter((turn) => FIX_GRADES.includes(turn.grade));
 
   return (
     <section aria-labelledby="fix-title" className={styles.card}>

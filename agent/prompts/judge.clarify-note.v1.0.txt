@@ -1,0 +1,1 @@
+<clarification>챗봇이 조건을 되물어서 "{condition}"이라고 알려 준 뒤의 마지막 답입니다.</clarification>

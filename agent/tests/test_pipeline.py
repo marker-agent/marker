@@ -4,8 +4,9 @@ import json
 from datetime import datetime
 
 import pytest
+from judge.llm import Reply
 from pipeline.report import _paint, build_report, render_html
-from pipeline.run import main
+from pipeline.run import DEFAULT_JUDGE, JUDGES, main
 
 QUESTIONS = [
     {
@@ -66,6 +67,8 @@ def files(tmp_path):
             str(tmp_path / "q.jsonl"),
             "--out-dir",
             str(tmp_path / "out"),
+            "--judge",
+            "m0",  # 기본(m2)은 LLM을 불러서, 규칙 흐름 테스트는 m0로 고정
         ]
 
     return make
@@ -215,3 +218,189 @@ def test_리포트에서_빠진_핵심값은_정답에_빨강으로_보인다(fi
         '<mark class="miss">5,000원</mark>' in html
         and '<mark class="hit">30일</mark>' in html
     )
+
+
+# ── 채점 고르기 --judge (#231). LLM은 가짜 심판 ──────────────────────
+
+
+class FakeJudge:
+    """받은 프롬프트를 남기고 정해 둔 판정을 돌려주는 가짜 LLM 심판."""
+
+    def __init__(self, verdict="grounded"):
+        self.verdict, self.calls = verdict, []
+
+    def __call__(self, messages, fmt):
+        self.calls.append(messages)
+        return Reply(
+            json.dumps(
+                {"verdict": self.verdict, "reason": "가짜", "missingPoints": []}
+            ),
+            100,
+            10,
+        )
+
+
+def with_judge(args, name):
+    i = args.index("--judge")
+    return [*args[: i + 1], name, *args[i + 2 :]]
+
+
+def test_기본_채점은_m2이고_m3도_표에_한_줄만_더하면_된다():
+    assert DEFAULT_JUDGE == "m2"
+    assert list(JUDGES) == ["m0", "m1", "m2"]
+
+
+@pytest.mark.parametrize("name, grep", [("m1", False), ("m2", True)])
+def test_m1_m2는_LLM으로_채점하고_결과_폴더_모양은_같다(
+    files, fake_bot, tmp_path, name, grep
+):
+    chat = FakeJudge()
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), name)
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert len(chat.calls) == 3  # 함정 질문도 채점
+
+    out = tmp_path / "out"
+    verdicts = [
+        json.loads(x)
+        for x in (out / "verdicts.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [v["verdict"] for v in verdicts] == ["grounded"] * 3
+    assert all(("grep" in v["m1"]["setup"]) == grep for v in verdicts)
+    assert ("detail" in verdicts[0]) == grep  # m2는 grep 경고 · 규칙 판정을 detail에
+    assert json.loads((out / "verdicts.config.json").read_text(encoding="utf-8"))[
+        "prompts"
+    ]
+
+    r = load(tmp_path)
+    assert r["markerVersion"] == name and r["summary"]["correct"] == 3
+    assert (out / "report.html").exists()
+
+
+def test_m2로_다시_돌리면_이미_채점한_답은_LLM에_다시_묻지_않는다(
+    files, fake_bot, tmp_path
+):
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), "m2")
+    main(args, sleep=lambda s: None, chat=FakeJudge())
+    again = FakeJudge()
+    assert main(args, sleep=lambda s: None, chat=again) == 0
+    assert again.calls == []
+
+
+def test_판정_실패가_있어도_리포트는_만들고_점수에서_뺀다(files, fake_bot, tmp_path):
+    # 고를 수 없는 판정을 계속 내면 판정 검사에 두 번 걸려 판정 실패(verdict null)
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), "m2")
+    assert main(args, sleep=lambda s: None, chat=FakeJudge("없는판정")) == 0
+    s = load(tmp_path)["summary"]
+    assert s["judged"] == 0 and s["notJudged"] == 3
+
+
+def test_LLM_채점인데_키가_없으면_묻기_전에_알려_준다(
+    files, fake_bot, tmp_path, capsys, monkeypatch
+):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+    bot = fake_bot([OK, BAD, TRAP])
+    assert main(with_judge(files(bot.url), "m2"), sleep=lambda s: None) == 1
+    assert bot.requests == []
+    assert "OPENAI_API_KEY" in capsys.readouterr().err
+
+
+def test_같은_폴더를_다른_채점기로_이어_쓰면_멈춘다(files, fake_bot, tmp_path, capsys):
+    args = files(fake_bot([OK, BAD, TRAP]).url)
+    go(args)  # m0 판정이 verdicts.jsonl에 있음
+    assert main(with_judge(args, "m2"), sleep=lambda s: None, chat=FakeJudge()) == 2
+    assert "멈춤" in capsys.readouterr().err
+
+
+def test_m2에서_봇이_실패한_답은_LLM에_안_보내고_m0처럼_모른다고_함(
+    files, fake_bot, tmp_path
+):
+    replies = [OK, (200, "JSON 아님"), TRAP]  # 두 번째 질문은 봇 실패
+    chat = FakeJudge()
+    args = with_judge(files(fake_bot(replies).url), "m2")
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert len(chat.calls) == 2  # 봇 실패 1문항은 LLM을 안 부름
+    m2 = load(tmp_path)["summary"]
+    assert m2["botFailed"] == 1 and m2["missed"] == 1 and m2["judged"] == 3
+
+    # 같은 폴더로 다시 돌려도 봇 실패 줄 때문에 설정 불일치로 멈추지 않는다.
+    # 실패했던 질문은 다시 묻고, 이번엔 답을 받아서 그 하나만 LLM이 채점한다
+    again = FakeJudge()
+    assert main(args, sleep=lambda s: None, chat=again) == 0
+    assert len(again.calls) == 1 and load(tmp_path)["summary"]["botFailed"] == 0
+
+    # m0와 봇 실패 · 모른다고 함 숫자가 같다
+    m0_dir = tmp_path / "m0"
+    m0_args = [
+        *files(fake_bot(replies).url)[:-4],
+        "--out-dir",
+        str(m0_dir),
+        "--judge",
+        "m0",
+    ]
+    assert go(m0_args) == 0
+    m0 = json.loads((m0_dir / "report.json").read_text(encoding="utf-8"))["summary"]
+    assert (m0["botFailed"], m0["missed"]) == (m2["botFailed"], m2["missed"])
+
+
+# ── 받는 대로 채점 (marker ui 실시간 화면) ──
+
+
+@pytest.mark.parametrize("name", ["m0", "m2"])
+def test_답을_받을_때마다_판정이_한_줄씩_쌓인다(
+    files, fake_bot, tmp_path, monkeypatch, name
+):
+    import pipeline.run as pr
+
+    seen = []
+    real = pr.ask_all
+
+    def spy(bot, questions, out, *, sleep, on_row):
+        def row(r):
+            on_row(r)
+            f = tmp_path / "out" / "verdicts.jsonl"
+            seen.append(len(f.read_text(encoding="utf-8").splitlines()))
+
+        return real(bot, questions, out, sleep=sleep, on_row=row)
+
+    monkeypatch.setattr(pr, "ask_all", spy)
+    chat = FakeJudge()
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), name)
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert seen == [1, 2, 3]
+    assert len(chat.calls) == (3 if name == "m2" else 0)  # LLM을 두 번 부르지 않음
+
+
+def test_바로_채점하다_LLM이_막히면_그만두고_끝에_한_번에_채점한다(
+    files, fake_bot, tmp_path
+):
+    from judge.llm import LLMFatal
+
+    class Flaky(FakeJudge):
+        fails = 1
+
+        def __call__(self, *a, **k):
+            if self.fails:
+                self.fails -= 1
+                raise LLMFatal("잠깐 막힘")
+            return super().__call__(*a, **k)
+
+    chat = Flaky()
+    args = with_judge(files(fake_bot([OK, BAD, TRAP]).url), "m2")
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert len(chat.calls) == 3 and load(tmp_path)["summary"]["judged"] == 3
+
+
+def test_csv_질문_파일로도_돈다(files, fake_bot, tmp_path, capsys):
+    args = files(fake_bot([OK, BAD]).url)
+    f = tmp_path / "q.csv"
+    f.write_text(
+        'id,type,text,gold_answer\nq1,short,신청 기한은?,30일\nq2,short,수수료는?,"5,000원"\n',
+        encoding="utf-8-sig",
+    )
+    args[args.index("--questions") + 1] = str(f)
+    assert go(args) == 0
+    s = load(tmp_path)["summary"]
+    assert (s["correct"], s["wrong"]) == (1, 1)
+    f.write_text("번호,내용\n1,가\n", encoding="utf-8")
+    assert go(args) == 1 and "text(또는 question)" in capsys.readouterr().err
