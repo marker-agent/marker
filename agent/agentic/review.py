@@ -1,8 +1,13 @@
 """사람 확인 목록 · 약점 확정에 쓸 '믿을 만한 틀림' 기준 (12/22 Claude · Codex Astra 합의).
 
 판정(Fusion)은 재현 쪽: 셋 중 하나라도 틀렸다고 하면 틀림 (틀린 답을 놓치지 않게).
-약점 '확인됨'은 정밀 쪽: 두 심판이 같은 종류로 틀렸다고 한 문항(solid)만 센다.
+약점 '확인됨'은 정밀 쪽: 두 심판이 모두 틀렸다고 한 문항(solid)만 센다.
 나머지 틀림은 사람 확인 목록(review_reasons)으로 보낸다.
+
+근거 (공공 80, m3 baselines 직접 채점 r1 · r2 × B m3.2.4, 사람 최종 라벨):
+  둘 다 틀림 · 같은 종류 → 사람도 틀림 10/10 · 11/11
+  둘 다 틀림 · 종류 다름 → 사람도 틀림 2/2 · 2/2   (그래서 종류가 달라도 셈. 대신 사람 확인 목록에는 올림)
+  한쪽만 틀림           → 사람도 틀림 5/8 · 4/6   (확정 근거에서 뺌)
 """
 
 from __future__ import annotations
@@ -14,9 +19,9 @@ def solid(v: dict) -> bool:
     """약점 확정에 셀 수 있는 틀림인가.
 
     - 대화에서 정해진 판정(되묻기만 계속, 채점기 안 거침): 예
-    - A · B가 둘 다 같은 종류로 틀림: 예
+    - A · B가 둘 다 틀림 (종류는 달라도 됨): 예
     - 코드 방향 검사가 걸리고 A · B 중 하나 이상도 틀림: 예 (코드 검사는 흔들리지 않음)
-    - A가 자기모순으로 빠짐, A · B 엇갈림, 둘 다 틀렸지만 종류가 다름: 아니오 (사람 확인)
+    - A가 자기모순으로 빠짐, A · B 엇갈림: 아니오 (사람 확인)
     """
     if v.get("verdict") not in BAD:
         return False
@@ -26,7 +31,7 @@ def solid(v: dict) -> bool:
         return True
     if v.get("aDropped"):
         return False
-    if a in BAD and b in BAD and a == b:
+    if a in BAD and b in BAD:
         return True
     return bool(v.get("clash")) and (a in BAD or b in BAD)
 

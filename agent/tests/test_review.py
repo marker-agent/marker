@@ -16,10 +16,11 @@ def v(final, a, b, **kw):
     return {"verdict": final, "a": {"verdict": a}, "b": {"verdict": b}, **kw}
 
 
-def test_solid_needs_both_judges_same_kind():
+def test_solid_needs_both_judges_wrong():
     assert solid(v("contradiction", "contradiction", "contradiction"))
     assert not solid(v("contradiction", "contradiction", "grounded", disagree=True))
-    assert not solid(v("contradiction", "partial", "contradiction"))  # E2b P010 모양
+    # 종류가 달라도 둘 다 틀림이면 셈 (공공 80에서 2/2 · 2/2 실제 오답)
+    assert solid(v("contradiction", "partial", "contradiction"))
     assert not solid(v("grounded", "grounded", "grounded"))
     # 코드 방향 검사는 흔들리지 않음 → LLM 하나만 같이 틀려도 셈
     assert solid(v("contradiction", "partial", "grounded", clash=["14일"]))
