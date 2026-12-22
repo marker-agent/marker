@@ -24,8 +24,8 @@ export default function BriefPage() {
         <aside className={ui.pad}>
           <h2>이 설명서로 하는 일</h2>
           <p>
-            주제와 대상을 보고 질문을 만들어요. &ldquo;해야 할 것 · 하면 안 되는 것&rdquo;은 답마다
-            지켰는지 따로 봐요. 어기면 점수와 따로 <b>주의</b> 표시를 붙여요.
+            주제와 대상을 보고 질문을 만들 거예요. &ldquo;해야 할 것 · 하면 안 되는 것&rdquo;은
+            답마다 지켰는지 따로 보고, 어기면 점수와 따로 <b>주의</b> 표시를 붙일 거예요.
           </p>
           <p className={ui.note}>설명서로 질문을 만들고 확인하는 기능은 준비 중이에요.</p>
         </aside>

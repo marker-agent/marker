@@ -53,7 +53,8 @@ export default function BriefFields() {
           aria-describedby="instructions-hint"
         />
         <small id="instructions-hint">
-          봇에 넣은 명령문을 붙여 넣으면 지시를 지키는지도 봐요. 비워도 돼요.
+          봇에 넣은 명령문을 붙여 넣어 두세요. 비워도 돼요. (지시를 지키는지 보는 기능은 준비
+          중이에요)
         </small>
       </label>
     </>
