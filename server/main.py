@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from server.config import get_settings
 from server.db import close_pool, open_pool
-from server.routes import health, results, runs
+from server.routes import health, question_sets, results, runs
 
 
 @asynccontextmanager
@@ -42,6 +42,7 @@ def bad_request(request: Request, exc: RequestValidationError):
 api = APIRouter(prefix="/api")
 api.include_router(runs.router)
 api.include_router(results.router)
+api.include_router(question_sets.router)
 app.include_router(api)
 
 app.include_router(health.router)
