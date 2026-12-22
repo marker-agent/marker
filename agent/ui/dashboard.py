@@ -283,8 +283,11 @@ def _bot_option(f: Path, b: dict, base: Path, example: bool) -> dict:
 
 
 # 봇 설명서 (docs/data-format.md "봇 설명서"). 모두 선택이고, 봇에게는 보내지 않는다
-PROFILE_KEYS = ("topic", "audience", "must", "must_not")
+PROFILE_KEYS = ("topic", "audience", "must", "must_not", "instructions")
 PROFILE_MAX = 1000
+PROFILE_MAX_BY_KEY = {
+    "instructions": 4000
+}  # 지시문(봇에 넣은 명령문 원문)은 길어서 따로
 
 
 def clean_profile(p) -> dict:
@@ -307,8 +310,10 @@ def save_profile(full, profile, bots_dir=None, base: Path | None = None) -> dict
     if bot["example"]:
         return {"ok": False, "error": "예시 봇의 설명서는 고칠 수 없어요"}
     profile = clean_profile(profile)
-    if any(len(v) > PROFILE_MAX for v in profile.values()):
-        return {"ok": False, "error": f"한 칸에 {PROFILE_MAX}자까지 적을 수 있어요"}
+    for k, v in profile.items():
+        cap = PROFILE_MAX_BY_KEY.get(k, PROFILE_MAX)
+        if len(v) > cap:
+            return {"ok": False, "error": f"한 칸에 {cap:,}자까지 적을 수 있어요"}
     if profile == bot["profile"]:
         return {"ok": True, "profile": profile}
     f = Path(full)

@@ -134,12 +134,16 @@
   "endpoint": "https://bot.example.com/chat",
   "headers": { "Authorization": "Bearer ${BOT_SOME_KEY}" },
   "request": { "body": { "message": "{question}" } },
-  "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" }
+  "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" },
+  "profile": { "topic": "실손의료보험 약관 상담", "audience": "보험 용어를 잘 모르는 가입 고객",
+               "must": "답할 때 약관 몇 쪽인지 같이 알려 주기", "must_not": "약관에 없는 보장을 된다고 말하지 않기",
+               "instructions": "너는 ○○보험 상담원이야. 해요체로 답해." }
 }
 ```
 
 - 키 값은 받지도 저장하지도 않아요. `${이름}`만 저장하고 실제 값은 서버 `.env`에 둬요.
 - `connector`: `http` · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만 돼요.
+- `profile`(봇 설명서, 12/22): 칸도 칸 안의 항목도 **모두 선택**이에요 (주제 · 대상도 선택). 항목과 글자 수는 [data-format.md](data-format.md) "봇 설명서"와 같아요 (`instructions` 지시문만 4,000자, 나머지 1,000자). 봇에게 보내는 요청에는 넣지 않아요.
 
 ### 문서 목록 `GET /api/projects/{projectId}/documents`
 

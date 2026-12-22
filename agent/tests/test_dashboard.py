@@ -909,6 +909,17 @@ def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받�
     assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
 
 
+def test_봇_설명서_지시문은_4000자까지_받는다(tmp_path):
+    from ui.dashboard import save_profile
+
+    f = _bot_file(tmp_path)
+    ok = save_profile(str(f), {"instructions": " 해요체로 답해 "}, tmp_path)
+    assert ok == {"ok": True, "profile": {"instructions": "해요체로 답해"}}
+    assert save_profile(str(f), {"instructions": "가" * 4000}, tmp_path)["ok"]
+    bad = save_profile(str(f), {"instructions": "가" * 4001}, tmp_path)
+    assert bad == {"ok": False, "error": "한 칸에 4,000자까지 적을 수 있어요"}
+
+
 def test_봇_설명서는_봇에게_보내지_않는다():
     from connect.http_bot import build_request
 
