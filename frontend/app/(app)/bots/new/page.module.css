@@ -1,0 +1,66 @@
+.form {
+  max-width: 760px;
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  overflow: hidden;
+}
+
+/* 단계 사이는 두꺼운 회색 띠로 나눠요 */
+.step {
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  border-bottom: 8px solid var(--color-soft);
+}
+
+.step h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.step h2 span {
+  margin-right: 10px;
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.step > p {
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.count input {
+  width: 100px;
+  text-align: right;
+}
+
+.foot {
+  padding: 14px 26px;
+}
+
+@media (max-width: 480px) {
+  .step,
+  .foot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,35 @@
+// 봇 설명서 (주소 /brief). 서버에 설명서를 저장하는 칸(profile)이 아직 없어서 저장은 준비 중이에요.
+import BriefFields from "@/components/BriefFields";
+import SoonButton from "@/components/SoonButton";
+import ui from "@/components/ui.module.css";
+import styles from "./page.module.css";
+
+export default function BriefPage() {
+  return (
+    <>
+      <header className={ui.head}>
+        <div>
+          <p className={ui.eyebrow}>준비</p>
+          <h1 className={ui.title}>봇 설명서</h1>
+        </div>
+        <SoonButton dark message="저장은 준비 중이에요. 적은 내용은 저장되지 않았어요.">
+          저장
+        </SoonButton>
+      </header>
+
+      <div className={styles.two}>
+        <section aria-label="설명서 쓰기" className={`${ui.pad} ${styles.form}`}>
+          <BriefFields />
+        </section>
+        <aside className={ui.pad}>
+          <h2>이 설명서로 하는 일</h2>
+          <p>
+            주제와 대상을 보고 질문을 만들어요. &ldquo;해야 할 것 · 하면 안 되는 것&rdquo;은 답마다
+            지켰는지 따로 봐요. 어기면 점수와 따로 <b>주의</b> 표시를 붙여요.
+          </p>
+          <p className={ui.note}>설명서로 질문을 만들고 확인하는 기능은 준비 중이에요.</p>
+        </aside>
+      </div>
+    </>
+  );
+}
