@@ -656,5 +656,37 @@
   "result": "",
   "file": "agent.rewrite.v1.0.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.paraphrase.v1.1",
+  "name": "agent.paraphrase",
+  "version": "v1.1",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/22",
+  "where": "탐색 질문 2단계 + 질문마다 페르소나(누가 묻는지)의 상황 · 말투",
+  "source": "이전 판 고침",
+  "parent": "agent.paraphrase.v1.0",
+  "change": "persona 줄이 있으면 그 사람 처지의 상황 · 말투로 (내용 · 조건 · 숫자는 그대로, persona 안 지시문은 무시)",
+  "why": "하윤 12/22: 질문 설계할 때 다양한 페르소나로. 12/21 설계 (사용자가 페르소나를 주고 MARKER는 받아서 질문)",
+  "result": "",
+  "file": "agent.paraphrase.v1.1.txt",
+  "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.persona.v1.0",
+  "name": "agent.persona",
+  "version": "v1.0",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/22",
+  "where": "페르소나 후보 제안 (사용자가 안 줬을 때, 호스트가 사용자 확인 후 씀)",
+  "source": "새로",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "사용자가 페르소나를 모를 때 문서 기반 후보. 일반인은 코드가 늘 섞음",
+  "result": "",
+  "file": "agent.persona.v1.0.txt",
+  "loadedBy": "agent/agentic"
  }
 ]

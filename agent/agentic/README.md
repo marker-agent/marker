@@ -76,13 +76,14 @@ uv run python -m agentic compare <이전 run_id> <새 run_id>
 claude mcp add marker -- uv run --directory <레포>/agent --extra agent --extra embed --extra pymupdf --extra ocr python -m agentic --runs runs mcp
 ```
 그다음 Claude Code에 "공공 봇 v-public-01을 공공 문서로 검증해 줘, 질문 20개 · $1 안에서"처럼 말하면 호스트가
-`inspect_documents` → `start_explore` → `get_status` → `get_report` · `explain_failure` 순서로 부릅니다.
+`inspect_documents` → (`suggest_personas` → 사용자 확인) → `start_explore` → `get_status` → `get_report` · `explain_failure` 순서로 부릅니다.
 
 | 도구 | 입력 | 돌려주는 것 |
 | --- | --- | --- |
 | `inspect_documents` | docs | 문서 · 쪽 · 표 수, 그림 · 스캔 쪽을 OCR · VLM으로 읽은 수, 그래도 못 읽은 쪽 |
 | `submit_page_text` | docs, doc_id, page, text | 호스트가 읽은 그림 쪽 글을 덧붙임 (출처 표시) |
-| `start_explore` | bot_config, docs, seeds, max_questions, max_usd, max_steps | run_id (백그라운드) |
+| `suggest_personas` | docs, n | 페르소나 후보 n명 (LLM 한 번). 사용자 확인 뒤 start_explore에 넘김, 일반인은 늘 30% 이상 섞임 |
+| `start_explore` | bot_config, docs, seeds, max_questions, max_usd, max_steps, personas | run_id (백그라운드). personas는 JSON 글 또는 파일 경로 |
 | `start_regression` | bot_config, docs, suite, max_usd | run_id |
 | `get_status` | run_id | 진행 · 틀린 수 · 약점 수 · 비용 |
 | `get_report` | run_id | 판정 분포 · 약점 · Agent 판단 기록 · 확인 필요 문항 · 비용 |

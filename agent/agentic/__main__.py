@@ -1,7 +1,8 @@
 """명령줄.
 
     uv run python -m agentic inspect --docs <PDF 폴더>
-    uv run --extra embed python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
+    uv run --extra embed python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--personas 사람.json] [--max-questions 20 --max-usd 1.0]
+    uv run python -m agentic personas --docs <PDF 폴더> [-n 4]   (페르소나 후보, 사용자 확인 뒤 --personas로)
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
@@ -18,7 +19,7 @@ import sys
 
 from dotenv import load_dotenv
 
-from agentic.mcp_server import Tools, load_json, serve
+from agentic.mcp_server import Tools, load_json, load_personas, serve
 from agentic.runtime import Runtime
 from agentic.state import Budget
 
@@ -51,6 +52,10 @@ def main(argv=None):
     s.add_argument("--max-questions", type=int, default=20)
     s.add_argument("--max-steps", type=int, default=30)
     s.add_argument("--max-usd", type=float, default=1.0)
+    s.add_argument("--personas", default="", help="JSON 파일 경로 또는 JSON 글")
+    s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
+    s.add_argument("--docs", required=True)
+    s.add_argument("-n", type=int, default=4)
     s = sub.add_parser("regression")
     s.add_argument("--bot", required=True)
     s.add_argument("--docs", required=True)
@@ -85,8 +90,11 @@ def main(argv=None):
             seeds=load_json(a.seeds) if a.seeds else [],
             budget=Budget(a.max_questions, a.max_steps, a.max_usd),
             background=False,
+            personas=load_personas(a.personas),
         )
         out = rt.report(rid)
+    elif a.cmd == "personas":
+        out = rt.suggest_personas(a.docs, a.n)
     elif a.cmd == "regression":
         s = load_json(a.suite)
         rid = rt.start(

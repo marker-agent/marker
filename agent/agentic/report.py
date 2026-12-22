@@ -31,6 +31,15 @@ def build_report(st: dict) -> dict:
             o: {"asked": n, "wrong": wrong_by_origin.get(o, 0)}
             for o, n in by_origin.items()
         },
+        # 누가 묻는 질문에서 틀렸나 (페르소나 없는 사람 시드는 "")
+        "personas": st.get("personas", []),
+        "byPersona": {
+            p: {
+                "asked": n,
+                "wrong": sum(i.get("persona", "") == p for i in wrong),
+            }
+            for p, n in Counter(i.get("persona", "") for i in items).items()
+        },
         "needsReview": _review(graded, st["findings"]),
         "findings": [
             {

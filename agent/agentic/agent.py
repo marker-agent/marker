@@ -31,6 +31,7 @@ from langsmith import tracing_context
 
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
+from agentic.personas import normalize, pick
 from agentic.planner import Planner
 from agentic.probes import make_probes, paraphrase
 from agentic.rag import Library
@@ -360,6 +361,7 @@ class Runner:
                         chunk_id=q.get("chunk_id", ""),
                         clarify_with=q.get("clarify_with", ""),
                         level=q.get("level", ""),
+                        persona=q.get("persona", ""),
                     )
                     for q in questions
                 ]
@@ -370,6 +372,11 @@ class Runner:
                         q.get("text") or q["question"],
                         "seed",
                         clarify_with=q.get("clarifyWith") or "",
+                        intended=q.get("intended", ""),
+                        intended_quote=q.get("intended_quote", ""),
+                        chunk_id=q.get("chunk_id", ""),
+                        level=q.get("level", ""),
+                        persona=q.get("persona", ""),
                     )
                     for i, q in enumerate(
                         (questions or self.seed_from_docs(st))[: self.budget_left(st)],
@@ -496,7 +503,9 @@ class Runner:
             st.asked(),
             n=min(3, self.budget_left(st)),
         )
-        # 2단계: 문서 말로 만든 질문을 사용자 말로 바꿈 (의도한 답 · 인용 그대로)
+        # 2단계: 문서 말로 만든 질문을 사용자 말로 바꿈 (의도한 답 · 인용 그대로).
+        # 질문마다 페르소나(누가 묻는지)를 가중치대로 돌아가며 붙여 그 사람의 상황 · 말투로
+        self._assign_personas(st, probes)
         probes = paraphrase(self.probe_chat, probes, self.probe_level)
         # 봇에게 묻기 전에 '답할 수 있는 질문'인지 거른다 (vet.py). 버린 질문은 오류 수에 안 들어감
         kept, rejected = [], []
@@ -536,9 +545,27 @@ class Runner:
                 intended_quote=p["quote"],
                 chunk_id=p["chunkId"],
                 level=p.get("level", ""),
+                persona=(p.get("persona") or {}).get("name", ""),
             )
             for i, p in enumerate(probes, len(st.items) + 1)
         ]
+
+    def _personas(self, st: RunState) -> list[dict]:
+        if not st.personas:
+            st.personas = normalize([])
+        return st.personas
+
+    def _assign_personas(self, st: RunState, probes: list[dict]):
+        """가중치대로 돌아가며 (이미 물은 질문 수를 세어서, 같은 입력이면 같은 배정)."""
+        people = self._personas(st)
+        used: dict[str, int] = {}
+        for i in st.items:
+            if i.persona:
+                used[i.persona] = used.get(i.persona, 0) + 1
+        for p in probes:
+            who = pick(people, used)
+            used[who["name"]] = used.get(who["name"], 0) + 1
+            p["persona"] = who
 
     def _similar_pages(self, st: RunState, step: dict) -> list[dict]:
         """probe_similar: 약점이 나온 쪽과 이미 찌른 쪽은 빼고, 같은 버릇이 나올 만한 **다른 조항**을 찾는다 (12/22).
@@ -575,9 +602,16 @@ class Runner:
             step["result"] = "대상 질문 없음"
             return []
         level = "L1" if it.level in ("", "L2", "L3") else "L2"
+        who = next((p for p in self._personas(st) if p["name"] == it.persona), None)
         got = paraphrase(
             self.probe_chat,
-            [{"question": it.question, "intended_answer": it.intended or ""}],
+            [
+                {
+                    "question": it.question,
+                    "intended_answer": it.intended or "",
+                    **({"persona": who} if who else {}),
+                }
+            ],
             level,
         )[0]["question"]
         asked = {re.sub(r"[\s?.!,·]", "", q) for q in st.asked()}
@@ -607,6 +641,7 @@ class Runner:
                 chunk_id=it.chunk_id,
                 clarify_with=it.clarify_with,
                 level=level,
+                persona=it.persona,
             )
         ]
 
@@ -629,9 +664,21 @@ class Runner:
             [],
             n=n,
         )
+        # 문서로 만든 시드도 탐색 질문처럼 페르소나 · 사용자 말로 (12/22). 출제 쪽 · 의도한 답은 남김
+        self._assign_personas(st, probes)
+        probes = paraphrase(self.probe_chat, probes, self.probe_level)
         self.store.event(st.run_id, "seeds", made=probes)
         return [
-            {"id": f"S{i + 1:03d}", "text": p["question"]} for i, p in enumerate(probes)
+            {
+                "id": f"S{i + 1:03d}",
+                "text": p["question"],
+                "intended": p.get("intended_answer", ""),
+                "intended_quote": p.get("quote", ""),
+                "chunk_id": p.get("chunkId", ""),
+                "level": p.get("level", ""),
+                "persona": (p.get("persona") or {}).get("name", ""),
+            }
+            for i, p in enumerate(probes)
         ]
 
     def export_suite(self, st: RunState) -> dict:
@@ -656,6 +703,7 @@ class Runner:
                 "intended_quote": i.intended_quote,
                 "chunk_id": i.chunk_id,
                 "level": i.level,
+                "persona": i.persona,
                 "finding": next((f.fid for f in st.findings if i.qid in f.items), ""),
             }
             for i in keep
@@ -663,6 +711,7 @@ class Runner:
         suite = {
             "suite_id": f"suite-{st.run_id}",
             "from_run": st.run_id,
+            "personas": st.personas,
             "questions": qs,
             "hash": suite_hash(qs),
         }

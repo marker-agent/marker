@@ -108,6 +108,10 @@ class Marker:
         """문서 · 쪽 · 표 수, OCR로 읽은 쪽, 그래도 못 읽은 쪽."""
         return self.rt.inspect(docs)
 
+    def suggest_personas(self, docs: str, n: int = 4) -> dict:
+        """문서를 보고 페르소나 후보 n명 (LLM 한 번). 사용자 확인 뒤 explore(personas=...)에."""
+        return self.rt.suggest_personas(docs, n)
+
     def explore(
         self,
         bot,
@@ -117,14 +121,17 @@ class Marker:
         max_usd: float = 1.0,
         max_steps: int = 30,
         wait: bool = True,
+        personas=None,
     ) -> Run:
-        """자율 탐색. bot · seeds는 경로나 dict · list. wait=False면 바로 돌려주고 run.wait()로 기다림."""
+        """자율 탐색. bot · seeds · personas는 경로나 dict · list. wait=False면 바로 돌려주고 run.wait()로 기다림.
+        personas: [{"name", "role", "weight"}] — 모르면 suggest_personas(docs)로 후보를 보고 고르기. 일반인은 늘 섞임."""
         rid = self.rt.start(
             "explore",
             _load(bot),
             docs,
             seeds=_load(seeds) if seeds else [],
             budget=Budget(max_questions, max_steps, max_usd),
+            personas=_load(personas) if isinstance(personas, (str, Path)) else personas,
         )
         run = Run(self.rt, rid)
         return run.wait() if wait else run

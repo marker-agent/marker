@@ -20,8 +20,9 @@ from prompts import load
 
 from agentic.harness import page_block
 from agentic.llm import S, ask_json, obj, schema
+from agentic.personas import block
 
-PROMPTS = {"agent.probe": "v1.1", "agent.paraphrase": "v1.0"}
+PROMPTS = {"agent.probe": "v1.1", "agent.paraphrase": "v1.1"}
 SYSTEM = load("agent.probe", PROMPTS["agent.probe"])
 PARA_SYSTEM = load("agent.paraphrase", PROMPTS["agent.paraphrase"])
 LEVELS = ("L0", "L1", "L2", "L3")  # L0 = 바꾸지 않음 (문서 말 그대로, 비교용)
@@ -102,6 +103,8 @@ def paraphrase(chat, probes: list[dict], level: str = "L2") -> list[dict]:
             f"- question: {p['question']}",
             f"  intended_answer: {p['intended_answer']}",
         ]
+        if p.get("persona"):  # 누가 묻는지 (personas.block, 데이터로만)
+            lines.append(f"  persona: {block(p['persona'])}")
     user = "\n".join(lines + ["</probes>"])
     got = ask_json(chat, PARA_SYSTEM, user, PARA_FMT).get("questions", [])
     if len(got) != len(probes):

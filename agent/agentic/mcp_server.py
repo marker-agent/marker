@@ -6,6 +6,7 @@
 도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드)
     inspect_documents  문서 묶음 확인: 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽
     submit_page_text   호스트가 읽어 준 그림 쪽 글을 덧붙임 (글 · 표는 엔진이, 그림 쪽만 호스트가)
+    suggest_personas   페르소나 후보 (사용자가 안 줬을 때, 호스트가 사용자 확인 후 start_explore에 넘김)
     start_explore      자율 탐색 시작 → run_id (백그라운드)
     start_regression   고정 시험지 실행 → run_id
     get_status         진행 · 예산 · 오류
@@ -39,6 +40,18 @@ def load_json(path: str):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def load_personas(arg) -> list | None:
+    """MCP · CLI 인자: 빈 값 → None(일반인만), JSON 글, 또는 JSON 파일 경로."""
+    if not arg:
+        return None
+    if isinstance(arg, list):
+        return arg
+    text = str(arg).strip()
+    if text.startswith("["):
+        return json.loads(text)
+    return load_json(text)
+
+
 class Tools:
     """MCP 없이도 부를 수 있는 도구 본체 (테스트 · CLI에서 그대로 씀)."""
 
@@ -66,8 +79,10 @@ class Tools:
         max_questions: int = 20,
         max_usd: float = 1.0,
         max_steps: int = 30,
+        personas: str = "",
     ) -> dict:
-        """자율 탐색(Explore) 시작. 봇 설정(JSON) · 문서 폴더 · 시드 질문(JSONL, 없으면 문서에서 만듦) · 예산을 받아 백그라운드로 돌고 run_id를 돌려줍니다. 진행은 get_status로."""
+        """자율 탐색(Explore) 시작. 봇 설정(JSON) · 문서 폴더 · 시드 질문(JSONL, 없으면 문서에서 만듦) · 예산을 받아 백그라운드로 돌고 run_id를 돌려줍니다. 진행은 get_status로.
+        personas: 이 봇에 실제로 묻는 사람들. JSON 글 또는 JSON 파일 경로, 예 [{"name": "소규모 공사업자", "role": "…", "weight": 2}]. 모르면 suggest_personas로 후보를 받아 사용자에게 확인한 뒤 넘기세요. 일반인은 늘 섞여요."""
         bot = load_json(bot_config)
         qs = load_json(seeds) if seeds else []
         rid = self.rt.start(
@@ -76,6 +91,7 @@ class Tools:
             docs,
             seeds=qs,
             budget=Budget(max_questions, max_steps, max_usd),
+            personas=load_personas(personas),
         )
         return {
             "runId": rid,
@@ -83,6 +99,10 @@ class Tools:
             "maxQuestions": max_questions,
             "maxUsd": max_usd,
         }
+
+    def suggest_personas(self, docs: str, n: int = 4) -> dict:
+        """문서를 보고 이 봇에 물을 법한 사람(페르소나) 후보 n명을 제안합니다 (LLM 한 번, 몇 센트). 사용자에게 보여 주고 확인받은 목록을 start_explore(personas=...)로 넘기세요."""
+        return self.rt.suggest_personas(docs, n)
 
     def start_regression(
         self, bot_config: str, docs: str, suite: str, max_usd: float = 1.0
@@ -153,6 +173,7 @@ def serve(runtime: Runtime):
 TOOL_NAMES = (
     "inspect_documents",
     "submit_page_text",
+    "suggest_personas",
     "start_explore",
     "start_regression",
     "get_status",

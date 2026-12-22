@@ -16,8 +16,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 from evidence.embed import SentenceEmbedder
+from evidence.index import chunk_id
 
 from agentic.llm import Meter, Metered
+from agentic.personas import GENERAL, normalize
+from agentic.personas import suggest as suggest_personas
 from agentic.rag import Library
 from agentic.report import build_report, compare, explain
 from agentic.state import Budget, RunState, Store, new_run_id
@@ -197,9 +200,14 @@ class Runtime:
         suite=None,
         budget: Budget | None = None,
         background: bool = True,
+        personas: list | None = None,
     ) -> str:
         budget = budget or Budget()
         st = RunState(new_run_id(mode[:3]), mode, bot, budget)
+        # 페르소나: explore는 받은 목록(+ 일반인), regression은 시험지에 저장된 목록 그대로
+        st.personas = normalize(
+            personas if personas is not None else (suite or {}).get("personas") or []
+        )
         self.store.save(st)
         runner = self.build(bot, docs, budget)
         self.runners[st.run_id] = runner
@@ -227,6 +235,27 @@ class Runtime:
         self.store.save(st)
         self.build(st.bot, docs, budget).regrade(old, st)
         return st.run_id
+
+    def suggest_personas(self, docs: str, n: int = 4) -> dict:
+        """문서 묶음을 보고 페르소나 후보 (LLM 한 번). 문서마다 앞 · 가운데 쪽을 한 장씩 보여 줌."""
+        lib = self.load_docs(docs)
+        by_doc: dict[str, list] = {}
+        for p in lib.pages:
+            if len(p["text"]) > 200:
+                by_doc.setdefault(p["doc_id"], []).append(p)
+        pages = []
+        for ps in list(by_doc.values())[:6]:
+            for p in {id(x): x for x in (ps[0], ps[len(ps) // 2])}.values():
+                pages.append(lib.get(chunk_id(p)))
+        meter = Meter(max_usd=0.2)
+        got = suggest_personas(Metered(self.chat, meter, "persona"), pages, n)
+        return {
+            "candidates": got,
+            "alwaysIncluded": GENERAL,
+            "cost": meter.snapshot(),
+            "note": "후보예요. 사용자에게 보여 주고 고르거나 고친 목록을 start_explore(personas=...)로 넘기세요. "
+            "일반인은 MARKER가 늘 30% 이상 섞어요.",
+        }
 
     def stop(self, run_id: str):
         r = self.runners.get(run_id)
