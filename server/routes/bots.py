@@ -12,6 +12,11 @@
 - ${이름}은 BOT_로 시작해야 함 (convert.check_env_names, 평가 시작과 같은 검사) → 400 bot_config_env_not_allowed
 - ${이름} 대신 키를 그대로 적은 것 같으면 (convert.literal_secrets) → 400 bot_config_secret_not_allowed
 에러 message에는 주소 · 헤더 · 키 값을 넣지 않는다. 이름 · 위치(headers.Authorization)만.
+
+profile(봇 설명서: topic · audience · must · must_not · instructions, 모두 선택)은 bot.config.profile에 둔다.
+채점 참고용이라 봇에게 보내는 요청에는 넣지 않는다 (convert.bot_to_engine이 옮기지 않음).
+그래서 키 검사(${이름} · literal_secrets)도 하지 않는다: .env로 채우지도 봇에게 보내지도 않고,
+지시문에는 키처럼 보이는 글(상품 코드 · 예시 토큰)이 들어갈 수 있다.
 """
 
 import os
@@ -52,6 +57,20 @@ class BotResponse(_Strict):
     sourcesPath: str | None = None
 
 
+MAX_PROFILE_ITEM = 1000  # 봇 설명서 한 항목 (data-format.md "봇 설명서")
+MAX_PROFILE_INSTRUCTIONS = 4000  # 지시문(instructions)만 더 길게
+
+
+class BotProfile(_Strict):
+    """봇 설명서 (data-format.md "봇 설명서", 12/22). 모두 선택. 채점 참고용이라 봇에게 보내지 않는다."""
+
+    topic: str | None = Field(default=None, max_length=MAX_PROFILE_ITEM)
+    audience: str | None = Field(default=None, max_length=MAX_PROFILE_ITEM)
+    must: str | None = Field(default=None, max_length=MAX_PROFILE_ITEM)
+    must_not: str | None = Field(default=None, max_length=MAX_PROFILE_ITEM)
+    instructions: str | None = Field(default=None, max_length=MAX_PROFILE_INSTRUCTIONS)
+
+
 class NewBot(_Strict):
     name: str = Field(min_length=1, max_length=100)  # bot.name VARCHAR(100)
     version: str = Field(min_length=1, max_length=20)  # bot.version VARCHAR(20)
@@ -60,6 +79,7 @@ class NewBot(_Strict):
     headers: dict[str, str] | None = None
     request: BotRequest | None = None
     response: BotResponse | None = None
+    profile: BotProfile | None = None
 
 
 class BotTest(_Strict):
@@ -102,6 +122,7 @@ def _bot_out(row: dict) -> dict:
         "headers": config.get("headers"),
         "request": config.get("request"),
         "response": config.get("response"),
+        "profile": config.get("profile"),
     }
 
 
@@ -118,6 +139,13 @@ def _bot_config(body: NewBot) -> dict:
         resp = body.response.model_dump(exclude_none=True)
         if resp:
             config["response"] = resp
+    if body.profile is not None:
+        # 빈 항목은 저장하지 않는다 (공백만 있어도 빈 것으로)
+        profile = {
+            k: v for k, v in body.profile.model_dump().items() if v and v.strip()
+        }
+        if profile:
+            config["profile"] = profile
     return config
 
 

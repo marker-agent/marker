@@ -99,6 +99,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `POST /api/bots/{botId}/test` `{question?}` | 질문 하나를 봇에 보내고 `{question, answer, llm, sources, latencyMs}`. DB에 저장 안 해요. 한 번만 묻고 30초(`TEST_TIMEOUT_SEC`)까지 기다려요 |
 
 - 키 값은 받지 않아요. `${이름}`은 `BOT_`로 시작해야 하고(`400 bot_config_env_not_allowed`), 키를 그대로 적은 것 같으면(`sk-…` · `Bearer 긴글` · 영어와 숫자가 섞인 24자 넘는 글 · 이름이 Authorization · key · token · secret · password · cookie인 칸에 `${이름}` 말고 다른 글) `400 bot_config_secret_not_allowed`. 메시지에는 위치(`headers.Authorization`)만 적어요.
+- `profile`(봇 설명서, 선택): `topic` · `audience` · `must` · `must_not` · `instructions`, 모두 선택이고 글자예요. `instructions`는 4,000자, 나머지는 1,000자까지 받아요 (넘거나 모르는 칸이면 `400 invalid_request`). `bot.config.profile`에 저장하고 빈 항목은 빼요. 봇에게 보내는 요청에는 넣지 않아서 키 검사도 하지 않아요.
 - 연결 시험 에러: `.env`에 이름이 없음 `400 bot_env_missing`(이름만), 봇이 응답 안 함 · 시간 초과 `502 bot_unreachable`, 봇이 4xx `502 bot_error`(상태 번호만), 답 칸이 없음 `502 bot_bad_response`. 주소 · 헤더 · 키 · 봇 에러 원문은 넣지 않아요.
 
 ## 결과 보기 (읽기만)

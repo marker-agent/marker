@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from server import bots_db, runs_db
+from server import bots_db, convert, runs_db
 from server.db import get_pool
 from server.main import app
 from server.routes import bots as bot_routes
@@ -151,7 +151,7 @@ def test_db_down_503_without_address(client, db):
 def test_create_bot_api_md_example_201(client, db):
     r = client.post("/api/projects/1/bots", json=BOT)
     assert r.status_code == 201
-    assert r.json() == {"botId": 1, "projectId": 1, **BOT}
+    assert r.json() == {"botId": 1, "projectId": 1, **BOT, "profile": None}
     # endpoint는 따로 칸, 나머지는 config 한 칸에
     row = db.bots[1]
     assert row["endpoint"] == BOT["endpoint"]
@@ -458,3 +458,82 @@ def test_bot_test_bad_response_502(client, db, fake_bot, monkeypatch):
 def test_bot_test_question_too_long_400(client, db):
     r = client.post("/api/bots/1/test", json={"question": "x" * 2001})
     assert r.status_code == 400 and error_code(r) == "invalid_request"
+
+
+# ---------- 봇 설명서 (profile) ----------
+
+PROFILE = {
+    "topic": "실손의료보험 약관 상담",
+    "audience": "보험 용어를 잘 모르는 가입 고객",
+    "must": "답할 때 약관 몇 쪽인지 같이 알려 주기",
+    "must_not": "약관에 없는 보장을 된다고 말하지 않기",
+    "instructions": "너는 ○○보험 상담원이야. 해요체로 답해.",
+}
+
+
+def test_create_bot_profile_saved_and_listed(client, db):
+    r = client.post("/api/projects/1/bots", json={**BOT, "profile": PROFILE})
+    assert r.status_code == 201
+    assert r.json()["profile"] == PROFILE
+    assert db.bots[1]["config"]["profile"] == PROFILE
+    assert client.get("/api/projects/1/bots").json()[0]["profile"] == PROFILE
+
+
+def test_create_bot_profile_empty_items_not_saved(client, db):
+    profile = {"topic": "보험", "audience": "", "must": "   ", "instructions": None}
+    r = client.post("/api/projects/1/bots", json={**BOT, "profile": profile})
+    assert r.status_code == 201
+    assert db.bots[1]["config"]["profile"] == {"topic": "보험"}
+    # 모두 비면 profile 칸 자체를 안 둠
+    r = client.post(
+        "/api/projects/1/bots", json={**BOT, "version": "v2", "profile": {}}
+    )
+    assert r.status_code == 201 and r.json()["profile"] is None
+    assert "profile" not in db.bots[2]["config"]
+
+
+def test_create_bot_profile_length_limits(client, db):
+    ok = {"instructions": "가" * 4000, "topic": "가" * 1000}
+    assert (
+        client.post("/api/projects/1/bots", json={**BOT, "profile": ok}).status_code
+        == 201
+    )
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        {"instructions": "가" * 4001},
+        {"topic": "가" * 1001},
+        {"must_not": "가" * 1001},
+        {"tone": "해요체"},  # 모르는 칸
+        {"mustNot": "x"},  # camelCase는 data-format에 없음
+        {"topic": 1},
+    ],
+)
+def test_create_bot_profile_bad_400(client, db, profile):
+    r = client.post("/api/projects/1/bots", json={**BOT, "profile": profile})
+    assert r.status_code == 400 and error_code(r) == "invalid_request"
+    assert db.bots == {}
+
+
+def test_create_bot_profile_no_key_check(client, db):
+    # 지시문에는 키처럼 보이는 글이 들어갈 수 있다. 봇에게 보내지 않으니 막지 않음
+    profile = {"instructions": "예시 토큰 sk-abcdefghijklmnop1234, ${OPENAI_API_KEY}"}
+    r = client.post("/api/projects/1/bots", json={**BOT, "profile": profile})
+    assert r.status_code == 201
+
+
+def test_bot_test_profile_not_sent_to_bot(client, db, fake_bot, monkeypatch):
+    monkeypatch.setenv("BOT_SOME_KEY", "k")
+    bot_id = register(client, fake_bot.url, profile=PROFILE)
+    r = client.post(f"/api/bots/{bot_id}/test", json={"question": "보험료는?"})
+    assert r.status_code == 200
+    assert fake_bot.got[0]["body"] == {"message": "보험료는?"}
+    # 엔진(평가 · 연결 시험)에 넘기는 설정에도 없음
+    row = db.bots[bot_id]
+    engine_bot = convert.bot_to_engine(
+        row["name"], row["version"], row["endpoint"], row["config"]
+    )
+    assert "profile" not in engine_bot
+    assert "상담원" not in json.dumps(engine_bot, ensure_ascii=False)
