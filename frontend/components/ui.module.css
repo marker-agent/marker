@@ -258,3 +258,11 @@
   padding: var(--space-6);
   text-align: center;
 }
+
+/* 고르는 칸: 브라우저 기본 화살표는 테두리에 붙어서, 왼쪽 글자 여백(13px)과 같은 자리에 직접 그려요 */
+select.input {
+  appearance: none;
+  padding-right: 38px;
+  background: var(--color-paper) url("/img/select-arrow.svg") right 13px center / 12px 8px no-repeat;
+  cursor: pointer;
+}
