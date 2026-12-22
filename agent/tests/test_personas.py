@@ -188,3 +188,99 @@ def test_suggest_personas_tool_and_argument_parsing(tmp_path):
     f = tmp_path / "p.json"
     f.write_text(json.dumps(SHOP, ensure_ascii=False), encoding="utf-8")
     assert load_personas(str(f)) == SHOP
+
+
+# ── 출제에도 반영 (agent.probe v1.2) ──────────────────────
+
+
+def test_make_probes_tells_who_asks_and_keeps_only_known_names():
+    from agentic.probes import make_probes
+
+    people = normalize(SHOP)
+
+    def probes(u):
+        base = {
+            "kind": "boundary",
+            "intended_answer": "가능",
+            "quote": "일반 상품은 수령 후 14일 이내에 환불할 수 있습니다.",
+            "chunkId": "shop-p1",
+        }
+        return {
+            "probes": [
+                {
+                    **base,
+                    "question": "판매자인데 14일째 환불해 줘야 해요?",
+                    "persona": "자영업자",
+                },
+                {**base, "question": "열나흘째 반품되나요?", "persona": "지어낸 사람"},
+            ]
+        }
+
+    chat = FakeChat(handlers(probes=probes))
+    keep, _ = make_probes(
+        chat,
+        [{"chunk_id": "shop-p1", "text": PAGES[0]["text"]}],
+        "경계",
+        "boundary",
+        [],
+        n=2,
+        personas=people[:2],
+    )
+    sent = chat.calls[0][1][-1]["content"]
+    assert (
+        "<personas>\n1. <persona>자영업자 — 온라인 쇼핑몰을 처음 연 1인 판매자</persona>"
+        in sent
+    )
+    assert keep[0]["persona"]["name"] == "자영업자"
+    assert "persona" not in keep[1]  # 목록에 없는 이름은 버리고 나중에 차례로 채움
+
+
+def test_explore_uses_the_persona_the_probe_was_written_for(fake_bot, tmp_path):
+    from agentic.state import Store
+
+    def probes(u):
+        return {
+            "probes": [
+                {
+                    "question": "주문이 서툰데 14일째도 환불돼요?",
+                    "kind": "boundary",
+                    "intended_answer": "가능",
+                    "quote": "일반 상품은 수령 후 14일 이내에 환불할 수 있습니다.",
+                    "chunkId": "shop-p1",
+                    "persona": "고령 구매자",  # 알려 준 사람 중 첫 사람(자영업자)이 아니어도 출제 때 고른 사람을 따름
+                }
+            ]
+        }
+
+    chat = FakeChat(handlers(probes=probes))
+    bot = fake_bot([WRONG, WRONG2, WRONG, WRONG2])
+    store = Store(tmp_path / "runs")
+    r = runner_for(
+        chat,
+        store,
+        [
+            {
+                "action": "probe_boundary",
+                "target": "shop-p1",
+                "focus": "경계",
+                "why": "경계",
+            }
+        ],
+    )
+    r.bot = bot_conf(bot.url)
+    st = RunState(
+        "exp-q", "explore", r.bot, Budget(4, 2, 5.0)
+    )  # 출제 때 3명까지 알려 줌
+    st.personas = normalize(SHOP)
+    r.explore(st, [{"id": "S001", "text": "일반 상품 10일째 환불돼요?"}])
+    probe = next(i for i in st.items if i.origin == "boundary")
+    assert probe.persona == "고령 구매자"
+    gen = next(m for name, m in chat.calls if name == "probes")
+    assert "<personas>" in gen[-1]["content"]
+
+
+def test_prompt_versions():
+    from agentic import personas, probes
+
+    assert probes.PROMPTS == {"agent.probe": "v1.2", "agent.paraphrase": "v1.1"}
+    assert personas.PROMPTS == {"agent.persona": "v1.1"}

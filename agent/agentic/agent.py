@@ -502,6 +502,7 @@ class Runner:
             KIND_OF[step["action"]],
             st.asked(),
             n=min(3, self.budget_left(st)),
+            personas=self._next_personas(st, min(3, self.budget_left(st))),
         )
         # 2단계: 문서 말로 만든 질문을 사용자 말로 바꿈 (의도한 답 · 인용 그대로).
         # 질문마다 페르소나(누가 묻는지)를 가중치대로 돌아가며 붙여 그 사람의 상황 · 말투로
@@ -555,17 +556,34 @@ class Runner:
             st.personas = normalize([])
         return st.personas
 
-    def _assign_personas(self, st: RunState, probes: list[dict]):
-        """가중치대로 돌아가며 (이미 물은 질문 수를 세어서, 같은 입력이면 같은 배정)."""
-        people = self._personas(st)
+    def _used(self, st: RunState) -> dict[str, int]:
         used: dict[str, int] = {}
         for i in st.items:
             if i.persona:
                 used[i.persona] = used.get(i.persona, 0) + 1
-        for p in probes:
+        return used
+
+    def _next_personas(self, st: RunState, n: int) -> list[dict]:
+        """다음 n개 질문을 물을 사람 (출제 때 넘김, agent.probe v1.2). 가중치 차례, 같은 입력이면 같은 순서."""
+        people, used, out = self._personas(st), self._used(st), []
+        for _ in range(max(0, n)):
             who = pick(people, used)
             used[who["name"]] = used.get(who["name"], 0) + 1
-            p["persona"] = who
+            out.append(who)
+        return out
+
+    def _assign_personas(self, st: RunState, probes: list[dict]):
+        """출제 때 사람이 안 정해진 질문만 차례로 채운다 (이미 물은 질문 · 이번에 정해진 질문을 세어서)."""
+        people, used = self._personas(st), self._used(st)
+        for p in probes:
+            if p.get("persona"):
+                n = p["persona"]["name"]
+                used[n] = used.get(n, 0) + 1
+        for p in probes:
+            if not p.get("persona"):
+                who = pick(people, used)
+                used[who["name"]] = used.get(who["name"], 0) + 1
+                p["persona"] = who
 
     def _similar_pages(self, st: RunState, step: dict) -> list[dict]:
         """probe_similar: 약점이 나온 쪽과 이미 찌른 쪽은 빼고, 같은 버릇이 나올 만한 **다른 조항**을 찾는다 (12/22).
@@ -663,6 +681,7 @@ class Runner:
             "basic",
             [],
             n=n,
+            personas=self._next_personas(st, n),
         )
         # 문서로 만든 시드도 탐색 질문처럼 페르소나 · 사용자 말로 (12/22). 출제 쪽 · 의도한 답은 남김
         self._assign_personas(st, probes)

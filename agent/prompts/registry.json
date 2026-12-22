@@ -688,5 +688,37 @@
   "result": "",
   "file": "agent.persona.v1.0.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.probe.v1.2",
+  "name": "agent.probe",
+  "version": "v1.2",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/22",
+  "where": "탐색 질문 만들기 + 질문마다 누가 묻는지(<personas>)에 맞는 내용 고르기",
+  "source": "이전 판 고침",
+  "parent": "agent.probe.v1.1",
+  "change": "<personas>가 있으면 i번째 질문은 i번째 사람이 궁금해할 내용, persona 칸에 이름 (kind · 원문으로 답 정해짐 규칙이 먼저)",
+  "why": "하윤 12/22: 페르소나를 말투뿐 아니라 출제(무엇을 물을지)에도 반영",
+  "result": "",
+  "file": "agent.probe.v1.2.txt",
+  "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.persona.v1.1",
+  "name": "agent.persona",
+  "version": "v1.1",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/22",
+  "where": "페르소나 후보 제안",
+  "source": "이전 판 고침",
+  "parent": "agent.persona.v1.0",
+  "change": "아는 정도 섞기(당사자 · 시민 절반 이상, 실무자 일부, 묻기 어려운 사람 1명 이상), 문서마다 한 명씩 고르지 않기",
+  "why": "v1.0 공공 문서 1회($0.009): 5명 모두 문서별 담당 실무자(소방시설관리자 등)로 치우침, 시민 · 고령자 없음",
+  "result": "",
+  "file": "agent.persona.v1.1.txt",
+  "loadedBy": "agent/agentic"
  }
 ]

@@ -26,7 +26,7 @@ GENERAL_SHARE = 0.3  # 일반인 최소 비율
 MAX_PERSONAS = 8
 NAME_MAX, ROLE_MAX = 30, 200
 
-PROMPTS = {"agent.persona": "v1.0"}
+PROMPTS = {"agent.persona": "v1.1"}
 SUGGEST_SYSTEM = load("agent.persona", PROMPTS["agent.persona"])
 SUGGEST_FMT = schema(
     "persona_suggestions",

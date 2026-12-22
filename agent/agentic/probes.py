@@ -22,7 +22,7 @@ from agentic.harness import page_block
 from agentic.llm import S, ask_json, obj, schema
 from agentic.personas import block
 
-PROMPTS = {"agent.probe": "v1.1", "agent.paraphrase": "v1.1"}
+PROMPTS = {"agent.probe": "v1.2", "agent.paraphrase": "v1.1"}
 SYSTEM = load("agent.probe", PROMPTS["agent.probe"])
 PARA_SYSTEM = load("agent.paraphrase", PROMPTS["agent.paraphrase"])
 LEVELS = ("L0", "L1", "L2", "L3")  # L0 = 바꾸지 않음 (문서 말 그대로, 비교용)
@@ -39,6 +39,7 @@ FMT = schema(
                     "intended_answer": S,
                     "quote": S,
                     "chunkId": S,
+                    "persona": S,  # 누가 묻는 질문인지 (<personas>를 줬을 때, 없으면 "")
                 }
             ),
         }
@@ -51,12 +52,28 @@ def _key(q: str) -> str:
 
 
 def make_probes(
-    chat, pages: list[dict], focus: str, kind: str, asked: list[str], n: int = 3
+    chat,
+    pages: list[dict],
+    focus: str,
+    kind: str,
+    asked: list[str],
+    n: int = 3,
+    personas: list[dict] | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """→ (쓸 질문들, 버린 것들과 이유). pages는 {chunk_id, text}."""
+    """→ (쓸 질문들, 버린 것들과 이유). pages는 {chunk_id, text}.
+    personas(i번째 질문을 물을 사람, 길이 n)를 주면 그 사람이 궁금해할 내용으로 고르게 하고(agent.probe v1.2),
+    돌아온 persona 이름이 목록에 있으면 p["persona"]에 그 사람(dict)을 붙인다 (없으면 안 붙임 → 나중에 차례로)."""
+    who = ""
+    if personas:
+        who = (
+            "<personas>\n"
+            + "\n".join(f"{i + 1}. {block(p)}" for i, p in enumerate(personas))
+            + "\n</personas>\n"
+        )
     user = (
         f"<focus>{focus}\n원하는 kind: {kind}, 많아도 {n}개</focus>\n"
-        f"<asked>\n"
+        + who
+        + "<asked>\n"
         + "\n".join(f"- {q}" for q in asked[-30:])
         + "\n</asked>\n<evidence>\n"
         + page_block(pages)
@@ -82,6 +99,11 @@ def make_probes(
                     c for c, t in by.items() if quote_found(p["quote"], t)
                 )
             seen.add(_key(p["question"]))
+            named = {x["name"]: x for x in personas or []}
+            if p.get("persona") in named:
+                p["persona"] = named[p["persona"]]
+            else:
+                p.pop("persona", None)
             keep.append(p)
     return keep[:n], drop
 
