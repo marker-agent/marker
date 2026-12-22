@@ -1,4 +1,4 @@
-"""디자인 시안(개발자 화면 ko.html) → agent/ui/app.html (#213).
+"""디자인 시안(개발자 화면 ko.html, 12/22 쉬운 말 판) → agent/ui/app.html (#213).
 
 시안이 바뀌면 다시 돌린다: uv run python -m ui.build_template "<시안 폴더>/ko.html" ui/app.html
 바꿀 곳마다 정확히 한 번 맞는지 확인하고, 안 맞으면 멈춘다 (시안이 바뀐 곳을 사람이 보고 고치게).
@@ -26,6 +26,41 @@ def rep_re(pat, new, flags=re.S):
     assert n == 1, pat[:80]
     t = t2
 
+
+# ── 12/22 시안에서 아직 실제 값이 없는 것은 뺀다 (지어낸 숫자를 화면에 두지 않으려고). 실제 값이 생기면 그 줄만 지운다
+# 고칠 점 추천 · 어디서 틀렸나(stage): 추천 엔진(유능한)이 원인 이름을 정한 뒤에
+rep('      <section class="reco" id="reco" aria-labelledby="recoT"></section>\n', "")
+rep_re(r"/\* 어디서 틀렸나: .*?\nconst RECO=\[.*?\n(?=[^ ])", "")
+rep_re(r"/\* ---- 추천 ---- \*/\n.*?(?=/\* ---- results ---- \*/)", "")
+rep(
+    ',["find",{ko:"찾기에서 틀림"}],["make",{ko:"답 만들기에서 틀림"}],["unk",{ko:"어디서 틀렸는지 모름"}]]',
+    "]",
+)
+rep('["find","make","unk"].includes(k)?STG[D.indexOf(d)]===k:', "")
+rep('.filter(x=>p.follow===undefined||!["find","make","unk"].includes(x[0]))', "")
+# "숫자·날짜 어긋남" 거르기: 대조 결과가 판정 파일에 없어서 늘 0이 된다. 실제로 셀 수 있는 "LLM이 채점"으로 둔다
+rep('ko:"숫자·날짜 어긋남"', 'ko:"LLM이 채점"')
+rep('(k==="llm"&&!!xo(D.indexOf(d)).grep)', '(k==="llm"&&d[4]==="llm")')
+# 비교: 탭 두 개(봇 설정 · 채점기)와 다시 채점은 다음 조각. 지금은 결과 두 개를 골라 비교
+rep_re(
+    r'<section class="wrap" id="v-compare" hidden>.*?</section>\n    <!-- 5-1 COMPARE DETAIL -->.*?</section>\n',
+    """<section class="wrap" id="v-compare" hidden>
+      <div class="ph1"><div><h1>비교</h1><p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p></div></div>
+      <div class="pick"><span>이전</span><select id="cA"></select><span>→ 이후</span><select id="cB"></select></div>
+      <div class="fair" id="fair"></div>
+      <table class="delta" id="dt"></table>
+      <div class="phd" style="margin-top:34px"><h2>질문마다 보기</h2><div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em>같음</em></div></div>
+      <div class="qgrid" id="qg"></div>
+      <div class="side2" id="qd"></div>
+    </section>
+""",
+)
+rep('compare:"비교",detail:"비교",', 'compare:"비교",')
+rep('a.dataset.v===(key==="detail"?"compare":key)', "a.dataset.v===key")
+# 옵션 → 연결(MCP · CI): 명령이 아직 없어서 복사할 글도 두지 않는다
+rep("el.value=v});snips();", "el.value=v});")
+rep("cur[k]=v;snips();", "cur[k]=v;")
+rep_re(r" const SNIP=\{mcp:.*?\n(?= const set=)", "")
 
 # ── 창 껍데기: 실제 창(pywebview)이라 가짜 바탕화면 · 제목줄 · 작업표시줄은 숨김, 첫 실행 옵션 창도 안 띄움
 rep(
@@ -69,12 +104,12 @@ rep(
 
 # ── 검사 목록
 rep(
-    '<div class="mini"><div><b>4</b><span>실행한 검사</span></div><div><b id="cAvg">–</b><span>최근 근거 일치율</span></div><div><b>83%</b><span>최고 기록 · korag v2</span></div><div><b class="mono" style="font-size:24px">$0.024</b><span>이번 주 비용</span></div></div>',
-    '<div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span>최근 재현율 · 사람 라벨</span></div><div><b id="cPre">–</b><span>최근 정밀도 · 사람 라벨</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>',
+    '<div class="mini"><div><b>4</b><span>실행한 검사</span></div><div><b id="cAvg">–</b><span>최근 검사 · 문서와 맞는 정도</span></div><div><b>83%</b><span>최고 기록 · korag v2</span></div><div><b class="mono" style="font-size:24px">$0.024</b><span>이번 주 비용</span></div></div>',
+    '<div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span>최근 검사 · 놓치지 않은 비율 (재현율)</span></div><div><b id="cPre">–</b><span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>',
 )
 rep(
-    '<th>검사</th><th>봇</th><th>질문 세트</th><th>채점</th><th>상태</th><th class="r">근거 일치</th><th class="r">틀림</th><th class="r">시작</th>',
-    '<th>검사</th><th>봇</th><th>답 파일</th><th>채점</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th>',
+    '<th>검사</th><th>봇</th><th>질문 세트</th><th>채점</th><th>상태</th><th class="r">문서와 맞는 정도</th><th class="r">틀림</th><th class="r">시작</th>',
+    '<th>검사</th><th>봇</th><th>답 파일</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th>',
 )
 rep(
     '<p class="note">줄을 누르면 결과가 열려요. 지어낸 예시 데이터예요.</p>',
@@ -83,8 +118,8 @@ rep(
 
 # ── 결과 화면 머리 · 설정 · 숫자
 rep(
-    '<div class="ph1"><div><h1>결과 · r-1205-v1</h1><p><span id="rDone">–</span> 완료. 모든 판정에 근거 문서 쪽수가 붙어 있어요.</p></div><div class="acts"><button class="tbtn" type="button">JSON 내보내기</button><a class="btn" href="#compare">r-1204-v1과 비교</a></div></div>',
-    '<div class="ph1"><div><h1 id="rT">결과</h1><p id="rDone">–</p></div><div class="acts"><button class="tbtn" type="button" disabled title="아직 연결 안 됨">JSON 내보내기</button></div></div>',
+    '<div class="ph1"><div><h1>결과 · 보험 약관 상담봇</h1><p><span id="rDone">–</span> 완료. 답마다 문서 몇 쪽과 견줬는지 볼 수 있어요.</p></div><div class="acts"><button class="tbtn" type="button">파일로 내보내기 (JSON)</button><a class="btn" href="#compare">바꿔 본 것 비교 →</a></div></div>',
+    '<div class="ph1"><div><h1 id="rT">결과</h1><p id="rDone">–</p></div><div class="acts"><button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (JSON)</button><a class="btn" href="#compare">다른 결과와 비교 →</a></div></div>',
 )
 rep_re(
     r'<dl class="setup">\s*<div><dt>봇</dt><dd>v1-finance.*?</dl>',
@@ -93,16 +128,16 @@ rep_re(
 rep_re(
     r'<section class="nums" aria-label="Result summary">.*?</section>',
     """<section class="nums six" aria-label="Result summary">
-        <div class="w"><b id="rWrong">–</b><span>오답 · contradiction · hallucination · missed</span></div>
-        <div><b id="rPart">–</b><span>부분 (재현율 · 정밀도에서는 틀림)</span></div>
-        <div><b id="rEsc">–</b><span>LLM으로 넘김</span></div>
+        <div class="w"><b id="rWrong">–</b><span>오답</span></div>
+        <div><b id="rPart">–</b><span>부분 (사람 라벨과 견줄 때는 틀림)</span></div>
+        <div><b id="rEsc">–</b><span>LLM이 채점한 답</span></div>
         <div><b id="rFail">–</b><span>채점 실패</span></div>
         <div><b id="rSec">–</b><span>답 하나당 채점 시간</span></div>
         <div><b id="rCost">–</b><span>답 하나당 비용</span></div>
       </section>""",
 )
 rep(
-    '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>근거 일치</span><span>채점</span></div><div class="rows" id="rowsR"',
+    '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>문서와 맞음</span><span>누가 봄</span></div><div class="rows" id="rowsR"',
     '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>사람 라벨</span><span>채점</span></div><div class="rows" id="rowsR"',
 )
 rep_re(
@@ -135,7 +170,10 @@ rep(
     'const DOCN=(n,i)=>(SRC[i]?SRC[i]+" · ":"")+(LG==="ko"?n+"쪽":"p."+n);',
 )
 rep("const pgl=d[5]?DOCN(d[5])", "const pgl=d[5]?DOCN(d[5],i)")
-rep('const JK={rule:"규칙",llm:"LLM"};', 'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};')
+rep(
+    'jev:"Jev"};D.forEach(d=>d[4]="llm");/* m2는 모든 답을 LLM이 판정 */',
+    'jev:"Jev"};\n/* 주의 딱지(flags)의 쉬운 이름. 코드 이름은 옆에 같이 보인다 */\nconst WN={not_in_bot_sources:"봇이 본 문서에는 근거가 없음",no_answer:"봇 답이 비었음",style_issue:"말투가 안 맞음",off_question:"물은 것과 답이 다름"};',
+)
 # 문항 목록: 근거 일치 칸 → 사람 라벨 (m2는 근거 점수가 없음)
 rep(
     '<span class="sc"><i><u style="width:${d[3]}%"></u></i>${d[3]}%</span>',
@@ -146,7 +184,7 @@ rep("score:+(d[3]/100).toFixed(2)", "score:d[3]==null?null:+(d[3]/100).toFixed(2
 rep('<span class="jd">${JK[d[4]]}</sp', '<span class="jd">${JK[d[4]]||esc(d[4])}</sp')
 rep('${TT({en:"Policy says",ko:"약관 원문"})}', '${TT({en:"Answer key",ko:"정답"})}')
 rep(
-    '`<p class="ev none">${TT({en:"No passage. This is a trap question: the right answer is to say it isn\'t covered.",ko:"근거 문단 없음. 함정 질문이라 약관에 없다고 답해야 맞아요."})}</p>`',
+    '`<p class="ev none">${TT({en:"No passage. This is a trap question: the right answer is to say it isn\'t covered.",ko:"문서에 없는 내용이에요. 없다고 답해야 맞아요."})}</p>`',
     '`<p class="ev none">${TT({en:"No answer key.",ko:"정답 칸이 비어 있어요."})}</p>`',
 )
 rep(
@@ -180,6 +218,7 @@ $("runs").addEventListener("click",e=>{if(!e.target.closest(".go"))return;const 
 rep_re(
     r"/\* ---- results ---- \*/\nfunction results\(\)\{.*?R\.render\(\)\}\n",
     """/* ---- results (실제 결과) ---- */
+const judgeName=v=>((DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{}).label||"";
 function card(){const r=DATA.runs[RUN],L=r.labels,el=$("rCard"),v=esc(r.markerVersion);
  const head=`<div class="phd"><h2>이 채점을 내 봇에 믿어도 될까요?</h2><span class="mono" style="font-size:12px;color:var(--mute)">${esc(DATA.labelsFile||"라벨 없음")}${L&&L.n?" · "+L.n+"줄":""}</span></div>`;
  if(!L||!L.n){el.innerHTML=head+`<p class="note">${L?"이 검사와 짝이 맞는 라벨이 없어요.":"사람 라벨 파일이 없어서 카드가 비어 있어요. --labels labels.csv를 주면 채점기와 사람 라벨을 비교해요."}</p>`;return}
@@ -189,15 +228,15 @@ function card(){const r=DATA.runs[RUN],L=r.labels,el=$("rCard"),v=esc(r.markerVe
  const ex=Object.entries(L.excluded||{}).map(([k,n])=>`${esc(k)} ${n}`).join(", ");
  el.innerHTML=head+`<table class="cm"><thead><tr><th></th><th>${v}: 틀림</th><th>${v}: 안 틀림</th></tr></thead>
  <tbody><tr><th>사람: 틀림 · 부분</th><td class="hit">${c.TP}<small>잡음</small></td><td class="miss">${c.FN}<small>놓침</small></td></tr><tr><th>사람: 맞음</th><td class="miss">${c.FP}<small>오탐</small></td><td class="hit">${c.TN}<small>통과</small></td></tr></tbody></table>
- <div class="rp"><div><b>${pctx(L.recall)}</b><span>재현율 · 사람이 틀렸다고 한 답 중 잡은 비율 (${esc(L.recall_of)})</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
- <div><b>${pctx(L.precision)}</b><span>정밀도 · 채점이 틀렸다고 한 것 중 진짜 틀린 비율 (${esc(L.precision_of)})</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
- <p class="note">직접 라벨을 단 답으로 계산해요. 여기서는 부분도 틀림으로 셉니다. 전부 틀림으로 찍으면 정밀도 ${pctx(L.all_wrong_precision)}.${ex?" 계산에서 뺀 줄: "+ex+".":""}</p>`}
+ <div class="rp"><div><b>${pctx(L.recall)}</b><span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
+ <div><b>${pctx(L.precision)}</b><span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
+ <p class="note">사람이 직접 맞음, 틀림을 매긴 답 ${L.n}개로 계산해요. "부분"도 틀림으로 세요. 전부 틀림으로 찍으면 정밀도 ${pctx(L.all_wrong_precision)}.${ex?" 계산에서 뺀 줄: "+ex+".":""}</p>`}
 function results(){const r=DATA.runs[RUN],s=r.summary,st=r.setup;
  $("rT").textContent="결과 · "+r.name;
  $("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;
  $("rSetup").innerHTML=`<div><dt>봇</dt><dd>${esc(r.bots.join(", "))}</dd></div>
-  <div><dt>채점</dt><dd>${esc(r.markerVersion)} <small>${esc(st.prompt||"")}${st.grep?" · "+esc(st.grep):""}</small></dd></div>
-  <div><dt>LLM</dt><dd>${esc(st.model||"–")} <small>${st.reasoning_effort?"effort "+esc(st.reasoning_effort):""}</small>${st.mixed?'<span class="flag">설정이 섞임</span>':""}</dd></div>
+  <div><dt>채점기</dt><dd>${esc(r.markerVersion)} <small>${esc(judgeName(r.markerVersion))}</small></dd></div>
+  <div><dt>LLM</dt><dd>${esc(st.model||"–")} <small>${esc([st.reasoning_effort&&"effort "+st.reasoning_effort,st.prompt,st.grep].filter(Boolean).join(" · "))}</small>${st.mixed?'<span class="flag">설정이 섞임</span>':""}</dd></div>
   <div><dt>질문</dt><dd>${esc(DATA.answersFile||"–")} <small>${s.n}</small></dd></div>
   <div><dt>LLM 키</dt><dd>${DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>'}</dd></div>
   <div><dt>비용</dt><dd class="mono">${usdx(s.costTotalUsd)}${s.costComplete?"":"<small>일부 모름</small>"}</dd></div>`;
@@ -216,11 +255,11 @@ rep(
     'Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key||TODO.has(k));$("v-todo").hidden=!TODO.has(key);if(TODO.has(key))$("todoT").textContent=V[key];',
 )
 rep(
-    '(key==="live"||key==="results"?" · r-1205-v1":"")',
-    '(key==="results"?" · "+DATA.runs[RUN].name:"")',
+    '$("wt").textContent="— "+V[key]+"";',
+    '$("wt").textContent="— "+V[key]+(key==="results"?" · "+DATA.runs[RUN].name:"");',
 )
 rep(
-    'if(key==="results")results();if(key==="questions"&&window.drawQS)drawQS();if(key==="docs"&&window.drawDocs)drawDocs();if(key==="compare")compare();if(key==="live")L.render()}',
+    'if(key==="results")results();if(key==="questions"&&window.drawQS)drawQS();if(key==="docs"&&window.drawDocs)drawDocs();if(key==="compare")experiments();if(key==="detail")compare();if(key==="live")L.render()}',
     'if(key==="results")results()}\nconst TODO=new Set(["setup","live","compare","questions","docs","ask"]);',
 )
 # 시안 예시 문구 (두 번 채점) 블록은 실제 카드가 대신함
@@ -317,17 +356,17 @@ if(DATA&&DATA.runs.length){loadRun(0);""",
 # ── 새 검사 화면 (#235): 시안의 가짜 값 대신 진짜 봇 목록 · 키 상태 · 실행될 marker run 명령. 시작 버튼은 다음 조각
 rep(
     '<p>무엇을, 어떤 문서 기준으로, 어떻게 채점할지 정해요. <span class="mono">.marker.yml</span>에 저장돼요.</p>',
-    '<p>봇 · 질문 · 채점 방식을 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p>',
+    '<p>봇 · 질문 · 채점기를 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p>',
 )
 rep_re(
     r'<form class="form" id="setf">.*?</form>',
     """<form class="form" id="setf">
         <fieldset><legend><span>봇</span><span class="mono" id="sBotF"></span></legend>
           <label>봇 파일<select id="sBot"></select></label>
-          <label>연결 방식<select disabled><option>http · REST API</option></select></label>
+          <label>연결 방식<select disabled><option>주소로 연결 (REST API)</option></select></label>
           <label>응답 대기<input id="sWait" readonly></label>
-          <label class="wide">엔드포인트<input class="mono" id="sUrl" readonly></label>
-          <label class="wide"><span>헤더 <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
+          <label class="wide">봇 주소<input class="mono" id="sUrl" readonly></label>
+          <label class="wide"><span>인증 정보 (헤더) <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
         </fieldset>
         <fieldset><legend><span>질문</span></legend>
           <div class="fld wide"><label for="sQ">질문 파일 <small>(JSONL · CSV, 한 줄에 질문 + 정답)</small></label><div class="qbox"><input class="mono" id="sQ" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small></div>
@@ -335,7 +374,7 @@ rep_re(
           <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>
         </fieldset>
         <fieldset><legend><span>채점</span></legend>
-          <label>채점 방식<select id="sJudge"></select></label>
+          <label>채점기<select id="sJudge"></select></label>
           <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
           <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
@@ -349,7 +388,7 @@ rep(
     '$("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});',
 )
 rep(
-    '$("cfS").textContent=L({en:"4 pages · scanned",ko:"4쪽 · 스캔본"});$("cfB").textContent=L({en:"Read failed · OCR needed",ko:"읽기 실패 · OCR 필요"});',
+    '$("cfS").textContent=L({en:"4 pages · scanned",ko:"4쪽 · 스캔본"});$("cfB").textContent=L({en:"Read failed · OCR needed",ko:"글자 못 읽음"});',
     "",
 )
 rep(
@@ -416,12 +455,8 @@ $("sLim").addEventListener("wheel",e=>{e.preventDefault();const el=$("sLim"),d=e
 if(DATA&&DATA.runs.length){loadRun(0);""",
 )
 # ── 비교 (#243): 저장된 결과 두 개를 문항(questionId)으로 짝지어 지표 · 문항별 변화를 본다. 키 · 서버 없이
-rep(
-    '<select id="cA"><option>r-1204-v1</option><option>r-1203-korag-v1</option></select><span>→ 이후</span><select id="cB"><option>r-1205-v1</option></select>',
-    '<select id="cA"></select><span>→ 이후</span><select id="cB"></select>',
-)
 rep_re(
-    r'function compare\(\)\{.*?\n\$\("dt"\)\.addEventListener\("click",e=>\{if\(e\.target\.id!=="rj"\)[^\n]*\n',
+    r'function experiments\(\)\{.*?\n\$\("exp"\)\.addEventListener[^\n]*\nfunction compare\(\)\{.*?\n\$\("qg"\)\.addEventListener[^\n]*\n',
     """/* ---- 비교 (#243): 이전 · 이후 결과를 문항 번호로 짝짓는다. 공정한 비교는 봇이나 채점 중 하나만 바뀐 것 ---- */
 let CQ=0;
 const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
@@ -443,17 +478,17 @@ function cmpPairs(){const R=DATA.runs,out=[];for(let j=0;j<R.length;j++)for(let 
 function compareDraw(){const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
  const pairs=cmpJoin(a,b);
  const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.botVersions.join()===b.botVersions.join();
- const changed=[!sameBot&&"봇",!sameJ&&"채점"].filter(Boolean);
- $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>${sameBot?" ✓":""}</span>`
-  +(changed.length>1?'<span class="bad">봇과 채점이 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+ const changed=[!sameBot&&"봇",!sameJ&&"채점기"].filter(Boolean);
+ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점기 <b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>${sameBot?" ✓":""}</span>`
+  +(changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
  $("qgH").hidden=!same;
  if(!same){$("dt").innerHTML="";$("qg").innerHTML="";const ps=cmpPairs().slice(0,3),nm=r=>r.botVersions.join(", ")+" · "+r.markerVersion+" ("+r.modified+")";
   $("qd").innerHTML=`<div class="cmpE"><p>고른 두 결과는 시험지가 달라서 비교할 문항이 없어요. ${ps.length?"시험지가 같은 짝을 골라 보세요.":"같은 질문 파일로 검사를 한 번 더 돌리면 비교할 수 있어요."}</p>${ps.map(p=>`<button type="button" class="tbtn" data-a="${p[0]}" data-b="${p[1]}">${esc(nm(DATA.runs[p[0]]))} → ${esc(nm(DATA.runs[p[1]]))} · ${p[2]}문항</button>`).join("")}</div>`;return}
  const pa=pairs.map(p=>p[0]),pb=pairs.map(p=>p[1]),cnt=(xs,f)=>xs.filter(f).length,pct=xs=>Math.round(100*cnt(xs,x=>GOOD.has(x.verdict))/xs.length);
  const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
- const rows=[["정답률",pct(pa),pct(pb),1,"%"],["틀림 (모른다고 함 포함)",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
-  ...types.map(t=>[(TYK[t]||t)+" · 틀림",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
- $("dt").innerHTML=`<thead><tr><th>지표 · 겹치는 ${same}문항</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}${good?" ↗":d?" ↘":""}</span></td></tr>`}).join("")}</tbody>`;
+ const rows=[["정답률",pct(pa),pct(pb),1,"%"],["오답",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
+  ...types.map(t=>[(TYK[t]||t)+" 중 오답",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
+ $("dt").innerHTML=`<thead><tr><th>겹치는 질문 ${same}개</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}${good?" ↗":d?" ↘":""}</span></td></tr>`}).join("")}</tbody>`;
  if(CQ>=same)CQ=0;
  $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv=rank(y.verdict)-rank(x.verdict),[c,l]=dv>0?["b","좋아짐"]:dv<0?["w","나빠짐"]:GOOD.has(y.verdict)?["g","그대로 정답"]:BAD.has(y.verdict)?["sb","그대로 오답"]:["","그대로 부분 · 판정 실패"];return`<button type="button" class="${c}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))} · ${l}">${i+1}</button>`}).join("");
  const [x,y]=pairs[CQ];
@@ -603,8 +638,8 @@ rep(
     "<p>질문을 직접 써 보세요. MARKER가 봇에 보내고, 시험지에 같은 질문이 있으면 그 정답으로 바로 채점해요 (m0 · 키 없이).</p>",
 )
 rep(
-    '<span class="mono" style="color:var(--dim);font-size:12px">bot v1-finance · judge m1 · Ctrl+Enter</span><button class="btn" type="submit">봇에게 묻기</button>',
-    '<span class="askopt"><select id="askBot" class="mono" aria-label="봇"></select><span class="mono" style="color:var(--dim);font-size:12px">m0 · Ctrl+Enter</span></span><button class="btn" type="submit" id="askGo">봇에게 묻기</button>',
+    '<span class="mono" style="color:var(--dim);font-size:12px">Ctrl+Enter로 보내기</span><button class="btn" type="submit">봇에게 묻기</button>',
+    '<span class="askopt"><select id="askBot" class="mono" aria-label="봇"></select><span class="mono" style="color:var(--dim);font-size:12px">m0 · Ctrl+Enter로 보내기</span></span><button class="btn" type="submit" id="askGo">봇에게 묻기</button>',
 )
 rep_re(
     r"/\* ---- ask ---- \*/\n\{const AT=.*?\n(?=/\* ---- question sets)",
@@ -676,15 +711,15 @@ rep(
 # ── 비교 보는 법 (12/18 조영동)
 rep(
     '<div class="fair" id="fair"></div>',
-    '<p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "문항별"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p><div class="fair" id="fair"></div>',
+    '<p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "질문마다 보기"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p><div class="fair" id="fair"></div>',
 )
 rep(
     '$("cA").addEventListener("change",()=>',
     '$("qd").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;$("cA").value=b.dataset.a;cmpAfter(+b.dataset.b);CQ=0;compareDraw()});$("cA").addEventListener("change",()=>',
 )
 rep(
-    '<div class="phd" style="margin-top:34px"><h2>문항별</h2>',
-    '<div class="phd" id="qgH" style="margin-top:34px"><h2>문항별</h2>',
+    '<div class="phd" style="margin-top:34px"><h2>질문마다 보기</h2>',
+    '<div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2>',
 )
 rep(
     '<div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em>같음</em></div>',
@@ -773,8 +808,8 @@ rep(
  function rowHTML(i,open){const d=D[i],it=IT[i]||{},x=xo(i),k=bucket(d[2]),bad=k==="bad"||k==="part",where=[it.goldSource,(it.goldPages||[]).length?it.goldPages.join(", ")+"쪽":""].filter(Boolean).join(" · "),src=it.sources||[];
   return`<div class="ri ${d[2]?k:"fail"}${open?" open":""}" data-i="${i}"><span class="id">${qid(i)}</span><div class="rb"><button type="button" class="rq" aria-expanded="${!!open}"><span class="cl q">${esc(d[0])}</span></button><p class="rs">${esc([TYK[d[1]]||d[1],it.bot].filter(Boolean).join(" · "))}${warnTag(i)}</p>
    ${cell("봇 답","a",d[6])}${bad||open?cell("정답","g"+(bad?"":" ro"),d[7]||(d[1]==="trap"?"문서에 없음. 없다고 답해야 함.":"정답 칸이 비어 있어요.")):""}${cell("이유","y",d[8])}
-   ${open?`<div class="rx">${where?`<p><span class="fl">정답 쪽</span>${esc(where)}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${esc(x.warn.map(w=>w[1]||w[0]).join(" / "))}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":"더 보기 ▾"}</span></div>
-   <div class="rt">${ctag(d[2])}<span>채점 ${esc(JK[d[4]]||d[4])}</span>${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
+   ${open?`<div class="rx">${where?`<p><span class="fl">정답 쪽</span>${esc(where)}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${x.warn.map(w=>`${WN[w[0]]?esc(WN[w[0]])+" ":""}<code>${esc(w[0])}</code>${w[1]?" "+esc(w[1]):""}`).join(" / ")}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":"더 보기 ▾"}</span></div>
+   <div class="rt">${ctag(d[2])}<span>누가 봄 · ${esc(JK[d[4]]||d[4])}</span>${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
  /* "더 보기"는 정말 잘린 줄에만 */
  const clip=()=>$(p.rows).querySelectorAll(".ri:not(.open)").forEach(el=>{el.querySelector(".more").hidden=![...el.querySelectorAll(".cl")].some(c=>c.scrollHeight>c.clientHeight+1)});
  new ResizeObserver(clip).observe($(p.rows));document.fonts&&document.fonts.ready.then(clip);
@@ -802,7 +837,7 @@ rep_re(
 )
 rep(
     '<div class="lh"><span>ID</span><span>질문</span><span>판정</span><span>사람 라벨</span><span>채점</span></div><div class="rows" id="rowsR" role="listbox" aria-label="Verdicts"></div>',
-    '<div class="rows" id="rowsR" aria-label="문항별 판정"></div>',
+    '<div class="rows" id="rowsR" aria-label="답 하나씩 보기"></div>',
 )
 rep('<aside class="panel detail" id="detR" aria-live="polite"></aside>', "")
 rep(
@@ -826,10 +861,10 @@ rep_re(
    [{en:"Judge model",ko:"채점 모델"},val("OpenAI "+SU.model+" · effort "+SU.effort),{en:"Picking another provider or model is coming soon.",ko:"다른 회사 · 모델 고르기는 준비 중이에요."}],
    [{en:"API key",ko:"API 키"},KY.OPENAI_API_KEY?`<span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span>`:val(T({en:"Not set",ko:"없음"})),{en:"Write OPENAI_API_KEY in the .env file of this folder, then reopen the window. The value is never shown here.",ko:"이 폴더의 .env 파일에 OPENAI_API_KEY로 적고 창을 다시 열어 주세요. 값은 여기에 안 보여요."}],
    [{en:"Connection test",ko:"연결 테스트"},soon,null],
-   [{en:"VLM key",ko:"VLM 키"},soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}],
-   [{en:"Jev key",ko:"Jev 키"},soon,{en:"A small judge model. Until then the rules look first and the LLM takes the unsure ones.",ko:"작은 채점 모델이에요. 그전까지는 규칙으로 먼저 보고, 애매하면 LLM이 다시 봐요."}]]],
+   [{en:"VLM key",ko:"그림 읽는 AI 키 (VLM)"},soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}],
+   [{en:"Jev key",ko:"Jev 키"},soon,{en:"A small judge model. It will look before the LLM from m6.",ko:"작은 채점 모델이에요. m6부터 LLM보다 먼저 볼 예정이에요."}]]],
   [{en:"Judge",ko:"채점"},[
-   [{en:"Default judge",ko:"기본 채점"},val(SU.defaultJudge),{en:"You can pick another one in New check.",ko:"새 검사 화면에서 검사마다 바꿀 수 있어요."}]]]]},
+   [{en:"Default judge",ko:"기본 채점"},val(SU.defaultJudge+" · "+((SU.judges||[]).find(j=>j.name===SU.defaultJudge)||{}).label),{en:"You can pick another one in New check.",ko:"새 검사 화면에서 검사마다 바꿀 수 있어요."}]]]]},
  {id:"run",n:{en:"Run defaults",ko:"실행 기본값"},g:[
   [null,[
    [{en:"Timeout",ko:"응답 대기"},val(T({en:"Set in each bot file (timeout_sec)",ko:"봇 파일마다 따로 (timeout_sec)"})),null],
@@ -845,7 +880,7 @@ rep_re(
  {id:"privacy",n:{en:"Privacy",ko:"개인정보"},g:[
   [null,[
    [{en:"Where data goes",ko:"데이터 위치"},`<span>${T({en:"Documents and results stay on this machine. Questions go to the bot you test. With m1 or m2, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, m1 · m2로 채점하면 채점할 글이 OpenAI로도 가요."})}</span>`,null],
-   [{en:"De-identify",ko:"비식별화"},soon,{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."}],
+   [{en:"De-identify",ko:"개인정보 가리기"},soon,{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."}],
    [{en:"Logs",ko:"기록"},val(T({en:"Question and answer text is kept in the runs folder",ko:"질문과 답 원문이 결과 폴더에 남아요"})),null]]]]},
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
   [null,[[{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]]]]},
@@ -870,7 +905,7 @@ rep(
     '[["en",{en:"English",ko:"English"}],["ko",{en:"한국어",ko:"한국어"}]]).replace(\'data-v="en"\',\'data-v="en" disabled\'),{en:"The English screens are coming soon.",ko:"영어 화면은 준비 중이에요."}',
 )
 rep(
-    'try{Object.assign(saved,JSON.parse(localStorage.getItem("marker-opts")||"{}"));saved.lang=LANG}catch(_){}',
+    'try{Object.assign(saved,JSON.parse(localStorage.getItem("marker-opts")||"{}"));saved.lang=LANG;if(!["m0","m1","m2"].includes(saved.judge))saved.judge="m2"}catch(_){}',
     "Object.assign(saved,(DATA&&DATA.look)||{});",
 )
 rep(
@@ -1027,6 +1062,14 @@ rep(
 .qg kbd{font:11px "JetBrains Mono",monospace;margin-left:10px;padding:1px 6px;border:1px solid var(--hair2);border-radius:4px;color:var(--mute)}
 .qdir{all:unset;box-sizing:border-box;position:absolute;right:1px;top:1px;width:38px;height:34px;display:grid;place-items:center;border-left:1px solid var(--hair);border-radius:0 6px 6px 0;color:var(--mute);cursor:pointer}.qdir:hover{color:var(--ink);background:var(--bg3)}.qdir:focus-visible{outline:2px solid var(--lime)}
 .form .fld label{display:block}.form .fld small.bad{color:var(--red)}.fld small.bad:empty{display:none}
+</style>""",
+)
+
+# ── 판정 이름 + 코드 이름 (12/22): "오답 지어냄" 아래에 hallucination
+rep(
+    "</style>",
+    """.ri .tag,.fi .tag{white-space:normal;flex-wrap:wrap;gap:1px 6px}.ri .tag code,.fi .tag code{flex-basis:100%;padding-left:13px;line-height:1.3}
+.setup dd small{font-family:"Pretendard Variable",system-ui,sans-serif}.rt .hm-off{margin-left:6px;padding:0 5px;border:1px solid var(--red);border-radius:3px;color:var(--red);font:10.5px "Pretendard Variable",system-ui,sans-serif}.rx p code{font:11.5px "JetBrains Mono",monospace;color:var(--dim)}
 </style>""",
 )
 
