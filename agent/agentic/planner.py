@@ -43,18 +43,20 @@ class Planner:
     def __init__(self, chat, decider=None, threshold: float = 0.7):
         self.chat, self.decider, self.threshold = chat, decider, threshold
 
-    def next(self, state_text: str) -> dict:
-        """→ {action, target, focus, why, by: llm|decider+llm, confidence}"""
+    def next(self, state_text: str, exclude: set[str] | None = None) -> dict:
+        """→ {action, target, focus, why, by: llm|decider+llm, confidence}.
+        exclude: 이번엔 못 고르는 행동 (같은 행동 · 같은 대상을 또 골랐을 때 다시 고르게, Runner.plan)"""
+        allowed = {a: d for a, d in ACTIONS.items() if a not in (exclude or set())}
         forced, conf = None, None
         if self.decider is not None:
             try:
-                choice, conf = self.decider.choose(state_text, ACTIONS)
-                if choice in ACTIONS and conf is not None and conf >= self.threshold:
+                choice, conf = self.decider.choose(state_text, allowed)
+                if choice in allowed and conf is not None and conf >= self.threshold:
                     forced = choice
             except Exception as e:  # Decider가 죽어도 LLM으로 계속
                 conf = None
                 state_text += f"\n(빠른 결정 실패: {type(e).__name__})"
-        actions = [forced] if forced else list(ACTIONS)
+        actions = [forced] if forced else list(allowed)
         got = ask_json(
             self.chat, SYSTEM, f"<state>\n{state_text}\n</state>", fmt(actions)
         )

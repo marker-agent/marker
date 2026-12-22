@@ -425,10 +425,12 @@ def test_model_error_aborts_before_bot_even_with_cached_pages(tmp_path, monkeypa
 
 def test_search_loop_uses_step_budget_beyond_default_graph_limit(fake_bot, tmp_path):
     bot = fake_bot([(200, {"answer": "14일 이내라면 됩니다."})])
-    action = {"action": "search_evidence", "target": "", "focus": "환불", "why": ""}
-    r = runner_for(
-        FakeChat(handlers()), Store(tmp_path), [dict(action) for _ in range(60)]
-    )
+    # 대상이 매번 다른 검색 (같은 행동 · 같은 대상 반복은 Runner.plan이 다시 고르게 함)
+    actions = [
+        {"action": "search_evidence", "target": f"t{i}", "focus": "환불", "why": ""}
+        for i in range(60)
+    ]
+    r = runner_for(FakeChat(handlers()), Store(tmp_path), actions)
     r.bot = bot_conf(bot.url)
     st = RunState("long", "explore", r.bot, Budget(max_steps=55))
     r.explore(st, [{"text": "환불돼요?"}])

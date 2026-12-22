@@ -251,6 +251,22 @@ class Runner:
         return st.budget.max_questions - len(st.items)
 
     # ── 상태 요약 (Planner 입력) ──
+    REPEAT_CHECK = {"follow_reference", "search_evidence", "probe_paraphrase"}
+
+    def _done_before(self, st: RunState, step: dict) -> dict | None:
+        """질문을 새로 만들지 않는 행동을 같은 대상으로 이미 했으면 그 단계 (결과가 같을 것이라 낭비)."""
+        if step.get("action") not in self.REPEAT_CHECK:
+            return None
+        return next(
+            (
+                s
+                for s in st.steps
+                if s.get("action") == step["action"]
+                and s.get("target", "") == step.get("target", "")
+            ),
+            None,
+        )
+
     def state_text(self, st: RunState) -> str:
         L = [
             f"남은 예산: 질문 {self.budget_left(st)}개 · 판단 {st.budget.max_steps - len(st.steps)}번 · ${max(st.budget.max_usd - self.meter.usd, 0):.2f}"
@@ -278,7 +294,13 @@ class Runner:
                 "이미 찌른 근거 쪽 · 의도한 답 (같은 것을 또 묻지 말 것): "
                 + " / ".join(f"{c}: {', '.join(sorted(v))}" for c, v in probed.items())
             )
-        L.append("지금까지 행동: " + " → ".join(s["action"] for s in st.steps[-10:]))
+        L.append(
+            "지금까지 행동 (대상 → 결과, 같은 행동 · 같은 대상은 다시 고르지 말 것):"
+        )
+        for s in st.steps[-10:]:
+            L.append(
+                f"- {s['action']}({s.get('target', '')}) → {(s.get('result') or '')[:80]}"
+            )
         return "\n".join(L)
 
     def _pages_for_target(self, st: RunState, target: str) -> list[dict]:
@@ -400,7 +422,19 @@ class Runner:
             return {"cursor": i + 1}
 
         def plan(flow: Flow):
-            step = self.planner.next(self.state_text(st))
+            text = self.state_text(st)
+            step = self.planner.next(text)
+            done = self._done_before(st, step)
+            if (
+                done is not None
+            ):  # 같은 행동 · 같은 대상 반복 (12/22 E2p2: follow_reference 3번 같은 결과)
+                note = (
+                    f"\n(방금 고른 {step['action']}({step.get('target', '')})는 이미 했어요: "
+                    f"결과 '{(done.get('result') or '')[:80]}'. 다른 행동을 고르세요)"
+                )
+                again = self.planner.next(text + note, exclude={step["action"]})
+                again["retriedFrom"] = step["action"]
+                step = again
             step["at"] = len(st.items)
             st.steps.append(step)
             self.store.event(st.run_id, "decide", **step)

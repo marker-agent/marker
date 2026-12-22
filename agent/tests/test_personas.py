@@ -314,3 +314,28 @@ def test_probe_quote_with_extra_period_is_kept():
     )
     assert [k["question"] for k in keep] == ["며칠 전에 알려 줘요?"]
     assert drop[0]["why"] == "인용이 원문에 없음"  # 전까지 → 이내로 바뀐 인용은 버림
+
+
+def test_planner_is_asked_again_when_it_repeats_the_same_action(fake_bot, tmp_path):
+    from agentic.state import Store
+
+    same = {
+        "action": "follow_reference",
+        "target": "shop-p1",
+        "focus": "",
+        "why": "참조",
+    }
+    chat = FakeChat(handlers())
+    r = runner_for(chat, Store(tmp_path / "runs"), [same, dict(same), dict(same)])
+    bot = fake_bot([WRONG])
+    r.bot = bot_conf(bot.url)
+    st = RunState("exp-r", "explore", r.bot, Budget(2, 2, 5.0))
+    r.explore(st, [{"id": "S001", "text": "일반 상품 10일째 환불돼요?"}])
+    assert [s["action"] for s in st.steps] == ["follow_reference", "follow_reference"]
+    second = st.steps[1]
+    assert (
+        second["retriedFrom"] == "follow_reference"
+    )  # 다시 골랐는데 가짜 Planner가 또 같은 걸 냄
+    plans = [m for name, m in chat.calls if name == "next_action"]
+    assert "이미 했어요" in plans[2][-1]["content"]
+    assert "follow_reference(shop-p1) →" in plans[1][-1]["content"]
