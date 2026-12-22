@@ -41,6 +41,9 @@ class Item:
     chunk_id: str = ""
     clarify_with: str = ""
     level: str = ""  # 질문 말투 (probes.LEVELS, 시드는 "")
+    clarified: str = (
+        ""  # 봇이 되물어서 MARKER가 준 조건 (없으면 "") — 다시 채점할 때 그대로 씀
+    )
     answer: str | None = None
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과
@@ -82,6 +85,7 @@ class RunState:
     suite_id: str = ""
     suite_hash: str = ""
     error: str = ""
+    regraded_from: str = ""  # regrade: 봇 답을 가져온 실행 id
 
     def asked(self) -> list[str]:
         return [i.question for i in self.items]

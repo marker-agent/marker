@@ -3,6 +3,7 @@
     uv run python -m agentic inspect --docs <PDF 폴더>
     uv run --extra embed python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--max-questions 20 --max-usd 1.0]
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
+    uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
 
@@ -55,6 +56,10 @@ def main(argv=None):
     s.add_argument("--docs", required=True)
     s.add_argument("--suite", required=True)
     s.add_argument("--max-usd", type=float, default=1.0)
+    s = sub.add_parser("regrade", help="저장된 실행의 봇 답을 지금 채점기로 다시 채점")
+    s.add_argument("run_id")
+    s.add_argument("--docs", required=True)
+    s.add_argument("--max-usd", type=float, default=1.0)
     s = sub.add_parser("report")
     s.add_argument("run_id")
     s = sub.add_parser("explain")
@@ -93,6 +98,9 @@ def main(argv=None):
             background=False,
         )
         out = rt.report(rid)
+    elif a.cmd == "regrade":
+        rid = rt.regrade(a.run_id, a.docs, a.max_usd)
+        out = {"runId": rid, **rt.compare(a.run_id, rid), "report": rt.report(rid)}
     elif a.cmd == "report":
         out = rt.report(a.run_id)
     elif a.cmd == "explain":

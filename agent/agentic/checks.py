@@ -65,3 +65,37 @@ def direction_clash(answer: str, quotes: list[str]) -> list[str]:
                 )
                 break
     return out
+
+
+# ── 채점 A 자기모순 (12/22 E2b P010) ──
+# A가 이유에 "‘개축·수리는 제외’라는 내용은 없습니다"라고 쓰고, 자기가 인용한 원문에 그 말이 그대로 있는 경우.
+# 판정의 근거가 된 사실 확인이 틀렸으니 A의 표는 빼고(B · 코드 검사로) 판정한다.
+# 좁게 잡음: 따옴표로 묶은 말 + 바로 뒤 "~라는 내용은 없/나오지 않/언급되지 않 …".
+# 공공 80 직접 채점 160개(m3 baselines r1 · r2)에서 0번 걸림 → 기존 판정은 안 바뀜.
+_QUOTED = re.compile(r"[‘'\"“「『]([^’'\"”」』]{2,60})[’'\"”」』]")
+_DENY = re.compile(
+    r"^\s*(?:이?라는|란|같은|와 같은|과 같은)?\s*"
+    r"(?:내용|말|문구|표현|규정|조건|부분|문장)?\s*(?:은|는|이|가|도)?\s*"
+    r"(?:원문에|문서에|원문에서|문서에서|어디에도|근거에)?\s*(?:는|도)?\s*"
+    r"(?:없|나오지|언급되지|찾을 수 없|확인되지|보이지|적혀 있지)"
+)
+DENY_MIN = 4
+
+
+def _plain(s: str) -> str:
+    return re.sub(r"[\s|]", "", s or "")
+
+
+def denied_but_present(reason: str, texts: list[str]) -> list[str]:
+    """이유에서 '없다'고 한 따옴표 속 말 중, 실제로 texts(A 인용 · 채점 근거 쪽)에 글자 그대로 있는 것."""
+    body = [_plain(t) for t in texts if t]
+    out = []
+    for m in _QUOTED.finditer(reason or ""):
+        phrase = m.group(1)
+        if (
+            len(_plain(phrase)) >= DENY_MIN
+            and _DENY.match(reason[m.end() :])
+            and any(_plain(phrase) in b for b in body)
+        ):
+            out.append(phrase)
+    return out

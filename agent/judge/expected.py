@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from typing import Callable
 
 from prompts import load  # noqa: E402
@@ -123,6 +124,33 @@ def quote_found(quote: str, page_text: str) -> bool:
     parts = [x for x in parts if x]
     page = _norm(page_text)
     return bool(parts) and all(x in page for x in parts)
+
+
+# 거의 그대로 인용 (12/22 E2b P010): LLM이 원문을 옮기며 머리에 말을 조금 붙이거나 바꾸는 경우
+# ("특정빈집에 대한 조치 명령(개축·수리는 제외)…" ↔ 원문 "위에 따른 조치 명령(개축·수리는 제외)…").
+# 가장 긴 한 덩이가 인용의 85% 이상이고, 안 맞는 머리 · 꼬리에 숫자 · 방향 · 부정 말이 없을 때만 인정.
+# 가운데가 바뀌면 덩이가 갈려서 85%를 못 넘고, "7일 전까지" → "7일 이내"처럼 값 · 방향이 바뀌면 막힘.
+NEAR_SHARE = 0.85
+NEAR_MIN = 20
+_NEAR_KEY = re.compile(
+    r"\d|이내|이전|전까지|이후|부터|까지|이상|이하|미만|초과|제외|포함|않|없|불가|금지|아니"
+)
+
+
+def quote_close(quote: str, page_text: str) -> bool:
+    """quote_found 또는 거의 그대로 (위 규칙). 판정을 바꾸는 인용 확인(check_claims · A 인용)에만 씀."""
+    if quote_found(quote, page_text):
+        return True
+    q, t = _norm(quote), _norm(page_text)
+    if len(q) < NEAR_MIN or not t:
+        return False
+    m = SequenceMatcher(None, q, t, autojunk=False).find_longest_match(
+        0, len(q), 0, len(t)
+    )
+    if m.size < NEAR_SHARE * len(q):
+        return False
+    rest = q[: m.a] + "|" + q[m.a + m.size :]
+    return not _NEAR_KEY.search(rest)
 
 
 def check_quotes(points: list[dict], pages: list[dict]) -> list[dict]:

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from typing import TypedDict
 
 from connect.clarify import converse
@@ -77,7 +77,17 @@ class Runner:
         self.stop_requested = False
 
     # ── 공통: 하나 묻고 채점 ──
+    def _share(self, st: RunState, item: Item):
+        """다시 묻기(paraphrase)는 원래 질문의 모범 답을 같이 씀 (Harness.share_expected)."""
+        if item.origin == "paraphrase" and item.parent:
+            orig = next((i for i in st.items if i.qid == item.parent), None)
+            if orig is not None:
+                self.h.share_expected(item.question, orig.question)
+
     def ask_and_grade(self, st: RunState, item: Item) -> Item:
+        self._share(
+            st, item
+        )  # 되묻기 조건(condition_for)도 같은 모범 답에서 고르게 묻기 전에
         q = {
             "id": item.qid,
             "text": item.question,
@@ -93,6 +103,7 @@ class Runner:
             )
             item.answer, item.turns = got.get("answer"), got.get("turns", [])
             clarified = got.get("clarifiedWith")
+            item.clarified = clarified or ""
             if got.get("clarifyExhausted"):
                 item.verdict = {
                     "verdict": "missed",
@@ -160,6 +171,41 @@ class Runner:
                 [cid] if cid else [],
             )
         )
+
+    def regrade(self, old: dict, st: RunState) -> RunState:
+        """저장된 실행(old = state.json)의 봇 답을 지금 채점기로 다시 채점 (봇 · 출제는 다시 안 부름).
+        채점기를 고친 뒤 같은 답으로 전후 비교할 때 씀 (차등 테스트). 약점도 새 판정으로 다시 묶음."""
+        st.status, st.started = "running", time.time()
+        st.steps, st.evidence = (
+            list(old.get("steps", [])),
+            dict(old.get("evidence", {})),
+        )
+        try:
+            for d in old.get("items", []):
+                item = _item_from(d)
+                item.verdict, item.error = {}, d.get("error", "")
+                if not item.clarified:
+                    item.clarified = _clarified_from_turns(item.turns)
+                self._share(st, item)
+                if d.get("error") or item.answer is None:
+                    item.verdict = d.get("verdict") or {}
+                elif (d.get("verdict") or {}).get("cause") == "되묻기만 계속함":
+                    item.verdict = d["verdict"]  # 대화에서 정해진 판정 (채점기 안 거침)
+                else:
+                    item.verdict = self.h.grade(
+                        item.question, item.answer, item.clarified or None
+                    )
+                st.items.append(item)
+                self.update_findings(st, item)
+                st.usage = self.meter.snapshot()
+                self.store.save(st)
+            st.status = "done"
+        except BudgetExceeded as e:
+            st.status, st.error = "done", f"예산 소진: {e}"
+        st.ended = time.time()
+        st.usage = self.meter.snapshot()
+        self.store.save(st)
+        return st
 
     def budget_left(self, st: RunState) -> int:
         return st.budget.max_questions - len(st.items)
@@ -574,6 +620,26 @@ class Runner:
         }
         self.store.write(st.run_id, "suite.json", suite)
         return suite
+
+
+def _item_from(d: dict) -> Item:
+    """저장된 질문 칸(dict) → Item. 예전 실행에 없는 칸은 기본값."""
+    return Item(**{f.name: d[f.name] for f in fields(Item) if f.name in d})
+
+
+def _clarified_from_turns(turns: list) -> str:
+    """예전 실행(clarified 칸 없음): 봇이 되물은 뒤 MARKER가 준 말. '조건이 다 있어요'는 조건 아님."""
+    from connect.clarify import NO_CONDITION
+
+    for prev, cur in zip(turns, turns[1:]):
+        if (
+            prev.get("role") == "bot"
+            and prev.get("clarify")
+            and cur.get("role") == "marker"
+        ):
+            t = (cur.get("text") or "").strip()
+            return "" if t == NO_CONDITION else t
+    return ""
 
 
 def item_dict(i: Item) -> dict:

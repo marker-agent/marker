@@ -218,6 +218,16 @@ class Runtime:
             go()
         return st.run_id
 
+    def regrade(self, run_id: str, docs: str, max_usd: float = 1.0) -> str:
+        """저장된 실행의 봇 답을 지금 채점기로 다시 채점 → 새 실행 id (봇 · 출제 LLM은 안 부름, 같은 입력은 캐시)."""
+        old = self.store.load(run_id)
+        budget = Budget(len(old.get("items", [])), 0, max_usd)
+        st = RunState(new_run_id("reg"), "regrade", old.get("bot") or {}, budget)
+        st.regraded_from = run_id
+        self.store.save(st)
+        self.build(st.bot, docs, budget).regrade(old, st)
+        return st.run_id
+
     def stop(self, run_id: str):
         r = self.runners.get(run_id)
         if r:

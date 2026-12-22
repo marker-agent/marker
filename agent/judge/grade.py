@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from judge.expected import PAGE_MAX, quote_found
+from judge.expected import PAGE_MAX, quote_close, quote_found
 from judge.llm import Reply
 
 SYSTEM = """당신은 챗봇 답을 채점하기 위해 사실을 확인하는 사람입니다. 판정 이름은 고르지 말고, 아래 항목만 확인하세요.
@@ -170,6 +170,8 @@ def check_claims(claims: list[dict], pages: list[dict]) -> list[dict]:
             ok = quote_found(c["quote"], by.get(c["chunkId"], "")) or any(
                 quote_found(c["quote"], t) for t in by.values()
             )
+            if not ok and any(quote_close(c["quote"], t) for t in by.values()):
+                ok = c["nearQuote"] = True  # 거의 그대로 (expected.quote_close)
             c["verified"] = ok
             if not ok:
                 c["status"] = "not_in_doc"

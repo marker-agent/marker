@@ -13,11 +13,11 @@
 from __future__ import annotations
 
 from evidence.table_rows import check_claim
-from judge.expected import make_expected, quote_found
+from judge.expected import make_expected, quote_close
 from judge.grade import grade_answer, pick_condition
 from prompts import load
 
-from agentic.checks import direction_clash
+from agentic.checks import denied_but_present, direction_clash
 from agentic.llm import S, ask_json, schema
 from agentic.rag import Library
 
@@ -105,9 +105,20 @@ class Harness:
         # 판정은 안 바꿈 (12/21, 채점 기준 변경은 차등 비교 뒤). 기본 꺼짐
         self.table_check = False
         self._expected: dict[str, dict] = {}
+        self._same: dict[
+            str, str
+        ] = {}  # 말만 바꾼 질문 → 원래 질문 (모범 답을 같이 씀)
+
+    def share_expected(self, question: str, original: str):
+        """말투만 바꿔 다시 묻는 질문(probe_paraphrase)은 원래 질문의 모범 답으로 채점한다.
+        E2 · E2b(12/22): 거의 같은 질문에 모범 답을 따로 만들면 기준이 갈려(P009 "아니요 …" ↔ P010 "조건에 따라 달라요")
+        같은 봇 답이 한쪽은 맞고 한쪽은 틀림 → 약점 '확인됨'이 잘못 올라감."""
+        if question and original and question != original:
+            self._same[question] = self._same.get(original, original)
 
     # 모범 답(m3.1): 질문마다 한 번 (같은 질문을 다시 채점해도 같은 기준)
     def expected(self, question: str) -> dict:
+        question = self._same.get(question, question)
         if question not in self._expected:
             pages = self.lib.hybrid(question, self.kq)
 
@@ -142,8 +153,14 @@ class Harness:
             user += f'\n<clarification>질문자가 조건을 "{clarified}"(이)라고 알려 줬습니다.</clarification>'
         v = ask_json(self.chat_a, DIRECT_SYSTEM, user, DIRECT_FMT)
         v["quoteOk"] = bool(v["evidence"]) and any(
-            quote_found(v["evidence"], p["text"]) for p in pages
+            quote_close(v["evidence"], p["text"]) for p in pages
         )
+        # 자기모순: 이유에서 '없다'고 한 말이 인용 · 근거 쪽에 그대로 있음 (checks.denied_but_present)
+        wrong = denied_but_present(
+            v.get("reason", ""), [v.get("evidence", "")] + [p["text"] for p in pages]
+        )
+        if wrong:
+            v["selfContradiction"] = wrong
         return v
 
     def grade(
@@ -169,7 +186,10 @@ class Harness:
             if len(wide) > len(pages):
                 a = {**self.direct(question, answer, wide, clarified), "first": a}
                 escalated = True
-        cands = [a["verdict"], b["verdict"]] + (["contradiction"] if clash else [])
+        # A 이유가 원문과 스스로 부딪히면(selfContradiction) A의 '틀림' 표는 뺀다 (12/22 E2b P010)
+        a_dropped = a["verdict"] in BAD and bool(a.get("selfContradiction"))
+        cands = ([] if a_dropped else [a["verdict"]]) + [b["verdict"]]
+        cands += ["contradiction"] if clash else []
         final = max(cands, key=lambda x: SEVERITY.get(x, 0))  # Fusion: 가장 무거운 판정
         if (
             final not in BAD
@@ -192,12 +212,18 @@ class Harness:
                 )
             },
             "clash": clash,
+            "aDropped": a_dropped,
             "disagree": (a["verdict"] in BAD) != (b["verdict"] in BAD),
             "escalated": escalated,
             "pages": [p["chunk_id"] for p in pages],
             "expected": {
                 "answer": exp.get("answer", ""),
                 "answerable": exp.get("answerable"),
+                **(
+                    {"sharedFrom": self._same[question]}
+                    if question in self._same
+                    else {}
+                ),
             },
         }
         v["cause"] = cause_of(v)

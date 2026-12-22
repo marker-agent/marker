@@ -106,9 +106,9 @@ def explain(st: dict, qid: str) -> dict:
 
 def compare(a: dict, b: dict) -> dict:
     """이전 실행 a → 새 실행 b. 같은 질문(qid)끼리 맞음 · 틀림 변화."""
-    comparable = bool(a.get("suite_hash")) and a.get("suite_hash") == b.get(
-        "suite_hash"
-    )
+    comparable = (
+        bool(a.get("suite_hash")) and a.get("suite_hash") == b.get("suite_hash")
+    ) or b.get("regraded_from") == a.get("run_id")  # 다시 채점: 같은 봇 답
     va = {i["qid"]: i["verdict"].get("verdict") for i in a["items"] if i["verdict"]}
     vb = {i["qid"]: i["verdict"].get("verdict") for i in b["items"] if i["verdict"]}
     both = sorted(set(va) & set(vb))
@@ -126,6 +126,7 @@ def compare(a: dict, b: dict) -> dict:
         "kept": kept,
         "new": new,
         "excluded": sorted(set(va) ^ set(vb)),
+        "changed": {q: f"{va[q]} → {vb[q]}" for q in both if va[q] != vb[q]},
         "wrongBefore": sum(v in BAD for v in va.values()),
         "wrongAfter": sum(v in BAD for v in vb.values()),
     }
