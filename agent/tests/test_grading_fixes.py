@@ -177,9 +177,28 @@ def test_paraphrase_with_same_answer_reuses_original_verdict(fake_bot, tmp_path)
     assert p.verdict["verdict"] == st.items[0].verdict["verdict"]
     graded = [c for c in chat.calls if c[0] == "grade_facts"]
     assert len(graded) == 1  # 다시 묻기는 채점기를 안 부름
-    assert (
-        st.findings[0].status == "confirmed"
-    )  # 같은 틀린 답을 또 함 = 말을 바꿔도 틀림
+    f = st.findings[0]  # 복사한 판정은 독립 확인이 아님 → 후보 그대로
+    assert f.status == "candidate" and "같은 답 반복" in f.notes[0]
+
+
+def test_same_text_keeps_decimal_point():
+    from agentic.agent import _same_text
+
+    assert _same_text("▶ 60일 이상.", "▶ 60일 이상")
+    assert not _same_text("1.5일", "15일")
+    assert not _same_text("", "")
+
+
+def test_vet_expected_and_graded_expected_are_kept_apart():
+    chat = FakeChat(handlers())
+    h, _ = make_harness(chat)  # 검색 1쪽
+    q = "배송은 며칠 걸려요?"
+    h.expected(q)  # vet: 출제 쪽 등록 전
+    h.set_source(q, "shop-p2")
+    h.grade(q, "3일이요")  # 채점: 출제 쪽을 넣은 모범 답을 새로 만듦
+    made = [c for c in chat.calls if c[0] == "expected_answer"]
+    assert 'id="shop-p2"' not in made[0][1][-1]["content"]
+    assert any('id="shop-p2"' in c[1][-1]["content"] for c in made[1:])
 
 
 # ── 다시 채점 ─────────────────────────────────────────────

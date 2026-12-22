@@ -157,7 +157,17 @@ class Runner:
         if item.origin == "paraphrase":  # 다시 묻기: 원래 질문이 든 약점에 붙임
             f = next((f for f in st.findings if item.parent in f.items), None)
             if f is not None:
-                if bad:
+                cause = item.verdict.get("cause") or "틀림"
+                if bad and item.verdict.get("sameAnswerAs"):
+                    # 같은 답을 복사한 판정은 독립 확인이 아님 (12/22 Astra 검토): 상태는 그대로
+                    f.items.append(item.qid)
+                    f.notes.append(f"{item.qid}: 같은 답 반복 (독립 확인 아님)")
+                elif bad and cause != f.kind:
+                    f.items.append(item.qid)
+                    f.notes.append(
+                        f"{item.qid}: 말을 바꾸니 다른 원인으로 틀림 ({cause})"
+                    )
+                elif bad:
                     f.items.append(item.qid)
                     f.status = "confirmed"
                     f.notes.append(f"{item.qid}: 말을 바꿔도 틀림 ({item.level})")
@@ -638,8 +648,8 @@ class Runner:
 
 
 def _same_text(a: str | None, b: str | None) -> bool:
-    """띄어쓰기 · 문장부호만 다르면 같은 답."""
-    x, y = (re.sub(r"[\s.,!?·]", "", t or "") for t in (a, b))
+    """띄어쓰기 · 문장부호만 다르면 같은 답. 숫자 사이 점(1.5)은 남김 (1.5일 ≠ 15일)."""
+    x, y = (re.sub(r"(?<!\d)\.|\.(?!\d)|[\s,!?·]", "", t or "") for t in (a, b))
     return bool(x) and x == y
 
 

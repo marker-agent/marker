@@ -104,7 +104,8 @@ class Harness:
         # 표 행 검사 (evidence.table_rows): 켜면 주장 값이 표의 어느 행 · 열인지와 경고를 결과에 붙임.
         # 판정은 안 바꿈 (12/21, 채점 기준 변경은 차등 비교 뒤). 기본 꺼짐
         self.table_check = False
-        self._expected: dict[str, dict] = {}
+        # 모범 답 저장: (질문, 출제 쪽) → vet은 출제 쪽 없이, 채점은 출제 쪽을 넣고 (12/22 Astra 검토)
+        self._expected: dict[tuple[str, str], dict] = {}
         # 말만 바꾼 질문 → 원래 질문 (모범 답을 같이 씀)
         self._same: dict[str, str] = {}
         # 탐색 질문 → 출제에 쓴 원문 쪽 id (모범 답 근거에 꼭 넣음)
@@ -127,9 +128,10 @@ class Harness:
     # 모범 답(m3.1): 질문마다 한 번 (같은 질문을 다시 채점해도 같은 기준)
     def expected(self, question: str) -> dict:
         question = self._same.get(question, question)
-        if question not in self._expected:
+        src = self._source.get(question, "")
+        key = (question, src)
+        if key not in self._expected:
             pages = self.lib.hybrid(question, self.kq)
-            src = self._source.get(question)
             if src and src not in {p["chunk_id"] for p in pages}:
                 page = self.lib.get(src)
                 pages = pages + ([page] if page else [])
@@ -143,8 +145,8 @@ class Harness:
                 ]
 
             exp, _ = make_expected(question, pages, self.chat_b, widen=widen)
-            self._expected[question] = exp
-        return self._expected[question]
+            self._expected[key] = exp
+        return self._expected[key]
 
     def condition_for(self, question: dict) -> str | None:
         """봇이 되물으면 줄 조건: 모범 답의 갈래 중 하나 (m4 · #173 condition_for)."""

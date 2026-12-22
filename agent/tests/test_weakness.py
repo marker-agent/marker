@@ -13,6 +13,7 @@ from test_agentic import PAGES, FakeChat, bot_conf, handlers, runner_for
 SEED = [{"id": "S001", "text": "일반 상품 10일째 환불돼요?"}]
 WRONG = (200, {"answer": "14일 미만만 가능합니다."})
 RIGHT = (200, {"answer": "네, 14일 이내라서 가능해요."})
+WRONG2 = (200, {"answer": "14일 미만일 때만 환불돼요."})  # 같은 틀림, 다른 말
 
 
 def _run(
@@ -108,7 +109,7 @@ def test_paraphrase_recheck_confirms_when_wrong_again(fake_bot, tmp_path):
                 "why": "후보 확인",
             }
         ],
-        [WRONG, WRONG],
+        [WRONG, WRONG2],
         chat=chat,
     )
     p = st.items[1]
