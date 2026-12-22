@@ -502,7 +502,7 @@ pre .k{color:var(--lime)}
            <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것 · 지시문</small></summary><div>
             <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>
             <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label>
-            <label class="wide"><span>지시문 <small>(봇에 넣은 명령문 원문 · 4,000자까지)</small></span><textarea rows="5" data-pf="instructions" maxlength="4000" placeholder="예: 너는 ○○보험 상담원이야. 해요체로 답하고, 약관에 없는 건 확인이 필요하다고 말해."></textarea></label></div></details></div>
+            <label class="wide"><span>지시문 <small>봇에 넣은 명령문을 붙여 넣어 두세요. 비워도 돼요. (지시를 지키는지 보는 기능은 준비 중이에요) · 4,000자까지</small></span><textarea rows="5" data-pf="instructions" maxlength="4000" placeholder="예: 너는 ○○보험 상담원이야. 해요체로 답하고, 약관에 없는 건 확인이 필요하다고 말해."></textarea></label></div></details></div>
         </fieldset>
         <fieldset><legend><span>질문</span></legend>
           <div class="fld wide"><label for="sQ">질문 파일 <small>(JSONL · CSV, 한 줄에 질문 + 정답)</small></label><div class="qbox"><input class="mono" id="sQ" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small></div>

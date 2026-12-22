@@ -970,7 +970,7 @@ rep(
            <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것 · 지시문</small></summary><div>
             <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>
             <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label>
-            <label class="wide"><span>지시문 <small>(봇에 넣은 명령문 원문 · 4,000자까지)</small></span><textarea rows="5" data-pf="instructions" maxlength="4000" placeholder="예: 너는 ○○보험 상담원이야. 해요체로 답하고, 약관에 없는 건 확인이 필요하다고 말해."></textarea></label></div></details></div>""",
+            <label class="wide"><span>지시문 <small>봇에 넣은 명령문을 붙여 넣어 두세요. 비워도 돼요. (지시를 지키는지 보는 기능은 준비 중이에요) · 4,000자까지</small></span><textarea rows="5" data-pf="instructions" maxlength="4000" placeholder="예: 너는 ○○보험 상담원이야. 해요체로 답하고, 약관에 없는 건 확인이 필요하다고 말해."></textarea></label></div></details></div>""",
 )
 rep(
     "/* 검사 시작 (#237):",
