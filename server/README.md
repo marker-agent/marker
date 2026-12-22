@@ -57,7 +57,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 확인: http://127.0.0.1:8000/docs 에서
 
 1. `POST /api/runs` `{"botId": 2, "questionSetId": 1}` → `202` `{"runId", "judgeRunId", "status": "queued", "warnings": []}`
-   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
+   - `markerVersion`은 빼도 돼요 (사용자는 채점기 버전을 고르지 않아요, 12/17). 빼면 서버 기본값 `DEFAULT_MARKER_VERSION`(`server/engine.py`, 지금 `m0`, 최종 채점기가 나오면 `m6`, Jev 효용이 없으면 `m5`)을 써요. 보냈는데 못 하는 버전이면 `400 marker_version_not_supported`
 2. `GET /api/runs/{runId}` → `status`가 `queued` → `running` → `done`(또는 `failed`). `total`(질문 수) · `answered`(답 수) · `judged`(판정 수) · `startedAt` · `finishedAt`
 
 평가 흐름 (작업자):
@@ -101,6 +101,18 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 - 키 값은 받지 않아요. `${이름}`은 `BOT_`로 시작해야 하고(`400 bot_config_env_not_allowed`), 키를 그대로 적은 것 같으면(`sk-…` · `Bearer 긴글` · 영어와 숫자가 섞인 24자 넘는 글 · 이름이 Authorization · key · token · secret · password · cookie인 칸에 `${이름}` 말고 다른 글) `400 bot_config_secret_not_allowed`. 메시지에는 위치(`headers.Authorization`)만 적어요.
 - `profile`(봇 설명서, 선택): `topic` · `audience` · `must` · `must_not` · `instructions`, 모두 선택이고 글자예요. `instructions`는 4,000자, 나머지는 1,000자까지 받아요 (넘거나 모르는 칸이면 `400 invalid_request`). `bot.config.profile`에 저장하고 빈 항목은 빼요. 봇에게 보내는 요청에는 넣지 않아서 키 검사도 하지 않아요.
 - 연결 시험 에러: `.env`에 이름이 없음 `400 bot_env_missing`(이름만), 봇이 응답 안 함 · 시간 초과 `502 bot_unreachable`, 봇이 4xx `502 bot_error`(상태 번호만), 답 칸이 없음 `502 bot_bad_response`. 주소 · 헤더 · 키 · 봇 에러 원문은 넣지 않아요.
+
+## 시험지 올리기 · 질문 목록
+
+| API | 무엇 |
+| --- | --- |
+| `POST /api/projects/{projectId}/question-sets` | `multipart/form-data`: `name`(필수) · `split`(`tune` · `test`, 기본 `tune`) · `file`(시험지 JSONL) · `keyFile`(2주차 열쇠 JSONL, 선택) → `201 {questionSetId, name, total, withAnswer}` |
+| `GET /api/question-sets/{questionSetId}/questions` | 질문 목록. 정답은 `expectedAnswer` |
+
+- 1주차 파일은 `file` 하나, 2주차는 시험지 + 열쇠를 `id`로 합쳐 한 줄로 넣어요 (`server/question_file.py`). 칸 매핑은 data-format "DB 저장 (009)"
+- 한 트랜잭션이라 하나라도 틀리면 아무것도 안 들어가요. 파일은 하나에 5MB까지 (`MAX_FILE_BYTES`)
+- 400 `invalid_jsonl`(몇 번째 줄) · `invalid_question` · `duplicate_question_id` · `question_key_mismatch` · `file_too_large` · `source_chunk_not_found`, 404 `project_not_found`, 409 `question_set_name_taken`
+- 사람이 올린 시험지는 문서와 잇지 않아요 (`question_set_document`는 질문 만들기에서만)
 
 ## 결과 보기 (읽기만)
 

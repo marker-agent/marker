@@ -73,7 +73,7 @@ flowchart LR
 ## 6. 아직 정할 것
 
 - 작업 큐: Redis + RQ예요 (12/18 Celery에서 바꿈, 영동 제안). 엔진 · DB 연결이 동기 함수라 RQ 작업으로 그대로 넣어요. RQ 작업자는 윈도에서 안 돌아서 도커(`docker compose up worker`)로 띄워요. 평가 실행 · 저장은 `server/README.md` (유능한)
-- LangGraph: m3부터 넣을 계획이에요. 지금 코드에는 아직 없어요 (김하윤)
+- LangGraph: m5(Agent 루프)부터 넣을 계획이에요. 지금 `dev` 코드에는 아직 없어요 (김하윤, 12/22)
 - 개발자용 `.marker.yml` 모양 (`marker init` · `marker run`을 만들 때 정함)
 
 `marker ui` 화면은 정했어요 (12/17, #220): 서버 없이 판정 파일(`verdicts.jsonl`)을 읽어 그리고, 키 값은 안 보이고(있음/없음만), 부분은 틀림 쪽으로 세고, `127.0.0.1`에서만 띄워요. 판정 JSON 모양([data-format.md](data-format.md))이 개발자와의 약속이에요.
