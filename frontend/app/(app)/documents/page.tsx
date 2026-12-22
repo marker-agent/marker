@@ -21,8 +21,8 @@ export default async function DocumentsPage() {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>준비</p>
           <h1 className={ui.title}>문서</h1>
+          <p className={ui.meta}>답이 맞는지 볼 때 근거로 쓰는 문서예요.</p>
         </div>
         <SoonButton dark message="문서 올리기는 준비 중이에요.">
           + 문서 올리기

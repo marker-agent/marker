@@ -4,13 +4,17 @@ import { useState } from "react";
 import ui from "./ui.module.css";
 import styles from "./SoonButton.module.css";
 
-type Props = { children: React.ReactNode; message: string; dark?: boolean };
+type Props = { children: React.ReactNode; message: string; dark?: boolean; point?: boolean };
 
-export default function SoonButton({ children, message, dark }: Props) {
+export default function SoonButton({ children, message, dark, point }: Props) {
   const [clicked, setClicked] = useState(false);
   return (
     <span className={styles.box}>
-      <button type="button" className={dark ? ui.btnDark : ui.btn} onClick={() => setClicked(true)}>
+      <button
+        type="button"
+        className={point ? ui.btnPoint : dark ? ui.btnDark : ui.btn}
+        onClick={() => setClicked(true)}
+      >
         {children}
       </button>
       <span role="status" className={ui.note}>

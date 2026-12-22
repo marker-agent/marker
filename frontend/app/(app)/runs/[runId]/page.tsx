@@ -35,12 +35,10 @@ export default async function RunPage({ params }) {
       {active && <AutoRefresh seconds={5} />}
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>실시간 테스트</p>
-          <h1 className={ui.title}>{info?.botName ?? "검사 진행"}</h1>
+          <h1 className={ui.title}>실시간 테스트</h1>
           <p className={ui.meta}>
-            {info && <span>{info.botVersion}</span>}
-            <RunStatusLabel status={run.status} />
-            <span>{shortDate(run.startedAt)} 시작</span>
+            {info && `${info.botName} ${info.botVersion} · `}
+            {shortDate(run.startedAt)} 시작
           </p>
         </div>
         {run.status === "done" && (
@@ -72,6 +70,9 @@ export default async function RunPage({ params }) {
       </div>
 
       <div className={ui.sum}>
+        <div>
+          <RunStatusLabel status={run.status} />
+        </div>
         <div>
           <b>{run.judged}</b> / {run.total} 채점
         </div>

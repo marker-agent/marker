@@ -16,19 +16,17 @@ export default async function ExamPage() {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>시험</p>
           <h1 className={ui.title}>시험지</h1>
-          {latest && <p className={ui.meta}>{latest.questionSetName}</p>}
+          <p className={ui.meta}>
+            버전이 바뀌어도 같은 시험지로 채점해야 비교가 돼요. 문서나 설명서를 바꿨을 때만 새로
+            만들어요.
+          </p>
         </div>
-        <SoonButton dark message="이 화면에서 검사 시작하기는 준비 중이에요.">
+        <SoonButton point message="이 화면에서 검사 시작하기는 준비 중이에요.">
           이 시험지로 검사 →
         </SoonButton>
       </header>
-      <p className={ui.note}>
-        버전이 바뀌어도 같은 시험지로 채점해야 비교가 돼요. 문서나 설명서를 바꿨을 때만 새로
-        만들어요.
-      </p>
-      <QuestionList questions={questions} />
+      <QuestionList name={latest?.questionSetName} questions={questions} />
     </>
   );
 }

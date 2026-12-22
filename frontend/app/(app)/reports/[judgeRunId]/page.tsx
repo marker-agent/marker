@@ -20,11 +20,9 @@ export default async function ReportPage({ params }) {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>채점 리포트</p>
-          <h1 className={ui.title}>{report.bot.name}</h1>
+          <h1 className={ui.title}>채점 리포트</h1>
           <p className={ui.meta}>
-            <span>{report.bot.version}</span>
-            <span>질문 {report.summary.total}개</span>
+            {report.bot.name} {report.bot.version} · 질문 {report.summary.total}개
           </p>
         </div>
         <div className={ui.actions}>

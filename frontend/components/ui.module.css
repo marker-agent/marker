@@ -7,14 +7,8 @@
   gap: var(--space-4);
 }
 
-.eyebrow {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-ink-muted);
-}
-
 .title {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 2.375rem;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -61,6 +55,12 @@
   composes: btn;
   background: var(--color-ink);
   color: var(--color-paper);
+}
+
+/* 형광펜 색 버튼: 그 화면에서 가장 먼저 누를 것 하나에만 */
+.btnPoint {
+  composes: btn;
+  background: var(--color-point);
 }
 
 @media (max-width: 480px) {

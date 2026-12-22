@@ -13,6 +13,12 @@
   font-size: 0.875rem;
 }
 
+/* 형광펜 한 줄: 이 화면에서 먼저 볼 숫자 */
+.total {
+  padding: 0 var(--space-1);
+  background: linear-gradient(transparent 45%, var(--color-point) 45%);
+}
+
 .table {
   min-width: 620px;
 }

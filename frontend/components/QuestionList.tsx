@@ -15,7 +15,13 @@ function goldLabel(q: Question): string {
   return q.type === "trap" ? "문서에 없음" : "쪽 정보 없음";
 }
 
-export default function QuestionList({ questions }: { questions: Question[] }) {
+export default function QuestionList({
+  name,
+  questions,
+}: {
+  name?: string;
+  questions: Question[];
+}) {
   const { added, add } = useAddedQuestions();
   const param = useSearchParams().get("type");
   const picked = TYPES.find((type) => type === param) ?? null;
@@ -54,8 +60,9 @@ export default function QuestionList({ questions }: { questions: Question[] }) {
   return (
     <>
       <div className={ui.sum}>
+        {name && <div>{name}</div>}
         <div>
-          질문 <b>{rows.length}</b>
+          질문 <b className={styles.total}>{rows.length}</b>
         </div>
         {TYPES.map((type) => (
           <div key={type}>

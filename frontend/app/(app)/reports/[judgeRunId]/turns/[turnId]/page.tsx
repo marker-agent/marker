@@ -83,11 +83,11 @@ export default async function TurnPage({ params }) {
 
           {tags.map((tag) => (
             <p key={tag.name}>
-              <Tag>{tag.name}</Tag> {tag.note} <span className={ui.eyebrow}>(점수와 따로예요)</span>
+              <Tag>{tag.name}</Tag> {tag.note} <span className={ui.note}>(점수와 따로예요)</span>
             </p>
           ))}
 
-          <p className={ui.eyebrow}>질문 종류: {TYPE_NAMES[turn.type]}</p>
+          <p className={ui.note}>질문 종류: {TYPE_NAMES[turn.type]}</p>
         </section>
       </div>
     </>

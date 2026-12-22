@@ -13,7 +13,6 @@ export default async function RunsPage() {
   return (
     <>
       <header>
-        <p className={ui.eyebrow}>결과</p>
         <h1 className={ui.title}>검사 기록</h1>
         <p className={ui.meta}>
           {runs.length > 0 ? `지금까지 ${runs.length}번 검사했어요` : "아직 검사한 적이 없어요"}

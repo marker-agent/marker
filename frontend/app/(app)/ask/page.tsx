@@ -11,12 +11,10 @@ export default async function AskPage() {
   return (
     <>
       <header>
-        <p className={ui.eyebrow}>시험</p>
         <h1 className={ui.title}>직접 물어보기</h1>
         {bot && (
           <p className={ui.meta}>
-            <span>{bot.botName}</span>
-            <span>{bot.botVersion}</span>
+            {bot.botName} {bot.botVersion}에게 물어봐요
           </p>
         )}
       </header>

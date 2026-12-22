@@ -14,7 +14,6 @@ export default async function BotsPage() {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>준비</p>
           <h1 className={ui.title}>내 봇</h1>
           <p className={ui.meta}>검사한 봇 {bots.length}개</p>
         </div>

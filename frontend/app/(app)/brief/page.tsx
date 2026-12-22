@@ -9,8 +9,8 @@ export default function BriefPage() {
     <>
       <header className={ui.head}>
         <div>
-          <p className={ui.eyebrow}>준비</p>
           <h1 className={ui.title}>봇 설명서</h1>
+          <p className={ui.meta}>어떤 봇인지 알려 주세요. 모두 선택이라 비워 둬도 돼요.</p>
         </div>
         <SoonButton dark message="저장은 준비 중이에요. 적은 내용은 저장되지 않았어요.">
           저장
