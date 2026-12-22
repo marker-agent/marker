@@ -159,6 +159,29 @@ def test_source_page_is_added_to_expected_pages():
     assert 'id="shop-p2"' in first[1][-1]["content"]
 
 
+def test_paraphrase_with_same_answer_reuses_original_verdict(fake_bot, tmp_path):
+    chat = FakeChat(
+        handlers(
+            paraphrase=lambda u: {"questions": ["산 지 열흘 됐는데 무를 수 있어요?"]}
+        )
+    )
+    st, _, _ = _run(
+        fake_bot,
+        tmp_path,
+        [{"action": "probe_paraphrase", "target": "S001", "focus": "", "why": "확인"}],
+        [WRONG, WRONG],  # 글자까지 같은 답
+        chat=chat,
+    )
+    p = st.items[1]
+    assert p.verdict["sameAnswerAs"] == "S001"
+    assert p.verdict["verdict"] == st.items[0].verdict["verdict"]
+    graded = [c for c in chat.calls if c[0] == "grade_facts"]
+    assert len(graded) == 1  # 다시 묻기는 채점기를 안 부름
+    assert (
+        st.findings[0].status == "confirmed"
+    )  # 같은 틀린 답을 또 함 = 말을 바꿔도 틀림
+
+
 # ── 다시 채점 ─────────────────────────────────────────────
 
 

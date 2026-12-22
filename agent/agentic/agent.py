@@ -86,6 +86,21 @@ class Runner:
             if orig is not None:
                 self.h.share_expected(item.question, orig.question)
 
+    def _grade(self, st: RunState, item: Item, clarified: str | None) -> dict:
+        """채점. 다시 묻기(paraphrase)에 봇이 원래 질문과 글자까지 같은 답을 했으면 원래 판정을 그대로 씀:
+        같은 답 · 같은 모범 답인데 질문 끝말("있어요?" / "있나요?")만 달라 심판이 판정을 뒤집는 흔들림을 막음
+        (12/22 E2 P007 ↔ P008, 둘 다 "▶ 60일 이상"인데 contradiction ↔ grounded)."""
+        if item.origin == "paraphrase" and item.parent:
+            orig = next((i for i in st.items if i.qid == item.parent), None)
+            if (
+                orig is not None
+                and orig.verdict
+                and _same_text(orig.answer, item.answer)
+                and (orig.clarified or "") == (clarified or "")
+            ):
+                return {**orig.verdict, "sameAnswerAs": orig.qid}
+        return self.h.grade(item.question, item.answer, clarified)
+
     def ask_and_grade(self, st: RunState, item: Item) -> Item:
         self._share(
             st, item
@@ -115,7 +130,7 @@ class Runner:
                     "clash": [],
                 }
             else:
-                item.verdict = self.h.grade(item.question, item.answer, clarified)
+                item.verdict = self._grade(st, item, clarified)
         except BudgetExceeded:
             raise
         except Exception as e:  # 봇 오류 · 채점 실패는 그 질문만 실패로 적고 계속
@@ -194,9 +209,7 @@ class Runner:
                 elif (d.get("verdict") or {}).get("cause") == "되묻기만 계속함":
                     item.verdict = d["verdict"]  # 대화에서 정해진 판정 (채점기 안 거침)
                 else:
-                    item.verdict = self.h.grade(
-                        item.question, item.answer, item.clarified or None
-                    )
+                    item.verdict = self._grade(st, item, item.clarified or None)
                 st.items.append(item)
                 self.update_findings(st, item)
                 st.usage = self.meter.snapshot()
@@ -622,6 +635,12 @@ class Runner:
         }
         self.store.write(st.run_id, "suite.json", suite)
         return suite
+
+
+def _same_text(a: str | None, b: str | None) -> bool:
+    """띄어쓰기 · 문장부호만 다르면 같은 답."""
+    x, y = (re.sub(r"[\s.,!?·]", "", t or "") for t in (a, b))
+    return bool(x) and x == y
 
 
 def _item_from(d: dict) -> Item:
