@@ -50,7 +50,7 @@
   min-height: 44px;
   padding: 0 var(--space-4);
   border: 1px solid var(--color-ink);
-  border-radius: var(--radius);
+  border-radius: var(--radius-btn);
   background: var(--color-paper);
   font-weight: 700;
   text-decoration: none;
@@ -67,4 +67,194 @@
   .title {
     font-size: 1.75rem;
   }
+}
+
+.pad {
+  composes: card;
+  padding: 20px 22px;
+}
+
+.pad h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.0625rem;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
+}
+
+.sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+/* 검은 배지: 검사 중 · 채점 중 */
+.now {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: var(--radius-chip);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요 */
+.sum {
+  composes: card;
+  margin: 0;
+  padding: var(--space-3) 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 0;
+  font-size: 0.9375rem;
+}
+
+.sum > div {
+  padding: 0 18px;
+  border-left: 1px solid var(--color-line);
+}
+
+.sum > div:first-child {
+  border-left: 0;
+}
+
+.sum b {
+  margin-left: var(--space-1);
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sum small {
+  color: var(--color-ink-muted);
+}
+
+/* 표 */
+.tableCard {
+  composes: card;
+  overflow: hidden;
+}
+
+.tableTop {
+  padding: var(--space-3) 14px var(--space-3) 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.table th {
+  padding: 10px 12px;
+  background: var(--color-soft);
+  font-size: 0.8125rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--color-line);
+  word-break: keep-all;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 22px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 22px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rate {
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filters button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+/* 입력 칸: 이름 · 설명 · 칸 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.field small {
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-btn);
+  background: var(--color-paper);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6);
+  text-align: center;
 }

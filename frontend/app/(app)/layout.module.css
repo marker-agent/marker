@@ -9,7 +9,8 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  overflow: clip; /* hidden이면 왼쪽 메뉴의 sticky가 안 먹어요 */
   background: var(--color-bg) url("/img/app-paper.webp") 0 0 / 1400px auto repeat;
 }
 

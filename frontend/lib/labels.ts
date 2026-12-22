@@ -40,8 +40,11 @@ export function sourceLabel(turn: ReportTurn): string {
   return "쪽 정보 없음"; // 근거를 못 찾은 답 (api.md: evidence가 null)
 }
 
+/** 결과 칩을 그리는 데 필요한 칸. 리포트 한 줄도, 진행 화면의 한 줄도 넣을 수 있어요 */
+export type Graded = Pick<ReportTurn, "grade" | "verdict"> & { answer?: string | null };
+
 /** 채점하지 못한 이유 */
-export function ungradedLabel(turn: ReportTurn): string {
+export function ungradedLabel(turn: Graded): string {
   if (turn.answer === null) return "답을 못 받음";
   if (turn.verdict === "duplicate") return "앞 질문과 겹침";
   return "채점 못 함";

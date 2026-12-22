@@ -48,16 +48,24 @@
   color: var(--color-ink-muted);
 }
 
-.item,
-.soon {
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: 9px 14px;
   border-radius: var(--radius);
   font-size: 0.9375rem;
   white-space: nowrap;
+  text-decoration: none;
 }
 
-.item {
-  text-decoration: none;
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .item:hover {
@@ -68,15 +76,6 @@
   background: var(--color-ink);
   color: var(--color-paper);
   font-weight: 700;
-}
-
-.soon {
-  color: var(--color-ink-muted);
-}
-
-.soon small {
-  margin-left: var(--space-1);
-  font-size: 0.75rem;
 }
 
 .account {
@@ -94,7 +93,7 @@
   font-weight: 700;
 }
 
-/* 좁은 화면: 메뉴를 위로 올리고, 만든 화면만 옆으로 넘겨 보게 */
+/* 좁은 화면: 메뉴를 위로 올리고, 옆으로 넘겨 보게 */
 @media (max-width: 900px) {
   .side {
     width: 100%;
@@ -120,8 +119,7 @@
     flex-direction: row;
   }
 
-  .groupName,
-  .soon {
+  .groupName {
     display: none;
   }
 

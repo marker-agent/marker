@@ -20,6 +20,8 @@
   --color-side: #f1ede3; /* 왼쪽 메뉴 종이 */
   --color-soft: #f4f3ef; /* 카드 안 옅은 칸 */
   --color-chip: #e7e5df; /* 기본 배지 */
+  --color-better: #1f6b35; /* 비교: 좋아짐 */
+  --color-worse: #b4232c; /* 비교: 나빠짐 */
 
   /* 글꼴 (layout.tsx에서 next/font가 변수를 채워요) */
   --font-sans: var(--font-geist), var(--font-noto-kr), system-ui, sans-serif;

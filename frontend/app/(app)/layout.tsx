@@ -3,6 +3,9 @@
 import SideMenu from "@/components/SideMenu";
 import styles from "./layout.module.css";
 
+// 검사 결과는 계속 바뀌어서, 빌드할 때 미리 그려 두지 않고 열 때마다 새로 가져와요
+export const dynamic = "force-dynamic";
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.desk}>

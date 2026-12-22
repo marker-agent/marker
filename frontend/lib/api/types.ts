@@ -117,3 +117,94 @@ export type TurnDetail = ReportTurn & {
   conversation: ConversationTurn[];
   botSources: BotSource[];
 };
+
+// ── B. 진행  GET /api/runs/{runId} · /turns ──
+
+export type RunStatus = "queued" | "running" | "done" | "failed";
+
+export type Run = {
+  runId: number;
+  judgeRunId: number;
+  status: RunStatus;
+  total: number;
+  answered: number;
+  judged: number;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+/** 질문마다 지금 상태. 지금 서버는 끝날 때 한꺼번에 저장해서, 도는 동안에는 모두 waiting이에요 */
+export type RunTurn = {
+  questionId: string;
+  attempt: number;
+  turnId: number | null;
+  type: QuestionType;
+  question: string;
+  state: "waiting" | "judging" | "judged" | "failed" | "excluded";
+  grade: Grade | null;
+  verdict: Verdict | null;
+  evidence: { documentId: number; filename: string; page: number } | null;
+  clarifyCount: number | null;
+};
+
+// ── 검사 기록  GET /api/projects/{projectId}/judge-runs ──
+
+export type JudgeRun = {
+  judgeRunId: number;
+  runId: number;
+  botId: number;
+  botName: string;
+  botVersion: string;
+  questionSetId: number;
+  questionSetName: string;
+  status: RunStatus;
+  total: number;
+  judged: number;
+  correctRate: number | null; // 채점한 답이 없으면 null
+  wrong: number;
+  missed: number;
+  startedAt: string;
+};
+
+// ── D. 비교  GET /api/compare?base=&target= ──
+
+export type CompareSide = {
+  judgeRunId: number;
+  botVersion: string;
+  startedAt: string;
+  judged: number;
+  correctRate: number | null;
+};
+
+export type ChangedTurn = { questionId: string; result: "better" | "worse" };
+
+export type Compare = {
+  warnings: string[];
+  base: CompareSide;
+  target: CompareSide;
+  changedTurns: ChangedTurn[];
+};
+
+// ── 문서  GET /api/projects/{projectId}/documents (서버는 아직) ──
+
+export type DocumentRow = {
+  documentId: number;
+  filename: string;
+  pages: number | null; // 글자를 읽는 중이면 null
+  status: RunStatus;
+};
+
+// ── 시험지  GET /api/question-sets/{id}/questions (서버 PR 올라감) ──
+
+export type Question = {
+  questionId: string;
+  type: QuestionType;
+  text: string;
+  expectedAnswer: string | null;
+  goldSource: string | null;
+  goldPages: number[] | null;
+};
+
+// ── 직접 물어보기  POST /api/bots/{botId}/test (서버 PR 올라감) ──
+
+export type BotAnswer = { question: string; answer: string; sources: BotSource[] };

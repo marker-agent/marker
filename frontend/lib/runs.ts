@@ -1,0 +1,22 @@
+// 검사 기록에서 화면이 필요한 검사 고르기
+import type { JudgeRun } from "@/lib/api";
+
+export const newestFirst = (runs: JudgeRun[]) =>
+  [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+
+/** 가장 최근에 끝난 검사. 없으면 undefined */
+export const latestDone = (runs: JudgeRun[]) =>
+  newestFirst(runs).find((run) => run.status === "done");
+
+/** 비교할 수 있는 지난 검사: 같은 시험지로 끝낸 다른 검사 중 target보다 먼저 한 가장 최근 것 */
+export const previousOf = (runs: JudgeRun[], target: JudgeRun) =>
+  newestFirst(runs).find(
+    (run) =>
+      run.status === "done" &&
+      run.questionSetId === target.questionSetId &&
+      run.judgeRunId !== target.judgeRunId &&
+      Date.parse(run.startedAt) < Date.parse(target.startedAt),
+  );
+
+export const percent = (rate: number | null) =>
+  rate === null ? "–" : `${Math.round(rate * 100)}%`;

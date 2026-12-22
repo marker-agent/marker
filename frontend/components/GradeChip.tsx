@@ -1,9 +1,8 @@
 // 결과 칩: 정답 · 부분 · 오답. 색만으로 뜻을 전하지 않게 글자를 꼭 같이 써요.
-import type { ReportTurn } from "@/lib/api";
-import { ungradedLabel } from "@/lib/labels";
+import { ungradedLabel, type Graded } from "@/lib/labels";
 import styles from "./GradeChip.module.css";
 
-export default function GradeChip({ turn }: { turn: ReportTurn }) {
+export default function GradeChip({ turn }: { turn: Graded }) {
   if (turn.grade === null)
     return <span className={`${styles.chip} ${styles.none}`}>{ungradedLabel(turn)}</span>;
   if (turn.grade === "correct") return <span className={`${styles.chip} ${styles.ok}`}>정답</span>;

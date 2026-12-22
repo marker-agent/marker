@@ -4,34 +4,85 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./SideMenu.module.css";
 
-// match: 이 글자로 시작하는 주소면 켜진 메뉴예요. href가 없으면 아직 안 만든 화면(준비 중)이에요.
-// TODO: 실시간 · 리포트 · 비교의 번호는 가짜 데이터 번호예요. 검사 기록 화면이 생기면 마지막 검사로 바꿔요.
+// icon은 20×20 칸에 선으로 그리는 그림이에요 (svg path)
 const GROUPS = [
   {
     name: "준비",
     items: [
-      { label: "내 봇", href: "/bots", match: "/bots" },
-      { label: "문서" },
-      { label: "봇 설명서" },
+      {
+        label: "내 봇",
+        href: "/bots",
+        icon: "M3 4h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8l-4 3v-3H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 8.5h8",
+      },
+      {
+        label: "문서",
+        href: "/documents",
+        icon: "M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 13h5",
+      },
+      {
+        label: "봇 설명서",
+        href: "/brief",
+        icon: "M4 3h12v14H4zM7 7h6M7 10h6M7 13h3",
+      },
     ],
   },
   {
     name: "시험",
     items: [
-      { label: "시험지" },
-      { label: "직접 물어보기" },
-      { label: "실시간 테스트", href: "/runs/3", match: "/runs" },
+      {
+        label: "시험지",
+        href: "/exam",
+        icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",
+      },
+      {
+        label: "직접 물어보기",
+        href: "/ask",
+        icon: "M3 4h14v10H9l-4 3v-3H3zM8.2 7.6a1.8 1.8 0 1 1 2.4 1.7c-.4.2-.6.5-.6.9M10 11.6v.1",
+      },
+      {
+        label: "실시간 테스트",
+        href: "/runs/latest",
+        icon: "M2 10h3.5l2-5 4 10 2-5H18",
+      },
     ],
   },
   {
     name: "결과",
     items: [
-      { label: "검사 기록" },
-      { label: "채점 리포트", href: "/reports/7", match: "/reports" },
-      { label: "비교", href: "/compare?base=5&target=7", match: "/compare" },
+      {
+        label: "검사 기록",
+        href: "/runs",
+        icon: "M2.5 10a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M10 5.5V10l3 2",
+      },
+      {
+        label: "채점 리포트",
+        href: "/reports",
+        icon: "M5 2h7l4 4v12H5zM12 2v4h4M8 12l2 2 3.5-3.5",
+      },
+      {
+        label: "비교",
+        href: "/compare",
+        icon: "M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13H4M7.5 9.5 4 13l3.5 3.5",
+      },
     ],
   },
 ];
+const DEV_ICON = "M7 6 3 10l4 4M13 6l4 4-4 4M11 4 9 16";
+
+/** 지금 주소가 이 메뉴의 화면인지. /runs(검사 기록)와 /runs/3(실시간)은 다른 메뉴예요 */
+function isHere(href: string, pathname: string): boolean {
+  if (href === "/runs") return pathname === "/runs";
+  if (href === "/runs/latest") return pathname.startsWith("/runs/");
+  return pathname.startsWith(href);
+}
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" className={styles.icon}>
+      <path d={path} />
+    </svg>
+  );
+}
 
 export default function SideMenu() {
   const pathname = usePathname();
@@ -47,26 +98,22 @@ export default function SideMenu() {
           {GROUPS.map((group) => (
             <div key={group.name} className={styles.group}>
               <span className={styles.groupName}>{group.name}</span>
-              {group.items.map((item) =>
-                item.href ? (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    className={styles.item}
-                    aria-current={pathname.startsWith(item.match) ? "page" : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span key={item.label} className={styles.soon}>
-                    {item.label} <small>준비 중</small>
-                  </span>
-                ),
-              )}
+              {group.items.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={styles.item}
+                  aria-current={isHere(item.href, pathname) ? "page" : undefined}
+                >
+                  <Icon path={item.icon} />
+                  {item.label}
+                </Link>
+              ))}
             </div>
           ))}
           <div className={styles.group}>
             <Link href="/developers" className={styles.item}>
+              <Icon path={DEV_ICON} />
               개발자 모드
             </Link>
           </div>

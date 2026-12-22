@@ -10,3 +10,13 @@ export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
     throw error;
   }
 }
+
+/** 서버에 아직 없는 기능(404)이면 null을 줘요. 화면은 null이면 "준비 중"을 보여 줘요 */
+export async function orSoon<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error?.code === "not_built") return null;
+    throw error;
+  }
+}
