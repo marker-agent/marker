@@ -1,0 +1,123 @@
+.table {
+  min-width: 760px;
+}
+
+.table td {
+  vertical-align: top;
+}
+
+.table td:nth-child(2),
+.table td:nth-child(3) {
+  width: 31%;
+  border-left: 1px solid var(--color-line);
+}
+
+/* 줄 전체를 누를 수 있게: 버튼의 투명한 막(::after)을 줄 크기로 펼쳐요 */
+.table tbody tr {
+  position: relative;
+}
+
+.table tbody tr:hover {
+  background: var(--color-soft);
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.short,
+.full {
+  margin: var(--space-1) 0 0;
+}
+
+.short {
+  font-size: 0.875rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 오른쪽에서 열리는 칸 */
+.drawer {
+  width: min(460px, 100%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--color-paper);
+  color: inherit;
+}
+
+.drawer::backdrop {
+  background: rgb(20 20 20 / 35%);
+}
+
+.inner {
+  min-height: 100%;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inner h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.head button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.box,
+.doc {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--color-soft);
+}
+
+.doc {
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+}
+
+.box small,
+.doc small {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-ink-muted);
+}
