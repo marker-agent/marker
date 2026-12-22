@@ -1,4 +1,4 @@
-// 소개페이지에 새로 넣은 칸들 (12/11 회의 · team-context.md 기준).
+// 소개페이지에 새로 넣은 칸들 (12/11 회의 · decisions.md 기준).
 // 시안에 없던 칸이라 시안의 카드 모양을 빌려 썼어요.
 import Link from "next/link";
 import styles from "./Intro.module.css";

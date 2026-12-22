@@ -17,7 +17,7 @@ MARKER의 검증은 **두 층**입니다. 한 줄로 이어지는 단계가 아�
 - 양성 = **틀린 답**. 판정을 틀림 / 맞음 두 칸으로 접어 혼동행렬을 만듭니다.
   - **재현율**: 진짜 틀린 답 중 MARKER가 잡은 비율 (놓치지 않나)
   - **정밀도**: MARKER가 틀렸다고 한 것 중 진짜 틀린 비율 (헛칠하지 않나)
-- 받는 기준(바닥선)과 두 칸 접는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"를 따릅니다.
+- 받는 기준(바닥선)과 두 칸 접는 법은 [evaluation.md](evaluation.md) "MARKER 채점기 지표"를 따릅니다.
 - 뒤 단계일수록 판정을 LLM에 더 맡기므로, 버전이 올라갈 때마다 다시 잽니다.
 
 ### 사람 라벨 규칙
@@ -113,7 +113,7 @@ MARKER의 검증은 **두 층**입니다. 한 줄로 이어지는 단계가 아�
 
 ## 봇이 이렇게 답하면 이 판정 (12/10)
 
-판정 이름의 뜻과 사람 라벨 대응은 [data-format.md](data-format.md) "verdict 종류와 사람 라벨 대응", 두 칸(맞음 / 틀림)으로 접는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"에 있습니다. 여기는 **질문 종류와 봇 행동으로 판정을 찾는 표**입니다.
+판정 이름의 뜻과 사람 라벨 대응은 [data-format.md](data-format.md) "verdict 종류와 사람 라벨 대응", 두 칸(맞음 / 틀림)으로 접는 법은 [evaluation.md](evaluation.md) "MARKER 채점기 지표"에 있습니다. 여기는 **질문 종류와 봇 행동으로 판정을 찾는 표**입니다.
 
 | 봇 행동 | 보통 질문 (`short` · `condition`) | 틀린 전제 질문 (`short`) | 함정 질문 (`trap`) | 애매한 질문 (`ambiguous`) |
 | --- | --- | --- | --- | --- |
@@ -202,4 +202,4 @@ MARKER의 검증은 **두 층**입니다. 한 줄로 이어지는 단계가 아�
 
 - 판정 이름(8가지)과 JSON 모양: [data-format.md](data-format.md)
 - Jev 2단 판정: [jev.md](jev.md)
-- 봇 · MARKER 버전 계획: [team-context.md](team-context.md) "개발 방식"
+- 봇 · MARKER 버전 계획: [team-context.md](team-context.md) "MARKER 버전" · [bots.md](bots.md) · [decisions.md](decisions.md) "개발 방식"
