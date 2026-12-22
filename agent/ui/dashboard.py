@@ -47,7 +47,7 @@ KEY_ENV = ("OPENAI_API_KEY", "JEV_API_KEY")
 FLOOR = {
     "recall": 0.95,
     "precision": 0.70,
-}  # team-context.md "MARKER 채점기 지표" 바닥선
+}  # evaluation.md "MARKER 채점기 지표" 바닥선
 
 
 def read_jsonl(path: Path) -> list[dict]:
