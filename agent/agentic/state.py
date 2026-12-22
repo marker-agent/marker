@@ -40,6 +40,7 @@ class Item:
     intended_quote: str = ""
     chunk_id: str = ""
     clarify_with: str = ""
+    level: str = ""  # 질문 말투 (probes.LEVELS, 시드는 "")
     answer: str | None = None
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과
@@ -55,6 +56,11 @@ class Finding:
     summary: str
     items: list[str] = field(default_factory=list)
     chunk_ids: list[str] = field(default_factory=list)
+    # candidate: 한 번 틀림 / confirmed: 같은 원인으로 두 번 이상 틀렸거나, 말투를 바꿔 다시 물어도 틀림 (12/21)
+    status: str = "candidate"
+    notes: list[str] = field(
+        default_factory=list
+    )  # 확인 · 반대 증거 기록 ("P005: 말을 바꾸니 맞힘")
 
 
 @dataclass

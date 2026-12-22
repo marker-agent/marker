@@ -4,7 +4,11 @@
 - 인용이 원문에 글자 그대로 없으면 버린다 (judge.expected.quote_found, 지어낸 근거로 만든 질문 막기)
 - 이미 물은 질문과 같으면 버린다
 - 의도한 답은 채점에 쓰지 않는다: 채점은 Harness가 질문만 보고 따로 한다 (같은 눈 편향 막기).
-  의도한 답과 채점 모범 답이 다르면 리포트에서 '확인 필요'로 보여 줌
+- 봇에게 묻기 전에 vet.py가 한 번 더 거른다: 혼자 읽히나 · 질문만으로 근거 쪽을 찾나 · 따로 만든 모범 답과
+  의도한 답이 맞나 (왕복 일치). 걸리면 묻지 않고 버림 (예전 설명의 '리포트에서 확인 필요'는 구현돼 있지 않았음, 12/21)
+- 2단계 (12/21): 근거를 보며 만든 질문은 문서 말이 섞이므로 paraphrase()가 사용자 말(L1~L3)로 한 번 더 바꾼다
+  (agent.paraphrase). 의도한 답 · 인용 · 쪽은 그대로, 원래 질문은 doc_question에 남긴다.
+  기준선: 사람 시험지 질문 ↔ 정답 쪽 문장 글자 겹침 중앙 0.32 (week1 144문항, data/m3/rerank/lexgap-week1.json)
 """
 
 from __future__ import annotations
@@ -17,9 +21,11 @@ from prompts import load
 from agentic.harness import page_block
 from agentic.llm import S, ask_json, obj, schema
 
-PROMPTS = {"agent.probe": "v1.0"}
+PROMPTS = {"agent.probe": "v1.1", "agent.paraphrase": "v1.0"}
 SYSTEM = load("agent.probe", PROMPTS["agent.probe"])
-KINDS = ["boundary", "exception", "similar", "basic"]
+PARA_SYSTEM = load("agent.paraphrase", PROMPTS["agent.paraphrase"])
+LEVELS = ("L0", "L1", "L2", "L3")  # L0 = 바꾸지 않음 (문서 말 그대로, 비교용)
+KINDS = ["boundary", "exception", "similar", "basic", "table_row"]
 FMT = schema(
     "probes",
     {
@@ -77,3 +83,30 @@ def make_probes(
             seen.add(_key(p["question"]))
             keep.append(p)
     return keep[:n], drop
+
+
+PARA_FMT = schema("paraphrase", {"questions": {"type": "array", "items": S}})
+
+
+def paraphrase(chat, probes: list[dict], level: str = "L2") -> list[dict]:
+    """2단계: 질문만 사용자 말로 바꾼다. 의도한 답 · 인용 · 쪽은 그대로. level L0이면 LLM을 부르지 않음.
+    개수가 안 맞거나 빈 답이면 그 질문은 원래대로 둔다 (뜻이 바뀌었는지는 vet의 왕복 일치가 본다)."""
+    if level not in LEVELS:
+        raise ValueError(f"level은 {LEVELS} 중 하나")
+    out = [{**p, "doc_question": p["question"], "level": level} for p in probes]
+    if level == "L0" or not probes:
+        return out
+    lines = [f"<level>{level}</level>", "<probes>"]
+    for p in probes:
+        lines += [
+            f"- question: {p['question']}",
+            f"  intended_answer: {p['intended_answer']}",
+        ]
+    user = "\n".join(lines + ["</probes>"])
+    got = ask_json(chat, PARA_SYSTEM, user, PARA_FMT).get("questions", [])
+    if len(got) != len(probes):
+        return out
+    for p, q in zip(out, got):
+        if q.strip():
+            p["question"] = q.strip()
+    return out

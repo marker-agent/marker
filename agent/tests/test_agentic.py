@@ -106,6 +106,14 @@ def handlers(**over):
         "grade_facts": grade_facts(lambda u: "14일 미만" not in u),
         "direct_verdict": direct(["14일 미만"]),
         "rewrite": lambda u: {"queries": ["환불 기한", "수령 후 환불"]},
+        # 2단계(사용자 말로 바꾸기): 기본은 그대로 돌려줌
+        "paraphrase": lambda u: {
+            "questions": [
+                ln.split("- question: ", 1)[1]
+                for ln in u.splitlines()
+                if ln.startswith("- question: ")
+            ]
+        },
         "clarify_check": lambda u: {"asks_condition": False, "reason": "답함"},
         "probes": lambda u: {
             "probes": [
@@ -219,7 +227,12 @@ def test_planner_uses_confident_decider_and_falls_back_to_llm():
     assert got["by"] == "decider+llm" and seen[-1] == ["probe_exception"]
     p2 = Planner(spy, decider=FakeDecider("finish", 0.3))
     got2 = p2.next("상태")
-    assert got2["by"] == "llm" and len(seen[-1]) == 5
+    from agentic.planner import ACTIONS
+
+    assert got2["by"] == "llm" and seen[-1] == list(
+        ACTIONS
+    )  # 12/21: 행동 8개 (similar · paraphrase · table_row 추가)
+    assert len(ACTIONS) == 8
 
 
 def test_jev_decider_builds_decision_api_request():

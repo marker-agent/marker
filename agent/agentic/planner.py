@@ -13,13 +13,16 @@ from prompts import load
 
 from agentic.llm import S, ask_json, schema
 
-PROMPTS = {"agent.planner": "v1.0"}
+PROMPTS = {"agent.planner": "v1.1"}
 SYSTEM = load("agent.planner", PROMPTS["agent.planner"])
 ACTIONS = {
     "probe_boundary": "숫자 · 기한 경계를 찌르는 질문 만들기",
     "probe_exception": "같은 조항의 다른 조건 · 예외를 찌르는 질문 만들기",
     "follow_reference": "근거가 가리키는 다른 조항(제N조 · 별표 N)을 찾아 근거로 더하기",
     "search_evidence": "검색어를 바꿔 근거를 다시 찾기",
+    "probe_similar": "같은 원인의 약점이 다른 조항 · 다른 쪽에도 있는지 찌르는 질문 만들기",
+    "probe_paraphrase": "틀린 질문을 내용은 그대로, 말투만 바꿔 다시 묻기 (약점 확인)",
+    "probe_table_row": "같은 표의 다른 행 · 열 조건을 묻는 질문 만들기",
     "finish": "검증 끝내기",
 }
 

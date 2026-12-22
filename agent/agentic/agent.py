@@ -18,23 +18,31 @@ Regression (고정 시험)
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import asdict
 from typing import TypedDict
 
 from connect.clarify import converse
 from evidence.index import chunk_id
+from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
 from agentic.planner import Planner
-from agentic.probes import make_probes
+from agentic.probes import make_probes, paraphrase
 from agentic.rag import Library
 from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
+from agentic.vet import standalone_issue, vet
 
-KIND_OF = {"probe_boundary": "boundary", "probe_exception": "exception"}
+KIND_OF = {
+    "probe_boundary": "boundary",
+    "probe_exception": "exception",
+    "probe_similar": "similar",
+    "probe_table_row": "table_row",
+}
 
 
 class Flow(TypedDict):
@@ -61,6 +69,9 @@ class Runner:
         self.bot, self.lib, self.h, self.planner = bot, library, harness, planner
         self.probe_chat, self.classify = probe_chat, classify
         self.store, self.meter, self.sleep = store, meter, sleep
+        self.probe_level = (
+            "L2"  # 탐색 질문 말투 (probes.LEVELS): 근거로 만든 뒤 사용자 말로 바꿈
+        )
         self.stop_requested = False
 
     # ── 공통: 하나 묻고 채점 ──
@@ -110,13 +121,33 @@ class Runner:
         return item
 
     def update_findings(self, st: RunState, item: Item):
-        if item.verdict.get("verdict") not in BAD:
+        """약점 묶기. 한 번 틀리면 후보(candidate), 같은 원인 · 같은 근거로 두 번 이상 틀리거나
+        말투를 바꿔 다시 물어도 틀리면 확인됨(confirmed). 다시 물었는데 맞히면 반대 증거로 notes에 남김 (12/21)."""
+        bad = item.verdict.get("verdict") in BAD
+        if item.origin == "paraphrase":  # 다시 묻기: 원래 질문이 든 약점에 붙임
+            f = next((f for f in st.findings if item.parent in f.items), None)
+            if f is not None:
+                if bad:
+                    f.items.append(item.qid)
+                    f.status = "confirmed"
+                    f.notes.append(f"{item.qid}: 말을 바꿔도 틀림 ({item.level})")
+                else:
+                    f.notes.append(f"{item.qid}: 말을 바꾸니 맞힘 ({item.level})")
+                return
+        if not bad:
             return
         cause = item.verdict.get("cause") or "틀림"
-        cid = item.chunk_id or next(iter(item.verdict.get("pages", [])), "")
+        # 근거 쪽: 출제 근거 → 채점(A)이 인용한 쪽 → 검색 1위 쪽 순 (검색 순서보다 인용이 진짜 근거, 12/21)
+        cid = (
+            item.chunk_id
+            or (item.verdict.get("a") or {}).get("chunkId")
+            or next(iter(item.verdict.get("pages", [])), "")
+        )
         for f in st.findings:  # 같은 원인 + 같은 근거 쪽이면 같은 약점
             if f.kind == cause and (cid in f.chunk_ids or not cid):
                 f.items.append(item.qid)
+                if len(f.items) >= 2:
+                    f.status = "confirmed"
                 return
         st.findings.append(
             Finding(
@@ -127,9 +158,6 @@ class Runner:
                 [cid] if cid else [],
             )
         )
-
-    def _qid(self, st: RunState, prefix: str) -> str:
-        return f"{prefix}{len(st.items) + 1:03d}"
 
     def budget_left(self, st: RunState) -> int:
         return st.budget.max_questions - len(st.items)
@@ -148,7 +176,8 @@ class Runner:
         L.append("찾은 약점:" if st.findings else "찾은 약점: 아직 없음")
         for f in st.findings:
             L.append(
-                f"- {f.fid} {f.kind} · 질문 {len(f.items)}개 · 근거 {','.join(f.chunk_ids)}"
+                f"- {f.fid} [{'확인됨' if f.status == 'confirmed' else '후보'}] {f.kind} · 질문 {','.join(f.items)} · 근거 {','.join(f.chunk_ids)}"
+                + (f" · {'; '.join(f.notes[-2:])}" if f.notes else "")
             )
         if st.evidence:
             L.append("더 모은 근거: " + ", ".join(list(st.evidence)[-10:]))
@@ -278,6 +307,11 @@ class Runner:
             self.store.save(st)
             return {"pending": pending, "cursor": 0}
 
+        def recheck(flow: Flow):
+            pending = self._recheck(st, flow["step"])
+            self.store.save(st)
+            return {"pending": pending, "cursor": 0}
+
         def follow(flow: Flow):
             step = flow["step"]
             got = []
@@ -303,6 +337,7 @@ class Runner:
         graph.add_node("ask_and_grade", ask)
         graph.add_node("plan", plan)
         graph.add_node("probe", probe)
+        graph.add_node("probe_paraphrase", recheck)
         graph.add_node("follow_reference", follow)
         graph.add_node("search_evidence", search)
         graph.add_edge(START, "prepare")
@@ -312,6 +347,9 @@ class Runner:
             {
                 "probe_boundary": "probe",
                 "probe_exception": "probe",
+                "probe_similar": "probe",
+                "probe_table_row": "probe",
+                "probe_paraphrase": "probe_paraphrase",
                 "follow_reference": "follow_reference",
                 "search_evidence": "search_evidence",
                 "finish": END,
@@ -321,6 +359,7 @@ class Runner:
             "prepare",
             "ask_and_grade",
             "probe",
+            "probe_paraphrase",
             "follow_reference",
             "search_evidence",
         ):
@@ -333,16 +372,40 @@ class Runner:
         if not pages:
             step["result"] = "근거 없음"
             return []
+        focus = step.get("focus", "")
+        if step["action"] == "probe_table_row":
+            tables = [t for p in pages for t in parse_tables(p.get("text", ""))]
+            if not tables:
+                step["result"] = "표 없음"
+                return []
+            lines = [
+                f"- {t['title'] or '(제목 없음)'} | 열: {' / '.join(t['header'])} | 행: "
+                + " ; ".join(" ".join(r[:2]) for r in t["rows"][:8])
+                for t in tables[:3]
+            ]
+            focus = "\n".join([focus, "표:", *lines])
         probes, dropped = make_probes(
             self.probe_chat,
             pages,
-            step.get("focus", ""),
+            focus,
             KIND_OF[step["action"]],
             st.asked(),
             n=min(3, self.budget_left(st)),
         )
-        step["result"] = f"질문 {len(probes)}개 (버림 {len(dropped)})"
-        self.store.event(st.run_id, "probes", made=probes, dropped=dropped)
+        # 2단계: 문서 말로 만든 질문을 사용자 말로 바꿈 (의도한 답 · 인용 그대로)
+        probes = paraphrase(self.probe_chat, probes, self.probe_level)
+        # 봇에게 묻기 전에 '답할 수 있는 질문'인지 거른다 (vet.py). 버린 질문은 오류 수에 안 들어감
+        kept, rejected = [], []
+        for p in probes:
+            why = vet(p, self.lib, self.h)
+            (rejected.append({**p, "why": why}) if why else kept.append(p))
+        probes = kept
+        step["result"] = (
+            f"질문 {len(probes)}개 (버림 {len(dropped)} · 검증 탈락 {len(rejected)})"
+        )
+        self.store.event(
+            st.run_id, "probes", made=probes, dropped=dropped, rejected=rejected
+        )
         return [
             Item(
                 f"P{i:03d}",
@@ -352,8 +415,53 @@ class Runner:
                 intended=p["intended_answer"],
                 intended_quote=p["quote"],
                 chunk_id=p["chunkId"],
+                level=p.get("level", ""),
             )
             for i, p in enumerate(probes, len(st.items) + 1)
+        ]
+
+    def _recheck(self, st: RunState, step: dict) -> list[Item]:
+        """probe_paraphrase: 틀린 질문 하나를 내용 그대로, 말투만 바꿔 다시 묻기 (약점 후보 확인).
+        target = 질문 id 또는 약점 id(그 약점의 첫 질문). 의도한 답 · 근거 쪽은 원래 질문 것을 그대로 씀."""
+        t = step.get("target", "")
+        f = next((f for f in st.findings if f.fid == t), None)
+        qid = f.items[0] if f else t
+        it = next((i for i in st.items if i.qid == qid), None)
+        if it is None:
+            step["result"] = "대상 질문 없음"
+            return []
+        level = "L1" if it.level in ("", "L2", "L3") else "L2"
+        got = paraphrase(
+            self.probe_chat,
+            [{"question": it.question, "intended_answer": it.intended or ""}],
+            level,
+        )[0]["question"]
+        asked = {re.sub(r"[\s?.!,·]", "", q) for q in st.asked()}
+        why = (
+            "말이 안 바뀜"
+            if got.strip() == it.question.strip()
+            or re.sub(r"[\s?.!,·]", "", got) in asked
+            else (f"질문만으로 안 읽힘: '{w}'" if (w := standalone_issue(got)) else "")
+        )
+        self.store.event(
+            st.run_id, "recheck", of=it.qid, question=got, level=level, rejected=why
+        )
+        if why:
+            step["result"] = f"다시 묻기 안 함 ({why})"
+            return []
+        step["result"] = f"{it.qid}를 {level} 말투로 다시 물음"
+        return [
+            Item(
+                f"P{len(st.items) + 1:03d}",
+                got,
+                "paraphrase",
+                parent=it.qid,
+                intended=it.intended,
+                intended_quote=it.intended_quote,
+                chunk_id=it.chunk_id,
+                clarify_with=it.clarify_with,
+                level=level,
+            )
         ]
 
     def seed_from_docs(self, st: RunState, n: int = 3) -> list[dict]:

@@ -578,6 +578,22 @@
   "loadedBy": "agent/agentic"
  },
  {
+  "id": "agent.planner.v1.1",
+  "name": "agent.planner",
+  "version": "v1.1",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/21",
+  "where": "다음 행동 고르기 (+ probe_similar · probe_paraphrase · probe_table_row, 약점 후보/확인됨)",
+  "source": "이전 판 고침",
+  "parent": "agent.planner.v1.0",
+  "change": "행동 3개 추가 · 약점 확정 규칙 안내",
+  "why": "similar 종류가 있었는데 부를 행동이 없었음 / 한 번 틀린 것만으로 약점 확정하면 심판 흔들림(1~3%)을 약점으로 보고 / 표 행 혼동(W1-38 v02) 찌르기",
+  "result": "",
+  "file": "agent.planner.v1.1.txt",
+  "loadedBy": "agent/agentic"
+ },
+ {
   "id": "agent.probe.v1.0",
   "name": "agent.probe",
   "version": "v1.0",
@@ -591,6 +607,38 @@
   "why": "고정 시험지보다 약점을 더 찾는지 증명",
   "result": "",
   "file": "agent.probe.v1.0.txt",
+  "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.probe.v1.1",
+  "name": "agent.probe",
+  "version": "v1.1",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/21",
+  "where": "탐색 질문 만들기 (+ table_row 종류)",
+  "source": "이전 판 고침",
+  "parent": "agent.probe.v1.0",
+  "change": "table_row 종류 추가",
+  "why": "표의 다른 행 · 열 값을 말하는 약점(W1-38 v02)을 찌르는 질문",
+  "result": "",
+  "file": "agent.probe.v1.1.txt",
+  "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.paraphrase.v1.0",
+  "name": "agent.paraphrase",
+  "version": "v1.0",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/21",
+  "where": "탐색 질문 2단계: 문서 말로 만든 질문을 사용자 말(L1 일상어 · L2 상황 구어체 · L3 채팅 말투)로 바꿈, 의도한 답은 그대로",
+  "source": "새로",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "문서 단어 그대로인 질문은 봇 검색에 쉬워 실력을 과대평가. 사람 시험지 질문의 정답 쪽 문장 겹침 중앙 0.32 (week1 144문항) 수준을 목표",
+  "result": "",
+  "file": "agent.paraphrase.v1.0.txt",
   "loadedBy": "agent/agentic"
  },
  {
