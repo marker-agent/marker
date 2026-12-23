@@ -8,7 +8,7 @@ import { TYPE_NAMES } from "@/lib/labels";
 import ui from "./ui.module.css";
 import styles from "./QuestionList.module.css";
 
-const TYPES = Object.keys(TYPE_NAMES) as QuestionType[];
+const ALL_TYPES = Object.keys(TYPE_NAMES) as QuestionType[];
 
 function goldLabel(q: Question): string {
   if (q.goldSource) return `${q.goldSource} ${q.goldPages?.join(", ") ?? "?"}쪽`;
@@ -24,7 +24,6 @@ export default function QuestionList({
 }) {
   const { added, add } = useAddedQuestions();
   const param = useSearchParams().get("type");
-  const picked = TYPES.find((type) => type === param) ?? null;
 
   const rows = [
     ...questions.map((q) => ({ ...q, source: goldLabel(q), mine: false, id: q.questionId })),
@@ -36,6 +35,8 @@ export default function QuestionList({
     })),
   ];
   const count = (type: QuestionType) => rows.filter((row) => row.type === type).length;
+  const types = ALL_TYPES.filter((type) => count(type) > 0); // 이 시험지에 있는 종류만
+  const picked = types.find((type) => type === param) ?? null;
 
   function show(type: QuestionType | null) {
     window.history.pushState(null, "", type ? `?type=${type}` : window.location.pathname);
@@ -64,7 +65,7 @@ export default function QuestionList({
         <div>
           질문 <b className={styles.total}>{rows.length}</b>
         </div>
-        {TYPES.map((type) => (
+        {types.map((type) => (
           <div key={type}>
             <small>{TYPE_NAMES[type]}</small> <b>{count(type)}</b>
           </div>
@@ -82,7 +83,7 @@ export default function QuestionList({
             <button type="button" aria-pressed={!picked} onClick={() => show(null)}>
               전체
             </button>
-            {TYPES.map((type) => (
+            {types.map((type) => (
               <button
                 key={type}
                 type="button"

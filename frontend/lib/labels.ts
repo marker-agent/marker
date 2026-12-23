@@ -7,6 +7,7 @@ export const TYPE_NAMES: Record<QuestionType, string> = {
   condition: "조건 붙은 질문",
   trap: "문서에 없는 질문",
   ambiguous: "애매한 질문",
+  false_premise: "틀린 전제가 든 질문",
 };
 
 /** 고칠 답 4가지. 키는 서버의 verdict 그대로예요. name = 무엇이 틀렸나, advice = 어떻게 고치나 */
