@@ -1339,6 +1339,83 @@ rep(
     '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
     '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
 )
+# 창 제목줄 그림도 작업 표시줄(marker.ico)과 같은 형광펜으로 (#306)
+MARK = (
+    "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"
+)
+rep(
+    ".title .t{flex:1",
+    ".title .ic{background:url(data:image/png;base64,"
+    + MARK
+    + ") center/contain no-repeat}\n.title .t{flex:1",
+)
+rep('<span class="ic">M</span>', '<span class="ic" aria-hidden="true"></span>')
+
 # 왼쪽 메뉴 글자는 본문보다 작게. 글자 크기 옵션은 같이 따라간다 (#304)
 rep(
     ".wrap,.menu{zoom:var(--fz,1)}",

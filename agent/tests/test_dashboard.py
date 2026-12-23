@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -1189,3 +1190,19 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     assert o["live"] == o["a"] + o["g"]
     assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
+
+
+def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    seen = {}
+    fake = types.SimpleNamespace(
+        create_window=lambda *a, **k: object(), start=lambda **k: seen.update(k)
+    )
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    monkeypatch.setattr(dashboard, "_own_taskbar", lambda: seen.update(own=True))
+    dashboard.serve("<html></html>")
+    assert seen["own"]
+    assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
