@@ -1258,5 +1258,73 @@ rep(
     "if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;",
 )
 
+# ── 채점기 이름 (12/23 조영동): m번호 대신 쉬운 이름, 번호는 작은 글씨로. 명령(--judge m2)은 그대로.
+# m1은 새 검사에서 고를 때만 숨긴다. 전에 m1로 채점한 결과는 그대로 열리고 이름도 보인다
+rep(
+    'const judgeName=v=>((DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{}).label||"";',
+    """const judgeOf=v=>(DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{},judgeName=v=>judgeOf(v).label||v,judgeText=v=>judgeOf(v).label?judgeName(v)+" ("+v+")":v,judgeTag=v=>esc(judgeName(v))+(judgeOf(v).label?` <small class="jno">${esc(v)}</small>`:"");""",
+)
+rep(
+    "<dd>${esc(r.markerVersion)} <small>${esc(judgeName(r.markerVersion))}</small></dd>",
+    "<dd>${judgeTag(r.markerVersion)}</dd>",
+)
+rep(
+    '<td class="mono">${esc(r.markerVersion)}</td>',
+    "<td>${judgeTag(r.markerVersion)}</td>",
+)
+rep(",v=esc(r.markerVersion);", ",v=esc(judgeName(r.markerVersion));")
+rep(
+    'runs[0].name+" · "+runs[0].markerVersion:',
+    'runs[0].name+" · "+judgeText(runs[0].markerVersion):',
+)
+rep(
+    "${esc(r.name)} · ${esc(r.markerVersion)}</option>",
+    "${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>",
+)
+rep(
+    "${esc(R[k].name)} · ${esc(R[k].markerVersion)}</option>",
+    "${esc(R[k].name)} · ${esc(judgeText(R[k].markerVersion))}</option>",
+)
+rep(
+    '<b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>',
+    '<b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>',
+)
+rep(
+    '" · "+r.markerVersion+" ("+r.modified+")"',
+    '" · "+judgeText(r.markerVersion)+" · "+r.modified',
+)
+rep(
+    'val(SU.defaultJudge+" · "+((SU.judges||[]).find(j=>j.name===SU.defaultJudge)||{}).label)',
+    "val(judgeText(SU.defaultJudge))",
+)
+rep(
+    "m1 · m2로 채점하면 채점할 글이 OpenAI로도 가요.",
+    "AI로 채점하면 채점할 글이 OpenAI로도 가요.",
+)
+rep("With m1 or m2, the text", "With AI judging, the text")
+rep("바로 채점해요 (m0 · 키 없이).", "바로 채점해요 (규칙 채점 · 키 없이).")
+rep("m0 · Ctrl+Enter로 보내기", "규칙 채점 · Ctrl+Enter로 보내기")
+rep('" · m0 · "+r.setPath', '" · 규칙 채점 · "+r.setPath')
+rep(
+    'S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+    'S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+)
+rep(
+    "<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>",
+    "<option disabled>문서 근거로 채점 (준비 중)</option>",
+)
+rep(
+    '<label>채점기<select id="sJudge"></select></label>',
+    '<label>채점기<select id="sJudge"></select><small class="jnote" id="sJudgeH"></small></label>',
+)
+rep(
+    ' $("sClarH").textContent=',
+    ' $("sJudgeH").innerHTML=esc(judgeOf(j).note||"")+` <span class="jno">${esc(j)}</span>`;\n $("sClarH").textContent=',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

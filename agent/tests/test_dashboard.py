@@ -203,6 +203,9 @@ def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
 
     s = setup_options()
     assert [j["name"] for j in s["judges"]] == ["m0", "m1", "m2"]
+    # 새로 고를 때는 m1을 숨기고, 이름은 쉬운 말로 (12/23)
+    shown = {j["name"]: j["label"] for j in s["judges"] if not j["hidden"]}
+    assert shown == {"m0": "규칙 채점", "m2": "AI 채점"}
     assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
     assert s["model"] == "gpt-5.4-mini"
     assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])

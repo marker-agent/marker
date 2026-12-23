@@ -37,7 +37,7 @@ from judge.run_m0 import (
     pair_labels,
     recall_precision,
 )
-from pipeline.report import answer_parts, gold_parts, legend, mark_words
+from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_words
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
@@ -262,11 +262,12 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
-JUDGE_LABELS = {
-    "m0": "규칙만 (키 없이)",
-    "m1": "LLM만",
-    "m2": "LLM + 숫자 · 날짜 대조",
+# 새 검사의 채점기 칸 아래에 보일 설명. 이름은 report.JUDGE_NAMES (리포트와 같이 씀)
+JUDGE_NOTES = {
+    "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
+    "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
 }
+HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
 def _places():
@@ -377,7 +378,15 @@ def setup_options(bots_dir=None) -> dict:
 
     return {
         "bots": bot_options(bots_dir),
-        "judges": [{"name": n, "label": JUDGE_LABELS.get(n, n)} for n in JUDGES],
+        "judges": [
+            {
+                "name": n,
+                "label": JUDGE_NAMES.get(n, n),
+                "note": JUDGE_NOTES.get(n, ""),
+                "hidden": n in HIDDEN_JUDGES,
+            }
+            for n in JUDGES
+        ],
         "defaultJudge": DEFAULT_JUDGE,
         "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,

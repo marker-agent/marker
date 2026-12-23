@@ -41,6 +41,14 @@ TYPE_NAME = {
 }
 
 
+# 사람에게 보일 채점기 이름 (12/23 조영동). 명령 · 파일에서는 그대로 m0 · m1 · m2
+JUDGE_NAMES = {
+    "m0": "규칙 채점",
+    "m1": "AI 채점 (숫자 대조 없이)",
+    "m2": "AI 채점",
+}
+
+
 def _count(groups: list[str]) -> dict:
     return {g: groups.count(g) for g in ("correct", "partial", "wrong", "missed")}
 
@@ -381,7 +389,7 @@ def render_html(r: dict) -> str:
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} 채점 리포트</title><style>{CSS}</style></head><body><main>
 <h1>{e(title)}</h1>
-<p class="sub">MARKER {e(r["markerVersion"])} · 시험지 {e(r["questionSet"])} · 질문 {s["total"]}개 · {e(r["startedAt"][:16].replace("T", " "))}</p>
+<p class="sub">MARKER {e(JUDGE_NAMES.get(r["markerVersion"], "채점"))} ({e(r["markerVersion"])}) · 시험지 {e(r["questionSet"])} · 질문 {s["total"]}개 · {e(r["startedAt"][:16].replace("T", " "))}</p>
 {"".join(f'<p class="warn">{w}</p>' for w in warn)}
 <div class="score"><p class="sub">정답률</p><b>{_pct(s["correctRate"])}</b></div>
 <div class="bar" aria-hidden="true">{bar}</div>
