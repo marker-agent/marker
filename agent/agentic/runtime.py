@@ -237,13 +237,31 @@ class Runtime:
         self.build(st.bot, docs, budget).regrade(old, st)
         return st.run_id
 
-    def suggest_personas(self, docs: str, n: int = 4) -> dict:
-        """문서 묶음을 보고 페르소나 후보 (LLM 한 번). 문서마다 앞 · 가운데 쪽을 한 장씩 보여 줌."""
+    def suggest_personas(self, docs: str, n: int = 4, per_doc: bool = False) -> dict:
+        """문서 묶음을 보고 페르소나 후보 (LLM 한 번). 문서마다 앞 · 가운데 쪽을 한 장씩 보여 줌.
+        per_doc=True면 문서(파일)마다 따로 n명씩 (문서 하나에 LLM 한 번) → byDoc. 계획표가 그 문서 칸에는
+        그 문서의 페르소나 + 일반인만 배정해서, 문서와 안 맞는 사람이 묻는 일을 막는다 (12/23)."""
         lib = self.load_docs(docs)
         by_doc: dict[str, list] = {}
         for p in lib.pages:
             if len(p["text"]) > 200:
                 by_doc.setdefault(p["doc_id"], []).append(p)
+        if per_doc:
+            meter = Meter(max_usd=0.5)
+            chat = Metered(self.chat, meter, "persona")
+            out = {}
+            for doc, ps in sorted(by_doc.items()):
+                picks = [ps[0], ps[len(ps) // 3], ps[2 * len(ps) // 3]]
+                pages = [
+                    lib.get(chunk_id(p)) for p in {id(x): x for x in picks}.values()
+                ]
+                out[doc] = suggest_personas(chat, pages, n)
+            return {
+                "byDoc": out,
+                "alwaysIncluded": GENERAL,
+                "cost": meter.snapshot(),
+                "note": "문서마다 후보예요. 사용자 확인 뒤 plan(personas_by_doc=...) · start_explore에 넘기세요. 일반인은 늘 30% 이상 섞여요.",
+            }
         pages = []
         for ps in list(by_doc.values())[:6]:
             for p in {id(x): x for x in (ps[0], ps[len(ps) // 2])}.values():

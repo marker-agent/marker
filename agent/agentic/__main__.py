@@ -24,6 +24,14 @@ from agentic.runtime import Runtime
 from agentic.state import Budget
 
 
+def _by_doc(path: str):
+    """personas --per-doc 결과 파일 → {문서: [페르소나]}."""
+    if not path:
+        return None
+    d = load_json(path)
+    return d.get("byDoc", d) if isinstance(d, dict) else None
+
+
 def main(argv=None):
     load_dotenv()
     ap = argparse.ArgumentParser(
@@ -61,10 +69,17 @@ def main(argv=None):
     s.add_argument(
         "--n", type=int, default=30, help="문항 수 (mix를 안 주면 문서에 맞춰 나눔)"
     )
+    s.add_argument(
+        "--personas-by-doc",
+        default="",
+        help="문서마다 페르소나 JSON 파일 (personas --per-doc 결과 파일)",
+    )
     s.add_argument("--out", default="", help="계획표 JSON 저장 경로")
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
+    s.add_argument("--per-doc", action="store_true", help="문서(파일)마다 따로 후보")
+    s.add_argument("--out", default="", help="결과 JSON 저장 경로")
     s = sub.add_parser("regression")
     s.add_argument("--bot", required=True)
     s.add_argument("--docs", required=True)
@@ -113,13 +128,20 @@ def main(argv=None):
             load_personas(a.personas),
             a.seed,
             a.n,
+            _by_doc(a.personas_by_doc),
         )
         if a.out:
             Path(a.out).write_text(
                 json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"
             )
     elif a.cmd == "personas":
-        out = rt.suggest_personas(a.docs, a.n)
+        out = rt.suggest_personas(a.docs, a.n, per_doc=a.per_doc)
+        if a.out:
+            from pathlib import Path
+
+            Path(a.out).write_text(
+                json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
     elif a.cmd == "regression":
         s = load_json(a.suite)
         rid = rt.start(

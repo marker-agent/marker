@@ -108,9 +108,9 @@ class Marker:
         """문서 · 쪽 · 표 수, OCR로 읽은 쪽, 그래도 못 읽은 쪽."""
         return self.rt.inspect(docs)
 
-    def suggest_personas(self, docs: str, n: int = 4) -> dict:
-        """문서를 보고 페르소나 후보 n명 (LLM 한 번). 사용자 확인 뒤 explore(personas=...)에."""
-        return self.rt.suggest_personas(docs, n)
+    def suggest_personas(self, docs: str, n: int = 4, per_doc: bool = False) -> dict:
+        """문서를 보고 페르소나 후보 n명 (LLM 한 번, per_doc면 문서마다). 사용자 확인 뒤 explore(personas=...)에."""
+        return self.rt.suggest_personas(docs, n, per_doc=per_doc)
 
     def explore(
         self,

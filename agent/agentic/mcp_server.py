@@ -100,9 +100,9 @@ class Tools:
             "maxUsd": max_usd,
         }
 
-    def suggest_personas(self, docs: str, n: int = 4) -> dict:
-        """문서를 보고 이 봇에 물을 법한 사람(페르소나) 후보 n명을 제안합니다 (LLM 한 번, 몇 센트). 사용자에게 보여 주고 확인받은 목록을 start_explore(personas=...)로 넘기세요."""
-        return self.rt.suggest_personas(docs, n)
+    def suggest_personas(self, docs: str, n: int = 4, per_doc: bool = False) -> dict:
+        """문서를 보고 이 봇에 물을 법한 사람(페르소나) 후보 n명을 제안합니다 (LLM 한 번, 몇 센트). per_doc=True면 문서(파일)마다 따로 (문서 하나에 LLM 한 번). 사용자에게 보여 주고 확인받은 목록을 start_explore(personas=...)로 넘기세요."""
+        return self.rt.suggest_personas(docs, n, per_doc=per_doc)
 
     def start_regression(
         self, bot_config: str, docs: str, suite: str, max_usd: float = 1.0

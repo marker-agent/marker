@@ -272,6 +272,7 @@ def make_plan(
     personas: list[dict] | None = None,
     seed: int = 42,
     n: int = 30,
+    personas_by_doc: dict[str, list] | None = None,
 ) -> dict:
     """mix(유형별 칸 수)를 주면 그대로, 안 주면 문서에 맞춰 n칸을 나눈다 (adapt_mix)."""
     reg = regions(lib)
@@ -285,6 +286,8 @@ def make_plan(
     rng = random.Random(seed)
     docs = sorted(reg)
     people = normalize(personas)
+    # 문서마다 페르소나 (suggest_personas per_doc): 그 문서 칸엔 그 문서 사람 + 일반인만
+    doc_people = {d: normalize(ps) for d, ps in (personas_by_doc or {}).items()}
     per_doc = {d: 0 for d in docs}
     used_pages: set[str] = set()
     p_used: dict[str, int] = {}
@@ -321,7 +324,7 @@ def make_plan(
                         used_pages.add(extra)
             group = f"G{len(cells) + 1:02d}" if size > 1 else ""
             for k in range(size):
-                who = pick(people, p_used)
+                who = pick(doc_people.get(doc, people), p_used)
                 p_used[who["name"]] = p_used.get(who["name"], 0) + 1
                 level = ["L1", "L2", "L3"][k] if size > 1 else _weighted(LEVELS, l_used)
                 l_used[level] = l_used.get(level, 0) + 1
@@ -354,6 +357,7 @@ def make_plan(
         "mix": mix,
         "mixWhy": mix_why,  # 문서에 맞춘 비율의 근거 (직접 준 mix면 None)
         "personas": people,
+        "personasByDoc": doc_people or None,
         "levels": LEVELS,
         "lengths": LENGTHS,
         "regions": summary,

@@ -166,3 +166,22 @@ def test_rounding_gives_leftovers_to_largest_remainders():
         r, 30
     )  # 공공 실측 구역 수 → 기본 비율 그대로여야 함 (3.98 → 4, 1.98 → 2)
     assert got == DEFAULT_MIX
+
+
+def test_personas_by_doc_only_ask_about_their_own_document():
+    by_doc = {
+        "doc1": [{"name": "건물 관리인", "role": "doc1을 쓰는 사람"}],
+        "doc2": [{"name": "보호자", "role": "doc2를 쓰는 사람"}],
+    }
+    plan = make_plan(
+        Library(pages()),
+        {"질의 확장": 6, "질의 변환": 3},
+        seed=2,
+        personas_by_doc=by_doc,
+    )
+    for c in plan["cells"]:
+        allowed = {"일반인"} | {p["name"] for p in by_doc.get(c["doc"], [])}
+        assert c["persona"] in allowed, c
+    assert {c["persona"] for c in plan["cells"]} - {
+        "일반인"
+    }  # 문서 사람도 실제로 배정됨
