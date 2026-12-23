@@ -60,7 +60,6 @@ def build_report(
     turns = []
     for a in answers:
         v = by_id.get(str(a["id"]))
-        grep = ((v or {}).get("detail") or {}).get("grep") or []
         turns.append(
             {
                 "questionId": a["id"],
@@ -73,16 +72,8 @@ def build_report(
                 "group": GROUP.get(v["verdict"]) if v else None,
                 "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
                 "flags": v["flags"] if v else [],
-                # 정답의 핵심값(숫자 · 날짜 · 기관명) 중 봇 답에 있는 것과 빠진 것. 리포트에서 색칠할 때 쓴다
-                "factsMatched": (v.get("checks") or {}).get("facts_matched", [])
-                if v
-                else [],
-                "factsMissing": (v.get("checks") or {}).get("facts_missing", [])
-                if v
-                else [],
-                # m2 숫자 · 날짜 대조(judge/grep_warn.py)가 찾은 후보. 틀렸다는 확정이 아니다. m0 · m1은 빈 목록
-                "numbersMissing": [w["text"] for w in grep if w["kind"] == "missing"],
-                "numbersExtra": [w["text"] for w in grep if w["kind"] == "extra"],
+                # 색칠할 값: factsMatched · factsMissing(m0) · numbersMissing · numbersExtra(m2)
+                **mark_words(v),
                 "expectedAnswer": a.get("gold_answer") or None,
                 "expectedSource": {
                     "source": a["gold_source"],
@@ -182,26 +173,23 @@ def _pct(x: float | None) -> str:
     return "-" if x is None else f"{x:.0%}"
 
 
-def _paint(text: str, hit: list[str], miss: list[str]) -> str:
-    """글에서 핵심값을 찾아 색칠한다: 봇 답에 있는 것은 hit(초록), 빠진 것은 miss(빨강).
-    남이 쓴 글이라 조각마다 escape한 뒤에 우리 태그만 붙인다. 마지막에 **굵게** 표시도 살린다."""
+# 형광펜: 글을 [글 조각, 색] 목록으로 나눈다. 색이 없는 조각은 None. marker ui(ui/dashboard.py)도 같은 함수를 쓴다
+Parts = list[tuple[str, str | None]]
+
+
+def _fact_parts(text: str, hit: list[str], miss: list[str]) -> Parts:
+    """m0 핵심값: 봇 답에 있는 것은 hit(초록), 빠진 것은 miss(빨강)."""
     kind = {**{w: "miss" for w in miss}, **{w: "hit" for w in hit}}
-    if kind:
-        words = "|".join(re.escape(w) for w in sorted(kind, key=len, reverse=True))
-        parts = re.split(
-            rf"((?<![\d.,])(?:{words})(?!\d))", text
-        )  # "30일"이 "130일" 안에서 칠해지지 않게
-    else:
-        parts = [text]
-    out = "".join(
-        f'<mark class="{kind[p]}">{escape(p)}</mark>' if p in kind else escape(p)
-        for p in parts
-    )
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+    if not kind:
+        return [(text, None)]
+    words = "|".join(re.escape(w) for w in sorted(kind, key=len, reverse=True))
+    # "30일"이 "130일" 안에서 칠해지지 않게
+    pieces = re.split(rf"((?<![\d.,])(?:{words})(?!\d))", text)
+    return [(p, kind.get(p)) for p in pieces if p]
 
 
-def _paint_numbers(text: str, words: list[str], css: str) -> str:
-    """m2 대조가 찾은 숫자 · 날짜를 글에서 색칠한다.
+def _number_parts(text: str, words: list[str], css: str) -> Parts:
+    """m2 대조가 찾은 숫자 · 날짜.
 
     글자만 찾으면 "1"이 "1월 1일" 안에서 칠해지므로, 대조할 때 쓴 정규식(날짜 · 시간 먼저, 그다음 숫자)으로
     같은 조각을 다시 찾아 통째로 맞는 것만 칠한다. 근거 번호 [1]은 값이 아니라 안 칠한다."""
@@ -218,12 +206,45 @@ def _paint_numbers(text: str, words: list[str], css: str) -> str:
                 found.append((start, end))
             elif text[quoted:end].strip() in words:
                 found.append((quoted, end))
-    out, at = "", 0
+    parts, at = [], 0
     for start, end in sorted(found):
-        out += escape(text[at:start])
-        out += f'<mark class="{css}">{escape(text[start:end])}</mark>'
+        parts += [(text[at:start], None), (text[start:end], css)]
         at = end
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out + escape(text[at:]))
+    return [(p, c) for p, c in [*parts, (text[at:], None)] if p]
+
+
+def mark_words(verdict: dict | None) -> dict:
+    """판정 한 줄에서 칠할 값: m0은 checks의 핵심값, m2는 detail.grep의 후보(틀렸다는 확정이 아니다). m1은 모두 빈 목록."""
+    v = verdict or {}
+    checks = v.get("checks") or {}
+    grep = (v.get("detail") or {}).get("grep") or []
+    return {
+        "factsMatched": checks.get("facts_matched", []),
+        "factsMissing": checks.get("facts_missing", []),
+        "numbersMissing": [w["text"] for w in grep if w["kind"] == "missing"],
+        "numbersExtra": [w["text"] for w in grep if w["kind"] == "extra"],
+    }
+
+
+def answer_parts(text: str, words: dict) -> Parts:
+    if words["numbersExtra"]:
+        return _number_parts(text, words["numbersExtra"], "extra")
+    return _fact_parts(text, words["factsMatched"], [])
+
+
+def gold_parts(text: str, words: dict) -> Parts:
+    if words["numbersMissing"]:
+        return _number_parts(text, words["numbersMissing"], "miss")
+    return _fact_parts(text, words["factsMatched"], words["factsMissing"])
+
+
+def _html(parts: Parts) -> str:
+    """남이 쓴 글이라 조각마다 escape한 뒤에 우리 태그만 붙인다. 마지막에 **굵게** 표시도 살린다."""
+    out = "".join(
+        f'<mark class="{css}">{escape(p)}</mark>' if css else escape(p)
+        for p, css in parts
+    )
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
 
 
 # 형광펜 색 설명: 그 묶음에 실제로 칠한 색만 보여 준다 (칠한 게 없으면 설명도 없음)
@@ -237,18 +258,26 @@ NUMBER_KEYS = {
 }
 
 
-def _legend(cards: str, numbers: bool) -> str:
+MAYBE = "숫자 · 날짜가 다른 곳을 찾아 칠한 거예요. 칠해졌다고 꼭 틀린 답은 아니에요."
+
+
+def legend(used: set[str], numbers: bool) -> dict:
+    """실제로 칠한 색만: {"colors": [[색 이름, 글자, 뜻]], "note": 후보라는 안내}. 칠한 게 없으면 빈 목록."""
     keys = NUMBER_KEYS if numbers else FACT_KEYS
+    colors = [[css, *keys[css]] for css in keys if css in used]
+    return {"colors": colors, "note": MAYBE if numbers and colors else ""}
+
+
+def _legend(cards: str, numbers: bool) -> str:
+    got = legend(set(re.findall(r'<mark class="(\w+)">', cards)), numbers)
+    if not got["colors"]:
+        return ""
     shown = "".join(
         f'<span><mark class="{css}">{color}</mark> {text}</span>'
-        for css, (color, text) in keys.items()
-        if f'<mark class="{css}">' in cards
+        for css, color, text in got["colors"]
     )
-    if not shown:
-        return ""
-    if numbers:
-        shown += "<span>숫자 · 날짜가 다른 곳을 찾아 칠한 거예요. 칠해졌다고 꼭 틀린 답은 아니에요.</span>"
-    return f'<p class="key">{shown}</p>'
+    note = f"<span>{got['note']}</span>" if got["note"] else ""
+    return f'<p class="key">{shown}{note}</p>'
 
 
 def _source(items: list[tuple]) -> str:
@@ -263,22 +292,12 @@ def _source(items: list[tuple]) -> str:
 def _card(t: dict) -> str:
     e = lambda x: escape(str(x))
     cls = t["group"] or "none"
-    hit, miss = t["factsMatched"], t["factsMissing"]
-    missing, extra = t["numbersMissing"], t["numbersExtra"]
     if t["answer"]:
-        answer = (
-            _paint_numbers(t["answer"], extra, "extra")
-            if extra
-            else _paint(t["answer"], hit, [])
-        )
+        answer = _html(answer_parts(t["answer"], t))
     else:
         answer = f"답을 받지 못함 ({e(t['error'])})" if t["error"] else "(빈 답)"
     if t["expectedAnswer"]:
-        gold = (
-            _paint_numbers(t["expectedAnswer"], missing, "miss")
-            if missing
-            else _paint(t["expectedAnswer"], hit, miss)
-        )
+        gold = _html(gold_parts(t["expectedAnswer"], t))
     else:
         gold = (
             "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"

@@ -1110,3 +1110,77 @@ def test_화면에서_되묻기를_켜고_대화를_펼쳐_본다(tmp_path, monk
     assert o["turns"] == [[[who[t["role"]], t["text"]] for t in TURNS], [], []]
     assert "--clarify" not in o["off"][0] and o["off"][1] == "필요 없음"
     assert o["on"][0].endswith("--clarify") and "OPENAI_API_KEY" in o["on"][1]
+
+
+# ── 형광펜 (#298): report.html과 같은 곳을 칠한다 ──
+def _marks_run(tmp_path, grep):
+    v = {**verdict("q1", "contradiction"), "detail": {"grep": grep}}
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "언제예요?",
+        "answer": "<b> 1월 1일부터예요[1]",
+        "gold_answer": "7월 1일부터",
+    }
+    _jl(tmp_path / "verdicts.jsonl", [v])
+    _jl(tmp_path / "answers.jsonl", [a])
+    return build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl")
+
+
+GREP = [{"kind": "missing", "text": "7월 1일"}, {"kind": "extra", "text": "1월 1일"}]
+
+
+def test_형광펜은_칠할_곳이_있을_때만_색_설명과_함께(tmp_path):
+    [run] = _marks_run(tmp_path, GREP)["runs"]
+    [it] = run["items"]
+    assert it["answerMarks"] == [
+        ("<b> ", None),
+        ("1월 1일", "extra"),
+        ("부터예요[1]", None),
+    ]
+    assert it["goldMarks"] == [("7월 1일", "miss"), ("부터", None)]
+    assert [c[0] for c in run["legend"]["colors"]] == ["miss", "extra"]
+    assert "꼭 틀린 답은 아니에요" in run["legend"]["note"]
+    [run] = _marks_run(tmp_path, [])["runs"]
+    assert (
+        run["items"][0]["answerMarks"] is None and run["items"][0]["goldMarks"] is None
+    )
+    assert run["legend"] == {"colors": [], "note": ""}
+
+
+MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:m("#mkR").map(x=>x[1]),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
+ liveDraw({running:false,done:true,hasResult:true,lines:[],outDir:"x",asked:1,judged:1,meta:{total:1},items:DATA.runs[0].items.map(x=>({...x,judged:true}))});o.live=m("#feed");
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_marks_run(tmp_path, GREP))
+    f.write_text(page.replace("</body>", MARK_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["a"] == [["mk extra", "1월 1일"]] and o["g"] == [["mk miss", "7월 1일"]]
+    assert o["live"] == o["a"] + o["g"]
+    assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
+    assert "<b>" in o["text"]  # 봇 답의 태그는 글자로

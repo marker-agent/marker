@@ -1183,5 +1183,43 @@ rep(
     '${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div>',
 )
 
+# ── 형광펜 (#298): 결과 · 실시간의 봇 답과 정답에 report.html과 같은 곳을 같은 뜻으로 칠한다 (조각은 dashboard.item이 정함)
+rep(
+    "</style>",
+    """mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
+.mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
+</style>""",
+)
+rep(
+    "/* one verdict list + detail",
+    """const mkText=(parts,t)=>parts?parts.map(([s,c])=>c?`<mark class="mk ${c}">${esc(s)}</mark>`:esc(s)).join(""):esc(t);
+/* one verdict list + detail""",
+)
+rep(
+    'const cell=(l,c,t)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'const cell=(l,c,t,parts)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('${cell("봇 답","a",d[6])}', '${cell("봇 답","a",d[6],it.answerMarks)}')
+rep('"정답 칸이 비어 있어요.")):""}', '"정답 칸이 비어 있어요."),it.goldMarks):""}')
+rep(
+    '<div class="chips" id="chipsR"></div></div>\n',
+    '<div class="chips" id="chipsR"></div></div>\n          <p class="mkkey" id="mkR" hidden></p>\n',
+)
+rep(
+    ' $("rT").textContent="결과 · "+r.name;\n',
+    """ $("rT").textContent="결과 · "+r.name;
+ $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
+""",
+)
+rep(
+    'li=(l,c,t)=>t?`<p class="${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'li=(l,c,t,parts)=>t?`<p class="${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('x.answer||"(빈 답)")}', 'x.answer||"(빈 답)",x.error?null:x.answerMarks)}')
+rep(
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""))',
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks)',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
