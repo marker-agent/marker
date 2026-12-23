@@ -253,7 +253,11 @@ def test_allowed_verdicts_follow_question_type():
     assert "unknown_ok" in allowed_verdicts(
         "trap"
     ) and "clarified" not in allowed_verdicts("trap")
-    assert "clarified" in allowed_verdicts("ambiguous")
+    # clarified는 LLM이 고르지 않는다: "되묻고 조건 받은 뒤 맞게 답함"은 대화 기록으로 코드가 정함 (#173 리뷰)
+    assert all(
+        "clarified" not in allowed_verdicts(t)
+        for t in (None, "short", "trap", "ambiguous")
+    )
     assert "duplicate" not in allowed_verdicts("trap")
     schema = response_schema("trap")["json_schema"]
     assert schema["strict"] and schema["schema"]["properties"]["verdict"][

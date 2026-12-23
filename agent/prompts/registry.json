@@ -53,7 +53,7 @@
   "version": "v1.3",
   "group": "MARKER 채점",
   "where": "m1 · m2 시스템 프롬프트 (지금 dev 공식)",
-  "status": "사용 중 (dev)",
+  "status": "대체됨 (m4 #173에서 다음 판으로)",
   "date": "12/08",
   "source": "marker@cb44d1c agent/judge/llm.py SYSTEM (dev 그대로)",
   "parent": "judge.system.v1.2",
@@ -61,7 +61,7 @@
   "why": "커밋 cb44d1c: '자료에 없다' 뒤에 답한 경우 · 함정 질문에서 지어낸 경우의 판정 규칙이 없었음",
   "result": "korag 164 (라벨 r4): gpt-5-mini minimal m1 85.7% / 69.6% → gpt-5.4-mini low m1 94.6% · 92.9% / 84.1% · 77.6%, m2 94.6% / 81.5%",
   "file": "judge.system.v1.3.txt",
-  "loadedBy": "agent/judge/llm.py SYSTEM"
+  "loadedBy": null
  },
  {
   "id": "judge.system.v2.0-exp",
@@ -101,7 +101,7 @@
   "version": "v1.4",
   "group": "MARKER 채점",
   "where": "m4 되묻기 브랜치 (#173, m3 뒤 재개)",
-  "status": "PR 대기",
+  "status": "사용 중 (m4, #173)",
   "date": "12/14",
   "source": "marker@a0196d9 (브랜치 feat/m4-clarify)",
   "parent": "judge.system.v1.3",
@@ -109,7 +109,7 @@
   "why": "영동님 리뷰: 한 번만 물은 답에 clarified가 붙음(W1-38/39). clarified는 되묻고 조건을 받은 뒤 맞게 답했을 때만 코드가 붙이도록",
   "result": "korag 차등: 재현율 94.6 / 92.9 그대로, 정밀도 84.1 / 77.6 → 79.1 / 80.0 (흔들림 안). 일관되게 바뀐 문항은 000868 v1 하나",
   "file": "judge.system.v1.4.txt",
-  "loadedBy": null
+  "loadedBy": "agent/judge/llm.py SYSTEM"
  },
  {
   "id": "judge.type-note.v1.0",
@@ -117,7 +117,7 @@
   "version": "v1.0",
   "group": "MARKER 채점",
   "where": "사용자 메시지의 <question_type> 안내",
-  "status": "사용 중 (dev)",
+  "status": "대체됨 (m4 #173에서 다음 판으로)",
   "date": "12/07",
   "source": "marker@edac045 TYPE_NOTE + DEFAULT_TYPE_NOTE",
   "parent": null,
@@ -125,7 +125,7 @@
   "why": "unknown_ok · clarified는 질문 종류가 맞을 때만",
   "result": "",
   "file": "judge.type-note.v1.0.txt",
-  "loadedBy": "agent/judge/llm.py TYPE_NOTE · DEFAULT_TYPE_NOTE"
+  "loadedBy": null
  },
  {
   "id": "judge.type-note.v1.1",
@@ -133,7 +133,7 @@
   "version": "v1.1",
   "group": "MARKER 채점",
   "where": "m4 브랜치 (#173)",
-  "status": "PR 대기",
+  "status": "사용 중 (m4, #173)",
   "date": "12/14",
   "source": "marker@a0196d9 TYPE_NOTE",
   "parent": "judge.type-note.v1.0",
@@ -141,7 +141,8 @@
   "why": "clarified를 LLM이 고르지 않게 (judge.system.v1.4와 함께)",
   "result": "",
   "file": "judge.type-note.v1.1.txt",
-  "loadedBy": null
+  "loadedBy": "agent/judge/llm.py TYPE_NOTE · DEFAULT_TYPE_NOTE",
+  "note": "기록본에 빠져 있던 '(그 밖)' 줄을 코드(DEFAULT_TYPE_NOTE)와 같게 채움 (12/17)"
  },
  {
   "id": "judge.clarify-note.v1.0",
@@ -149,7 +150,7 @@
   "version": "v1.0",
   "group": "MARKER 채점",
   "where": "되물은 뒤 붙는 <clarification> 안내 (m4)",
-  "status": "PR 대기",
+  "status": "사용 중 (m4, #173)",
   "date": "12/14",
   "source": "marker@a0196d9 CLARIFY_NOTE",
   "parent": null,
@@ -157,7 +158,7 @@
   "why": "되묻기 대화가 있었을 때만 심판에게 알려 줌",
   "result": "",
   "file": "judge.clarify-note.v1.0.txt",
-  "loadedBy": null
+  "loadedBy": "agent/judge/llm.py CLARIFY_NOTE"
  },
  {
   "id": "judge.user-template.v1.0",
@@ -181,7 +182,7 @@
   "version": "v2.0",
   "group": "MARKER 채점",
   "where": "사용자 메시지 틀 (m2, 지금 dev)",
-  "status": "사용 중 (dev, 코드 안)",
+  "status": "대체됨 (m4 #173에서 다음 판으로)",
   "date": "12/10",
   "source": "marker@e8a580e build_messages (dev는 ruff 정리만 다름)",
   "parent": "judge.user-template.v1.0",
@@ -189,8 +190,7 @@
   "why": "m2: 숫자 · 날짜 누락을 코드가 짚고 LLM이 판단",
   "result": "",
   "file": "judge.user-template.v2.0.txt",
-  "loadedBy": null,
-  "inCode": "agent/judge/llm.py build_messages"
+  "loadedBy": null
  },
  {
   "id": "judge.user-template.v3.0-exp",
@@ -214,7 +214,7 @@
   "version": "v2.1",
   "group": "MARKER 채점",
   "where": "m4 브랜치 (#173)",
-  "status": "PR 대기",
+  "status": "사용 중 (m4, #173, 코드 안)",
   "date": "12/14",
   "source": "marker@a0196d9 build_messages",
   "parent": "judge.user-template.v2.0",
@@ -222,7 +222,8 @@
   "why": "judge.clarify-note.v1.0",
   "result": "",
   "file": "judge.user-template.v2.1.txt",
-  "loadedBy": null
+  "loadedBy": null,
+  "inCode": "agent/judge/llm.py build_messages"
  },
  {
   "id": "grep-warning.head.v1.0",
@@ -295,7 +296,7 @@
   "version": "v1.0",
   "group": "MARKER 대화",
   "where": "봇 답이 되묻기인지 가르는 분류기 (m4)",
-  "status": "PR 대기",
+  "status": "사용 중 (m4, #173)",
   "date": "12/14",
   "source": "marker@613b10d agent/connect/clarify.py CLASSIFY_SYSTEM + NO_CONDITION",
   "parent": null,
@@ -303,7 +304,8 @@
   "why": "하윤 결정: 외부 봇 기준으로 '조건을 되묻는가'를 LLM이 판단, 봇이 주는 표시는 기록만",
   "result": "가짜 봇 E2E 12개 통과. 실제 공공 봇 확인 남음",
   "file": "clarify.classifier.v1.0.txt",
-  "loadedBy": null
+  "loadedBy": "agent/connect/clarify.py CLASSIFY_SYSTEM",
+  "note": "파일은 시스템 글만. 줄 조건이 없을 때 봇에게 하는 말 NO_CONDITION('질문에 조건이 다 있어요')은 clarify.py 코드"
  },
  {
   "id": "expected.system.v1.0",
@@ -359,7 +361,7 @@
   "version": "v3.1",
   "group": "MARKER 채점",
   "where": "정답지 없는 판정 ① 모범 답안 (#186, MARKER m3.1 · m3.2)",
-  "status": "사용 중 (dev, #193)",
+  "status": "대체됨 (PR #193)",
   "date": "12/16",
   "source": "marker@521c31b agent/judge/expected.py SYSTEM",
   "parent": "expected.system.v3.0",
@@ -367,7 +369,7 @@
   "why": "v3이 '서빙 직원' 문항(T-COM-W1-03)을 추론으로 봐 답 없음으로 판정",
   "result": "40문항: 일반 필수 사실 25/26, 답 없음 오판 2 → 1, 함정 8/8. T-COM-W1-03은 여전히 보수적으로 답 없음(과적합 피하려 멈춤)",
   "file": "expected.system.v3.1.txt",
-  "loadedBy": "agent/judge/expected.py SYSTEM"
+  "loadedBy": null
  },
  {
   "id": "expected.system.v3.2",

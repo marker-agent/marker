@@ -355,13 +355,13 @@ def test_답을_받을_때마다_판정이_한_줄씩_쌓인다(
     seen = []
     real = pr.ask_all
 
-    def spy(bot, questions, out, *, sleep, on_row):
+    def spy(bot, questions, out, *, sleep, on_row, classify=None):
         def row(r):
             on_row(r)
             f = tmp_path / "out" / "verdicts.jsonl"
             seen.append(len(f.read_text(encoding="utf-8").splitlines()))
 
-        return real(bot, questions, out, sleep=sleep, on_row=row)
+        return real(bot, questions, out, sleep=sleep, on_row=row, classify=classify)
 
     monkeypatch.setattr(pr, "ask_all", spy)
     chat = FakeJudge()
