@@ -1452,5 +1452,28 @@ rep('(llm?"LLM 채점"', '(llm?"AI 채점"')
 
 rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
+# ── 비교를 파일로 저장 (#299): 화면이 짝지은 그대로 넘기고, compare_file.py가 compare.html 하나로 만든다
+rep(
+    "봇이나 채점기 중 하나만 바꿔요.</p></div></div>",
+    '봇이나 채점기 중 하나만 바꿔요.</p></div><div class="acts"><button class="btn" type="button" id="cSave" disabled>파일로 저장</button></div></div>\n      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    ".mkkey[hidden]{display:none}\n.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}\n",
+)
+rep(
+    " A.disabled=B.disabled=runs.length<2;\n",
+    " A.disabled=B.disabled=runs.length<2;cmpSaveBtn();\n",
+)
+rep(
+    "function compareDraw(){",
+    """const cmpSaveBtn=()=>{const R=DATA&&DATA.runs||[],a=R[+$("cA").value],b=R[+$("cB").value];$("cSave").disabled=!(window.pywebview&&window.pywebview.api)||R.length<2||!a||!b||!cmpJoin(a,b).length};
+$("cSave").addEventListener("click",async()=>{const R=DATA.runs,a=R[+$("cA").value],b=R[+$("cB").value],m=$("cSaveM"),one=r=>({name:r.name,bot:botText(r),judge:r.markerVersion,modified:r.modified}),side=x=>({verdict:x.verdict,answer:x.answer,reason:x.reason});
+ $("cSave").disabled=true;let r;try{r=await window.pywebview.api.save_compare({a:one(a),b:one(b),pairs:cmpJoin(a,b).map(([x,y])=>({id:y.id,type:y.type,question:y.question||x.question,gold:y.gold||x.gold,before:side(x),after:side(y)}))})}catch(e){r={ok:false,error:"저장하지 못했어요: "+e}}
+ cmpSaveBtn();if(r)m.textContent=r.ok?"저장했어요: "+r.path+" · 질문과 문서 내용이 들어 있으니 회사 밖으로 보낼 때는 조심해 주세요.":r.error});
+addEventListener("pywebviewready",()=>{if(!$("v-compare").hidden)cmpSaveBtn()});
+function compareDraw(){cmpSaveBtn();""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
