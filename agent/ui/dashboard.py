@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import json
 import os
 import subprocess
@@ -41,6 +42,7 @@ from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
+ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
 PLACEHOLDER = "/*__MARKER_DATA__*/null"
 # 화면에 옮기는 채점 설정 칸. base_url처럼 주소 · 키가 들어갈 수 있는 칸은 일부러 뺀다
 SETUP_KEYS = ("model", "reasoning_effort", "temperature", "prompt", "grep")
@@ -1037,6 +1039,15 @@ class WindowApi:
         self._window.resize(max(900, int(width)), max(600, int(height)))
 
 
+def _own_taskbar() -> None:
+    """윈도 작업 표시줄이 파이썬이 아니라 MARKER로 묶고 우리 그림을 쓰게 한다. 실패해도 창은 연다."""
+    if sys.platform == "win32":
+        import ctypes
+
+        with contextlib.suppress(AttributeError, OSError):
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MARKER.ui")
+
+
 def serve(
     html: str, *, window: bool = True, port: int = 0, sources: dict | None = None
 ) -> None:
@@ -1078,7 +1089,8 @@ def serve(
             background_color="#121312",
             js_api=api,
         )
-        webview.start()
+        _own_taskbar()
+        webview.start(icon=str(ICON))
         server.shutdown()
         return
     if window:
