@@ -1476,12 +1476,13 @@ function compareDraw(){cmpSaveBtn();""",
 )
 
 # 어두운 화면 색 (#310): 밝은 색을 반투명으로 깔면 검은 바탕과 섞여 탁해져서 섞이지 않는 색으로.
-# 형광펜은 글자 아래쪽만 긋는다: 어두운 화면은 네온색(글자를 덜 가리게 얇게), 밝은 화면은 차분한 색 (12/23 조영동).
+# 형광펜: 어두운 화면은 글자를 다 덮는 네온색 + 검은 글자, 밝은 화면은 차분한 색을 아래쪽만 (12/23 조영동).
 # 밝은 화면은 "좋아짐" 설명 색만 실제 칸에 맞춘다
 rep(
     ".cmpS{margin:12px 0 0;",
     """:root:not([data-theme=light]) .qgrid button.b,:root:not([data-theme=light]) .key em.b::before{background:#c6f432;border-color:#c6f432;color:#141a02}:root:not([data-theme=light]) .qgrid button.w,:root:not([data-theme=light]) .key em.w::before{background:#ff5c7c;border-color:#ff5c7c;color:#2a0606}:root:not([data-theme=light]) .qgrid button.g,:root:not([data-theme=light]) .key em.g::before{background:#565b57;border-color:#565b57;color:#fff}:root:not([data-theme=light]) .qgrid button.sb,:root:not([data-theme=light]) .key em.sb::before{background:transparent;border-color:#ff5c7c;color:#ff9caf}:root:not([data-theme=light]) .qgrid button:not(.b,.w,.g,.sb),:root:not([data-theme=light]) .key em:not(.b,.w,.g,.sb)::before{border:1px dashed #8b918c;color:#b9beba}
-:root:not([data-theme=light]) mark.mk,:root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}:root:not([data-theme=light]) mark.mk{color:#fff}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#ff3860 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#ffd60a 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#2bff88 70%)}
+:root:not([data-theme=light]) mark.mk{color:#0a0a0a;font-weight:600;border-radius:2px;padding:1px 2px 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:#ff3b5f;box-shadow:0 0 10px #ff3b5f80}:root:not([data-theme=light]) :is(mark.mk.extra){background:#ffe600;box-shadow:0 0 10px #ffe60080}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:#39ff5a;box-shadow:0 0 10px #39ff5a80}
+:root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}
 :root[data-theme=light] :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 55%,#f0b7b1 55%)}:root[data-theme=light] :is(mark.mk.extra){background:linear-gradient(transparent 55%,#ecd7a0 55%)}:root[data-theme=light] :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 55%,#b3dcc2 55%)}
 :root[data-theme=light] .key em.b::before{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
