@@ -75,6 +75,13 @@ def main(argv=None):
         help="문서마다 페르소나 JSON 파일 (personas --per-doc 결과 파일)",
     )
     s.add_argument("--out", default="", help="계획표 JSON 저장 경로")
+    s = sub.add_parser(
+        "author", help="출제 계획표 2단계: 칸마다 질문 만들기 · 검증 → 팀 시험지 형식"
+    )
+    s.add_argument("--plan", required=True)
+    s.add_argument("--docs", required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--max-usd", type=float, default=1.0)
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
@@ -134,6 +141,27 @@ def main(argv=None):
             Path(a.out).write_text(
                 json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"
             )
+    elif a.cmd == "author":
+        from pathlib import Path
+
+        got = rt.author(load_json(a.plan), a.docs, a.max_usd)
+        d = Path(a.out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+
+        def lines(name, rows):
+            (d / name).write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                encoding="utf-8",
+            )
+
+        genre = got["exam"][0]["id"].split("-")[0] if got["exam"] else "Q"
+        lines(f"{genre}_시험지{len(got['exam'])}.jsonl", got["exam"])
+        lines(f"{genre}_열쇠{len(got['key'])}.jsonl", got["key"])
+        lines("results.jsonl", got["results"])
+        (d / "summary.json").write_text(
+            json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        out = got["summary"]
     elif a.cmd == "personas":
         out = rt.suggest_personas(a.docs, a.n, per_doc=a.per_doc)
         if a.out:

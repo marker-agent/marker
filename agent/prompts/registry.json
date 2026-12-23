@@ -752,5 +752,21 @@
   "result": "",
   "file": "agent.probe.v1.4.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.author.v1.0",
+  "name": "agent.author",
+  "version": "v1.0",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/23",
+  "where": "출제 계획표 2단계: 칸마다 유형별 레시피로 질문 만들기 (답 먼저, 사실마다 원문 인용)",
+  "source": "새로",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "질의 유형을 고르게 깐 고정 시험지 (docs/question-plan.md)",
+  "result": "",
+  "file": "agent.author.v1.0.txt",
+  "loadedBy": "agent/agentic/author.py"
  }
 ]

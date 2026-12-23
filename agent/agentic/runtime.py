@@ -18,7 +18,7 @@ from pathlib import Path
 from evidence.embed import SentenceEmbedder
 from evidence.index import chunk_id
 
-from agentic.llm import Meter, Metered
+from agentic.llm import BudgetExceeded, Meter, Metered
 from agentic.personas import GENERAL, normalize
 from agentic.personas import suggest as suggest_personas
 from agentic.rag import Library
@@ -275,6 +275,58 @@ class Runtime:
             "note": "후보예요. 사용자에게 보여 주고 고르거나 고친 목록을 start_explore(personas=...)로 넘기세요. "
             "일반인은 MARKER가 늘 30% 이상 섞어요.",
         }
+
+    def author(self, plan: dict, docs: str, max_usd: float = 1.0) -> dict:
+        """출제 계획표 2단계 (agentic.author): 칸마다 출제 · 검증 → {results, exam, key, summary}."""
+        from collections import Counter
+
+        from agentic.author import author_cell, to_exam
+        from agentic.harness import Harness
+
+        meter = Meter(max_usd=max_usd)
+        lib = self.load_docs(docs)
+        lib.chat = Metered(self.chat, meter, "rewrite")
+        harness = Harness(
+            lib,
+            Metered(self.chat, meter, "judge.direct"),
+            Metered(self.chat, meter, "judge.expected"),
+        )
+        chat = Metered(self.chat, meter, "author")
+        people = {p["name"]: p for p in plan.get("personas") or []}
+        for ps in (plan.get("personasByDoc") or {}).values():
+            people.update({p["name"]: p for p in ps})
+        results = []
+        for cell in plan["cells"]:
+            try:
+                results.append(author_cell(cell, lib, harness, chat, people))
+            except BudgetExceeded:
+                results.append({"ok": False, "cell": cell, "why": "예산 소진"})
+                break
+            except Exception as e:  # 칸 하나가 실패해도 나머지는 계속
+                results.append(
+                    {"ok": False, "cell": cell, "why": f"{type(e).__name__}: {e}"[:200]}
+                )
+        genre = plan["cells"][0]["doc"].split("-")[0] if plan["cells"] else "Q"
+        exam, key = to_exam(results, genre)
+        by = Counter(r["cell"]["skill"] for r in results)
+        ok = Counter(r["cell"]["skill"] for r in results if r["ok"])
+        summary = {
+            "planHash": plan.get("hash"),
+            "cells": len(plan["cells"]),
+            "passed": len(exam),
+            "bySkill": {s: {"made": by[s], "passed": ok[s]} for s in by},
+            "dropped": [
+                {
+                    "cell": r["cell"]["cell"],
+                    "skill": r["cell"]["skill"],
+                    "why": r["why"],
+                }
+                for r in results
+                if not r["ok"]
+            ],
+            "cost": meter.snapshot(),
+        }
+        return {"results": results, "exam": exam, "key": key, "summary": summary}
 
     def stop(self, run_id: str):
         r = self.runners.get(run_id)
