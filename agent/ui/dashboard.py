@@ -446,7 +446,10 @@ def _question_row(r: dict, keys: dict) -> dict:
 LOOK_FILE = (
     Path.home() / ".marker" / "ui.json"
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
-LOOK = {"theme": ("dark", "darkplus", "light"), "font": ("13", "14", "15")}
+LOOK = {
+    "theme": ("dark", "darkplus", "light"),
+    "font": ("13", "14", "15", "16", "18", "20"),
+}
 
 
 def _clean_look(d) -> dict:

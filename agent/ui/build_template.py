@@ -960,6 +960,46 @@ rep(
 </style>""",
 )
 
+# ── 글자 크기 (#296, 12/23 조영동): 13~20. 왼쪽 아래 "가− 14 가+" 버튼과 Ctrl + · Ctrl − · Ctrl 0.
+# 크게 해도 옆으로 안 넘치게 숫자 칸 · 제목 줄은 접히고, 결과 목록의 쪽 번호는 가운데에 둔다
+rep(
+    '["15",{en:"15 · large",ko:"15 · 크게"}]]),null]',
+    '["15",{en:"15",ko:"15"}],["16",{en:"16 · large",ko:"16 · 크게"}],["18",{en:"18",ko:"18"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl and + or -.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -로도 바꿔요."}]',
+)
+rep(
+    '        <button class="gear" id="optOpen"',
+    """        <div class="fsz" role="group" aria-label="글자 크기"><button type="button" id="fzD" aria-label="글자 작게" title="글자 작게 (Ctrl -)">가−</button><span id="fzN" role="status"></span><button type="button" id="fzU" aria-label="글자 크게" title="글자 크게 (Ctrl +)">가+</button></div>
+        <button class="gear" id="optOpen\"""",
+)
+rep(
+    ".wrap,.menu{zoom:var(--fz,1)}\n",
+    """.wrap,.menu{zoom:var(--fz,1)}
+.nums.six{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
+.pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
+.fsz{display:flex;align-items:center;gap:4px;margin:4px 0 0 -8px}.fsz button{all:unset;box-sizing:border-box;min-width:36px;height:30px;text-align:center;border-radius:6px;font-size:13px;color:var(--mute);cursor:pointer}.fsz button:hover{color:var(--ink);background:var(--bg3)}.fsz button:focus-visible{outline:2px solid var(--lime)}.fsz button[disabled]{opacity:.4;cursor:default}.fsz span{min-width:22px;text-align:center;color:var(--ink);font-size:13px}
+""",
+)
+rep(
+    'r.style.setProperty("--fz",v.font/14);',
+    'r.style.setProperty("--fz",v.font/14);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);',
+)
+rep(
+    " const applyLook=v=>",
+    ' const FS=["13","14","15","16","18","20"];\n const applyLook=v=>',
+)
+rep(
+    ' $("optOpen").addEventListener("click",()=>open(false));',
+    """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(14) */
+ const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
+ $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
+ addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
+ $("optOpen").addEventListener("click",()=>open(false));""",
+)
+rep(
+    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],',
+    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0"],',
+)
+
 # ── 봇 설명서 (12/18 조영동): 새 검사의 봇 칸. 봇 설정 파일의 profile에 저장한다 (봇에게는 안 보낸다)
 rep(
     '<input class="mono" id="sHead" readonly></label>',
