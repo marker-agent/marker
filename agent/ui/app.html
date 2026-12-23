@@ -433,6 +433,9 @@ pre .k{color:var(--lime)}
 .rx{display:grid;gap:4px}.rsrc{margin-left:56px;padding:8px 10px;border:1px solid var(--hair);border-radius:6px;display:grid;gap:3px}.rsrc b{font-weight:500;color:var(--ink)}.more{display:inline-block;margin-top:5px;font-size:12px;color:var(--mute)}.ri:hover .more{color:var(--ink)}
 .rt{width:168px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;color:var(--dim)}.rt .tag{max-width:100%}
 .wrap,.menu{zoom:var(--fz,1)}
+.big .nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.big .nums.six>:nth-child(4){border-left:0;padding-left:0}@media(max-width:1000px){.nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.nums.six>:nth-child(4){border-left:0;padding-left:0}}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
+.pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
+.fsz{display:flex;align-items:center;gap:4px;margin:4px 0 0 -8px}.fsz button{all:unset;box-sizing:border-box;min-width:36px;height:30px;text-align:center;border-radius:6px;font-size:13px;color:var(--mute);cursor:pointer}.fsz button:hover{color:var(--ink);background:var(--bg3)}.fsz button:focus-visible{outline:2px solid var(--lime)}.fsz button[disabled]{opacity:.4;cursor:default}.fsz span{min-width:22px;text-align:center;color:var(--ink);font-size:13px}
 .dlg{overflow:hidden;border-color:#4b4f49;box-shadow:0 16px 48px rgba(0,0,0,.6)}:root[data-theme=darkplus] .dlg{border-color:#555}:root[data-theme=light] .dlg{border-color:#a5a39b;box-shadow:0 16px 48px rgba(0,0,0,.3)}.app .scrim{inset:0}.app.framed .scrim{top:38px}
 .sugg{align-items:center}.sugg .m{font-size:12px;color:var(--dim)}.oval{overflow-wrap:anywhere;color:var(--mute)}.seg button[disabled]{opacity:.45;cursor:not-allowed}.side .foot .mono{overflow-wrap:anywhere}
 .pf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;border-top:1px solid var(--hair);padding-top:14px}.pfh,.pf details{grid-column:1/-1}.pfh{display:flex;align-items:center;gap:10px;font-size:13px}.pfh small,.pf summary small{color:var(--dim);font-size:11.5px;font-weight:400}.pfh span{margin-left:auto;font-size:12px;color:var(--mute)}.pfh span.bad{color:var(--red)}.pfh .tbtn[disabled]{opacity:.45;cursor:not-allowed}
@@ -478,6 +481,7 @@ pre .k{color:var(--lime)}
       <div class="foot">
         <div>폴더 <b class="mono" id="mDir"></b></div>
         <div>LLM 키 <span id="mKey"></span></div>
+        <div class="fsz" role="group" aria-label="글자 크기"><button type="button" id="fzD" aria-label="글자 작게" title="글자 작게 (Ctrl -)">가−</button><span id="fzN" role="status"></span><button type="button" id="fzU" aria-label="글자 크게" title="글자 크게 (Ctrl +)">가+</button></div>
         <button class="gear" id="optOpen" type="button" aria-label="옵션" title="옵션 (Ctrl+,)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </aside>
@@ -847,7 +851,7 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
   [null,[
    [{en:"Language",ko:"언어"},seg("lang",[["en",{en:"English",ko:"English"}],["ko",{en:"한국어",ko:"한국어"}]]).replace('data-v="en"','data-v="en" disabled'),{en:"The English screens are coming soon.",ko:"영어 화면은 준비 중이에요."}],
    [{en:"Theme",ko:"테마"},sel("theme",[["dark",{en:"Darcula",ko:"Darcula"}],["darkplus",{en:"Dark+",ko:"Dark+"}],["light",{en:"Light",ko:"Light"}]]),{en:"Darcula and Dark+ follow IntelliJ and VS Code.",ko:"Darcula와 Dark+는 IntelliJ, VS Code 색을 따라요."}],
-   [{en:"Font size",ko:"글꼴 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14 · default",ko:"14 · 기본"}],["15",{en:"15 · large",ko:"15 · 크게"}]]),null],
+   [{en:"Font size",ko:"글꼴 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14",ko:"14"}],["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -, Ctrl과 마우스 휠로도 바꿔요."}],
    [{en:"Density",ko:"밀도"},chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]]]]},
  {id:"models",n:{en:"Models",ko:"모델"},g:[
   [{en:"LLM",ko:"LLM"},[
@@ -878,19 +882,20 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
   [null,[[{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]]]]},
  {id:"keymap",n:{en:"Keymap",ko:"단축키"},g:[
-  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
+  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
  {id:"about",n:{en:"About",ko:"정보"},g:[
   [null,[
    [{en:"Version",ko:"버전"},val("MARKER "+AB.version+" · Python "+AB.python),null],
    [{en:"This window",ko:"이 창"},val(location.host),{en:"Opens only on this computer.",ko:"이 컴퓨터 안에서만 열려요."}],
    [{en:"Updates",ko:"업데이트"},soon,null]]]]}];
- const DEF={lang:LANG,theme:"dark",font:"14",compact:false};
+ const DEF={lang:LANG,theme:"dark",font:"16",compact:false};
  let saved={...DEF};Object.assign(saved,(DATA&&DATA.look)||{});
  let cur={...saved},page="appearance",q="",first=false;
  const opt=$("opt"),body=$("obody"),nav=$("onav");
  const hl=(t,q)=>{if(!q)return t;const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+"<mark>"+t.slice(i,i+q.length)+"</mark>"+t.slice(i+q.length)};
  const rowText=r=>(T(r[0])+" "+(r[2]?T(r[2]):"")+" "+r[1].replace(/<[^>]+>/g," ")).toLowerCase();
- const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);r.classList.toggle("compact",!!v.compact)};
+ const FS=["13","14","15","16","18","20"];
+ const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);r.classList.toggle("compact",!!v.compact)};
  const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);
  function draw(){
   const ql=q.trim().toLowerCase();
@@ -916,6 +921,12 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder="⌕ "+T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
  $("optX").setAttribute("aria-label",T(UI.close));$("oHelp").setAttribute("aria-label",T(UI.help));$("oHelp").title=T(UI.help);
  $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);
+ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
+ const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
+ $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
+ addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
+ /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
+ let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
  $("optOpen").addEventListener("click",()=>open(false));
  $("optX").addEventListener("click",close);$("optCancel").addEventListener("click",close);
  $("optApply").addEventListener("click",()=>{if(!commit())draw()});

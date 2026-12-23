@@ -463,7 +463,10 @@ def _question_row(r: dict, keys: dict) -> dict:
 LOOK_FILE = (
     Path.home() / ".marker" / "ui.json"
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
-LOOK = {"theme": ("dark", "darkplus", "light"), "font": ("13", "14", "15")}
+LOOK = {
+    "theme": ("dark", "darkplus", "light"),
+    "font": ("13", "14", "15", "16", "18", "20"),
+}
 
 
 def _clean_look(d) -> dict:
@@ -477,16 +480,21 @@ def _clean_look(d) -> dict:
 
 def load_look(path: Path | None = None) -> dict:
     try:
-        return _clean_look(json.loads((path or LOOK_FILE).read_text(encoding="utf-8")))
+        d = json.loads((path or LOOK_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    look = _clean_look(d)
+    # 예전 파일(v 없음)의 14는 고른 값이 아니라 그때 기본값이다. 새 기본(16)이 보이게 뺀다
+    if look.get("font") == "14" and "v" not in d:
+        del look["font"]
+    return look
 
 
 def save_look(look, path: Path | None = None) -> bool:
     path = path or LOOK_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(_clean_look(look)), encoding="utf-8")
+        path.write_text(json.dumps({**_clean_look(look), "v": 2}), encoding="utf-8")
     except OSError:
         return False
     return True
