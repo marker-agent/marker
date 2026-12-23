@@ -131,7 +131,7 @@ def test_mix_adapts_to_documents():
             }
         }
 
-    base, why0 = adapt_mix(reg(table=42, image=10), 30)
+    base, why0 = adapt_mix(reg(table=35, image=10), 30)
     assert base == DEFAULT_MIX  # 기준값과 같은 문서면 기본 비율 그대로
     many, why = adapt_mix(reg(table=90, image=0), 30)
     assert "그림 · 스캔 읽기" not in many and sum(many.values()) == 30
