@@ -851,7 +851,7 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
   [null,[
    [{en:"Language",ko:"언어"},seg("lang",[["en",{en:"English",ko:"English"}],["ko",{en:"한국어",ko:"한국어"}]]).replace('data-v="en"','data-v="en" disabled'),{en:"The English screens are coming soon.",ko:"영어 화면은 준비 중이에요."}],
    [{en:"Theme",ko:"테마"},sel("theme",[["dark",{en:"Darcula",ko:"Darcula"}],["darkplus",{en:"Dark+",ko:"Dark+"}],["light",{en:"Light",ko:"Light"}]]),{en:"Darcula and Dark+ follow IntelliJ and VS Code.",ko:"Darcula와 Dark+는 IntelliJ, VS Code 색을 따라요."}],
-   [{en:"Font size",ko:"글꼴 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14 · default",ko:"14 · 기본"}],["15",{en:"15",ko:"15"}],["16",{en:"16 · large",ko:"16 · 크게"}],["18",{en:"18",ko:"18"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl and + or -.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -로도 바꿔요."}],
+   [{en:"Font size",ko:"글꼴 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14",ko:"14"}],["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -, Ctrl과 마우스 휠로도 바꿔요."}],
    [{en:"Density",ko:"밀도"},chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]]]]},
  {id:"models",n:{en:"Models",ko:"모델"},g:[
   [{en:"LLM",ko:"LLM"},[
@@ -882,13 +882,13 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
   [null,[[{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]]]]},
  {id:"keymap",n:{en:"Keymap",ko:"단축키"},g:[
-  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
+  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
  {id:"about",n:{en:"About",ko:"정보"},g:[
   [null,[
    [{en:"Version",ko:"버전"},val("MARKER "+AB.version+" · Python "+AB.python),null],
    [{en:"This window",ko:"이 창"},val(location.host),{en:"Opens only on this computer.",ko:"이 컴퓨터 안에서만 열려요."}],
    [{en:"Updates",ko:"업데이트"},soon,null]]]]}];
- const DEF={lang:LANG,theme:"dark",font:"14",compact:false};
+ const DEF={lang:LANG,theme:"dark",font:"16",compact:false};
  let saved={...DEF};Object.assign(saved,(DATA&&DATA.look)||{});
  let cur={...saved},page="appearance",q="",first=false;
  const opt=$("opt"),body=$("obody"),nav=$("onav");
@@ -921,10 +921,12 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder="⌕ "+T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
  $("optX").setAttribute("aria-label",T(UI.close));$("oHelp").setAttribute("aria-label",T(UI.help));$("oHelp").title=T(UI.help);
  $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);
- /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(14) */
+ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
  const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
  $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
  addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
+ /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
+ let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
  $("optOpen").addEventListener("click",()=>open(false));
  $("optX").addEventListener("click",close);$("optCancel").addEventListener("click",close);
  $("optApply").addEventListener("click",()=>{if(!commit())draw()});

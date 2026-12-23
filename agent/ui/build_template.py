@@ -960,11 +960,14 @@ rep(
 </style>""",
 )
 
-# ── 글자 크기 (#296, 12/23 조영동): 13~20. 왼쪽 아래 "가− 14 가+" 버튼과 Ctrl + · Ctrl − · Ctrl 0.
+# ── 글자 크기 (#296, 12/23 조영동): 13~20. 왼쪽 아래 "가− 14 가+" 버튼과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
+# 기본은 14 → 16 (12/23 조영동: 질문 · 봇 답 · 근거는 글이 길어서 조금 크게)
 # 크게 해도 옆으로 안 넘치게 숫자 칸 · 제목 줄은 접히고, 결과 목록의 쪽 번호는 가운데에 둔다
+rep('["14",{en:"14 · default",ko:"14 · 기본"}]', '["14",{en:"14",ko:"14"}]')
+rep('theme:"dark",font:"14"', 'theme:"dark",font:"16"')
 rep(
     '["15",{en:"15 · large",ko:"15 · 크게"}]]),null]',
-    '["15",{en:"15",ko:"15"}],["16",{en:"16 · large",ko:"16 · 크게"}],["18",{en:"18",ko:"18"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl and + or -.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -로도 바꿔요."}]',
+    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -, Ctrl과 마우스 휠로도 바꿔요."}]',
 )
 rep(
     '        <button class="gear" id="optOpen"',
@@ -989,15 +992,17 @@ rep(
 )
 rep(
     ' $("optOpen").addEventListener("click",()=>open(false));',
-    """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(14) */
+    """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
  const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
  $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
  addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
+ /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
+ let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
  $("optOpen").addEventListener("click",()=>open(false));""",
 )
 rep(
     '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],',
-    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0"],',
+    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],',
 )
 
 # ── 봇 설명서 (12/18 조영동): 새 검사의 봇 칸. 봇 설정 파일의 profile에 저장한다 (봇에게는 안 보낸다)

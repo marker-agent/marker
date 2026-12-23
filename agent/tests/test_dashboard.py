@@ -859,9 +859,10 @@ FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebvie
  const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
  const key=c=>dispatchEvent(new KeyboardEvent("keydown",{code:c,ctrlKey:true,cancelable:true}));
  o.first=size();const h=px();for(let i=0;i<9;i++)$("fzU").click();
- o.max=[size(),$("fzU").disabled,px()>h*1.3];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
+ o.max=[size(),$("fzU").disabled,px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
- key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();o.saved=saved;
+ key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=saved;
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
@@ -896,13 +897,27 @@ def test_글자_크기는_버튼과_단축키로_바뀌고_저장된다(tmp_path
     m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
     assert m, r.stderr.decode("utf-8", "replace")[-800:]
     o = json.loads(h.unescape(m.group(1)))
-    assert o["first"] == "14" and o["max"] == ["20", True, True]
+    assert o["first"] == "16" and o["max"] == ["20", True, True]
     assert o["over"] == 0  # 가장 작은 창에서 가장 크게 해도 옆으로 안 넘친다
     assert o["pager"] < 2  # 쪽 번호는 가운데
-    assert (o["minus"], o["reset"], o["plus"]) == ("18", "14", "15")
-    assert o["saved"] == ["15", "16", "18", "20", "18", "14", "15"]
+    assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
+    assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
+    # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
+    assert o["wheel"] == [True, "20", True, "18", False, "18", True, "18"]
     for size in o["saved"]:  # 화면이 보내는 크기를 저장 쪽도 모두 안다
         assert dashboard._clean_look({"font": size}) == {"font": size}
+
+
+def test_예전_파일의_글꼴_14는_새_기본_크기를_막지_않는다(tmp_path):
+    from ui.dashboard import load_look, save_look
+
+    f = tmp_path / "ui.json"
+    f.write_text('{"theme": "light", "font": "14"}', encoding="utf-8")
+    assert load_look(f) == {"theme": "light"}
+    f.write_text('{"font": "15"}', encoding="utf-8")
+    assert load_look(f) == {"font": "15"}  # 직접 고른 크기는 그대로
+    save_look({"font": "14"}, f)  # 이제부터 고른 14도 그대로
+    assert load_look(f) == {"font": "14"}
 
 
 def test_옵션_창에_시안의_지어낸_값이_없다():
