@@ -282,7 +282,7 @@ def test_explore_uses_the_persona_the_probe_was_written_for(fake_bot, tmp_path):
 def test_prompt_versions():
     from agentic import personas, probes
 
-    assert probes.PROMPTS == {"agent.probe": "v1.3", "agent.paraphrase": "v1.1"}
+    assert probes.PROMPTS == {"agent.probe": "v1.4", "agent.paraphrase": "v1.1"}
     assert personas.PROMPTS == {"agent.persona": "v1.1"}
 
 

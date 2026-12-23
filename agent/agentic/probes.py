@@ -20,10 +20,11 @@ from judge.expected import quote_close
 from prompts import load
 
 from agentic.harness import page_block
+from agentic.intent import SKILLS
 from agentic.llm import S, ask_json, obj, schema
 from agentic.personas import block
 
-PROMPTS = {"agent.probe": "v1.3", "agent.paraphrase": "v1.1"}
+PROMPTS = {"agent.probe": "v1.4", "agent.paraphrase": "v1.1"}
 SYSTEM = load("agent.probe", PROMPTS["agent.probe"])
 PARA_SYSTEM = load("agent.paraphrase", PROMPTS["agent.paraphrase"])
 LEVELS = ("L0", "L1", "L2", "L3")  # L0 = 바꾸지 않음 (문서 말 그대로, 비교용)
@@ -44,13 +45,7 @@ FMT = schema(
                     # 시험할 능력 (출제 의도 카드, agentic.intent.SKILLS)
                     "skill": {
                         "type": "string",
-                        "enum": [
-                            "질의 확장",
-                            "다중 질의",
-                            "하위 질의",
-                            "질의 변환",
-                            "질의 구성",
-                        ],
+                        "enum": SKILLS,
                     },
                 }
             ),

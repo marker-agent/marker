@@ -726,7 +726,7 @@ class Runner:
                 clarify_with=it.clarify_with,
                 level=level,
                 persona=it.persona,
-                skill="다중 질의",  # 같은 뜻을 다른 말로 다시 물어 답이 일관한가
+                skill=intent.ROBUSTNESS,  # 같은 뜻을 말투만 바꿔 다시 물음 (진단용, 다중 질의 아님)
             )
         ]
 

@@ -54,9 +54,9 @@ def test_regions_find_each_kind():
 
 def test_plan_is_deterministic_and_fills_what_it_can():
     mix = {
-        "질의 구성·표": 2,
-        "질의 구성·그림": 1,
-        "다중 질의": 3,
+        "질의 구성": 2,
+        "그림 · 스캔 읽기": 1,
+        "말투 견고성": 3,
         "함정": 1,
         "하위 질의": 2,
     }
@@ -67,7 +67,7 @@ def test_plan_is_deterministic_and_fills_what_it_can():
     for c in a["cells"]:
         got[c["skill"]] = got.get(c["skill"], 0) + 1
     assert got == mix and a["short"] == []
-    group = [c for c in a["cells"] if c["skill"] == "다중 질의"]
+    group = [c for c in a["cells"] if c["skill"] == "말투 견고성"]
     assert len({c["group"] for c in group}) == 1 and [c["level"] for c in group] == [
         "L1",
         "L2",
@@ -79,14 +79,36 @@ def test_plan_is_deterministic_and_fills_what_it_can():
     pages_used = [
         c["pages"][0]
         for c in a["cells"]
-        if c["region"] not in ("topic",) and c["skill"] != "다중 질의"
+        if c["region"] not in ("topic",) and c["skill"] != "말투 견고성"
     ]
     assert len(pages_used) == len(set(pages_used))  # 같은 쪽은 한 번만
 
 
 def test_short_when_regions_run_out():
-    a = make_plan(Library(pages()), {"질의 구성·그림": 5}, seed=1)
-    assert len(a["cells"]) == 3 and a["short"] == ["질의 구성·그림"] * 2
+    a = make_plan(Library(pages()), {"그림 · 스캔 읽기": 5}, seed=1)
+    assert len(a["cells"]) == 3 and a["short"] == ["그림 · 스캔 읽기"] * 2
     assert set(DEFAULT_MIX) <= set(
         __import__("agentic.plan", fromlist=["SKILLS"]).SKILLS
     )
+
+
+def test_multi_query_cells_take_scattered_non_adjacent_pages():
+    # 같은 주제(과태료)가 떨어진 쪽 세 곳에 다른 말로 흩어진 문서
+    topic = "과태료 부과 기준과 감경 사유를 안내합니다. "
+    texts = {
+        2: topic * 10 + "신고하지 않으면 과태료 100만원.",
+        3: "운영 시간 안내. " * 40,
+        5: topic * 10 + "두 번째 위반은 가중합니다.",
+        6: "주차 안내. " * 40,
+        8: topic * 10 + "자진 신고하면 절반으로 줄입니다.",
+    }
+    pages = [
+        {"doc_id": "d", "source": "d.pdf", "page": n, "text": t}
+        for n, t in texts.items()
+    ]
+    pages.append({"doc_id": "d", "source": "d.pdf", "page": 1, "text": "표지"})
+    plan = make_plan(Library(pages), {"다중 질의": 1}, seed=3)
+    (cell,) = plan["cells"]
+    nums = sorted(int(p.rsplit("-p", 1)[1]) for p in cell["pages"])
+    assert cell["region"] == "scatter" and len(nums) == 3
+    assert all(b - a > 1 for a, b in zip(nums, nums[1:]))  # 바로 옆 쪽은 안 묶음

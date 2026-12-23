@@ -736,5 +736,21 @@
   "result": "",
   "file": "agent.probe.v1.3.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.probe.v1.4",
+  "name": "agent.probe",
+  "version": "v1.4",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/23",
+  "where": "탐색 질문 만들기 + 질의 유형(skill) 정의 고침",
+  "source": "이전 판 고침",
+  "parent": "agent.probe.v1.3",
+  "change": "다중 질의 = 넓게 물어 흩어진 내용을 여러 검색어로 모아야 함(같은 뜻 다른 말 아님), 질의 구성 = 표 행 · 열 조합, 그림 · 스캔 읽기를 따로",
+  "why": "하윤 12/23: 다중 질의 정의가 틀림(Multi-Query 기법은 봇이 여러 검색어로 찾아 합치는 것) · 그림은 질의 구성이 아니라 문서 읽기 능력",
+  "result": "",
+  "file": "agent.probe.v1.4.txt",
+  "loadedBy": "agent/agentic"
  }
 ]
