@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -988,14 +989,15 @@ def test_봇_설명서는_봇에게_보내지_않는다():
     assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)
 
 
-def test_판정은_쉬운_이름과_코드_이름을_같이_보여_준다():
+def test_판정은_한국어_화면에서_한글_이름만_보여_준다():
     from judge.run_m0 import VERDICT_TO_BINARY
     from ui.dashboard import TEMPLATE
 
     html = TEMPLATE.read_text(encoding="utf-8")
     names = re.search(r"const VK=\{(.*?)\};", html).group(1)
     assert set(re.findall(r"(\w+):", names)) == set(VERDICT_TO_BINARY)
-    assert "<small>${VK[v]||v}</small><code>${v}</code>" in html
+    # 한국어 화면은 한글 이름만, 코드 이름은 영어 화면에서만 (#304)
+    assert '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}' in html
 
 
 def test_실제_값이_없는_시안_화면은_안_들어간다():
@@ -1188,3 +1190,19 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     assert o["live"] == o["a"] + o["g"]
     assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
+
+
+def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    seen = {}
+    fake = types.SimpleNamespace(
+        create_window=lambda *a, **k: object(), start=lambda **k: seen.update(k)
+    )
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    monkeypatch.setattr(dashboard, "_own_taskbar", lambda: seen.update(own=True))
+    dashboard.serve("<html></html>")
+    assert seen["own"]
+    assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
