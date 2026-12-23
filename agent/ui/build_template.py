@@ -1182,7 +1182,7 @@ rep(
     """mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
 .mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
 .rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
-.app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light] .app .title .wc i{color:#5d5d58}:root[data-theme=light] .app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light] .app .title .wc i.x:hover{background:#c42b1c;color:#fff}
+.app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light].app .title .wc i{color:#5d5d58}:root[data-theme=light].app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light].app .title .wc i.x:hover{background:#c42b1c;color:#fff}
 </style>""",
 )
 rep(
@@ -1325,6 +1325,21 @@ rep(
     ".mkkey[hidden]{display:none}\n",
     '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
 )
+
+# ── 고정폭 글꼴에 없는 한글이 깨져 보이지 않게 본문 글꼴로 잇는다. 이름과 버전이 같은 봇은 한 번만 적는다 (#298)
+t = t.replace(
+    '"JetBrains Mono",ui-monospace,monospace', '"JetBrains Mono",var(--ff),monospace'
+)
+t = t.replace('"JetBrains Mono",monospace', '"JetBrains Mono",var(--ff),monospace')
+rep(
+    "const judgeOf=v=>",
+    'const botText=r=>r.botVersions.map(v=>v.replace(/^(\\S+) \\1$/,"$1")).join(", ");\nconst judgeOf=v=>',
+)
+rep(
+    '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
+    '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
+)
+rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
