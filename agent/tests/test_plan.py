@@ -185,3 +185,5 @@ def test_personas_by_doc_only_ask_about_their_own_document():
     assert {c["persona"] for c in plan["cells"]} - {
         "일반인"
     }  # 문서 사람도 실제로 배정됨
+    gen = sum(c["persona"] == "일반인" for c in plan["cells"])
+    assert gen >= 0.3 * len(plan["cells"]) - 1  # 문서마다 목록이 달라도 일반인 30% 이상
