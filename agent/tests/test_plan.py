@@ -145,3 +145,24 @@ def test_mix_adapts_to_documents():
         few["질의 구성"] <= 2 and few["그림 · 스캔 읽기"] <= 1
     )  # 고를 쪽 수보다 많이 안 줌
     assert sum(few.values()) == 200
+
+
+def test_rounding_gives_leftovers_to_largest_remainders():
+    from agentic.plan import adapt_mix
+
+    r = {
+        "d": {
+            "body": [0] * 353,
+            "table": [0] * 123,
+            "image": [0] * 35,
+            "pair": [0] * 343,
+            "scatter": [0] * 332,
+            "cond": [0] * 236,
+            "value": [0] * 119,
+            "topic": [0],
+        }
+    }
+    got, _ = adapt_mix(
+        r, 30
+    )  # 공공 실측 구역 수 → 기본 비율 그대로여야 함 (3.98 → 4, 1.98 → 2)
+    assert got == DEFAULT_MIX

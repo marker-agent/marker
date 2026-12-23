@@ -234,15 +234,21 @@ def adapt_mix(
     count = {s: 0 for s in base}
     left = n
     while left > 0 and live:
+        # 최대 나머지 방식: 몫의 정수 부분을 먼저 주고, 남는 칸은 버린 소수 부분이 큰 순으로 하나씩
         tw = sum(weight[s] for s in live)
         raw = {s: left * weight[s] / tw for s in live}
-        add = {s: min(int(raw[s]), cap[s] - count[s]) for s in live}
-        if sum(add.values()) == 0:  # 나머지 하나씩: 몫이 큰 순
-            s = max(live, key=lambda k: (raw[k] - int(raw[k]), weight[k], k))
-            add = {s: 1}
-        for s, a in add.items():
+        given = 0
+        for s in live:
+            a = min(int(raw[s]), cap[s] - count[s])
             count[s] += a
-            left -= a
+            given += a
+        left -= given
+        for s in sorted(live, key=lambda k: (-(raw[k] - int(raw[k])), -weight[k], k)):
+            if left == 0:
+                break
+            if count[s] < cap[s]:
+                count[s] += 1
+                left -= 1
         live = [s for s in live if count[s] < cap[s]]
     # 있는 유형은 최소 1 (가장 많은 유형에서 하나씩 덜어 옴)
     for s in base:
