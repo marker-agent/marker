@@ -993,3 +993,105 @@ def test_실제_값이_없는_시안_화면은_안_들어간다():
         "--min-score",
     ):
         assert fake not in html, fake
+
+
+# ── 되묻기 (#291): 새 검사의 켜기 칸 → --clarify, 결과의 대화 보기 ──
+TURNS = [
+    {"seq": 1, "role": "marker", "text": "보증금이 얼마예요?"},
+    {"seq": 2, "role": "bot", "text": "어떤 병인가요? <b>", "clarify": True},
+    {"seq": 3, "role": "marker", "text": "360mL 소주병이요"},
+    {"seq": 4, "role": "bot", "text": "100원이에요", "clarify": False},
+]
+
+
+def test_되묻기를_켜면_marker_run에_clarify가_붙는다(tmp_path, monkeypatch):
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    opts = {"bot": "0", "questions": str(q), "judge": "m0"}
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    assert "--clarify" not in runner.command(opts)[0]
+    assert "--clarify" not in runner.command({**opts, "clarify": False})[0]
+    cmd, _ = runner.command({**opts, "clarify": True})
+    assert cmd[-1] == "--clarify" and KEY not in cmd
+    # 규칙 채점(m0)이어도 되묻기 판단에 키가 필요하다. 봇에 묻기 전에 알려 준다
+    monkeypatch.delenv("OPENAI_API_KEY")
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+        runner.command({**opts, "clarify": True})
+
+
+def _clarify_run(tmp_path):
+    """q1은 되묻기 1번, q2는 되묻지 않은 대화, q3는 turns가 없는 예전 답."""
+    base = {"botName": "bot-a", "botVersion": "v1", "question": "보증금이 얼마예요?"}
+    v = [{**verdict("q1", "clarified"), "clarifyCount": 1}]
+    v += [verdict("q2", "grounded"), verdict("q3", "grounded")]
+    a = [
+        {**base, "questionId": "q1", "answer": "100원이에요", "turns": TURNS},
+        {**base, "questionId": "q2", "answer": "100원", "turns": TURNS[:2]},
+        {**base, "questionId": "q3", "answer": "100원"},
+    ]
+    _jl(tmp_path / "verdicts.jsonl", v)
+    _jl(tmp_path / "answers.jsonl", a)
+    return build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl")
+
+
+def test_대화는_되물음이_있었던_문항에만_실린다(tmp_path):
+    q1, q2, q3 = _clarify_run(tmp_path)["runs"][0]["items"]
+    assert q1["clarifyCount"] == 1
+    assert [(t["role"], t["text"]) for t in q1["dialogue"]] == [
+        (t["role"], t["text"]) for t in TURNS
+    ]
+    assert q2["dialogue"] is None and q3["dialogue"] is None
+    assert q3["clarifyCount"] == 0
+
+
+def test_시험지마다_되물으면_줄_조건이_적힌_질문_수를_센다(tmp_path):
+    from ui.dashboard import question_sets
+
+    q = {"id": "q1", "text": "얼마예요?", "gold_answer": "100원"}
+    _jl(tmp_path / "data" / "q.jsonl", [{**q, "clarifyWith": "소주병"}, q])
+    assert question_sets(tmp_path)[0]["conditions"] == 1
+
+
+CLARIFY_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const q=i=>document.querySelector(`#rowsR [data-i="${i}"]`),o={};
+ o.tag=[0,1,2].map(i=>(q(i).querySelector(".cq")||{}).textContent||"");
+ o.more=[0,1,2].map(i=>{const m=q(i).querySelector(".more");return m.hidden?"":m.textContent});
+ [0,1,2].forEach(i=>q(i).querySelector(".rq").click());
+ o.turns=[0,1,2].map(i=>[...q(i).querySelectorAll(".turn")].map(t=>[...t.children].map(c=>c.textContent)));
+ const cmd=()=>document.getElementById("sCmd").textContent,key=()=>document.getElementById("sKey").textContent;
+ location.hash="setup";setupView();const j=document.getElementById("sJudge");j.value="m0";setupFill();
+ o.off=[cmd(),key()];document.getElementById("sClar").click();o.on=[cmd(),key()];
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_화면에서_되묻기를_켜고_대화를_펼쳐_본다(tmp_path, monkeypatch):
+    import html as h
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(page.replace("</body>", CLARIFY_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["tag"] == ["되묻기 1번", "", ""]
+    assert o["more"][0] == "대화 보기 ▾" and o["more"][1:] == ["", ""]
+    who = {"marker": "MARKER", "bot": "봇"}
+    assert o["turns"] == [[[who[t["role"]], t["text"]] for t in TURNS], [], []]
+    assert "--clarify" not in o["off"][0] and o["off"][1] == "필요 없음"
+    assert o["on"][0].endswith("--clarify") and "OPENAI_API_KEY" in o["on"][1]

@@ -1113,5 +1113,70 @@ rep(
 </style>""",
 )
 
+# ── 되묻기 (#291): 새 검사의 "되묻기 켜기"(marker run --clarify) + 결과 · 실시간의 대화 보기
+rep(
+    '<label>질문 개수<select id="sLim"></select></label>\n',
+    """<label>질문 개수<select id="sLim"></select></label>
+          <label class="ck wide"><input type="checkbox" id="sClar"><span><b>되묻기 켜기</b><small id="sClarH"></small></span></label>
+""",
+)
+rep(
+    "</style>",
+    """.form .ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer;justify-self:start}.form .ck input:not([type=radio]){width:16px;height:16px;padding:0;margin:3px 0 0;flex:none;accent-color:var(--lime);cursor:pointer}
+.ck b{display:block;font-weight:400;font-size:13.5px;color:var(--ink);line-height:22px}.form .ck small{display:block;margin-top:2px;line-height:1.6}
+.cq{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--hair2);color:var(--mute);border-radius:4px;font-size:11px;line-height:16px}
+.rx .turns{margin-left:56px}.turn p,.rx .turn p{margin:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}.turn:first-child{border-top:0}
+.fi .turns{margin-top:8px;cursor:default}.fi .turn p{font-size:13.5px}.fi .tk{margin-top:5px;font-size:12px;color:var(--mute)}.fi:not(.open) .turns,.fi.open .tk{display:none}
+</style>""",
+)
+rep(
+    'b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);',
+    'b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j),clar=$("sClar").checked;',
+)
+rep('$("sKey").innerHTML=!llm?\'', '$("sKey").innerHTML=!llm&&!clar?\'')
+rep(
+    '(n?" --limit "+n:"");\n',
+    """(n?" --limit "+n:"")+(clar?" --clarify":"");
+ const qs=(DATA.questionSets||[]).find(x=>x.path===q);
+ $("sClarH").textContent="봇이 조건을 되물으면, 질문 파일에 적힌 조건을 주고 이어서 물어요. 규칙 채점이어도 OpenAI 키가 필요해요."+(!qs?"":qs.conditions?" 이 파일에는 조건이 적힌 질문이 "+qs.conditions+"개 있어요.":' 이 파일에는 적힌 조건이 없어서, 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.');
+""",
+)
+rep(
+    '(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":',
+    '(llm?"LLM 채점"+(clar?"과 되묻기 판단":"")+"에 OpenAI 키로 비용이 들어요 · ":clar?"규칙 채점이지만 되묻기 판단에 OpenAI 키로 비용이 들어요 · ":',
+)
+rep(
+    'judge:$("sJudge").value,limit:$("sLim").value});',
+    'judge:$("sJudge").value,limit:$("sLim").value,clarify:$("sClar").checked});',
+)
+rep('["sBot","sJudge","sQ","sLim"]', '["sBot","sJudge","sQ","sLim","sClar"]')
+# 대화 보기: 되물음이 있었던 문항만 (dialogue가 null이면 예전과 똑같이 보인다)
+rep(
+    "/* one verdict list + detail",
+    """const talkN=x=>"되묻기"+(x.clarifyCount?" "+x.clarifyCount+"번":"");
+const talkHTML=x=>`<div class="turns">${x.dialogue.map(t=>`<div class="turn ${t.role==="marker"?"m":""}"><span>${t.role==="marker"?"MARKER":"봇"}</span><p>${esc(t.error?"(봇 오류) "+t.error:t.text||"(빈 답)")}</p></div>`).join("")}</div>`;
+/* one verdict list + detail""",
+)
+rep(
+    '.join(" · "))}${warnTag(i)}</p>',
+    '.join(" · "))}${it.dialogue?`<span class="cq">${talkN(it)}</span>`:""}${warnTag(i)}</p>',
+)
+rep(
+    '${open?`<div class="rx">',
+    '${open?`<div class="rx">${it.dialogue?`<p><span class="fl">대화</span></p>${talkHTML(it)}`:""}',
+)
+rep(
+    '${open?"접기 ▴":"더 보기 ▾"}',
+    '${open?"접기 ▴":it.dialogue?"대화 보기 ▾":"더 보기 ▾"}',
+)
+rep(
+    'el.querySelector(".more").hidden=!',
+    'el.querySelector(".more").hidden=!(IT[+el.dataset.i]||{}).dialogue&&!',
+)
+rep(
+    '${li("이유","y",x.reason)}</div>',
+    '${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div>',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
