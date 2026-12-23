@@ -254,4 +254,4 @@
   - 일부만 맞음 · 틀림 → `partial` · `contradiction` · `hallucination` (되물은 것만으로는 맞음이 아니에요)
   - 되묻기 3번이 지나도 답이 없음 → `missed`
 - 조건이 다 있는 질문(애매하지 않은 질문)에 되묻기만 하고 답하지 않으면 `missed`예요 (답이 있는데 안 함). 되물은 뒤 결국 답했으면 그 답을 보통처럼 채점해요.
-- 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "틀림"이라 재현율 · 정밀도에는 영향이 없어요 (두 칸으로 접는 규칙은 [team-context.md](team-context.md) "MARKER 채점기 지표").
+- 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "틀림"이라 재현율 · 정밀도에는 영향이 없어요 (두 칸으로 접는 규칙은 [evaluation.md](evaluation.md) "MARKER 채점기 지표").

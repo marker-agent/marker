@@ -1,6 +1,6 @@
 """판정을 점수 요약과 리포트 HTML로 바꾼다.
 
-점수 세는 법은 docs/team-context.md를 따른다.
+점수 세는 법은 docs/evaluation.md를 따른다.
 - 맞음: grounded · unknown_ok · clarified / 부분: partial / 틀림: contradiction · hallucination / 모른다고 함: missed
 - 정답률(correctRate) = 맞음 ÷ 채점한 수. 점수(score)는 부분을 0.5로 센다
 - 오답률(wrongRate) = (틀림 + 모른다고 함) ÷ 채점한 수

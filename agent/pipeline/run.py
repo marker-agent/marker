@@ -160,7 +160,7 @@ JUDGES = {
 }
 LLM_JUDGES = {"m1", "m2"}  # OpenAI 키가 필요한 채점기
 DEFAULT_JUDGE = "m2"
-# team-context.md "심판 모델은 gpt-5.4-mini · 생각 단계 low (12/14)"
+# evaluation.md "심판 모델은 gpt-5.4-mini · 생각 단계 low (12/14)"
 DEFAULT_MODEL = "gpt-5.4-mini"
 DEFAULT_EFFORT = "low"
 

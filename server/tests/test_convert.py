@@ -227,3 +227,87 @@ def test_bot_to_engine_rejects_env_outside_prefix(monkeypatch):
 def test_bot_to_engine_rejects_env_in_endpoint():
     with pytest.raises(convert.BotEnvNotAllowed):
         convert.bot_to_engine("b", "v1", "http://${DATABASE_URL}/chat", {})
+
+
+# ---------- 봇 등록 검사 (env_names_missing · literal_secrets) ----------
+
+
+def test_env_names_missing_names_only():
+    bot = {
+        "url": "http://bot",
+        "headers": {"Authorization": "Bearer ${BOT_A}", "X": "${BOT_B}"},
+    }
+    assert convert.env_names_missing(bot, {"BOT_A": "v"}) == ["BOT_B"]
+    assert convert.env_names_missing(bot, {"BOT_A": "v", "BOT_B": ""}) == ["BOT_B"]
+    assert convert.env_names_missing(bot, {"BOT_A": "v", "BOT_B": "w"}) == []
+
+
+@pytest.mark.parametrize(
+    "endpoint, config",
+    [
+        ("https://bot/chat", {}),
+        (
+            "https://bot/chat/0f8fad5b-d9cb-469f-a165-70867728950e",  # 경로의 긴 id는 봄
+            {
+                "headers": {
+                    "Authorization": "Bearer ${BOT_KEY}",
+                    "X-Api-Key": "${BOT_KEY2}",
+                    "Content-Type": "application/json",
+                    "Accept-Language": "ko-KR",
+                },
+                "request": {
+                    "body": {
+                        "message": "{question}",
+                        "user": "marker",
+                        "token": "${BOT_T}",
+                        "history": [],
+                        "max_tokens": 512,
+                    }
+                },
+            },
+        ),
+        ("https://bot/chat?key=${BOT_KEY}&lang=ko", {}),
+        ("https://bot/chat", {"headers": {"Authorization": "Basic ${BOT_BASIC}"}}),
+    ],
+)
+def test_literal_secrets_ok(endpoint, config):
+    assert convert.literal_secrets(endpoint, config) == []
+
+
+@pytest.mark.parametrize(
+    "endpoint, config, where",
+    [
+        (
+            "https://bot",
+            {"headers": {"Authorization": "Bearer abcdefgh12345678"}},
+            "headers.Authorization",
+        ),
+        ("https://bot", {"headers": {"Authorization": "xyz"}}, "headers.Authorization"),
+        ("https://bot", {"headers": {"X-API-KEY": "short1"}}, "headers.X-API-KEY"),
+        ("https://bot", {"headers": {"Cookie": "sid=1"}}, "headers.Cookie"),
+        (
+            "https://bot",
+            {"headers": {"X-Custom": "sk-proj-abcdefgh1234"}},
+            "headers.X-Custom",
+        ),
+        (
+            "https://bot",
+            {"headers": {"X-Custom": "AbCdEf0123456789AbCdEf0123"}},  # 긴 토큰
+            "headers.X-Custom",
+        ),
+        (
+            "https://bot",
+            {"request": {"body": {"auth": {"secret": "s3cr3t"}}}},
+            "request.body.auth.secret",
+        ),
+        (
+            "https://bot",
+            {"request": {"body": {"keys": ["sk-abcdefghijklmno"]}}},
+            "request.body.keys.0",
+        ),
+        ("https://bot?access_token=zzz", {}, "endpoint"),
+        ("https://bot/sk-abcdefghijklmnop/chat", {}, "endpoint"),
+    ],
+)
+def test_literal_secrets_found(endpoint, config, where):
+    assert convert.literal_secrets(endpoint, config) == [where]
