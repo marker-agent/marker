@@ -81,6 +81,17 @@ def _num(x):
         return None
 
 
+def dialogue_of(a: dict) -> list[dict] | None:
+    """되묻기 대화의 모든 줄 (#291). 한 번만 묻고 끝났거나 turns가 없는 예전 답은 None (질문 · 봇 답과 같아서)."""
+    turns = a.get("turns") or []
+    if len(turns) <= 2:
+        return None
+    return [
+        {"role": t.get("role"), "text": t.get("text"), "error": t.get("error")}
+        for t in turns
+    ]
+
+
 def item(v: dict, a: dict | None, human: str | None) -> dict:
     """판정 한 줄 + 답 한 줄 → 문항 목록 한 줄."""
     a = a or {}
@@ -116,6 +127,8 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "refusal": bool((v.get("checks") or {}).get("refusal")),
         "seconds": m.get("seconds"),
         "costUsd": m.get("cost_usd"),
+        "clarifyCount": v.get("clarifyCount") or a.get("clarifyCount") or 0,
+        "dialogue": dialogue_of(a),
         "botLatencyMs": _num(a.get("latency_ms")),
         "human": human,
     }
@@ -418,6 +431,10 @@ def question_sets(base: Path | None = None) -> list[dict]:
                 "dir": f.parent.relative_to(base).as_posix(),
                 "n": len(rows),
                 "truncated": len(rows) > QSET_ROWS,
+                # 봇이 되물으면 줄 조건이 적힌 질문 수 (connect/clarify.py가 읽는 칸)
+                "conditions": sum(
+                    bool(str(r.get("clarifyWith") or "").strip()) for r in rows
+                ),
                 "rows": [_question_row(r, keys) for r in rows[:QSET_ROWS]],
             }
         )
@@ -730,6 +747,12 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
+        if opts.get("clarify") is True:
+            if not os.environ.get("OPENAI_API_KEY"):
+                raise ValueError(
+                    "되묻기를 켜려면 .env에 OPENAI_API_KEY가 필요해요. 넣은 뒤 이 창을 다시 열어 주세요"
+                )
+            cmd.append("--clarify")
         try:
             rows = _read_rows(questions)
         except (OSError, ValueError) as e:
