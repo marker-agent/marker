@@ -53,6 +53,12 @@ def main(argv=None):
     s.add_argument("--max-steps", type=int, default=30)
     s.add_argument("--max-usd", type=float, default=1.0)
     s.add_argument("--personas", default="", help="JSON 파일 경로 또는 JSON 글")
+    s = sub.add_parser("plan", help="출제 계획표 1단계: 구역 뽑기 + 칸 배정 (LLM 없음)")
+    s.add_argument("--docs", required=True)
+    s.add_argument("--personas", default="", help="JSON 파일 경로 또는 JSON 글")
+    s.add_argument("--mix", default="", help="유형별 칸 수 JSON (기본: 시범 30칸 안)")
+    s.add_argument("--seed", type=int, default=42)
+    s.add_argument("--out", default="", help="계획표 JSON 저장 경로")
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
@@ -93,6 +99,21 @@ def main(argv=None):
             personas=load_personas(a.personas),
         )
         out = rt.report(rid)
+    elif a.cmd == "plan":
+        from pathlib import Path
+
+        from agentic.plan import make_plan
+
+        out = make_plan(
+            rt.load_docs(a.docs),
+            json.loads(a.mix) if a.mix else None,
+            load_personas(a.personas),
+            a.seed,
+        )
+        if a.out:
+            Path(a.out).write_text(
+                json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
     elif a.cmd == "personas":
         out = rt.suggest_personas(a.docs, a.n)
     elif a.cmd == "regression":
