@@ -1360,6 +1360,19 @@ rep(
 )
 rep("코드 이름은 옆에 같이 보인다", "코드 이름은 영어 화면에서만 보인다")
 
+# "누가 봄 · LLM" 대신 한마디로, 채점기 이름(AI 채점 · 규칙 채점)과 같은 말로 (#304)
+rep(
+    'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};',
+    'const JK={rule:"규칙으로 채점",llm:"AI가 채점",jev:"Jev가 채점"};',
+)
+rep(
+    "<span>누가 봄 · ${esc(JK[d[4]]||d[4])}</span>",
+    "<span>${esc(JK[d[4]]||d[4])}</span>",
+)
+rep("<span>LLM이 채점한 답</span>", "<span>AI가 채점한 답</span>")
+rep('ko:"LLM이 채점"', 'ko:"AI가 채점"')
+rep('(llm?"LLM 채점"', '(llm?"AI 채점"')
+
 rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
 out.write_text(t, encoding="utf-8")
