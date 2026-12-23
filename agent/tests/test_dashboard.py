@@ -1192,17 +1192,43 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
 
 
+class _Event:
+    def __iadd__(self, f):
+        return self
+
+
 def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
     import types
 
     from ui import dashboard
 
     seen = {}
+    events = types.SimpleNamespace(maximized=_Event(), restored=_Event())
     fake = types.SimpleNamespace(
-        create_window=lambda *a, **k: object(), start=lambda **k: seen.update(k)
+        create_window=lambda *a, **k: types.SimpleNamespace(events=events),
+        start=lambda **k: seen.update(k),
     )
     monkeypatch.setitem(sys.modules, "webview", fake)
     monkeypatch.setattr(dashboard, "_own_taskbar", lambda: seen.update(own=True))
     dashboard.serve("<html></html>")
     assert seen["own"]
     assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
+
+
+def test_최대화하기_전에_작업_표시줄_자리를_비운다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    did = []
+    monkeypatch.setattr(dashboard, "_fit_work_area", lambda w: did.append("fit"))
+    api = dashboard.WindowApi()
+    api._window = types.SimpleNamespace(
+        maximize=lambda: did.append("max") or api._on_state(True),
+        restore=lambda: did.append("restore") or api._on_state(False),
+        evaluate_js=did.append,
+    )
+    api.toggle_maximize()
+    api.toggle_maximize()
+    on, off = (f"window.markerMaxed?.({v})" for v in ("true", "false"))
+    assert did == ["fit", "max", on, "restore", off]  # 버튼 모양도 같이 바뀐다

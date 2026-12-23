@@ -944,6 +944,29 @@ def picked_questions(path: Path, base: Path) -> dict:
     return {"ok": True, "path": shown, "n": len(rows)}
 
 
+def _fit_work_area(window) -> None:
+    """최대화할 자리를 작업 표시줄을 뺀 곳으로. 윈도에서 테두리 없는 창은 그냥 최대화하면 화면을 다 덮는다."""
+    if sys.platform != "win32":
+        return
+    try:
+        from System import Func, Type  # pywebview가 윈도에서 쓰는 .NET (pythonnet)
+        from System.Drawing import Rectangle
+        from System.Windows.Forms import Screen
+
+        form = window.native
+
+        def fit():
+            screen = Screen.FromControl(form)  # 창이 지금 있는 모니터
+            work, full = screen.WorkingArea, screen.Bounds
+            form.MaximizedBounds = Rectangle(
+                work.X - full.X, work.Y - full.Y, work.Width, work.Height
+            )
+
+        form.Invoke(Func[Type](fit))
+    except Exception as e:  # 못 맞춰도 최대화는 된다
+        print(f"작업 표시줄 자리를 못 비웠어요: {e}", file=sys.stderr)
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -976,6 +999,32 @@ class WindowApi:
         )
         return picked_questions(Path(got[0]), base) if got else None
 
+    def save_compare(self, data):
+        """비교 화면의 "파일로 저장": 어디에 둘지 묻고 compare.html을 쓴다. 취소하면 None."""
+        import webview
+
+        from ui.compare_file import render_compare
+
+        try:
+            html = render_compare(data)
+        except (KeyError, TypeError, ValueError) as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        runs = self._runner.runs_dir
+        got = self._window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(runs if runs.is_dir() else self._runner.here.base),
+            save_filename="compare.html",
+            file_types=("웹 문서 (*.html)",),
+        )
+        if not got:
+            return None
+        path = Path(got if isinstance(got, str) else got[0])
+        try:
+            path.write_text(html, encoding="utf-8")
+        except OSError as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        return {"ok": True, "path": str(path)}
+
     def save_look(self, look):
         return save_look(look)
 
@@ -1005,8 +1054,13 @@ class WindowApi:
         if self._maximized:
             self._window.restore()
         else:
+            _fit_work_area(self._window)
             self._window.maximize()
-        self._maximized = not self._maximized
+
+    def _on_state(self, maximized: bool):
+        """창이 커지거나 돌아올 때마다 (버튼 · 더블클릭 · 윈도 단축키 모두) 버튼 모양을 맞춘다."""
+        self._maximized = maximized
+        self._window.evaluate_js(f"window.markerMaxed?.({str(maximized).lower()})")
 
     def close(self):
         self._window.destroy()
@@ -1065,6 +1119,8 @@ def serve(
             background_color="#121312",
             js_api=api,
         )
+        api._window.events.maximized += lambda: api._on_state(True)
+        api._window.events.restored += lambda: api._on_state(False)
         _own_taskbar()
         webview.start(icon=str(ICON))
         server.shutdown()
