@@ -1475,5 +1475,14 @@ addEventListener("pywebviewready",()=>{if(!$("v-compare").hidden)cmpSaveBtn()});
 function compareDraw(){cmpSaveBtn();""",
 )
 
+# 어두운 화면 색 (#310): 밝은 색을 반투명으로 깔면 검은 바탕과 섞여 탁해져서 섞이지 않는 색으로. 밝은 화면은 그대로다
+rep(
+    ".cmpS{margin:12px 0 0;",
+    """:root:not([data-theme=light]) .qgrid button.b,:root:not([data-theme=light]) .key em.b::before{background:#c6f432;border-color:#c6f432;color:#141a02}:root:not([data-theme=light]) .qgrid button.w,:root:not([data-theme=light]) .key em.w::before{background:#ff7a7a;border-color:#ff7a7a;color:#2a0606}:root:not([data-theme=light]) .qgrid button.g,:root:not([data-theme=light]) .key em.g::before{background:#565b57;border-color:#565b57;color:#fff}:root:not([data-theme=light]) .qgrid button.sb,:root:not([data-theme=light]) .key em.sb::before{background:transparent;border-color:#ff7a7a;color:#ff9c9c}:root:not([data-theme=light]) .qgrid button:not(.b,.w,.g,.sb),:root:not([data-theme=light]) .key em:not(.b,.w,.g,.sb)::before{border:1px dashed #8b918c;color:#b9beba}
+:root:not([data-theme=light]) mark.mk{color:#111}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:#ff9a9a}:root:not([data-theme=light]) mark.mk.extra{background:#ffd479}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:#7ce3a6}
+.side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
+.cmpS{margin:12px 0 0;""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
