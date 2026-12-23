@@ -19,7 +19,7 @@ import re
 from evidence.index import chunk_id
 from evidence.table_rows import parse_tables
 
-from agentic.personas import normalize, pick
+from agentic.personas import GENERAL, GENERAL_SHARE, normalize, pick
 
 # 유형 → (시험지 type, media, 필요한 구역). docs/question-plan.md "1. 표의 축 A"
 SKILLS = {
@@ -195,6 +195,19 @@ def regions(lib) -> dict:
     return out
 
 
+def _who(doc_list: list[dict] | None, people: list[dict], used: dict[str, int]) -> dict:
+    """다음 칸의 페르소나. 문서마다 목록이 있으면 일반인은 계획 전체 기준으로 GENERAL_SHARE를 채우고,
+    나머지는 그 문서 사람 중 덜 쓴 사람 (목록이 문서마다 달라 가중치 차례만 쓰면 일반인이 밀리기 때문, 12/23)."""
+    if not doc_list:
+        return pick(people, used)
+    total = sum(used.values())
+    gen = GENERAL["name"]
+    own = [p for p in doc_list if p["name"] != gen]
+    if not own or used.get(gen, 0) < GENERAL_SHARE * (total + 1):
+        return next(p for p in doc_list if p["name"] == gen)
+    return min(own, key=lambda p: (used.get(p["name"], 0), p["name"]))
+
+
 def _weighted(weights: dict[str, float], used: dict[str, int]) -> str:
     return min(weights, key=lambda k: ((used.get(k, 0) + 1) / weights[k], k))
 
@@ -324,7 +337,7 @@ def make_plan(
                         used_pages.add(extra)
             group = f"G{len(cells) + 1:02d}" if size > 1 else ""
             for k in range(size):
-                who = pick(doc_people.get(doc, people), p_used)
+                who = _who(doc_people.get(doc), people, p_used)
                 p_used[who["name"]] = p_used.get(who["name"], 0) + 1
                 level = ["L1", "L2", "L3"][k] if size > 1 else _weighted(LEVELS, l_used)
                 l_used[level] = l_used.get(level, 0) + 1
