@@ -433,7 +433,7 @@ pre .k{color:var(--lime)}
 .rx{display:grid;gap:4px}.rsrc{margin-left:56px;padding:8px 10px;border:1px solid var(--hair);border-radius:6px;display:grid;gap:3px}.rsrc b{font-weight:500;color:var(--ink)}.more{display:inline-block;margin-top:5px;font-size:12px;color:var(--mute)}.ri:hover .more{color:var(--ink)}
 .rt{width:168px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;color:var(--dim)}.rt .tag{max-width:100%}
 .wrap,.menu{zoom:var(--fz,1)}
-.nums.six{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
+.big .nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.big .nums.six>:nth-child(4){border-left:0;padding-left:0}@media(max-width:1000px){.nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.nums.six>:nth-child(4){border-left:0;padding-left:0}}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
 .pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
 .fsz{display:flex;align-items:center;gap:4px;margin:4px 0 0 -8px}.fsz button{all:unset;box-sizing:border-box;min-width:36px;height:30px;text-align:center;border-radius:6px;font-size:13px;color:var(--mute);cursor:pointer}.fsz button:hover{color:var(--ink);background:var(--bg3)}.fsz button:focus-visible{outline:2px solid var(--lime)}.fsz button[disabled]{opacity:.4;cursor:default}.fsz span{min-width:22px;text-align:center;color:var(--ink);font-size:13px}
 .dlg{overflow:hidden;border-color:#4b4f49;box-shadow:0 16px 48px rgba(0,0,0,.6)}:root[data-theme=darkplus] .dlg{border-color:#555}:root[data-theme=light] .dlg{border-color:#a5a39b;box-shadow:0 16px 48px rgba(0,0,0,.3)}.app .scrim{inset:0}.app.framed .scrim{top:38px}
@@ -887,7 +887,7 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  const hl=(t,q)=>{if(!q)return t;const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+"<mark>"+t.slice(i,i+q.length)+"</mark>"+t.slice(i+q.length)};
  const rowText=r=>(T(r[0])+" "+(r[2]?T(r[2]):"")+" "+r[1].replace(/<[^>]+>/g," ")).toLowerCase();
  const FS=["13","14","15","16","18","20"];
- const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);r.classList.toggle("compact",!!v.compact)};
+ const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);r.classList.toggle("compact",!!v.compact)};
  const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);
  function draw(){
   const ql=q.trim().toLowerCase();
