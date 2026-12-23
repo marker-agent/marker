@@ -85,7 +85,7 @@ def test_code_checks():
         )
         == ""
     )
-    assert "한 쪽뿐" in check(q("근거 연결"), ps)
+    assert "하나뿐" in check(q("근거 연결"), ps)
     two = q("근거 연결", evidence=[{"page": 1, "quote": Q1}, {"page": 2, "quote": Q2}])
     assert check(two, ps) == ""
     assert "아니요" in check(q("전제 교정", premise="7일"), ps)
