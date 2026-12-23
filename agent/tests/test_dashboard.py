@@ -599,6 +599,20 @@ def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake
     assert bot.requests  # 봇에 실제로 물음
 
 
+def test_직접_묻기_함정_이유는_채점에_안_쓰고_화면에는_보인다(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    reason = "문서에 나와 있지 않아요. 자료에는 평일 배송비 3,000원만 있어요."
+    bot = fake_bot([(200, {"answer": "주말 배송비는 3,000원이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    q = {"id": "t1", "type": "trap", "text": "주말 배송비는?", "gold_answer": reason}
+    _jl(tmp_path / "data" / "q.jsonl", [q])
+    r = ask_once(
+        {"bot": "0", "question": "주말 배송비는?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["verdict"] == "hallucination" and r["gold"] == reason
+
+
 def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
     from ui.dashboard import ask_once
 
