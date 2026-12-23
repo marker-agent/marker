@@ -46,7 +46,7 @@
 | `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
 | `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
 | `invalid_jsonl` | 400 | 시험지 파일의 JSON이 깨짐 (몇 번째 줄인지 `message`에) · UTF-8 아님 · 빈 파일 |
-| `invalid_question` | 400 | 질문 한 줄이 틀림: `id` 빠짐 · `type`이 5가지 밖 · `text` 빔 · `trap`에 정답 있음 · `clarifyWith` · `clarify`가 `ambiguous`가 아닌 질문에 있음 · `media` · `goldFacts` · `gold_pages` 모양 |
+| `invalid_question` | 400 | 질문 한 줄이 틀림: `id` 빠짐 · `type`이 5가지 밖 · `text` 빔 · `clarifyWith` · `clarify`가 `ambiguous`가 아닌 질문에 있음 · `clarify`에 `botShouldAsk`가 비었거나 `branches`가 빈 목록 · `media` · `goldFacts` · `gold_pages` 모양 · DB 규칙(CHECK 등)에 안 맞는 줄 |
 | `duplicate_question_id` | 400 | 시험지에 같은 `id`가 두 번 |
 | `question_key_mismatch` | 400 | 시험지와 열쇠의 `id`가 안 맞거나 `type`이 다름 |
 | `file_too_large` | 400 | 올린 파일 하나가 5MB를 넘음 |
@@ -181,7 +181,7 @@
 ```
 
 - `question`은 선택이에요 (2,000자까지). 안 보내면 "안녕하세요. 연결 시험이에요. 어떤 질문에 답할 수 있나요?"를 보내요.
-- 한 번만 묻고 다시 묻지 않아요. 30초까지 기다려요 (봇 설정의 `timeoutSec`이 더 짧으면 그걸 써요). 저장하지 않아요.
+- 한 번만 묻고 다시 묻지 않아요. 30초까지 기다려요. 저장하지 않아요.
 
 ```json
 { "question": "보험료는 얼마예요?", "answer": "보험료는 월 3만원이에요", "llm": "gpt-4o-mini",
