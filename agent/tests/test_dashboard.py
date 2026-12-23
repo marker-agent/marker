@@ -855,19 +855,19 @@ def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
 
 FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebview={api:{save_look:v=>saved.push(v.font)}};
  location.hash="results";setTimeout(()=>{
- const $=i=>document.getElementById(i),size=()=>$("fzN").textContent,o={},main=$("main");
+ const $=i=>document.getElementById(i),size=()=>String(Math.round(14*document.documentElement.style.getPropertyValue("--fz"))),o={},main=$("main");
  const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
  const key=c=>dispatchEvent(new KeyboardEvent("keydown",{code:c,ctrlKey:true,cancelable:true}));
- o.first=size();const h=px();for(let i=0;i<9;i++)$("fzU").click();
- o.max=[size(),$("fzU").disabled,px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
+ o.first=size();const h=px();for(let i=0;i<9;i++)key("Equal");
+ o.max=[size(),px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
  key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
- o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=saved;
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");$("optOK").click();o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
 @pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
-def test_글자_크기는_버튼과_단축키로_바뀌고_저장된다(tmp_path, monkeypatch):
+def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장된다(tmp_path, monkeypatch):
     import html as h
 
     from ui import dashboard
@@ -897,9 +897,10 @@ def test_글자_크기는_버튼과_단축키로_바뀌고_저장된다(tmp_path
     m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
     assert m, r.stderr.decode("utf-8", "replace")[-800:]
     o = json.loads(h.unescape(m.group(1)))
-    assert o["first"] == "16" and o["max"] == ["20", True, True]
+    assert o["first"] == "16" and o["max"] == ["20", True]
     assert o["over"] == 0  # 가장 작은 창에서 가장 크게 해도 옆으로 안 넘친다
     assert o["pager"] < 2  # 쪽 번호는 가운데
+    assert o["face"] == ['"Nanum Gothic"', "15"]  # 옵션에서 고른 글꼴 · 크기
     assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
     assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
     # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜

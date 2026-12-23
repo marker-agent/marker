@@ -960,31 +960,25 @@ rep(
 </style>""",
 )
 
-# ── 글자 크기 (#296, 12/23 조영동): 13~20. 왼쪽 아래 "가− 14 가+" 버튼과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
+# ── 글자 크기 (#296, 12/23 조영동): 13~20. 옵션과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
 # 기본은 14 → 16 (12/23 조영동: 질문 · 봇 답 · 근거는 글이 길어서 조금 크게)
 # 크게 해도 옆으로 안 넘치게 숫자 칸 · 제목 줄은 접히고, 결과 목록의 쪽 번호는 가운데에 둔다
 rep('["14",{en:"14 · default",ko:"14 · 기본"}]', '["14",{en:"14",ko:"14"}]')
 rep('theme:"dark",font:"14"', 'theme:"dark",font:"16"')
 rep(
     '["15",{en:"15 · large",ko:"15 · 크게"}]]),null]',
-    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -, Ctrl과 마우스 휠로도 바꿔요."}]',
-)
-rep(
-    '        <button class="gear" id="optOpen"',
-    """        <div class="fsz" role="group" aria-label="글자 크기"><button type="button" id="fzD" aria-label="글자 작게" title="글자 작게 (Ctrl -)">가−</button><span id="fzN" role="status"></span><button type="button" id="fzU" aria-label="글자 크게" title="글자 크게 (Ctrl +)">가+</button></div>
-        <button class="gear" id="optOpen\"""",
+    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"Ctrl과 마우스 휠, Ctrl과 +, -로도 바꿔요."}]',
 )
 rep(
     ".wrap,.menu{zoom:var(--fz,1)}\n",
     """.wrap,.menu{zoom:var(--fz,1)}
 .big .nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.big .nums.six>:nth-child(4){border-left:0;padding-left:0}@media(max-width:1000px){.nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.nums.six>:nth-child(4){border-left:0;padding-left:0}}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
 .pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
-.fsz{display:flex;align-items:center;gap:4px;margin:4px 0 0 -8px}.fsz button{all:unset;box-sizing:border-box;min-width:36px;height:30px;text-align:center;border-radius:6px;font-size:13px;color:var(--mute);cursor:pointer}.fsz button:hover{color:var(--ink);background:var(--bg3)}.fsz button:focus-visible{outline:2px solid var(--lime)}.fsz button[disabled]{opacity:.4;cursor:default}.fsz span{min-width:22px;text-align:center;color:var(--ink);font-size:13px}
 """,
 )
 rep(
     'r.style.setProperty("--fz",v.font/14);',
-    'r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);',
+    'r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);r.style.setProperty("--ff",FF[v.face]||FF.pretendard);',
 )
 rep(
     " const applyLook=v=>",
@@ -994,7 +988,6 @@ rep(
     ' $("optOpen").addEventListener("click",()=>open(false));',
     """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
  const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
- $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
  addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
  /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
  let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
@@ -1189,6 +1182,7 @@ rep(
     """mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
 .mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
 .rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
+.app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light] .app .title .wc i{color:#5d5d58}:root[data-theme=light] .app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light] .app .title .wc i.x:hover{background:#c42b1c;color:#fff}
 </style>""",
 )
 rep(
@@ -1220,6 +1214,48 @@ rep('x.answer||"(빈 답)")}', 'x.answer||"(빈 답)",x.error?null:x.answerMarks
 rep(
     'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""))',
     'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks)',
+)
+
+# ── 글꼴 고르기 (#298, 12/23 조영동): 옵션 > 화면. 글자 크기도 여기서만 고른다 (왼쪽 아래 버튼은 뺌)
+t = t.replace('"Pretendard Variable"', "var(--ff)")
+rep(
+    "html,body{margin:0;height:100%}",
+    ':root{--ff:"Pretendard Variable"}\nhtml,body{margin:0;height:100%}',
+)
+rep(
+    "&family=JetBrains+Mono:wght@400;500&display=swap",
+    "&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400..700&family=Nanum+Gothic:wght@400;700&display=swap",
+)
+rep(
+    '   [{en:"Font size",ko:"글꼴 크기"}',
+    '   [{en:"Font",ko:"글꼴"},sel("face",[["pretendard",{en:"Pretendard · default",ko:"Pretendard · 기본"}],["noto",{en:"Noto Sans KR",ko:"본고딕 (Noto Sans KR)"}],["nanum",{en:"Nanum Gothic",ko:"나눔고딕"}],["system",{en:"System font",ko:"컴퓨터 기본 글꼴 (맑은 고딕 등)"}]]),null],\n   [{en:"Font size",ko:"글자 크기"}',
+)
+rep('theme:"dark",font:"16"', 'theme:"dark",face:"pretendard",font:"16"')
+rep(
+    ' const FS=["13"',
+    """ const FF={pretendard:'"Pretendard Variable"',noto:'"Noto Sans KR"',nanum:'"Nanum Gothic"',system:'"Malgun Gothic","Apple SD Gothic Neo"'};\n const FS=["13\"""",
+)
+rep('if(k==="theme"||', 'if(k==="theme"||k==="face"||')
+
+# ── 비교 화면의 고르는 칸 (#298): 이름을 칸 위에, 화살표는 두 칸 가운데. 고를 결과가 없으면 안내를 넣는다
+rep(
+    '<div class="pick"><span>이전</span><select id="cA"></select><span>→ 이후</span><select id="cB"></select></div>',
+    '<div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    """.mkkey[hidden]{display:none}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
+""",
+)
+rep(
+    " if(runs.length<2){",
+    """ A.disabled=B.disabled=runs.length<2;
+ if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+runs[0].markerVersion:"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";""",
+)
+rep(
+    "if(A.options.length!==runs.length){",
+    "if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;",
 )
 
 out.write_text(t, encoding="utf-8")

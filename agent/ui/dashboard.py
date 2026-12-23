@@ -489,6 +489,7 @@ LOOK_FILE = (
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
 LOOK = {
     "theme": ("dark", "darkplus", "light"),
+    "face": ("pretendard", "noto", "nanum", "system"),
     "font": ("13", "14", "15", "16", "18", "20"),
 }
 
