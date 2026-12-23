@@ -1339,6 +1339,12 @@ rep(
     '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
     '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
 )
+# 왼쪽 메뉴 글자는 본문보다 작게. 글자 크기 옵션은 같이 따라간다 (#304)
+rep(
+    ".wrap,.menu{zoom:var(--fz,1)}",
+    ".wrap{zoom:var(--fz,1)}.menu{zoom:calc(var(--fz,1)*.87)}",
+)
+
 # 한국어 화면은 한글 이름만, 영어 화면은 코드 이름을 보인다 (#304). 결과 파일의 값은 그대로다
 rep(
     "<small>${VK[v]||v}</small><code>${v}</code></span>`;",
