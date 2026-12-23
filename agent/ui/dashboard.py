@@ -942,6 +942,29 @@ def picked_questions(path: Path, base: Path) -> dict:
     return {"ok": True, "path": shown, "n": len(rows)}
 
 
+def _fit_work_area(window) -> None:
+    """최대화할 자리를 작업 표시줄을 뺀 곳으로. 윈도에서 테두리 없는 창은 그냥 최대화하면 화면을 다 덮는다."""
+    if sys.platform != "win32":
+        return
+    try:
+        from System import Func, Type  # pywebview가 윈도에서 쓰는 .NET (pythonnet)
+        from System.Drawing import Rectangle
+        from System.Windows.Forms import Screen
+
+        form = window.native
+
+        def fit():
+            screen = Screen.FromControl(form)  # 창이 지금 있는 모니터
+            work, full = screen.WorkingArea, screen.Bounds
+            form.MaximizedBounds = Rectangle(
+                work.X - full.X, work.Y - full.Y, work.Width, work.Height
+            )
+
+        form.Invoke(Func[Type](fit))
+    except Exception as e:  # 못 맞춰도 최대화는 된다
+        print(f"작업 표시줄 자리를 못 비웠어요: {e}", file=sys.stderr)
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -1029,6 +1052,7 @@ class WindowApi:
         if self._maximized:
             self._window.restore()
         else:
+            _fit_work_area(self._window)
             self._window.maximize()
         self._maximized = not self._maximized
 

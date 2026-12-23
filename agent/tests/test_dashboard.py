@@ -1206,3 +1206,19 @@ def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
     dashboard.serve("<html></html>")
     assert seen["own"]
     assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
+
+
+def test_최대화하기_전에_작업_표시줄_자리를_비운다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    did = []
+    monkeypatch.setattr(dashboard, "_fit_work_area", lambda w: did.append("fit"))
+    api = dashboard.WindowApi()
+    api._window = types.SimpleNamespace(
+        maximize=lambda: did.append("max"), restore=lambda: did.append("restore")
+    )
+    api.toggle_maximize()
+    api.toggle_maximize()
+    assert did == ["fit", "max", "restore"]
