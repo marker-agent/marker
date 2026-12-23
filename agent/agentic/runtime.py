@@ -328,6 +328,68 @@ class Runtime:
         }
         return {"results": results, "exam": exam, "key": key, "summary": summary}
 
+    def author2(self, docs: str, mix: dict | None = None, max_usd: float = 1.0) -> dict:
+        """출제 v1.1 (agentic.author2): 문서 전문으로 문서마다 몇 문항 + 다시 풀기 → {results, exam, key, summary}."""
+        from collections import Counter
+
+        from agentic.author2 import DEFAULT_MIX, assign, author_doc, to_exam
+
+        meter = Meter(max_usd=max_usd)
+        lib = self.load_docs(docs)
+        by_doc: dict[str, list[dict]] = {}
+        for p in lib.pages:
+            by_doc.setdefault(p["doc_id"], []).append(p)
+        plan = assign(sorted(by_doc), mix or DEFAULT_MIX)
+        chat = Metered(self.chat, meter, "author")
+        chat_check = Metered(self.chat, meter, "recheck")
+        results = []
+        for doc, types in plan.items():
+            try:
+                results += author_doc(doc, by_doc[doc], types, chat, chat_check)
+            except BudgetExceeded:
+                results.append(
+                    {
+                        "ok": False,
+                        "doc": doc,
+                        "q": None,
+                        "why": "예산 소진",
+                        "flags": [],
+                    }
+                )
+                break
+            except Exception as e:  # 문서 하나가 실패해도 나머지는 계속
+                results.append(
+                    {
+                        "ok": False,
+                        "doc": doc,
+                        "q": None,
+                        "why": f"{type(e).__name__}: {e}"[:200],
+                        "flags": [],
+                    }
+                )
+        genre = sorted(by_doc)[0].split("-")[0] if by_doc else "Q"
+        exam, key = to_exam(results, genre)
+        made = Counter(r["q"]["type"] for r in results if r.get("q"))
+        ok = Counter(r["q"]["type"] for r in results if r["ok"])
+        summary = {
+            "plan": plan,
+            "made": sum(made.values()),
+            "passed": len(exam),
+            "byType": {t: {"made": made[t], "passed": ok[t]} for t in made},
+            "flagged": sum(1 for r in results if r["ok"] and r["flags"]),
+            "dropped": [
+                {
+                    "doc": r["doc"],
+                    "type": (r.get("q") or {}).get("type"),
+                    "why": r["why"],
+                }
+                for r in results
+                if not r["ok"]
+            ],
+            "cost": meter.snapshot(),
+        }
+        return {"results": results, "exam": exam, "key": key, "summary": summary}
+
     def stop(self, run_id: str):
         r = self.runners.get(run_id)
         if r:

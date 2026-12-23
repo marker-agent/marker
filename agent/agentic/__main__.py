@@ -82,6 +82,15 @@ def main(argv=None):
     s.add_argument("--docs", required=True)
     s.add_argument("--out-dir", required=True)
     s.add_argument("--max-usd", type=float, default=1.0)
+    s = sub.add_parser(
+        "author2", help="출제 v1.1: 문서 전문으로 문서마다 몇 문항 + 다시 풀기 검사"
+    )
+    s.add_argument("--docs", required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument(
+        "--mix", help='유형별 개수 JSON 파일 (기본 {"직접 확인": 4, ...} 30개)'
+    )
+    s.add_argument("--max-usd", type=float, default=1.0)
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
@@ -158,6 +167,26 @@ def main(argv=None):
         lines(f"{genre}_시험지{len(got['exam'])}.jsonl", got["exam"])
         lines(f"{genre}_열쇠{len(got['key'])}.jsonl", got["key"])
         lines("results.jsonl", got["results"])
+        (d / "summary.json").write_text(
+            json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        out = got["summary"]
+    elif a.cmd == "author2":
+        from pathlib import Path
+
+        got = rt.author2(a.docs, load_json(a.mix) if a.mix else None, a.max_usd)
+        d = Path(a.out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+
+        def rows(name, items):
+            (d / name).write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in items),
+                encoding="utf-8",
+            )
+
+        rows("exam.jsonl", got["exam"])
+        rows("key.jsonl", got["key"])
+        rows("results.jsonl", got["results"])
         (d / "summary.json").write_text(
             json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
         )

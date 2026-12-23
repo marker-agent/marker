@@ -768,5 +768,37 @@
   "result": "",
   "file": "agent.author.v1.0.txt",
   "loadedBy": "agent/agentic/author.py"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/23",
+  "source": "새로",
+  "result": "",
+  "id": "agent.author.v1.1",
+  "name": "agent.author",
+  "version": "v1.1",
+  "where": "출제 v1.1: 문서 전문으로 문서마다 몇 문항 (답이 갈리는 지점 먼저 · 조건을 질문에 · 원문 그대로 인용 · 역검토)",
+  "parent": "agent.author.v1.0",
+  "change": "칸마다 쪽 몇 개 + 레시피 → 문서 전문 + Codex 출제 방법(12/23 data/codex-qgen/METHOD.md), 유형 6개, 말투 바꾸기 단계 없앰",
+  "why": "v1.0 공공 30칸 쓸 만한 질문 절반쯤 vs Codex 같은 문서 30/30 (하윤 검수)",
+  "file": "agent.author.v1.1.txt",
+  "loadedBy": "agent/agentic/author2.py"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/23",
+  "source": "새로",
+  "result": "",
+  "id": "agent.recheck.v1.0",
+  "name": "agent.recheck",
+  "version": "v1.0",
+  "where": "출제 v1.1 다시 풀기: 정답을 가리고 문서 전문 + 질문만으로 답 · 근거 · 다른 답 가능성 · 상식 답",
+  "parent": null,
+  "change": "처음 만듦",
+  "why": "맥락이 빠져 다른 답이 맞을 수 있는 질문(12/23 C27) · 문서에 실제로 있는 '없음' 질문 거르기",
+  "file": "agent.recheck.v1.0.txt",
+  "loadedBy": "agent/agentic/author2.py"
  }
 ]

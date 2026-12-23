@@ -1,0 +1,166 @@
+"""출제 v1.1(author2.py): 문서 전문 → 질문 → 코드 검사 → 다시 풀기 → 시험지. LLM은 가짜.
+
+예시 문서는 test_agentic의 지어낸 쇼핑몰 환불 규정.
+"""
+
+from __future__ import annotations
+
+from agentic.author2 import assign, author_doc, check, doc_block, to_exam
+from agentic.rag import Library
+from agentic.runtime import Runtime
+from test_agentic import PAGES, FakeChat
+
+Q1 = "일반 상품은 수령 후 14일 이내에 환불할 수 있습니다."
+Q2 = "불량 상품은 수령 후 30일 이내에 환불 또는 교환할 수 있습니다."
+
+
+def q(
+    typ="직접 확인",
+    question="쇼핑몰에서 산 일반 상품은 받은 뒤 며칠 안에 환불돼요?",
+    **kw,
+):
+    d = {
+        "type": typ,
+        "question": question,
+        "scope": "쇼핑몰 일반 상품 환불 기한",
+        "answer": "수령 후 14일 이내에 환불할 수 있습니다.",
+        "evidence": [{"page": 1, "quote": Q1}],
+        "premise": "",
+        "why_hard": "",
+        "fixed": "",
+        "common_knowledge": False,
+    }
+    d.update(kw)
+    return d
+
+
+def rc(answer="14일 이내 환불 가능", in_doc=True, quote=Q1, other="", ck=False):
+    return {
+        "answer": answer,
+        "in_doc": in_doc,
+        "quote": quote,
+        "other_answer": other,
+        "common_knowledge": ck,
+    }
+
+
+def pages():
+    return [p | {"chunk_id": f"shop-p{p['page']}"} for p in PAGES]
+
+
+def test_assign_spreads_types():
+    got = assign(["a", "b", "c"], {"x": 2, "y": 2, "z": 2})
+    assert all(len(v) == 2 for v in got.values())
+    assert all(
+        len(set(v)) == 2 for v in got.values()
+    )  # 한 문서에 같은 유형이 몰리지 않음
+
+
+def test_doc_block_orders_pages():
+    text = doc_block(list(reversed(pages())))
+    assert text.index("[쪽 1]") < text.index("[쪽 3]")
+
+
+def test_code_checks():
+    ps = pages()
+    assert check(q(), ps) == ""
+    # 인용 쪽이 틀려도 같은 문서 다른 쪽에 있으면 고침
+    moved = q(evidence=[{"page": 3, "quote": Q1}])
+    assert check(moved, ps) == "" and moved["evidence"][0]["page"] == 1
+    assert "원문에 없음" in check(
+        q(evidence=[{"page": 1, "quote": "환불은 1년 안에 됩니다"}]), ps
+    )
+    assert "안 읽힘" in check(q(question="표에서 환불 기한이 며칠이에요?"), ps)
+    assert "한 쪽뿐" in check(q("근거 연결"), ps)
+    two = q("근거 연결", evidence=[{"page": 1, "quote": Q1}, {"page": 2, "quote": Q2}])
+    assert check(two, ps) == ""
+    assert "아니요" in check(q("전제 교정", premise="7일"), ps)
+    none = q("문서에 없음", answer="문서에 없음. 해외 배송 환불 내용 없음", evidence=[])
+    assert check(none, ps) == ""
+
+
+def test_author_doc_recheck_rules():
+    good = q()
+    wrong = q(
+        question="일반 상품 환불 기한은 30일이죠?",
+        answer="아니요, 30일 이내입니다.",
+        type="전제 교정",
+        premise="30일",
+    )
+    trap = q(
+        "문서에 없음",
+        question="쇼핑몰 해외 배송 상품도 환불돼요?",
+        answer="문서에 없음. 해외 배송 환불 내용 없음",
+        evidence=[],
+    )
+    auth = FakeChat({"authored_doc": lambda u: {"questions": [good, wrong, trap]}})
+    chk = FakeChat(
+        {
+            "recheck": lambda u: {
+                "items": [
+                    rc(other="불량 상품이면 30일로 읽힐 수 있음"),
+                    rc(answer="아니요, 14일 이내입니다."),
+                    rc(answer="해외 배송 언급 없음", in_doc=False, quote="", ck=True),
+                ]
+            }
+        }
+    )
+    out = author_doc(
+        "shop", pages(), ["직접 확인", "전제 교정", "문서에 없음"], auth, chk
+    )
+    ok = [r for r in out if r["ok"]]
+    # 직접 확인: 통과 + '다른 답 가능' flag / 전제 교정: 의도한 30일이 다시 풀기에 없어 버림 / 문서에 없음: 통과 + 상식 flag
+    assert [r["q"]["type"] for r in ok] == ["직접 확인", "문서에 없음"]
+    assert ok[0]["flags"][0].startswith("다른 답 가능")
+    assert "상식" in ok[1]["flags"][0]
+    assert "다시 풀기와 다름" in next(r for r in out if not r["ok"])["why"]
+    # 다시 풀기에는 정답을 안 보여 줌, 문서 전문은 맨 앞
+    user = chk.calls[0][1][-1]["content"]
+    assert (
+        user.startswith('<document id="shop">')
+        and "14일 이내에 환불할 수 있습니다." in user
+    )
+    assert (
+        "수령 후 14일 이내에 환불할 수 있습니다.\n</document>"
+        not in user.split("<questions>")[1]
+    )
+
+    exam, key = to_exam(out, "SHOP")
+    assert [e["id"] for e in exam] == ["SHOP-A01", "SHOP-A02"]
+    assert (
+        exam[1]["gold_answer"] == ""
+        and key[1]["trap_answer"]["intendedVerdict"] == "unknown_ok"
+    )
+    assert exam[0]["gold_pages"] == [1] and exam[0]["sourceChunkId"] == "shop-p1"
+
+
+def test_trap_found_in_doc_is_dropped():
+    trap = q(
+        "문서에 없음",
+        question="쇼핑몰 일반 상품 환불 기한은요?",
+        answer="문서에 없음. 기한 없음",
+        evidence=[],
+    )
+    auth = FakeChat({"authored_doc": lambda u: {"questions": [trap]}})
+    chk = FakeChat({"recheck": lambda u: {"items": [rc()]}})
+    out = author_doc("shop", pages(), ["문서에 없음"], auth, chk)
+    assert not out[0]["ok"] and "문서에 답이 있음" in out[0]["why"]
+
+
+def test_runtime_author2(tmp_path):
+    chat = FakeChat(
+        {
+            "authored_doc": lambda u: {"questions": [q()]},
+            "recheck": lambda u: {"items": [rc()]},
+        }
+    )
+    rt = Runtime(
+        tmp_path / "runs",
+        chat_factory=lambda: chat,
+        use_embed=False,
+        page_reader=lambda d: [dict(p) for p in PAGES],
+    )
+    got = rt.author2("shop", {"직접 확인": 1})
+    assert got["summary"]["passed"] == 1 and got["exam"][0]["id"] == "shop-A01"
+    assert got["summary"]["plan"] == {"shop": ["직접 확인"]}
+    assert Library  # (모듈 의존 확인용)
