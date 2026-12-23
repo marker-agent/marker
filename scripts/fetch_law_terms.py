@@ -6,6 +6,7 @@
 
 키: 환경 변수 또는 .env의 LAW_OC (open.law.go.kr OPEN API 신청 때 정한 인증키, 등록한 IP에서만 됨)
 받은 응답은 data/terms/raw/에 저장하고, 있으면 다시 부르지 않는다 (data/는 git 제외).
+오류 응답(키 · IP 검증 실패 등은 HTTP 200으로 옴)이나 JSON이 아닌 응답은 저장하지 않고 멈춘다.
 파이썬 기본 기능만 쓴다 (새 의존성 없음).
 
 용어 목록 파일: 한 줄에 `용어<TAB>분야` (분야는 없어도 됨, 여러 개면 commerce/finance처럼).
@@ -30,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "terms" / "raw"
 OUT = ROOT / "terms"
-BASE = "http://www.law.go.kr/DRF/"
+BASE = "https://www.law.go.kr/DRF/"
 HEADER = ["concept", "domain", "name", "relation", "source", "status"]
 
 
@@ -45,28 +46,53 @@ def law_oc() -> str:
     return ""  # 저장해 둔 응답만 쓰면 키가 없어도 됨
 
 
+# 정상 응답의 맨 위 키. "Law"는 찾는 말이 없을 때 오는 정상 응답이다
+# ({"Law": "일치하는 일상용어가 없습니다. …"}).
+OK_KEYS = {
+    "lsAbrv": "LawSearch",
+    "lstrmRlt": "lstrmRltService",
+    "dlytrmRlt": "dlytrmRltService",
+}
+
+
+def parse(text: str, target: str) -> dict | None:
+    """정상 응답이면 dict, 오류 응답이나 JSON이 아니면 None."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict) or not ({OK_KEYS[target], "Law"} & data.keys()):
+        return None
+    return data
+
+
 def call(oc: str, endpoint: str, target: str, query: str | None = None) -> dict:
     """한 번 받은 응답은 파일로 두고 다시 쓴다. 키는 파일에 남기지 않는다."""
     name = target if query is None else f"{target}__{query}"
     path = RAW / f"{name}.json"
     if path.exists():
-        text = path.read_text(encoding="utf-8")
-    else:
-        if not oc:
-            raise SystemExit("LAW_OC가 없어요. .env에 LAW_OC=<인증키>를 넣어 주세요.")
-        params = {"OC": oc, "target": target, "type": "JSON"}
-        if query is not None:
-            params["query"] = query
-        url = BASE + endpoint + "?" + urllib.parse.urlencode(params)
-        with urllib.request.urlopen(url, timeout=30) as r:
-            text = r.read().decode("utf-8").replace(oc, "***")
-        RAW.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-        time.sleep(0.3)  # 과도한 호출 금지 (이용 제한 조건)
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return {}
+        data = parse(path.read_text(encoding="utf-8"), target)
+        if data is not None:
+            return data
+        path.unlink()  # 예전에 저장된 오류 응답은 버리고 다시 받는다
+    if not oc:
+        raise SystemExit("LAW_OC가 없어요. .env에 LAW_OC=<인증키>를 넣어 주세요.")
+    params = {"OC": oc, "target": target, "type": "JSON"}
+    if query is not None:
+        params["query"] = query
+    url = BASE + endpoint + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=30) as r:
+        text = r.read().decode("utf-8").replace(oc, "***")
+    time.sleep(0.3)  # 과도한 호출 금지 (이용 제한 조건)
+    data = parse(text, target)
+    if data is None:
+        raise SystemExit(
+            f"법제처 응답이 정상이 아니에요 ({name}). 저장하지 않고 멈춰요. "
+            f"키(LAW_OC)와 등록한 IP를 확인해 주세요.\n{text[:300]}"
+        )
+    RAW.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return data
 
 
 def as_list(x) -> list:
