@@ -71,6 +71,20 @@ def test_code_checks():
         q(evidence=[{"page": 1, "quote": "환불은 1년 안에 됩니다"}]), ps
     )
     assert "안 읽힘" in check(q(question="표에서 환불 기한이 며칠이에요?"), ps)
+    assert "안 읽힘" in check(
+        q(question="쇼핑몰 환불 기한이 이 문서에 적혀 있나요?"), ps
+    )
+    assert "안 읽힘" in check(q(question="이 경우에도 환불돼요?"), ps)
+    # 앞에 자기 상황을 말한 뒤의 '이 경우'는 그 상황을 가리킴 → 통과
+    assert (
+        check(
+            q(
+                question="쇼핑몰에서 산 일반 상품을 13일째 반품하려는데 이 경우에도 환불돼요?"
+            ),
+            ps,
+        )
+        == ""
+    )
     assert "한 쪽뿐" in check(q("근거 연결"), ps)
     two = q("근거 연결", evidence=[{"page": 1, "quote": Q1}, {"page": 2, "quote": Q2}])
     assert check(two, ps) == ""

@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import re
+
 from evidence.index import chunk_id
 from judge.expected import quote_close
 from prompts import load
@@ -124,11 +126,29 @@ def _locate(quote: str, page: int, pages: list[dict]) -> dict | None:
     return next((p for p in order if quote and quote_close(quote, p["text"])), None)
 
 
+# 질문자에게 없는 맥락: 어디에 있어도 안 됨
+_HARD = re.compile(
+    r"(?:이|본|해당|위|아래)\s?(?:문서|자료|안내서|표|그림)|표에서|그림에서|문서에 (?:적혀|나와|있)"
+)
+SITUATION_MIN = 15  # 이만큼 앞에 자기 상황을 설명했으면 '이 경우 · 이러면'은 그 상황을 가리킴 (Codex 질문도 씀)
+
+
+def context_issue(question: str) -> str:
+    """질문만으로 안 읽히는 말 (12/23 v1.1 첫 실행: '이 문서' 5개, 앞에 상황을 말한 뒤의 '이 경우'는 헛걸림 2개)."""
+    m = _HARD.search(question)
+    if m:
+        return m.group(0)
+    word = standalone_issue(question)
+    if word and question.find(word) < SITUATION_MIN:
+        return word
+    return ""
+
+
 def check(q: dict, pages: list[dict]) -> str:
     """코드 검사 → 버릴 이유 (통과면 ""). 통과하면 evidence에 chunkId · 고친 쪽을 채운다."""
     if not q["question"].strip():
         return "질문이 비어 있음"
-    word = standalone_issue(q["question"])
+    word = context_issue(q["question"])
     if word:
         return f"질문만으로 안 읽힘: '{word}'"
     t = q["type"]
@@ -148,7 +168,7 @@ def check(q: dict, pages: list[dict]) -> str:
     if t == "전제 교정":
         if not q["premise"].strip():
             return "틀린 전제가 비어 있음"
-        if not q["answer"].lstrip().startswith(("아니", "아뇨")):
+        if not q["answer"].lstrip().startswith(("아니", "아뇨", "아닙", "아닌")):
             return "전제 교정인데 답이 '아니요'로 시작하지 않음"
     return ""
 
