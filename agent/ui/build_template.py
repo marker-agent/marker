@@ -377,7 +377,7 @@ rep_re(
           <label>채점기<select id="sJudge"></select></label>
           <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
-          <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
+          <p class="note wide">문서 근거로 채점하는 기능은 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
         <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
         <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
@@ -960,6 +960,44 @@ rep(
 </style>""",
 )
 
+# ── 글자 크기 (#296, 12/23 조영동): 13~20. 옵션과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
+# 기본은 14 → 16 (12/23 조영동: 질문 · 봇 답 · 근거는 글이 길어서 조금 크게)
+# 크게 해도 옆으로 안 넘치게 숫자 칸 · 제목 줄은 접히고, 결과 목록의 쪽 번호는 가운데에 둔다
+rep('["14",{en:"14 · default",ko:"14 · 기본"}]', '["14",{en:"14",ko:"14"}]')
+rep('theme:"dark",font:"14"', 'theme:"dark",font:"16"')
+rep(
+    '["15",{en:"15 · large",ko:"15 · 크게"}]]),null]',
+    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"Ctrl과 마우스 휠, Ctrl과 +, -로도 바꿔요."}]',
+)
+rep(
+    ".wrap,.menu{zoom:var(--fz,1)}\n",
+    """.wrap,.menu{zoom:var(--fz,1)}
+.big .nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.big .nums.six>:nth-child(4){border-left:0;padding-left:0}@media(max-width:1000px){.nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.nums.six>:nth-child(4){border-left:0;padding-left:0}}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
+.pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
+""",
+)
+rep(
+    'r.style.setProperty("--fz",v.font/14);',
+    'r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);r.style.setProperty("--ff",FF[v.face]||FF.pretendard);',
+)
+rep(
+    " const applyLook=v=>",
+    ' const FS=["13","14","15","16","18","20"];\n const applyLook=v=>',
+)
+rep(
+    ' $("optOpen").addEventListener("click",()=>open(false));',
+    """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
+ const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
+ addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
+ /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
+ let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
+ $("optOpen").addEventListener("click",()=>open(false));""",
+)
+rep(
+    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],',
+    '[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],',
+)
+
 # ── 봇 설명서 (12/18 조영동): 새 검사의 봇 칸. 봇 설정 파일의 profile에 저장한다 (봇에게는 안 보낸다)
 rep(
     '<input class="mono" id="sHead" readonly></label>',
@@ -1071,6 +1109,366 @@ rep(
     """.ri .tag,.fi .tag{white-space:normal;flex-wrap:wrap;gap:1px 6px}.ri .tag code,.fi .tag code{flex-basis:100%;padding-left:13px;line-height:1.3}
 .setup dd small{font-family:"Pretendard Variable",system-ui,sans-serif}.rt .hm-off{margin-left:6px;padding:0 5px;border:1px solid var(--red);border-radius:3px;color:var(--red);font:10.5px "Pretendard Variable",system-ui,sans-serif}.rx p code{font:11.5px "JetBrains Mono",monospace;color:var(--dim)}
 </style>""",
+)
+
+# ── 되묻기 (#291): 새 검사의 "되묻기 켜기"(marker run --clarify) + 결과 · 실시간의 대화 보기
+rep(
+    '<label>질문 개수<select id="sLim"></select></label>\n',
+    """<label>질문 개수<select id="sLim"></select></label>
+          <label class="ck wide"><input type="checkbox" id="sClar"><span><b>되묻기 켜기</b><small id="sClarH"></small></span></label>
+""",
+)
+rep(
+    "</style>",
+    """.form .ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer;justify-self:start}.form .ck input:not([type=radio]){width:16px;height:16px;padding:0;margin:3px 0 0;flex:none;accent-color:var(--lime);cursor:pointer}
+.ck b{display:block;font-weight:400;font-size:13.5px;color:var(--ink);line-height:22px}.form .ck small{display:block;margin-top:2px;line-height:1.6}
+.cq{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--hair2);color:var(--mute);border-radius:4px;font-size:11px;line-height:16px}
+.rx .turns{margin-left:56px}.turn p,.rx .turn p{margin:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}.turn:first-child{border-top:0}
+.fi .turns{margin-top:8px;cursor:default}.fi .turn p{font-size:13.5px}.fi .tk{margin-top:5px;font-size:12px;color:var(--mute)}.fi:not(.open) .turns,.fi.open .tk{display:none}
+</style>""",
+)
+rep(
+    'b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j);',
+    'b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j),clar=$("sClar").checked;',
+)
+rep('$("sKey").innerHTML=!llm?\'', '$("sKey").innerHTML=!llm&&!clar?\'')
+rep(
+    '(n?" --limit "+n:"");\n',
+    """(n?" --limit "+n:"")+(clar?" --clarify":"");
+ const qs=(DATA.questionSets||[]).find(x=>x.path===q);
+ $("sClarH").textContent="봇이 조건을 되물으면, 질문 파일에 적힌 조건을 주고 이어서 물어요. 규칙 채점이어도 OpenAI 키가 필요해요."+(!qs?"":qs.conditions?" 이 파일에는 조건이 적힌 질문이 "+qs.conditions+"개 있어요.":' 이 파일에는 적힌 조건이 없어서, 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.');
+""",
+)
+rep(
+    '(llm?"LLM 채점이라 OpenAI 키로 비용이 들어요 · ":',
+    '(llm?"LLM 채점"+(clar?"과 되묻기 판단":"")+"에 OpenAI 키로 비용이 들어요 · ":clar?"규칙 채점이지만 되묻기 판단에 OpenAI 키로 비용이 들어요 · ":',
+)
+rep(
+    'judge:$("sJudge").value,limit:$("sLim").value});',
+    'judge:$("sJudge").value,limit:$("sLim").value,clarify:$("sClar").checked});',
+)
+rep('["sBot","sJudge","sQ","sLim"]', '["sBot","sJudge","sQ","sLim","sClar"]')
+# 대화 보기: 되물음이 있었던 문항만 (dialogue가 null이면 예전과 똑같이 보인다)
+rep(
+    "/* one verdict list + detail",
+    """const talkN=x=>"되묻기"+(x.clarifyCount?" "+x.clarifyCount+"번":"");
+const talkHTML=x=>`<div class="turns">${x.dialogue.map(t=>`<div class="turn ${t.role==="marker"?"m":""}"><span>${t.role==="marker"?"MARKER":"봇"}</span><p>${esc(t.error?"(봇 오류) "+t.error:t.text||"(빈 답)")}</p></div>`).join("")}</div>`;
+/* one verdict list + detail""",
+)
+rep(
+    '.join(" · "))}${warnTag(i)}</p>',
+    '.join(" · "))}${it.dialogue?`<span class="cq">${talkN(it)}</span>`:""}${warnTag(i)}</p>',
+)
+rep(
+    '${open?`<div class="rx">',
+    '${open?`<div class="rx">${it.dialogue?`<p><span class="fl">대화</span></p>${talkHTML(it)}`:""}',
+)
+rep(
+    '${open?"접기 ▴":"더 보기 ▾"}',
+    '${open?"접기 ▴":it.dialogue?"대화 보기 ▾":"더 보기 ▾"}',
+)
+rep(
+    'el.querySelector(".more").hidden=!',
+    'el.querySelector(".more").hidden=!(IT[+el.dataset.i]||{}).dialogue&&!',
+)
+rep(
+    '${li("이유","y",x.reason)}</div>',
+    '${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div>',
+)
+
+# ── 형광펜 (#298): 결과 · 실시간의 봇 답과 정답에 report.html과 같은 곳을 같은 뜻으로 칠한다 (조각은 dashboard.item이 정함)
+rep(
+    "</style>",
+    """mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
+.mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
+.rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
+.app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light].app .title .wc i{color:#5d5d58}:root[data-theme=light].app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light].app .title .wc i.x:hover{background:#c42b1c;color:#fff}
+</style>""",
+)
+rep(
+    "/* one verdict list + detail",
+    """const mkText=(parts,t)=>parts?parts.map(([s,c])=>c?`<mark class="mk ${c}">${esc(s)}</mark>`:esc(s)).join(""):esc(t);
+/* one verdict list + detail""",
+)
+rep(
+    'const cell=(l,c,t)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'const cell=(l,c,t,parts)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('${cell("봇 답","a",d[6])}', '${cell("봇 답","a",d[6],it.answerMarks)}')
+rep('"정답 칸이 비어 있어요.")):""}', '"정답 칸이 비어 있어요."),it.goldMarks):""}')
+rep(
+    '<div class="chips" id="chipsR"></div></div>\n',
+    '<div class="chips" id="chipsR"></div></div>\n          <p class="mkkey" id="mkR" hidden></p>\n',
+)
+rep(
+    ' $("rT").textContent="결과 · "+r.name;\n',
+    """ $("rT").textContent="결과 · "+r.name;
+ $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
+""",
+)
+rep(
+    'li=(l,c,t)=>t?`<p class="${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'li=(l,c,t,parts)=>t?`<p class="${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('x.answer||"(빈 답)")}', 'x.answer||"(빈 답)",x.error?null:x.answerMarks)}')
+rep(
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""))',
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks)',
+)
+
+# ── 글꼴 고르기 (#298, 12/23 조영동): 옵션 > 화면. 글자 크기도 여기서만 고른다 (왼쪽 아래 버튼은 뺌)
+t = t.replace('"Pretendard Variable"', "var(--ff)")
+rep(
+    "html,body{margin:0;height:100%}",
+    ':root{--ff:"Pretendard Variable"}\nhtml,body{margin:0;height:100%}',
+)
+rep(
+    "&family=JetBrains+Mono:wght@400;500&display=swap",
+    "&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400..700&family=Nanum+Gothic:wght@400;700&display=swap",
+)
+rep(
+    '   [{en:"Font size",ko:"글꼴 크기"}',
+    '   [{en:"Font",ko:"글꼴"},sel("face",[["pretendard",{en:"Pretendard · default",ko:"Pretendard · 기본"}],["noto",{en:"Noto Sans KR",ko:"본고딕 (Noto Sans KR)"}],["nanum",{en:"Nanum Gothic",ko:"나눔고딕"}],["system",{en:"System font",ko:"컴퓨터 기본 글꼴 (맑은 고딕 등)"}]]),null],\n   [{en:"Font size",ko:"글자 크기"}',
+)
+rep('theme:"dark",font:"16"', 'theme:"dark",face:"pretendard",font:"16"')
+rep(
+    ' const FS=["13"',
+    """ const FF={pretendard:'"Pretendard Variable"',noto:'"Noto Sans KR"',nanum:'"Nanum Gothic"',system:'"Malgun Gothic","Apple SD Gothic Neo"'};\n const FS=["13\"""",
+)
+rep('if(k==="theme"||', 'if(k==="theme"||k==="face"||')
+
+# ── 비교 화면의 고르는 칸 (#298): 이름을 칸 위에, 화살표는 두 칸 가운데. 고를 결과가 없으면 안내를 넣는다
+rep(
+    '<div class="pick"><span>이전</span><select id="cA"></select><span>→ 이후</span><select id="cB"></select></div>',
+    '<div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    """.mkkey[hidden]{display:none}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
+""",
+)
+rep(
+    " if(runs.length<2){",
+    """ A.disabled=B.disabled=runs.length<2;
+ if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+runs[0].markerVersion:"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";""",
+)
+rep(
+    "if(A.options.length!==runs.length){",
+    "if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;",
+)
+
+# ── 채점기 이름 (12/23 조영동): m번호 대신 쉬운 이름, 번호는 작은 글씨로. 명령(--judge m2)은 그대로.
+# m1은 새 검사에서 고를 때만 숨긴다. 전에 m1로 채점한 결과는 그대로 열리고 이름도 보인다
+rep(
+    'const judgeName=v=>((DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{}).label||"";',
+    """const judgeOf=v=>(DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{},judgeName=v=>judgeOf(v).label||v,judgeText=v=>judgeOf(v).label?judgeName(v)+" ("+v+")":v,judgeTag=v=>esc(judgeName(v))+(judgeOf(v).label?` <small class="jno">${esc(v)}</small>`:"");""",
+)
+rep(
+    "<dd>${esc(r.markerVersion)} <small>${esc(judgeName(r.markerVersion))}</small></dd>",
+    "<dd>${judgeTag(r.markerVersion)}</dd>",
+)
+rep(
+    '<td class="mono">${esc(r.markerVersion)}</td>',
+    "<td>${judgeTag(r.markerVersion)}</td>",
+)
+rep(",v=esc(r.markerVersion);", ",v=esc(judgeName(r.markerVersion));")
+rep(
+    'runs[0].name+" · "+runs[0].markerVersion:',
+    'runs[0].name+" · "+judgeText(runs[0].markerVersion):',
+)
+rep(
+    "${esc(r.name)} · ${esc(r.markerVersion)}</option>",
+    "${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>",
+)
+rep(
+    "${esc(R[k].name)} · ${esc(R[k].markerVersion)}</option>",
+    "${esc(R[k].name)} · ${esc(judgeText(R[k].markerVersion))}</option>",
+)
+rep(
+    '<b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>',
+    '<b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>',
+)
+rep(
+    '" · "+r.markerVersion+" ("+r.modified+")"',
+    '" · "+judgeText(r.markerVersion)+" · "+r.modified',
+)
+rep(
+    'val(SU.defaultJudge+" · "+((SU.judges||[]).find(j=>j.name===SU.defaultJudge)||{}).label)',
+    "val(judgeText(SU.defaultJudge))",
+)
+rep(
+    "m1 · m2로 채점하면 채점할 글이 OpenAI로도 가요.",
+    "AI로 채점하면 채점할 글이 OpenAI로도 가요.",
+)
+rep("With m1 or m2, the text", "With AI judging, the text")
+rep("바로 채점해요 (m0 · 키 없이).", "바로 채점해요 (규칙 채점 · 키 없이).")
+rep("m0 · Ctrl+Enter로 보내기", "규칙 채점 · Ctrl+Enter로 보내기")
+rep('" · m0 · "+r.setPath', '" · 규칙 채점 · "+r.setPath')
+rep(
+    'S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+    'S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+)
+rep(
+    "<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>",
+    "<option disabled>문서 근거로 채점 (준비 중)</option>",
+)
+rep(
+    '<label>채점기<select id="sJudge"></select></label>',
+    '<label>채점기<select id="sJudge"></select><small class="jnote" id="sJudgeH"></small></label>',
+)
+rep(
+    ' $("sClarH").textContent=',
+    ' $("sJudgeH").innerHTML=esc(judgeOf(j).note||"")+` <span class="jno">${esc(j)}</span>`;\n $("sClarH").textContent=',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
+)
+
+# ── 고정폭 글꼴에 없는 한글이 깨져 보이지 않게 본문 글꼴로 잇는다. 이름과 버전이 같은 봇은 한 번만 적는다 (#298)
+t = t.replace(
+    '"JetBrains Mono",ui-monospace,monospace', '"JetBrains Mono",var(--ff),monospace'
+)
+t = t.replace('"JetBrains Mono",monospace', '"JetBrains Mono",var(--ff),monospace')
+rep(
+    "const judgeOf=v=>",
+    'const botText=r=>r.botVersions.map(v=>v.replace(/^(\\S+) \\1$/,"$1")).join(", ");\nconst judgeOf=v=>',
+)
+rep(
+    '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
+    '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
+)
+# 창 제목줄 그림도 작업 표시줄(marker.ico)과 같은 형광펜으로 (#306)
+MARK = (
+    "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"
+    "AElFTkSuQmCC"
+)
+rep(
+    ".title .t{flex:1",
+    ".title .ic{background:url(data:image/png;base64,"
+    + MARK
+    + ") center/contain no-repeat}\n.title .t{flex:1",
+)
+rep('<span class="ic">M</span>', '<span class="ic" aria-hidden="true"></span>')
+
+# 왼쪽 메뉴 글자는 본문보다 작게. 글자 크기 옵션은 같이 따라간다 (#304)
+rep(
+    ".wrap,.menu{zoom:var(--fz,1)}",
+    ".wrap{zoom:var(--fz,1)}.menu{zoom:calc(var(--fz,1)*.87)}",
+)
+
+# 한국어 화면은 한글 이름만, 영어 화면은 코드 이름을 보인다 (#304). 결과 파일의 값은 그대로다
+rep(
+    "<small>${VK[v]||v}</small><code>${v}</code></span>`;",
+    '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}</span>`;',
+)
+rep(
+    '${WN[w[0]]?esc(WN[w[0]])+" ":""}<code>${esc(w[0])}</code>',
+    '${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}',
+)
+rep(
+    'title="${xo(i).warn.map(w=>w[0]).join(", ")}"',
+    'title="${xo(i).warn.map(w=>LG==="ko"&&WN[w[0]]||w[0]).join(", ")}"',
+)
+rep("코드 이름은 옆에 같이 보인다", "코드 이름은 영어 화면에서만 보인다")
+
+# "누가 봄 · LLM" 대신 한마디로, 채점기 이름(AI 채점 · 규칙 채점)과 같은 말로 (#304)
+rep(
+    'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};',
+    'const JK={rule:"규칙으로 채점",llm:"AI가 채점",jev:"Jev가 채점"};',
+)
+rep(
+    "<span>누가 봄 · ${esc(JK[d[4]]||d[4])}</span>",
+    "<span>${esc(JK[d[4]]||d[4])}</span>",
+)
+rep("<span>LLM이 채점한 답</span>", "<span>AI가 채점한 답</span>")
+rep('ko:"LLM이 채점"', 'ko:"AI가 채점"')
+rep('(llm?"LLM 채점"', '(llm?"AI 채점"')
+
+rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
+
+# ── 비교를 파일로 저장 (#299): 화면이 짝지은 그대로 넘기고, compare_file.py가 compare.html 하나로 만든다
+rep(
+    "봇이나 채점기 중 하나만 바꿔요.</p></div></div>",
+    '봇이나 채점기 중 하나만 바꿔요.</p></div><div class="acts"><button class="btn" type="button" id="cSave" disabled>파일로 저장</button></div></div>\n      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    ".mkkey[hidden]{display:none}\n.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}\n",
+)
+rep(
+    " A.disabled=B.disabled=runs.length<2;\n",
+    " A.disabled=B.disabled=runs.length<2;cmpSaveBtn();\n",
+)
+rep(
+    "function compareDraw(){",
+    """const cmpSaveBtn=()=>{const R=DATA&&DATA.runs||[],a=R[+$("cA").value],b=R[+$("cB").value];$("cSave").disabled=!(window.pywebview&&window.pywebview.api)||R.length<2||!a||!b||!cmpJoin(a,b).length};
+$("cSave").addEventListener("click",async()=>{const R=DATA.runs,a=R[+$("cA").value],b=R[+$("cB").value],m=$("cSaveM"),one=r=>({name:r.name,bot:botText(r),judge:r.markerVersion,modified:r.modified}),side=x=>({verdict:x.verdict,answer:x.answer,reason:x.reason});
+ $("cSave").disabled=true;let r;try{r=await window.pywebview.api.save_compare({a:one(a),b:one(b),pairs:cmpJoin(a,b).map(([x,y])=>({id:y.id,type:y.type,question:y.question||x.question,gold:y.gold||x.gold,before:side(x),after:side(y)}))})}catch(e){r={ok:false,error:"저장하지 못했어요: "+e}}
+ cmpSaveBtn();if(r)m.textContent=r.ok?"저장했어요: "+r.path+" · 질문과 문서 내용이 들어 있으니 회사 밖으로 보낼 때는 조심해 주세요.":r.error});
+addEventListener("pywebviewready",()=>{if(!$("v-compare").hidden)cmpSaveBtn()});
+function compareDraw(){cmpSaveBtn();""",
 )
 
 out.write_text(t, encoding="utf-8")

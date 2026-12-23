@@ -372,7 +372,7 @@
 
 - `correct` · `partial` · `wrong` · `missed`를 더하면 `judged`예요. `missed`는 답이 있는데 모른다고 한 것이에요.
 - `correctRate` = `correct` ÷ `judged`. 화면의 **정답률**이에요. 부분 답은 맞은 것으로 세지 않아요.
-- `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"를 따라요.
+- `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [evaluation.md](evaluation.md) "MARKER 채점기 지표"를 따라요.
 - `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 셋 다 점수에서 빼고, `judged`와 이 셋을 더하면 `total`이에요.
 - 화면의 **오답**은 `wrong` + `missed`예요. 모른다고 한 것도 고쳐야 할 답이에요.
 - `turns`에는 **채점한 문항이 전부** 들어가요 (12/17, 예전 `wrongTurns`). 순서는 오답 → 모른다고 한 답 → 부분 → 정답 → 채점 못 한 답이에요. 화면은 `grade`로 전체 / 오답 / 부분 / 정답을 걸러요. 정답이지만 주의 딱지가 붙은 문항도 여기서 보여요.

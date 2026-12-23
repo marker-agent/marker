@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 from judge.llm import Reply
-from pipeline.report import _paint, build_report, render_html
+from pipeline.report import _fact_parts, _html, _number_parts, build_report, render_html
 from pipeline.run import DEFAULT_JUDGE, JUDGES, main
 
 QUESTIONS = [
@@ -204,7 +204,9 @@ def test_점수는_부분을_반으로_센다():
 
 
 def test_핵심값만_색칠하고_남의_태그는_글자로_둔다():
-    out = _paint("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    out = _html(
+        _fact_parts("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    )
     assert out == (
         '&lt;i&gt;<mark class="hit">30일</mark>&lt;/i&gt; 안에, 130일은 아니고 '
         '<mark class="miss">5,000원</mark>'
@@ -218,6 +220,74 @@ def test_리포트에서_빠진_핵심값은_정답에_빨강으로_보인다(fi
         '<mark class="miss">5,000원</mark>' in html
         and '<mark class="hit">30일</mark>' in html
     )
+
+
+def _report_html(marker, verdict, gold="7월 1일부터 12월 31일까지", answer=None):
+    a = {
+        "id": "q1",
+        "question": "언제예요?",
+        "answer": answer or "1월 1일부터 6월 30일까지예요[1].",
+        "gold_answer": gold,
+    }
+    v = {"questionId": "q1", "verdict": "contradiction", "reason": "", "flags": []}
+    return render_html(
+        build_report(
+            {"name": "b", "version": "v1"},
+            [a],
+            [a],
+            [{**v, **verdict}],
+            question_set="s",
+            marker_version=marker,
+            started=datetime(2026, 12, 23),
+        )
+    )
+
+
+def test_m2는_숫자_대조가_찾은_곳을_칠하고_후보라고_적는다():
+    grep = [
+        {"kind": "missing", "text": "7월 1일"},
+        {"kind": "missing", "text": "12월 31일"},
+        {"kind": "extra", "text": "1월 1일"},
+        {"kind": "extra", "text": "6월 30일"},
+    ]
+    html = _report_html("m2", {"detail": {"grep": grep}})
+    for day in ("7월 1일", "12월 31일"):
+        assert f'<mark class="miss">{day}</mark>' in html
+    for day in ("1월 1일", "6월 30일"):
+        assert f'<mark class="extra">{day}</mark>' in html
+    assert "숫자 · 날짜가 다른 곳" in html and "꼭 틀린 답은 아니에요" in html
+    assert "핵심값</span>" not in html  # m0 색 설명이 섞이지 않게
+
+
+@pytest.mark.parametrize(
+    "marker, verdict", [("m1", {}), ("m2", {"detail": {"grep": []}})]
+)
+def test_칠할_게_없으면_색_설명도_없다(marker, verdict):
+    html = _report_html(marker, verdict)
+    assert "<mark" not in html and 'class="key"' not in html
+
+
+def test_숫자_색칠은_통째로_맞는_값만():
+    out = _html(_number_parts("1월 1일, 1,000원, 1개 <b> 1 [1]", ["1"], "extra"))
+    assert out == '1월 1일, 1,000원, 1개 &lt;b&gt; <mark class="extra">1</mark> [1]'
+    out = _html(
+        _number_parts(
+            "2017년 1월 1일 뒤, 2017년은 ’21년과", ["2017년", "’21년"], "miss"
+        )
+    )
+    assert out == (
+        '2017년 1월 1일 뒤, <mark class="miss">2017년</mark>은 '
+        '<mark class="miss">’21년</mark>과'
+    )
+
+
+def test_채점_안내_문구는_채점기에_맞게():
+    rule, ai = "규칙으로만 채점해서 판정이", "AI가 채점해서 판정이"
+    m0 = _report_html("m0", {})
+    assert rule in m0 and ai not in m0
+    for marker in ("m1", "m2"):
+        html = _report_html(marker, {})
+        assert ai in html and rule not in html
 
 
 # ── 채점 고르기 --judge (#231). LLM은 가짜 심판 ──────────────────────
@@ -355,13 +425,13 @@ def test_답을_받을_때마다_판정이_한_줄씩_쌓인다(
     seen = []
     real = pr.ask_all
 
-    def spy(bot, questions, out, *, sleep, on_row):
+    def spy(bot, questions, out, *, sleep, on_row, classify=None):
         def row(r):
             on_row(r)
             f = tmp_path / "out" / "verdicts.jsonl"
             seen.append(len(f.read_text(encoding="utf-8").splitlines()))
 
-        return real(bot, questions, out, sleep=sleep, on_row=row)
+        return real(bot, questions, out, sleep=sleep, on_row=row, classify=classify)
 
     monkeypatch.setattr(pr, "ask_all", spy)
     chat = FakeJudge()

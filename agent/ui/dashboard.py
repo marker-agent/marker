@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import json
 import os
 import subprocess
@@ -37,9 +38,11 @@ from judge.run_m0 import (
     pair_labels,
     recall_precision,
 )
+from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_words
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
+ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
 PLACEHOLDER = "/*__MARKER_DATA__*/null"
 # 화면에 옮기는 채점 설정 칸. base_url처럼 주소 · 키가 들어갈 수 있는 칸은 일부러 뺀다
 SETUP_KEYS = ("model", "reasoning_effort", "temperature", "prompt", "grep")
@@ -47,7 +50,7 @@ KEY_ENV = ("OPENAI_API_KEY", "JEV_API_KEY")
 FLOOR = {
     "recall": 0.95,
     "precision": 0.70,
-}  # team-context.md "MARKER 채점기 지표" 바닥선
+}  # evaluation.md "MARKER 채점기 지표" 바닥선
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -81,6 +84,34 @@ def _num(x):
         return None
 
 
+def dialogue_of(a: dict) -> list[dict] | None:
+    """되묻기 대화의 모든 줄 (#291). 한 번만 묻고 끝났거나 turns가 없는 예전 답은 None (질문 · 봇 답과 같아서)."""
+    turns = a.get("turns") or []
+    if len(turns) <= 2:
+        return None
+    return [
+        {"role": t.get("role"), "text": t.get("text"), "error": t.get("error")}
+        for t in turns
+    ]
+
+
+def marked(parts: list) -> list | None:
+    """형광펜 (#298): 칠할 조각이 하나라도 있을 때만 [글 조각, 색] 목록. 없으면 None (화면은 글을 그대로 보여 준다)."""
+    return parts if any(css for _, css in parts) else None
+
+
+def legend_of(rows: list[dict], items: list[dict]) -> dict:
+    """그 결과에 실제로 칠한 색의 설명. 숫자 대조(detail.grep)가 있는 판정이면 m2 설명, 아니면 m0 설명."""
+    used = {
+        css
+        for it in items
+        for parts in (it["answerMarks"], it["goldMarks"])
+        for _, css in parts or []
+        if css
+    }
+    return legend(used, any("grep" in (r.get("detail") or {}) for r in rows))
+
+
 def item(v: dict, a: dict | None, human: str | None) -> dict:
     """판정 한 줄 + 답 한 줄 → 문항 목록 한 줄."""
     a = a or {}
@@ -95,6 +126,7 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         if isinstance(s, dict)
     ]
     verdict = v.get("verdict")
+    words = mark_words(v)
     return {
         "id": v["questionId"],
         "bot": v.get("botName") or v.get("botVersion"),
@@ -102,6 +134,9 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "question": a.get("question"),
         "answer": a.get("answer"),
         "gold": a.get("gold_answer"),
+        # 형광펜: report.html과 같은 함수로 정한다
+        "answerMarks": marked(answer_parts(a.get("answer") or "", words)),
+        "goldMarks": marked(gold_parts(a.get("gold_answer") or "", words)),
         "goldSource": a.get("gold_source"),
         "goldPages": _parse(a.get("gold_pages"), []),
         "sources": sources,
@@ -116,6 +151,8 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "refusal": bool((v.get("checks") or {}).get("refusal")),
         "seconds": m.get("seconds"),
         "costUsd": m.get("cost_usd"),
+        "clarifyCount": v.get("clarifyCount") or a.get("clarifyCount") or 0,
+        "dialogue": dialogue_of(a),
         "botLatencyMs": _num(a.get("latency_ms")),
         "human": human,
     }
@@ -182,6 +219,7 @@ def build_run(
     human = {}
     if labels:
         human = {_key(r): h for r, h in pair_labels(rows, labels)}
+    items = [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows]
     return {
         "name": run_name(path),
         "file": path.name,
@@ -200,7 +238,8 @@ def build_run(
         "setup": setup_of(rows),
         "summary": summarize(rows),
         "labels": label_card(rows, labels),
-        "items": [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows],
+        "legend": legend_of(rows, items),
+        "items": items,
     }
 
 
@@ -225,11 +264,12 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
-JUDGE_LABELS = {
-    "m0": "규칙만 (키 없이)",
-    "m1": "LLM만",
-    "m2": "LLM + 숫자 · 날짜 대조",
+# 새 검사의 채점기 칸 아래에 보일 설명. 이름은 report.JUDGE_NAMES (리포트와 같이 씀)
+JUDGE_NOTES = {
+    "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
+    "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
 }
+HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
 def _places():
@@ -340,7 +380,15 @@ def setup_options(bots_dir=None) -> dict:
 
     return {
         "bots": bot_options(bots_dir),
-        "judges": [{"name": n, "label": JUDGE_LABELS.get(n, n)} for n in JUDGES],
+        "judges": [
+            {
+                "name": n,
+                "label": JUDGE_NAMES.get(n, n),
+                "note": JUDGE_NOTES.get(n, ""),
+                "hidden": n in HIDDEN_JUDGES,
+            }
+            for n in JUDGES
+        ],
         "defaultJudge": DEFAULT_JUDGE,
         "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,
@@ -418,6 +466,10 @@ def question_sets(base: Path | None = None) -> list[dict]:
                 "dir": f.parent.relative_to(base).as_posix(),
                 "n": len(rows),
                 "truncated": len(rows) > QSET_ROWS,
+                # 봇이 되물으면 줄 조건이 적힌 질문 수 (connect/clarify.py가 읽는 칸)
+                "conditions": sum(
+                    bool(str(r.get("clarifyWith") or "").strip()) for r in rows
+                ),
                 "rows": [_question_row(r, keys) for r in rows[:QSET_ROWS]],
             }
         )
@@ -446,7 +498,11 @@ def _question_row(r: dict, keys: dict) -> dict:
 LOOK_FILE = (
     Path.home() / ".marker" / "ui.json"
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
-LOOK = {"theme": ("dark", "darkplus", "light"), "font": ("13", "14", "15")}
+LOOK = {
+    "theme": ("dark", "darkplus", "light"),
+    "face": ("pretendard", "noto", "nanum", "system"),
+    "font": ("13", "14", "15", "16", "18", "20"),
+}
 
 
 def _clean_look(d) -> dict:
@@ -460,16 +516,21 @@ def _clean_look(d) -> dict:
 
 def load_look(path: Path | None = None) -> dict:
     try:
-        return _clean_look(json.loads((path or LOOK_FILE).read_text(encoding="utf-8")))
+        d = json.loads((path or LOOK_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    look = _clean_look(d)
+    # 예전 파일(v 없음)의 14는 고른 값이 아니라 그때 기본값이다. 새 기본(16)이 보이게 뺀다
+    if look.get("font") == "14" and "v" not in d:
+        del look["font"]
+    return look
 
 
 def save_look(look, path: Path | None = None) -> bool:
     path = path or LOOK_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(_clean_look(look)), encoding="utf-8")
+        path.write_text(json.dumps({**_clean_look(look), "v": 2}), encoding="utf-8")
     except OSError:
         return False
     return True
@@ -730,6 +791,12 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
+        if opts.get("clarify") is True:
+            if not os.environ.get("OPENAI_API_KEY"):
+                raise ValueError(
+                    "되묻기를 켜려면 .env에 OPENAI_API_KEY가 필요해요. 넣은 뒤 이 창을 다시 열어 주세요"
+                )
+            cmd.append("--clarify")
         try:
             rows = _read_rows(questions)
         except (OSError, ValueError) as e:
@@ -907,6 +974,32 @@ class WindowApi:
         )
         return picked_questions(Path(got[0]), base) if got else None
 
+    def save_compare(self, data):
+        """비교 화면의 "파일로 저장": 어디에 둘지 묻고 compare.html을 쓴다. 취소하면 None."""
+        import webview
+
+        from ui.compare_file import render_compare
+
+        try:
+            html = render_compare(data)
+        except (KeyError, TypeError, ValueError) as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        runs = self._runner.runs_dir
+        got = self._window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(runs if runs.is_dir() else self._runner.here.base),
+            save_filename="compare.html",
+            file_types=("웹 문서 (*.html)",),
+        )
+        if not got:
+            return None
+        path = Path(got if isinstance(got, str) else got[0])
+        try:
+            path.write_text(html, encoding="utf-8")
+        except OSError as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        return {"ok": True, "path": str(path)}
+
     def save_look(self, look):
         return save_look(look)
 
@@ -944,6 +1037,15 @@ class WindowApi:
 
     def resize(self, width, height):
         self._window.resize(max(900, int(width)), max(600, int(height)))
+
+
+def _own_taskbar() -> None:
+    """윈도 작업 표시줄이 파이썬이 아니라 MARKER로 묶고 우리 그림을 쓰게 한다. 실패해도 창은 연다."""
+    if sys.platform == "win32":
+        import ctypes
+
+        with contextlib.suppress(AttributeError, OSError):
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MARKER.ui")
 
 
 def serve(
@@ -987,7 +1089,8 @@ def serve(
             background_color="#121312",
             js_api=api,
         )
-        webview.start()
+        _own_taskbar()
+        webview.start(icon=str(ICON))
         server.shutdown()
         return
     if window:

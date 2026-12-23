@@ -29,3 +29,44 @@ def _load():
 def run_pipeline(bot: dict, questions: list[dict], out_dir: Path, **kw) -> dict:
     """agent/pipeline/run.py의 run_pipeline: 질문 전부 묻기 → m0 채점 → 결과 파일."""
     return _load()(bot, questions, out_dir, **kw)
+
+
+# ---------- 연결 시험 (POST /api/bots/{botId}/test) ----------
+
+
+class BotAskError(Exception):
+    """봇에 한 번 묻기 실패. kind: config · bot_error · bad_response · unreachable.
+
+    엔진 에러 원문은 넣지 않는다 (주소 · 헤더가 섞일 수 있음). status는 봇이 돌려준 HTTP 상태.
+    """
+
+    def __init__(self, kind: str, status: int | None = None):
+        super().__init__(kind)
+        self.kind = kind
+        self.status = status
+
+
+def _http_bot():
+    if str(AGENT_DIR) not in sys.path:
+        sys.path.insert(0, str(AGENT_DIR))
+    from connect import http_bot
+
+    return http_bot
+
+
+def ask_once(bot: dict, text: str, env=None) -> dict:
+    """agent/connect/http_bot.py의 ask로 질문 하나: {answer, llm, sources, latency_ms, attempts}.
+
+    다시 묻기 사이에 기다리지 않는다 (연결 시험은 bot의 max_attempts를 1로 줘서 부름).
+    """
+    http_bot = _http_bot()
+    try:
+        return http_bot.ask(bot, text, sleep=lambda _s: None, env=env)
+    except http_bot.BotConfigError:  # BotFatalError의 한 종류라 먼저
+        raise BotAskError("config") from None
+    except http_bot.BotFatalError as e:
+        raise BotAskError("bot_error", e.status) from None
+    except http_bot.BotBadResponseError:
+        raise BotAskError("bad_response") from None
+    except (http_bot.BotError, OSError, ValueError):
+        raise BotAskError("unreachable") from None
