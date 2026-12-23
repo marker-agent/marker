@@ -42,7 +42,7 @@ from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
-ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄의 초록 M과 같은 그림
+ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
 PLACEHOLDER = "/*__MARKER_DATA__*/null"
 # 화면에 옮기는 채점 설정 칸. base_url처럼 주소 · 키가 들어갈 수 있는 칸은 일부러 뺀다
 SETUP_KEYS = ("model", "reasoning_effort", "temperature", "prompt", "grep")
