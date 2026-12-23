@@ -1433,6 +1433,21 @@ rep(
 )
 rep("코드 이름은 옆에 같이 보인다", "코드 이름은 영어 화면에서만 보인다")
 
+# 최대화하면 네모 버튼을 겹친 네모 2개로 (#312). 상태는 창이 알려 준다 (dashboard.WindowApi._on_state)
+rep(
+    '<rect x=".5" y=".5" width="9" height="9"/></svg></i><i class="x"',
+    '<rect class="one" x=".5" y=".5" width="9" height="9"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></i><i class="x"',
+)
+rep(
+    ".app .title{cursor:default}",
+    ".app .title{cursor:default}.wc .two,.maxed .wc .one{display:none}.maxed .wc .two{display:inline}",
+)
+rep(
+    ' $("wc").addEventListener("mousedown",e=>e.stopPropagation());',
+    """ window.markerMaxed=v=>{document.documentElement.classList.toggle("maxed",v);document.querySelector('[data-wc="toggle_maximize"]').title=v?"원래 크기로":"최대화"};markerMaxed(false);
+ $("wc").addEventListener("mousedown",e=>e.stopPropagation());""",
+)
+
 # "누가 봄 · LLM" 대신 한마디로, 채점기 이름(AI 채점 · 규칙 채점)과 같은 말로 (#304)
 rep(
     'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};',

@@ -1054,7 +1054,11 @@ class WindowApi:
         else:
             _fit_work_area(self._window)
             self._window.maximize()
-        self._maximized = not self._maximized
+
+    def _on_state(self, maximized: bool):
+        """창이 커지거나 돌아올 때마다 (버튼 · 더블클릭 · 윈도 단축키 모두) 버튼 모양을 맞춘다."""
+        self._maximized = maximized
+        self._window.evaluate_js(f"window.markerMaxed?.({str(maximized).lower()})")
 
     def close(self):
         self._window.destroy()
@@ -1113,6 +1117,8 @@ def serve(
             background_color="#121312",
             js_api=api,
         )
+        api._window.events.maximized += lambda: api._on_state(True)
+        api._window.events.restored += lambda: api._on_state(False)
         _own_taskbar()
         webview.start(icon=str(ICON))
         server.shutdown()

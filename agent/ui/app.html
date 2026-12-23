@@ -386,7 +386,7 @@ pre .k{color:var(--lime)}
 @media(max-width:980px){.rc,.chg{grid-template-columns:minmax(0,1fr)}.rcr{border-left:0;border-top:1px solid var(--hair)}}
 /* #213: 실제 결과 */
 .app .cap{display:none}.app:not(.framed) .title{display:none}.app:not(.framed) .win{grid-template-rows:minmax(0,1fr) 24px}
-.app.framed .win{grid-template-rows:38px minmax(0,1fr) 24px}.app .title .wc i{cursor:default;color:#c8c8c3;width:46px;height:100%}.app .title .wc svg{display:block;shape-rendering:crispEdges}.app .title .wc i.x svg{shape-rendering:geometricPrecision;width:11px;height:11px}.app .title{cursor:default}
+.app.framed .win{grid-template-rows:38px minmax(0,1fr) 24px}.app .title .wc i{cursor:default;color:#c8c8c3;width:46px;height:100%}.app .title .wc svg{display:block;shape-rendering:crispEdges}.app .title .wc i.x svg{shape-rendering:geometricPrecision;width:11px;height:11px}.app .title{cursor:default}.wc .two,.maxed .wc .one{display:none}.maxed .wc .two{display:inline}
 .rz{position:fixed;z-index:50}.rz-r{top:0;right:0;width:6px;height:100%;cursor:ew-resize}.rz-b{left:0;bottom:0;height:6px;width:100%;cursor:ns-resize}.rz-c{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
 .app:not(.framed) .rz{display:none}
 .gear{all:unset;box-sizing:border-box;width:36px;height:36px;margin:4px 0 0 -6px;display:grid;place-items:center;border-radius:6px;color:var(--mute);cursor:pointer}.gear:hover{color:var(--ink);background:rgba(255,255,255,.06)}.gear:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.app .tbtn[disabled]{opacity:.65}
@@ -471,7 +471,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 <div class="cap">시안 · <span class="mono">marker ui</span>로 열리는 MARKER 창 (pywebview)</div>
 <div class="desk">
 <div class="win" role="application" aria-label="MARKER window">
-  <div class="title pywebview-drag-region" id="tbar"><span class="ic" aria-hidden="true"></span><span class="t"><b>MARKER</b> <span id="wt">— 검사 목록</span></span><span class="wc" id="wc"><i data-wc="minimize" title="최소화"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M0 5.5h10"/></svg></i><i data-wc="toggle_maximize" title="최대화 · 원래 크기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="9" height="9"/></svg></i><i class="x" data-wc="close" title="닫기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></i></span></div><i class="rz rz-r" data-rz="r"></i><i class="rz rz-b" data-rz="b"></i><i class="rz rz-c" data-rz="c"></i>
+  <div class="title pywebview-drag-region" id="tbar"><span class="ic" aria-hidden="true"></span><span class="t"><b>MARKER</b> <span id="wt">— 검사 목록</span></span><span class="wc" id="wc"><i data-wc="minimize" title="최소화"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M0 5.5h10"/></svg></i><i data-wc="toggle_maximize" title="최대화 · 원래 크기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><rect class="one" x=".5" y=".5" width="9" height="9"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></i><i class="x" data-wc="close" title="닫기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></i></span></div><i class="rz rz-r" data-rz="r"></i><i class="rz rz-b" data-rz="b"></i><i class="rz rz-c" data-rz="c"></i>
   <div class="body">
     <aside class="side">
       <div class="brand"><i></i><span>MARKER</span><button class="fold" id="fold" type="button" aria-label="메뉴 접기" title="메뉴 접기 (Ctrl+B)" aria-expanded="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button></div>
@@ -1051,6 +1051,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  }
 /* pywebview 창 제목줄 · 크기 조절 */
 addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.documentElement.classList.add("framed");
+ window.markerMaxed=v=>{document.documentElement.classList.toggle("maxed",v);document.querySelector('[data-wc="toggle_maximize"]').title=v?"원래 크기로":"최대화"};markerMaxed(false);
  $("wc").addEventListener("mousedown",e=>e.stopPropagation());
  $("wc").addEventListener("click",e=>{const b=e.target.closest("[data-wc]");if(b)api[b.dataset.wc]()});
  $("tbar").addEventListener("dblclick",e=>{if(!e.target.closest("#wc"))api.toggle_maximize()});
