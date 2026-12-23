@@ -377,7 +377,7 @@ rep_re(
           <label>채점기<select id="sJudge"></select></label>
           <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
-          <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
+          <p class="note wide">문서 근거로 채점하는 기능은 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
         <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
         <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
@@ -1323,7 +1323,7 @@ rep(
 )
 rep(
     ".mkkey[hidden]{display:none}\n",
-    '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
+    '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
 )
 
 # ── 고정폭 글꼴에 없는 한글이 깨져 보이지 않게 본문 글꼴로 잇는다. 이름과 버전이 같은 봇은 한 번만 적는다 (#298)
