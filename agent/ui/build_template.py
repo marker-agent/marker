@@ -377,7 +377,7 @@ rep_re(
           <label>채점기<select id="sJudge"></select></label>
           <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
-          <p class="note wide">문서 근거로 채점하는 m3는 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
+          <p class="note wide">문서 근거로 채점하는 기능은 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
         <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
         <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
@@ -960,31 +960,25 @@ rep(
 </style>""",
 )
 
-# ── 글자 크기 (#296, 12/23 조영동): 13~20. 왼쪽 아래 "가− 14 가+" 버튼과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
+# ── 글자 크기 (#296, 12/23 조영동): 13~20. 옵션과 Ctrl + · Ctrl − · Ctrl 0 · Ctrl + 휠.
 # 기본은 14 → 16 (12/23 조영동: 질문 · 봇 답 · 근거는 글이 길어서 조금 크게)
 # 크게 해도 옆으로 안 넘치게 숫자 칸 · 제목 줄은 접히고, 결과 목록의 쪽 번호는 가운데에 둔다
 rep('["14",{en:"14 · default",ko:"14 · 기본"}]', '["14",{en:"14",ko:"14"}]')
 rep('theme:"dark",font:"14"', 'theme:"dark",font:"16"')
 rep(
     '["15",{en:"15 · large",ko:"15 · 크게"}]]),null]',
-    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"왼쪽 아래 버튼이나 Ctrl과 +, -, Ctrl과 마우스 휠로도 바꿔요."}]',
-)
-rep(
-    '        <button class="gear" id="optOpen"',
-    """        <div class="fsz" role="group" aria-label="글자 크기"><button type="button" id="fzD" aria-label="글자 작게" title="글자 작게 (Ctrl -)">가−</button><span id="fzN" role="status"></span><button type="button" id="fzU" aria-label="글자 크게" title="글자 크게 (Ctrl +)">가+</button></div>
-        <button class="gear" id="optOpen\"""",
+    '["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"Ctrl과 마우스 휠, Ctrl과 +, -로도 바꿔요."}]',
 )
 rep(
     ".wrap,.menu{zoom:var(--fz,1)}\n",
     """.wrap,.menu{zoom:var(--fz,1)}
 .big .nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.big .nums.six>:nth-child(4){border-left:0;padding-left:0}@media(max-width:1000px){.nums.six{grid-template-columns:repeat(3,minmax(0,1fr))}.nums.six>:nth-child(4){border-left:0;padding-left:0}}.ph1{flex-wrap:wrap}#v-checks{overflow-x:auto}
 .pager{display:grid;grid-template-columns:1fr auto 1fr}.pager>:nth-child(3){justify-self:end}
-.fsz{display:flex;align-items:center;gap:4px;margin:4px 0 0 -8px}.fsz button{all:unset;box-sizing:border-box;min-width:36px;height:30px;text-align:center;border-radius:6px;font-size:13px;color:var(--mute);cursor:pointer}.fsz button:hover{color:var(--ink);background:var(--bg3)}.fsz button:focus-visible{outline:2px solid var(--lime)}.fsz button[disabled]{opacity:.4;cursor:default}.fsz span{min-width:22px;text-align:center;color:var(--ink);font-size:13px}
 """,
 )
 rep(
     'r.style.setProperty("--fz",v.font/14);',
-    'r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);$("fzN").textContent=v.font;$("fzD").disabled=v.font===FS[0];$("fzU").disabled=v.font===FS.at(-1);',
+    'r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);r.style.setProperty("--ff",FF[v.face]||FF.pretendard);',
 )
 rep(
     " const applyLook=v=>",
@@ -994,7 +988,6 @@ rep(
     ' $("optOpen").addEventListener("click",()=>open(false));',
     """ /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
  const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
- $("fzD").addEventListener("click",()=>fzStep(-1));$("fzU").addEventListener("click",()=>fzStep(1));
  addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
  /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
  let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
@@ -1182,6 +1175,171 @@ rep(
     '${li("이유","y",x.reason)}</div>',
     '${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div>',
 )
+
+# ── 형광펜 (#298): 결과 · 실시간의 봇 답과 정답에 report.html과 같은 곳을 같은 뜻으로 칠한다 (조각은 dashboard.item이 정함)
+rep(
+    "</style>",
+    """mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
+.mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
+.rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
+.app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light].app .title .wc i{color:#5d5d58}:root[data-theme=light].app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light].app .title .wc i.x:hover{background:#c42b1c;color:#fff}
+</style>""",
+)
+rep(
+    "/* one verdict list + detail",
+    """const mkText=(parts,t)=>parts?parts.map(([s,c])=>c?`<mark class="mk ${c}">${esc(s)}</mark>`:esc(s)).join(""):esc(t);
+/* one verdict list + detail""",
+)
+rep(
+    'const cell=(l,c,t)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'const cell=(l,c,t,parts)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('${cell("봇 답","a",d[6])}', '${cell("봇 답","a",d[6],it.answerMarks)}')
+rep('"정답 칸이 비어 있어요.")):""}', '"정답 칸이 비어 있어요."),it.goldMarks):""}')
+rep(
+    '<div class="chips" id="chipsR"></div></div>\n',
+    '<div class="chips" id="chipsR"></div></div>\n          <p class="mkkey" id="mkR" hidden></p>\n',
+)
+rep(
+    ' $("rT").textContent="결과 · "+r.name;\n',
+    """ $("rT").textContent="결과 · "+r.name;
+ $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
+""",
+)
+rep(
+    'li=(l,c,t)=>t?`<p class="${c}"><span class="fl">${l}</span>${esc(t)}</p>`:"";',
+    'li=(l,c,t,parts)=>t?`<p class="${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";',
+)
+rep('x.answer||"(빈 답)")}', 'x.answer||"(빈 답)",x.error?null:x.answerMarks)}')
+rep(
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""))',
+    'li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks)',
+)
+
+# ── 글꼴 고르기 (#298, 12/23 조영동): 옵션 > 화면. 글자 크기도 여기서만 고른다 (왼쪽 아래 버튼은 뺌)
+t = t.replace('"Pretendard Variable"', "var(--ff)")
+rep(
+    "html,body{margin:0;height:100%}",
+    ':root{--ff:"Pretendard Variable"}\nhtml,body{margin:0;height:100%}',
+)
+rep(
+    "&family=JetBrains+Mono:wght@400;500&display=swap",
+    "&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400..700&family=Nanum+Gothic:wght@400;700&display=swap",
+)
+rep(
+    '   [{en:"Font size",ko:"글꼴 크기"}',
+    '   [{en:"Font",ko:"글꼴"},sel("face",[["pretendard",{en:"Pretendard · default",ko:"Pretendard · 기본"}],["noto",{en:"Noto Sans KR",ko:"본고딕 (Noto Sans KR)"}],["nanum",{en:"Nanum Gothic",ko:"나눔고딕"}],["system",{en:"System font",ko:"컴퓨터 기본 글꼴 (맑은 고딕 등)"}]]),null],\n   [{en:"Font size",ko:"글자 크기"}',
+)
+rep('theme:"dark",font:"16"', 'theme:"dark",face:"pretendard",font:"16"')
+rep(
+    ' const FS=["13"',
+    """ const FF={pretendard:'"Pretendard Variable"',noto:'"Noto Sans KR"',nanum:'"Nanum Gothic"',system:'"Malgun Gothic","Apple SD Gothic Neo"'};\n const FS=["13\"""",
+)
+rep('if(k==="theme"||', 'if(k==="theme"||k==="face"||')
+
+# ── 비교 화면의 고르는 칸 (#298): 이름을 칸 위에, 화살표는 두 칸 가운데. 고를 결과가 없으면 안내를 넣는다
+rep(
+    '<div class="pick"><span>이전</span><select id="cA"></select><span>→ 이후</span><select id="cB"></select></div>',
+    '<div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    """.mkkey[hidden]{display:none}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
+""",
+)
+rep(
+    " if(runs.length<2){",
+    """ A.disabled=B.disabled=runs.length<2;
+ if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+runs[0].markerVersion:"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";""",
+)
+rep(
+    "if(A.options.length!==runs.length){",
+    "if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;",
+)
+
+# ── 채점기 이름 (12/23 조영동): m번호 대신 쉬운 이름, 번호는 작은 글씨로. 명령(--judge m2)은 그대로.
+# m1은 새 검사에서 고를 때만 숨긴다. 전에 m1로 채점한 결과는 그대로 열리고 이름도 보인다
+rep(
+    'const judgeName=v=>((DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{}).label||"";',
+    """const judgeOf=v=>(DATA.setup&&DATA.setup.judges||[]).find(j=>j.name===v)||{},judgeName=v=>judgeOf(v).label||v,judgeText=v=>judgeOf(v).label?judgeName(v)+" ("+v+")":v,judgeTag=v=>esc(judgeName(v))+(judgeOf(v).label?` <small class="jno">${esc(v)}</small>`:"");""",
+)
+rep(
+    "<dd>${esc(r.markerVersion)} <small>${esc(judgeName(r.markerVersion))}</small></dd>",
+    "<dd>${judgeTag(r.markerVersion)}</dd>",
+)
+rep(
+    '<td class="mono">${esc(r.markerVersion)}</td>',
+    "<td>${judgeTag(r.markerVersion)}</td>",
+)
+rep(",v=esc(r.markerVersion);", ",v=esc(judgeName(r.markerVersion));")
+rep(
+    'runs[0].name+" · "+runs[0].markerVersion:',
+    'runs[0].name+" · "+judgeText(runs[0].markerVersion):',
+)
+rep(
+    "${esc(r.name)} · ${esc(r.markerVersion)}</option>",
+    "${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>",
+)
+rep(
+    "${esc(R[k].name)} · ${esc(R[k].markerVersion)}</option>",
+    "${esc(R[k].name)} · ${esc(judgeText(R[k].markerVersion))}</option>",
+)
+rep(
+    '<b>${esc(a.markerVersion)} ${sameJ?"=":"→"} ${esc(b.markerVersion)}</b>',
+    '<b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>',
+)
+rep(
+    '" · "+r.markerVersion+" ("+r.modified+")"',
+    '" · "+judgeText(r.markerVersion)+" · "+r.modified',
+)
+rep(
+    'val(SU.defaultJudge+" · "+((SU.judges||[]).find(j=>j.name===SU.defaultJudge)||{}).label)',
+    "val(judgeText(SU.defaultJudge))",
+)
+rep(
+    "m1 · m2로 채점하면 채점할 글이 OpenAI로도 가요.",
+    "AI로 채점하면 채점할 글이 OpenAI로도 가요.",
+)
+rep("With m1 or m2, the text", "With AI judging, the text")
+rep("바로 채점해요 (m0 · 키 없이).", "바로 채점해요 (규칙 채점 · 키 없이).")
+rep("m0 · Ctrl+Enter로 보내기", "규칙 채점 · Ctrl+Enter로 보내기")
+rep('" · m0 · "+r.setPath', '" · 규칙 채점 · "+r.setPath')
+rep(
+    'S.judges.map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.name)} · ${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+    'S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`)',
+)
+rep(
+    "<option disabled>m3 · 문서 근거로 채점 (준비 중)</option>",
+    "<option disabled>문서 근거로 채점 (준비 중)</option>",
+)
+rep(
+    '<label>채점기<select id="sJudge"></select></label>',
+    '<label>채점기<select id="sJudge"></select><small class="jnote" id="sJudgeH"></small></label>',
+)
+rep(
+    ' $("sClarH").textContent=',
+    ' $("sJudgeH").innerHTML=esc(judgeOf(j).note||"")+` <span class="jno">${esc(j)}</span>`;\n $("sClarH").textContent=',
+)
+rep(
+    ".mkkey[hidden]{display:none}\n",
+    '.mkkey[hidden]{display:none}\n.jno{font:11px "JetBrains Mono",monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}\n',
+)
+
+# ── 고정폭 글꼴에 없는 한글이 깨져 보이지 않게 본문 글꼴로 잇는다. 이름과 버전이 같은 봇은 한 번만 적는다 (#298)
+t = t.replace(
+    '"JetBrains Mono",ui-monospace,monospace', '"JetBrains Mono",var(--ff),monospace'
+)
+t = t.replace('"JetBrains Mono",monospace', '"JetBrains Mono",var(--ff),monospace')
+rep(
+    "const judgeOf=v=>",
+    'const botText=r=>r.botVersions.map(v=>v.replace(/^(\\S+) \\1$/,"$1")).join(", ");\nconst judgeOf=v=>',
+)
+rep(
+    '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
+    '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
+)
+rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

@@ -203,6 +203,9 @@ def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
 
     s = setup_options()
     assert [j["name"] for j in s["judges"]] == ["m0", "m1", "m2"]
+    # 새로 고를 때는 m1을 숨기고, 이름은 쉬운 말로 (12/23)
+    shown = {j["name"]: j["label"] for j in s["judges"] if not j["hidden"]}
+    assert shown == {"m0": "규칙 채점", "m2": "AI 채점"}
     assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
     assert s["model"] == "gpt-5.4-mini"
     assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
@@ -855,19 +858,19 @@ def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
 
 FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebview={api:{save_look:v=>saved.push(v.font)}};
  location.hash="results";setTimeout(()=>{
- const $=i=>document.getElementById(i),size=()=>$("fzN").textContent,o={},main=$("main");
+ const $=i=>document.getElementById(i),size=()=>String(Math.round(14*document.documentElement.style.getPropertyValue("--fz"))),o={},main=$("main");
  const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
  const key=c=>dispatchEvent(new KeyboardEvent("keydown",{code:c,ctrlKey:true,cancelable:true}));
- o.first=size();const h=px();for(let i=0;i<9;i++)$("fzU").click();
- o.max=[size(),$("fzU").disabled,px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
+ o.first=size();const h=px();for(let i=0;i<9;i++)key("Equal");
+ o.max=[size(),px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
  key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
- o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=saved;
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");$("optOK").click();o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
 @pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
-def test_글자_크기는_버튼과_단축키로_바뀌고_저장된다(tmp_path, monkeypatch):
+def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장된다(tmp_path, monkeypatch):
     import html as h
 
     from ui import dashboard
@@ -897,9 +900,10 @@ def test_글자_크기는_버튼과_단축키로_바뀌고_저장된다(tmp_path
     m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
     assert m, r.stderr.decode("utf-8", "replace")[-800:]
     o = json.loads(h.unescape(m.group(1)))
-    assert o["first"] == "16" and o["max"] == ["20", True, True]
+    assert o["first"] == "16" and o["max"] == ["20", True]
     assert o["over"] == 0  # 가장 작은 창에서 가장 크게 해도 옆으로 안 넘친다
     assert o["pager"] < 2  # 쪽 번호는 가운데
+    assert o["face"] == ['"Nanum Gothic"', "15"]  # 옵션에서 고른 글꼴 · 크기
     assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
     assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
     # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
@@ -1110,3 +1114,77 @@ def test_화면에서_되묻기를_켜고_대화를_펼쳐_본다(tmp_path, monk
     assert o["turns"] == [[[who[t["role"]], t["text"]] for t in TURNS], [], []]
     assert "--clarify" not in o["off"][0] and o["off"][1] == "필요 없음"
     assert o["on"][0].endswith("--clarify") and "OPENAI_API_KEY" in o["on"][1]
+
+
+# ── 형광펜 (#298): report.html과 같은 곳을 칠한다 ──
+def _marks_run(tmp_path, grep):
+    v = {**verdict("q1", "contradiction"), "detail": {"grep": grep}}
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "언제예요?",
+        "answer": "<b> 1월 1일부터예요[1]",
+        "gold_answer": "7월 1일부터",
+    }
+    _jl(tmp_path / "verdicts.jsonl", [v])
+    _jl(tmp_path / "answers.jsonl", [a])
+    return build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl")
+
+
+GREP = [{"kind": "missing", "text": "7월 1일"}, {"kind": "extra", "text": "1월 1일"}]
+
+
+def test_형광펜은_칠할_곳이_있을_때만_색_설명과_함께(tmp_path):
+    [run] = _marks_run(tmp_path, GREP)["runs"]
+    [it] = run["items"]
+    assert it["answerMarks"] == [
+        ("<b> ", None),
+        ("1월 1일", "extra"),
+        ("부터예요[1]", None),
+    ]
+    assert it["goldMarks"] == [("7월 1일", "miss"), ("부터", None)]
+    assert [c[0] for c in run["legend"]["colors"]] == ["miss", "extra"]
+    assert "꼭 틀린 답은 아니에요" in run["legend"]["note"]
+    [run] = _marks_run(tmp_path, [])["runs"]
+    assert (
+        run["items"][0]["answerMarks"] is None and run["items"][0]["goldMarks"] is None
+    )
+    assert run["legend"] == {"colors": [], "note": ""}
+
+
+MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:m("#mkR").map(x=>x[1]),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
+ liveDraw({running:false,done:true,hasResult:true,lines:[],outDir:"x",asked:1,judged:1,meta:{total:1},items:DATA.runs[0].items.map(x=>({...x,judged:true}))});o.live=m("#feed");
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_marks_run(tmp_path, GREP))
+    f.write_text(page.replace("</body>", MARK_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["a"] == [["mk extra", "1월 1일"]] and o["g"] == [["mk miss", "7월 1일"]]
+    assert o["live"] == o["a"] + o["g"]
+    assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
+    assert "<b>" in o["text"]  # 봇 답의 태그는 글자로

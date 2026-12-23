@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 from judge.llm import Reply
-from pipeline.report import _paint, _paint_numbers, build_report, render_html
+from pipeline.report import _fact_parts, _html, _number_parts, build_report, render_html
 from pipeline.run import DEFAULT_JUDGE, JUDGES, main
 
 QUESTIONS = [
@@ -204,7 +204,9 @@ def test_점수는_부분을_반으로_센다():
 
 
 def test_핵심값만_색칠하고_남의_태그는_글자로_둔다():
-    out = _paint("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    out = _html(
+        _fact_parts("<i>30일</i> 안에, 130일은 아니고 5,000원", ["30일"], ["5,000원"])
+    )
     assert out == (
         '&lt;i&gt;<mark class="hit">30일</mark>&lt;/i&gt; 안에, 130일은 아니고 '
         '<mark class="miss">5,000원</mark>'
@@ -266,10 +268,12 @@ def test_칠할_게_없으면_색_설명도_없다(marker, verdict):
 
 
 def test_숫자_색칠은_통째로_맞는_값만():
-    out = _paint_numbers("1월 1일, 1,000원, 1개 <b> 1 [1]", ["1"], "extra")
+    out = _html(_number_parts("1월 1일, 1,000원, 1개 <b> 1 [1]", ["1"], "extra"))
     assert out == '1월 1일, 1,000원, 1개 &lt;b&gt; <mark class="extra">1</mark> [1]'
-    out = _paint_numbers(
-        "2017년 1월 1일 뒤, 2017년은 ’21년과", ["2017년", "’21년"], "miss"
+    out = _html(
+        _number_parts(
+            "2017년 1월 1일 뒤, 2017년은 ’21년과", ["2017년", "’21년"], "miss"
+        )
     )
     assert out == (
         '2017년 1월 1일 뒤, <mark class="miss">2017년</mark>은 '

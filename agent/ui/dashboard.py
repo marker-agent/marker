@@ -37,6 +37,7 @@ from judge.run_m0 import (
     pair_labels,
     recall_precision,
 )
+from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_words
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
@@ -92,6 +93,23 @@ def dialogue_of(a: dict) -> list[dict] | None:
     ]
 
 
+def marked(parts: list) -> list | None:
+    """형광펜 (#298): 칠할 조각이 하나라도 있을 때만 [글 조각, 색] 목록. 없으면 None (화면은 글을 그대로 보여 준다)."""
+    return parts if any(css for _, css in parts) else None
+
+
+def legend_of(rows: list[dict], items: list[dict]) -> dict:
+    """그 결과에 실제로 칠한 색의 설명. 숫자 대조(detail.grep)가 있는 판정이면 m2 설명, 아니면 m0 설명."""
+    used = {
+        css
+        for it in items
+        for parts in (it["answerMarks"], it["goldMarks"])
+        for _, css in parts or []
+        if css
+    }
+    return legend(used, any("grep" in (r.get("detail") or {}) for r in rows))
+
+
 def item(v: dict, a: dict | None, human: str | None) -> dict:
     """판정 한 줄 + 답 한 줄 → 문항 목록 한 줄."""
     a = a or {}
@@ -106,6 +124,7 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         if isinstance(s, dict)
     ]
     verdict = v.get("verdict")
+    words = mark_words(v)
     return {
         "id": v["questionId"],
         "bot": v.get("botName") or v.get("botVersion"),
@@ -113,6 +132,9 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "question": a.get("question"),
         "answer": a.get("answer"),
         "gold": a.get("gold_answer"),
+        # 형광펜: report.html과 같은 함수로 정한다
+        "answerMarks": marked(answer_parts(a.get("answer") or "", words)),
+        "goldMarks": marked(gold_parts(a.get("gold_answer") or "", words)),
         "goldSource": a.get("gold_source"),
         "goldPages": _parse(a.get("gold_pages"), []),
         "sources": sources,
@@ -195,6 +217,7 @@ def build_run(
     human = {}
     if labels:
         human = {_key(r): h for r, h in pair_labels(rows, labels)}
+    items = [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows]
     return {
         "name": run_name(path),
         "file": path.name,
@@ -213,7 +236,8 @@ def build_run(
         "setup": setup_of(rows),
         "summary": summarize(rows),
         "labels": label_card(rows, labels),
-        "items": [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows],
+        "legend": legend_of(rows, items),
+        "items": items,
     }
 
 
@@ -238,11 +262,12 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
-JUDGE_LABELS = {
-    "m0": "규칙만 (키 없이)",
-    "m1": "LLM만",
-    "m2": "LLM + 숫자 · 날짜 대조",
+# 새 검사의 채점기 칸 아래에 보일 설명. 이름은 report.JUDGE_NAMES (리포트와 같이 씀)
+JUDGE_NOTES = {
+    "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
+    "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
 }
+HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
 def _places():
@@ -353,7 +378,15 @@ def setup_options(bots_dir=None) -> dict:
 
     return {
         "bots": bot_options(bots_dir),
-        "judges": [{"name": n, "label": JUDGE_LABELS.get(n, n)} for n in JUDGES],
+        "judges": [
+            {
+                "name": n,
+                "label": JUDGE_NAMES.get(n, n),
+                "note": JUDGE_NOTES.get(n, ""),
+                "hidden": n in HIDDEN_JUDGES,
+            }
+            for n in JUDGES
+        ],
         "defaultJudge": DEFAULT_JUDGE,
         "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,
@@ -465,6 +498,7 @@ LOOK_FILE = (
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
 LOOK = {
     "theme": ("dark", "darkplus", "light"),
+    "face": ("pretendard", "noto", "nanum", "system"),
     "font": ("13", "14", "15", "16", "18", "20"),
 }
 
