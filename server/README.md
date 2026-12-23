@@ -110,6 +110,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `GET /api/question-sets/{questionSetId}/questions` | 질문 목록. 정답은 `expectedAnswer` |
 
 - 1주차 파일은 `file` 하나, 2주차는 시험지 + 열쇠를 `id`로 합쳐 한 줄로 넣어요 (`server/question_file.py`). 칸 매핑은 data-format "DB 저장 (009)"
+- 함정(`trap`)의 정답 칸은 비우거나 "문서에 나와 있지 않아요"와 이유를 적어요. 이유는 `expectedAnswer`로 그대로 보여 주지만, `withAnswer`에 세지 않고 채점 엔진에도 넘기지 않아요 (함정인지는 `type`으로)
 - 한 트랜잭션이라 하나라도 틀리면 아무것도 안 들어가요. 파일은 하나에 5MB까지 (`MAX_FILE_BYTES`)
 - 400 `invalid_jsonl`(몇 번째 줄) · `invalid_question` · `duplicate_question_id` · `question_key_mismatch` · `file_too_large` · `source_chunk_not_found`, 404 `project_not_found`, 409 `question_set_name_taken`
 - 사람이 올린 시험지는 문서와 잇지 않아요 (`question_set_document`는 질문 만들기에서만)
