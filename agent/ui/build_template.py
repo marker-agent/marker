@@ -1339,6 +1339,40 @@ rep(
     '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
     '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
 )
+# 왼쪽 메뉴 글자는 본문보다 작게. 글자 크기 옵션은 같이 따라간다 (#304)
+rep(
+    ".wrap,.menu{zoom:var(--fz,1)}",
+    ".wrap{zoom:var(--fz,1)}.menu{zoom:calc(var(--fz,1)*.87)}",
+)
+
+# 한국어 화면은 한글 이름만, 영어 화면은 코드 이름을 보인다 (#304). 결과 파일의 값은 그대로다
+rep(
+    "<small>${VK[v]||v}</small><code>${v}</code></span>`;",
+    '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}</span>`;',
+)
+rep(
+    '${WN[w[0]]?esc(WN[w[0]])+" ":""}<code>${esc(w[0])}</code>',
+    '${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}',
+)
+rep(
+    'title="${xo(i).warn.map(w=>w[0]).join(", ")}"',
+    'title="${xo(i).warn.map(w=>LG==="ko"&&WN[w[0]]||w[0]).join(", ")}"',
+)
+rep("코드 이름은 옆에 같이 보인다", "코드 이름은 영어 화면에서만 보인다")
+
+# "누가 봄 · LLM" 대신 한마디로, 채점기 이름(AI 채점 · 규칙 채점)과 같은 말로 (#304)
+rep(
+    'const JK={rule:"규칙",llm:"LLM",jev:"Jev"};',
+    'const JK={rule:"규칙으로 채점",llm:"AI가 채점",jev:"Jev가 채점"};',
+)
+rep(
+    "<span>누가 봄 · ${esc(JK[d[4]]||d[4])}</span>",
+    "<span>${esc(JK[d[4]]||d[4])}</span>",
+)
+rep("<span>LLM이 채점한 답</span>", "<span>AI가 채점한 답</span>")
+rep('ko:"LLM이 채점"', 'ko:"AI가 채점"')
+rep('(llm?"LLM 채점"', '(llm?"AI 채점"')
+
 rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
 out.write_text(t, encoding="utf-8")
