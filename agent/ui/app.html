@@ -459,6 +459,7 @@ pre .k{color:var(--lime)}
 .fi .turns{margin-top:8px;cursor:default}.fi .turn p{font-size:13.5px}.fi .tk{margin-top:5px;font-size:12px;color:var(--mute)}.fi:not(.open) .turns,.fi.open .tk{display:none}
 mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
 .mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
+.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
 .jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
 .rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
@@ -578,7 +579,8 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 
     <!-- 5 COMPARE -->
     <section class="wrap" id="v-compare" hidden>
-      <div class="ph1"><div><h1>비교</h1><p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p></div></div>
+      <div class="ph1"><div><h1>비교</h1><p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p></div><div class="acts"><button class="btn" type="button" id="cSave" disabled>파일로 저장</button></div></div>
+      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>
       <div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>
       <p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "질문마다 보기"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p><div class="fair" id="fair"></div>
       <table class="delta" id="dt"></table>
@@ -798,7 +800,7 @@ let qsel=4;
 let CQ=0;
 const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
 function compareView(){const runs=DATA&&DATA.runs||[],A=$("cA"),B=$("cB");
- A.disabled=B.disabled=runs.length<2;
+ A.disabled=B.disabled=runs.length<2;cmpSaveBtn();
  if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+judgeText(runs[0].markerVersion):"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
  if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>`).join("");A.innerHTML=o;const p=cmpPairs()[0]||[1,0];A.value=p[0];cmpAfter(p[1]);CQ=0}
  compareDraw()}
@@ -813,7 +815,12 @@ function cmpJoin(a,b){const ma=new Map(a.items.map(x=>[String(x.id),x]));return 
 function cmpPairs(){const R=DATA.runs,out=[];for(let j=0;j<R.length;j++)for(let i=j+1;i<R.length;i++){const a=R[i],b=R[j],n=cmpJoin(a,b).length;if(!n)continue;
   const all=n===a.items.length&&n===b.items.length,ch=(a.botVersions.join()!==b.botVersions.join())+(a.markerVersion!==b.markerVersion);out.push([i,j,n,all?(ch===1?0:1):2])}
  return out.sort((x,y)=>x[3]-y[3])}
-function compareDraw(){const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
+const cmpSaveBtn=()=>{const R=DATA&&DATA.runs||[],a=R[+$("cA").value],b=R[+$("cB").value];$("cSave").disabled=!(window.pywebview&&window.pywebview.api)||R.length<2||!a||!b||!cmpJoin(a,b).length};
+$("cSave").addEventListener("click",async()=>{const R=DATA.runs,a=R[+$("cA").value],b=R[+$("cB").value],m=$("cSaveM"),one=r=>({name:r.name,bot:botText(r),judge:r.markerVersion,modified:r.modified}),side=x=>({verdict:x.verdict,answer:x.answer,reason:x.reason});
+ $("cSave").disabled=true;let r;try{r=await window.pywebview.api.save_compare({a:one(a),b:one(b),pairs:cmpJoin(a,b).map(([x,y])=>({id:y.id,type:y.type,question:y.question||x.question,gold:y.gold||x.gold,before:side(x),after:side(y)}))})}catch(e){r={ok:false,error:"저장하지 못했어요: "+e}}
+ cmpSaveBtn();if(r)m.textContent=r.ok?"저장했어요: "+r.path+" · 질문과 문서 내용이 들어 있으니 회사 밖으로 보낼 때는 조심해 주세요.":r.error});
+addEventListener("pywebviewready",()=>{if(!$("v-compare").hidden)cmpSaveBtn()});
+function compareDraw(){cmpSaveBtn();const runs=DATA.runs,a=runs[+$("cA").value],b=runs[+$("cB").value];
  const pairs=cmpJoin(a,b);
  const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.botVersions.join()===b.botVersions.join();
  const changed=[!sameBot&&"봇",!sameJ&&"채점기"].filter(Boolean);
