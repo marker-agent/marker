@@ -989,14 +989,15 @@ def test_봇_설명서는_봇에게_보내지_않는다():
     assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)
 
 
-def test_판정은_쉬운_이름과_코드_이름을_같이_보여_준다():
+def test_판정은_한국어_화면에서_한글_이름만_보여_준다():
     from judge.run_m0 import VERDICT_TO_BINARY
     from ui.dashboard import TEMPLATE
 
     html = TEMPLATE.read_text(encoding="utf-8")
     names = re.search(r"const VK=\{(.*?)\};", html).group(1)
     assert set(re.findall(r"(\w+):", names)) == set(VERDICT_TO_BINARY)
-    assert "<small>${VK[v]||v}</small><code>${v}</code>" in html
+    # 한국어 화면은 한글 이름만, 코드 이름은 영어 화면에서만 (#304)
+    assert '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}' in html
 
 
 def test_실제_값이_없는_시안_화면은_안_들어간다():
