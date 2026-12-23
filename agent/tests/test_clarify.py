@@ -346,6 +346,59 @@ def test_e2e_bot_that_never_answers_is_missed(fake_bot, tmp_path):
     assert verdict["verdict"] == "missed" and verdict["clarifyCount"] == 3
 
 
+def test_clarify_llm_outage_skips_question_and_fatal_stops(fake_bot, tmp_path):
+    """되묻기 판단 LLM이 끊기면(LLMUnavailable) 그 질문만 저장하지 않고 건너뛰고, 다시 돌리면 이어서 묻는다.
+    키 · 크레딧 문제(LLMFatal)면 이유를 남기고 멈춘다. 봇 잘못이 아니라 답 파일 error에는 안 넣는다 (#173 리뷰)."""
+    from judge.llm import LLMFatal, LLMUnavailable
+
+    qs = [{"id": f"q{i}", "type": "short", "text": f"질문 {i}"} for i in range(1, 5)]
+    out = tmp_path / "a.jsonl"
+
+    def flaky(question, reply):
+        if question == "질문 2":
+            raise LLMUnavailable("연결 끊김")
+        return False, "답함"
+
+    bot = fake_bot([(200, {"answer": f"답 {i}"}) for i in range(1, 5)])
+    s = ask_all(bot_conf(bot.url), qs, out, sleep=no_sleep, classify=flaky)
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["id"] for r in rows] == ["q1", "q3", "q4"]
+    assert not any(r.get("error") for r in rows)
+    assert [x["id"] for x in s["llmSkipped"]] == ["q2"] and s["stopped"] is None
+
+    bot2 = fake_bot([(200, {"answer": "답 2"})])
+    s2 = ask_all(
+        bot_conf(bot2.url), qs, out, sleep=no_sleep, classify=ends_with_question
+    )
+    assert s2["ok"] == 1 and [r["message"] for r in bot2.requests] == ["질문 2"]
+
+    def dead(question, reply):
+        raise LLMFatal("크레딧 없음")
+
+    bot3 = fake_bot([(200, {"answer": "답"})])
+    s3 = ask_all(
+        bot_conf(bot3.url), qs, tmp_path / "b.jsonl", sleep=no_sleep, classify=dead
+    )
+    assert s3["stopped"].startswith("되묻기 판단 LLM 멈춤") and len(bot3.requests) == 1
+    assert not (tmp_path / "b.jsonl").read_text(encoding="utf-8").strip()
+
+    # 리뷰에서 재현한 경우: 4문항 중 2번째에서 끊겨도 나머지는 묻고 리포트가 나온다
+    bot4 = fake_bot([(200, {"answer": f"답 {i}"}) for i in range(1, 5)])
+    golds = [{**q, "gold_answer": f"답 {q['id'][1]}"} for q in qs]
+    rep = run_pipeline(
+        bot_conf(bot4.url),
+        golds,
+        tmp_path / "run",
+        question_set="t",
+        judge_name="m0",
+        sleep=no_sleep,
+        classify=flaky,
+    )
+    assert (tmp_path / "run" / "report.json").exists() and rep["summary"][
+        "answered"
+    ] == 3
+
+
 def test_without_clarify_flag_nothing_changes(fake_bot, tmp_path):
     """--clarify 없이 돌리면 예전처럼 한 번만 묻고, 애매한 질문은 리포트에 경고를 남긴다."""
     bot = fake_bot([ASK_BACK])
