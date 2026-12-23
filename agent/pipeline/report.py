@@ -13,6 +13,9 @@ import re
 from datetime import datetime
 from html import escape
 
+from judge.numbers import VALUE_RE
+from judge.rule import DATE_RE, TIME_RE
+
 GROUP = {
     "grounded": "correct",
     "unknown_ok": "correct",
@@ -57,6 +60,7 @@ def build_report(
     turns = []
     for a in answers:
         v = by_id.get(str(a["id"]))
+        grep = ((v or {}).get("detail") or {}).get("grep") or []
         turns.append(
             {
                 "questionId": a["id"],
@@ -76,6 +80,9 @@ def build_report(
                 "factsMissing": (v.get("checks") or {}).get("facts_missing", [])
                 if v
                 else [],
+                # m2 숫자 · 날짜 대조(judge/grep_warn.py)가 찾은 후보. 틀렸다는 확정이 아니다. m0 · m1은 빈 목록
+                "numbersMissing": [w["text"] for w in grep if w["kind"] == "missing"],
+                "numbersExtra": [w["text"] for w in grep if w["kind"] == "extra"],
                 "expectedAnswer": a.get("gold_answer") or None,
                 "expectedSource": {
                     "source": a["gold_source"],
@@ -152,7 +159,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:44px 0 12px}
 .bar i{background:var(--c)}.counts li{color:var(--c);font-weight:600}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin:0 0 14px}
 mark{color:inherit;border-radius:3px;padding:1px 3px;font-weight:600}
-mark.hit{background:var(--correct-bg);color:#0b5c41}mark.miss{background:var(--wrong-bg);color:#9c1f1f}
+mark.hit{background:var(--correct-bg);color:#0b5c41}mark.miss{background:var(--wrong-bg);color:#9c1f1f}mark.extra{background:var(--partial-bg);color:#7a4200}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
 th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}th:first-child,td:first-child{text-align:left}
 th{font-weight:600;color:var(--c,var(--mute))}
@@ -193,6 +200,57 @@ def _paint(text: str, hit: list[str], miss: list[str]) -> str:
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
 
 
+def _paint_numbers(text: str, words: list[str], css: str) -> str:
+    """m2 대조가 찾은 숫자 · 날짜를 글에서 색칠한다.
+
+    글자만 찾으면 "1"이 "1월 1일" 안에서 칠해지므로, 대조할 때 쓴 정규식(날짜 · 시간 먼저, 그다음 숫자)으로
+    같은 조각을 다시 찾아 통째로 맞는 것만 칠한다. 근거 번호 [1]은 값이 아니라 안 칠한다."""
+    taken = [m.span() for m in re.finditer(r"\[\d+\]", text)]
+    found = []
+    for rx in (DATE_RE, TIME_RE, VALUE_RE):
+        for m in rx.finditer(text):
+            start, end = m.span()
+            if any(start < b and a < end for a, b in taken):
+                continue
+            taken.append((start, end))
+            quoted = max(start - 1, 0)  # '21년처럼 따옴표까지가 값인 연도
+            if m.group(0).strip() in words:
+                found.append((start, end))
+            elif text[quoted:end].strip() in words:
+                found.append((quoted, end))
+    out, at = "", 0
+    for start, end in sorted(found):
+        out += escape(text[at:start])
+        out += f'<mark class="{css}">{escape(text[start:end])}</mark>'
+        at = end
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out + escape(text[at:]))
+
+
+# 형광펜 색 설명: 그 묶음에 실제로 칠한 색만 보여 준다 (칠한 게 없으면 설명도 없음)
+FACT_KEYS = {
+    "hit": ("초록", "봇 답에도 있는 핵심값"),
+    "miss": ("빨강", "봇 답에 빠진 핵심값"),
+}
+NUMBER_KEYS = {
+    "miss": ("빨강", "정답에만 있는 숫자 · 날짜"),
+    "extra": ("노랑", "봇 답에만 있는 숫자 · 날짜"),
+}
+
+
+def _legend(cards: str, numbers: bool) -> str:
+    keys = NUMBER_KEYS if numbers else FACT_KEYS
+    shown = "".join(
+        f'<span><mark class="{css}">{color}</mark> {text}</span>'
+        for css, (color, text) in keys.items()
+        if f'<mark class="{css}">' in cards
+    )
+    if not shown:
+        return ""
+    if numbers:
+        shown += "<span>숫자 · 날짜가 다른 곳을 찾아 칠한 거예요. 칠해졌다고 꼭 틀린 답은 아니에요.</span>"
+    return f'<p class="key">{shown}</p>'
+
+
 def _source(items: list[tuple]) -> str:
     """근거 문서와 쪽. 같은 쪽이 여러 번 나오면 한 번만."""
     names = [
@@ -206,12 +264,21 @@ def _card(t: dict) -> str:
     e = lambda x: escape(str(x))
     cls = t["group"] or "none"
     hit, miss = t["factsMatched"], t["factsMissing"]
+    missing, extra = t["numbersMissing"], t["numbersExtra"]
     if t["answer"]:
-        answer = _paint(t["answer"], hit, [])
+        answer = (
+            _paint_numbers(t["answer"], extra, "extra")
+            if extra
+            else _paint(t["answer"], hit, [])
+        )
     else:
         answer = f"답을 받지 못함 ({e(t['error'])})" if t["error"] else "(빈 답)"
     if t["expectedAnswer"]:
-        gold = _paint(t["expectedAnswer"], hit, miss)
+        gold = (
+            _paint_numbers(t["expectedAnswer"], missing, "miss")
+            if missing
+            else _paint(t["expectedAnswer"], hit, miss)
+        )
     else:
         gold = (
             "문서에 없는 내용이라 모른다고 해야 해요" if t["type"] == "trap" else "없음"
@@ -273,7 +340,13 @@ def render_html(r: dict) -> str:
     fix = [t for t in turns if t["group"] in ("wrong", "missed", "partial")]
     good = [t for t in turns if t["group"] == "correct"]
     skip = [t for t in turns if t["group"] is None]
-    cards = lambda ts: "".join(map(_card, ts))
+    rule_only = r["markerVersion"] == "m0"
+
+    def cards(ts):
+        html = "".join(map(_card, ts))
+        return _legend(html, numbers=not rule_only) + html
+
+    how = "규칙으로만 채점해서" if rule_only else "AI가 채점해서"
     shown = ["correct", "partial", "wrong", "missed"]
     bar = "".join(f'<i class="{g}" style="flex:{s[g]}"></i>' for g in shown if s[g])
     counts = "".join(
@@ -294,11 +367,10 @@ def render_html(r: dict) -> str:
 <div class="score"><p class="sub">정답률</p><b>{_pct(s["correctRate"])}</b></div>
 <div class="bar" aria-hidden="true">{bar}</div>
 <ul class="counts">{counts}</ul>
-<p class="note">정답률은 채점한 {s["judged"]}개 중 맞은 답의 비율이에요. 규칙으로만 채점해서 판정이 틀릴 수 있으니, 고칠 답은 직접 확인해 주세요.</p>
+<p class="note">정답률은 채점한 {s["judged"]}개 중 맞은 답의 비율이에요. {how} 판정이 틀릴 수 있으니, 고칠 답은 직접 확인해 주세요.</p>
 <h2>질문 종류별</h2>
 <table><tr><th>종류</th><th>채점</th>{heads}</tr>{types}</table>
 <h2>고칠 답 {len(fix)}개</h2>
-<p class="key"><span><mark class="hit">초록</mark> 봇 답에도 있는 핵심값</span><span><mark class="miss">빨강</mark> 봇 답에 빠진 핵심값</span></p>
 {cards(fix) or '<p class="note">고칠 답이 없어요.</p>'}
 {f"<details><summary>맞은 답 {len(good)}개</summary>{cards(good)}</details>" if good else ""}
 {f"<details><summary>채점하지 않은 질문 {len(skip)}개</summary>{cards(skip)}</details>" if skip else ""}
