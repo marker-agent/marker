@@ -1339,6 +1339,21 @@ rep(
     '<b>${esc(a.botVersions.join(", "))} ${sameBot?"=":"→"} ${esc(b.botVersions.join(", "))}</b>',
     '<b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>',
 )
+# 한국어 화면은 한글 이름만, 영어 화면은 코드 이름을 보인다 (#304). 결과 파일의 값은 그대로다
+rep(
+    "<small>${VK[v]||v}</small><code>${v}</code></span>`;",
+    '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}</span>`;',
+)
+rep(
+    '${WN[w[0]]?esc(WN[w[0]])+" ":""}<code>${esc(w[0])}</code>',
+    '${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}',
+)
+rep(
+    'title="${xo(i).warn.map(w=>w[0]).join(", ")}"',
+    'title="${xo(i).warn.map(w=>LG==="ko"&&WN[w[0]]||w[0]).join(", ")}"',
+)
+rep("코드 이름은 옆에 같이 보인다", "코드 이름은 영어 화면에서만 보인다")
+
 rep('nm=r=>r.botVersions.join(", ")+', "nm=r=>botText(r)+")
 
 out.write_text(t, encoding="utf-8")
