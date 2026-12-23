@@ -9,6 +9,7 @@
     m1  LLM만 (judge.run_m1)
     m2  m1 + 숫자 · 날짜 대조 경고 (judge.run_m1, grep=True). 기본
     m1 · m2는 레포 맨 위 .env의 OPENAI_API_KEY를 쓰고, 모델은 팀이 정한 gpt-5.4-mini · low가 기본
+m1 · m2는 틀린 답마다 AI를 한 번 더 불러 틀린 구절을 짚는다 (형광펜, judge/highlight.py). 판정은 그대로다.
 새 채점기(m3 등)는 JUDGES 표에 한 줄 더하면 된다.
 
 묻는 일은 connect.run_ask, 채점은 위 채점기를 그대로 불러 쓴다. 여기서는 잇고 리포트만 만든다.
@@ -48,6 +49,8 @@ from connect.run_ask import (
 from connect.run_ask import run as ask_all
 from judge import run_m1
 from judge.dialogue import apply_clarify
+from judge.highlight import PROMPTS as HIGHLIGHT_PROMPTS
+from judge.highlight import highlight
 from judge.rule import judge
 from judge.run_m0 import load_answers
 
@@ -105,10 +108,13 @@ def judge_with_llm(
     asked = [a for a in answers if not a.get("error")]
     drop_bot_failed(out)
     setup = run_m1.make_setup(model, chat, grep=grep)
-    result = run_m1.run(asked, out, chat, model=model, setup=setup, grep=grep)
+    result = run_m1.run(
+        asked, out, chat, model=model, setup=setup, grep=grep, mark=highlight
+    )
+    config = run_m1.judge_config(setup, grep=grep)
+    config["prompts"] = {**config["prompts"], **HIGHLIGHT_PROMPTS}
     run_m1.config_path(out).write_text(
-        json.dumps(run_m1.judge_config(setup, grep=grep), ensure_ascii=False, indent=2)
-        + "\n",
+        json.dumps(config, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     bot_failed = [apply_clarify(judge(a, a.get("type") or "short"), a) for a in failed]
@@ -139,7 +145,9 @@ def live_llm(answer: dict, out: Path, *, chat, model: str, grep: bool) -> bool:
         return True
     drop_bot_failed(out)
     setup = run_m1.make_setup(model, chat, grep=grep)
-    r = run_m1.run([answer], out, chat, model=model, setup=setup, grep=grep)
+    r = run_m1.run(
+        [answer], out, chat, model=model, setup=setup, grep=grep, mark=highlight
+    )
     return not r["stopped"] and not r["skipped"]
 
 

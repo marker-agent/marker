@@ -224,6 +224,10 @@
     - `off_question`: 물은 것과 답 모양이 안 맞음 (예/아니요 질문에 예/아니요가 없음, "얼마예요?"에 금액이 없음).
 - `flagNotes` (선택, 12/17): 경고 딱지마다 한 줄 이유 `{ "style_issue": "너무 짧고 청구 방법 안내가 없음" }`. 화면이 문항 옆 "주의"에 같이 보여 줘요 ([api.md](api.md) `cautions`). 이유가 없거나 딱지가 없으면 칸이 없어도 돼요. DB에는 `verdict.detail`(JSONB)에 넣어요. 아직 붙이는 채점기는 없어요.
 - `clarifyCount`: 봇이 되물은 횟수 (0~3). 되묻기가 없었으면 `0`. m4 전 채점기는 늘 `0`이에요.
+- `detail.highlights` (선택, 12/23 #300): **형광펜 자리.** 채점이 끝난 뒤 틀린 말이 있는 답(`contradiction` · `hallucination` · `partial`)만 AI에 한 번 더 물어 받은 구절이에요. 판정 · 점수에는 쓰지 않아요.
+  - 모양: `[{ "start": 14, "end": 18, "wrong": "130원", "right": "100원" }]`. `start` · `end`는 **봇 답**에서의 글자 위치예요 (0부터, `end`는 포함하지 않음, [api.md](api.md) `highlights`와 같은 뜻). `right`는 정답에서 그 자리에 와야 할 구절이고, 없으면 빈 글이에요.
+  - 원문에 글자 그대로 있는 구절만 남겨요. 맞은 답 · 모른다고 한 답 · 짚을 말이 없는 답은 `[]`. 규칙 채점(m0)과 예전 판정에는 칸이 없어요.
+  - 짚지 못하면 `detail.highlightError`에 이유를, 쓴 토큰은 채점과 따로 `detail.highlightUsage`에 남겨요.
 - `evidenceChunkId`: 판정의 근거가 된 **MARKER 문서 조각** id (예: `doc1-p9-c3`). 근거를 못 찾았으면 `null`.
   - 봇 조각 번호(`sources[].chunk_id`)가 아니에요. 같은 문서라도 봇과 MARKER가 각자 잘라서 번호가 다르고, 남의 봇은 번호를 안 주는 경우가 많아서 MARKER 번호로 통일해요. 봇 번호는 따로 DB `turn_source.bot_chunk_ref`에 저장해요.
   - m0(규칙)는 MARKER가 아직 문서를 직접 자르지 않아서 **임시로** 봇이 준 `chunk_id`를 넣어요. m4(근거 찾기)부터 MARKER 번호로 바꿔요. m1 ~ m3(검색 없이 채점)는 근거를 못 찾으면 `null`이에요.

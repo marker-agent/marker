@@ -297,7 +297,7 @@
 
 - 판정은 대화 하나에 하나예요. `turnId`는 그 대화의 첫 말(`seq` 1)이에요.
 - `grade` · `cautions`는 아래 "판정 칸"을 보세요.
-- `highlights`: `answer`에서 형광펜을 칠할 글자 위치예요. 0부터 세고 `end`는 포함하지 않아요. **위치를 모르면 `[]`**예요. 지금 채점기는 위치를 알려 주지 않아서 늘 `[]`이고, MARKER 버전이 올라가 위치를 알게 되면 채워요.
+- `highlights`: `answer`에서 형광펜을 칠할 글자 위치예요. 0부터 세고 `end`는 포함하지 않아요. **위치를 모르면 `[]`**예요. m1 · m2는 판정 `detail.highlights`에 위치를 남겨요 (#300, [data-format.md](data-format.md)). API가 그 값을 넘겨주는 건 아직 안 해서 지금은 늘 `[]`이에요.
 - 채점에 실패하면 `"verdict": null`, `"grade": null`, `"flags": ["judge_failed"]`예요.
 
 ### 판정 칸: `grade` · `verdict` · `flags` · `cautions` (12/17)
