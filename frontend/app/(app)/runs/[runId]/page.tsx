@@ -134,9 +134,11 @@ export default async function RunPage({ params }) {
               <p className={styles.status}>
                 {run.status === "done"
                   ? "검사가 끝났어요. 질문을 누르면 나눈 대화를 볼 수 있어요."
-                  : active
-                    ? "봇에게 질문하고 있어요"
-                    : "진행 중인 대화가 없어요"}
+                  : run.status === "queued"
+                    ? "차례를 기다리고 있어요. 곧 봇에게 질문을 시작해요"
+                    : active
+                      ? "봇에게 질문하고 있어요"
+                      : "진행 중인 대화가 없어요"}
               </p>
             )}
           </div>

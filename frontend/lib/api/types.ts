@@ -4,7 +4,7 @@
 // ── 공통 ──────────────────────────────────────────
 
 /** 질문 종류 (data-format.md "질문") */
-export type QuestionType = "short" | "condition" | "trap" | "ambiguous";
+export type QuestionType = "short" | "condition" | "trap" | "ambiguous" | "false_premise";
 
 /** 판정 8가지 (data-format.md "verdict 종류") */
 export type Verdict =
@@ -205,6 +205,41 @@ export type Question = {
   goldPages: number[] | null;
 };
 
-// ── 직접 물어보기  POST /api/bots/{botId}/test (서버 PR 올라감) ──
+// ── 봇  GET · POST /api/projects/{projectId}/bots ──
+
+/** 봇 설명서. 모두 선택이고, 칸 이름은 data-format.md "봇 설명서"와 같아요 */
+export type BotProfile = {
+  topic?: string;
+  audience?: string;
+  must?: string;
+  must_not?: string;
+  instructions?: string;
+};
+
+export type NewBot = {
+  name: string;
+  version: string;
+  endpoint: string;
+  request?: { questionField: string };
+  response?: { answerPath: string };
+  profile: BotProfile;
+};
+
+export type Bot = { botId: number; name: string; version: string };
+
+// ── 시험지 올리기  POST /api/projects/{projectId}/question-sets ──
+
+export type QuestionSet = {
+  questionSetId: number;
+  name: string;
+  total: number;
+  withAnswer: number;
+};
+
+// ── 검사 시작  POST /api/runs ──
+
+export type StartedRun = { runId: number; judgeRunId: number; status: RunStatus };
+
+// ── 직접 물어보기 · 연결 확인  POST /api/bots/{botId}/test (서버 PR 올라감) ──
 
 export type BotAnswer = { question: string; answer: string; sources: BotSource[] };

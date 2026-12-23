@@ -1,0 +1,19 @@
+.box {
+  max-width: 100%;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.row select {
+  width: 220px;
+  max-width: 100%;
+}
+
+/* 알릴 말이 없을 때는 자리를 차지하지 않아서 아래 흰 상자와 간격이 그대로예요 */
+.box p:not(:empty) {
+  margin-top: 6px;
+}

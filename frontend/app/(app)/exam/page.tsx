@@ -1,14 +1,17 @@
 // 시험지 (주소 /exam): 마지막 검사에 쓴 시험지의 질문
-import { getJudgeRuns, getQuestions } from "@/lib/api";
+import { getBots, getJudgeRuns, getQuestions } from "@/lib/api";
 import { newestFirst } from "@/lib/runs";
 import { orSoon } from "@/lib/orNotFound";
 import ComingSoon from "@/components/ComingSoon";
 import QuestionList from "@/components/QuestionList";
-import SoonButton from "@/components/SoonButton";
+import StartRun from "@/components/StartRun";
 import ui from "@/components/ui.module.css";
 
-export default async function ExamPage() {
-  const [latest] = newestFirst(await getJudgeRuns());
+export default async function ExamPage({ searchParams }) {
+  const [runs, bots] = await Promise.all([getJudgeRuns(), getBots()]);
+  const [latest] = newestFirst(runs);
+  const asked = Number((await searchParams).bot); // 내 봇의 "검사하기"로 오면 그 봇을 골라 둬요
+  const firstBot = bots.find((bot) => bot.botId === asked)?.botId ?? latest?.botId;
   const questions = latest ? await orSoon(getQuestions(latest.questionSetId)) : [];
   if (!questions) return <ComingSoon title="시험지" />;
 
@@ -22,9 +25,9 @@ export default async function ExamPage() {
             만들어요.
           </p>
         </div>
-        <SoonButton point message="이 화면에서 검사 시작하기는 준비 중이에요.">
-          이 시험지로 검사 →
-        </SoonButton>
+        {latest && (
+          <StartRun bots={bots} firstBotId={firstBot} questionSetId={latest.questionSetId} />
+        )}
       </header>
       <QuestionList name={latest?.questionSetName} questions={questions} />
     </>

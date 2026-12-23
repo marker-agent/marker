@@ -15,5 +15,9 @@ export const {
   getDocuments,
   getQuestions,
   askBot,
+  getBots,
+  createBot,
+  uploadQuestionSet,
+  startRun,
 } = api;
 export type * from "./types";

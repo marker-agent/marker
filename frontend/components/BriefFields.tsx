@@ -2,6 +2,8 @@
 // name은 봇 설정의 profile 칸 이름과 같아요.
 import ui from "./ui.module.css";
 
+// 서버가 받는 글자 수 (data-format.md "봇 설명서")
+const ITEM_MAX = 1000;
 const INSTRUCTIONS_MAX = 4000;
 
 export default function BriefFields() {
@@ -11,13 +13,23 @@ export default function BriefFields() {
         <span>
           주제 <small>선택 · 봇이 무엇에 대해 답하나요?</small>
         </span>
-        <input className={ui.input} name="topic" placeholder="예: 도서관 이용 안내" />
+        <input
+          className={ui.input}
+          name="topic"
+          maxLength={ITEM_MAX}
+          placeholder="예: 도서관 이용 안내"
+        />
       </label>
       <label className={ui.field}>
         <span>
           대상 <small>선택 · 누가 이 봇과 얘기하나요?</small>
         </span>
-        <input className={ui.input} name="audience" placeholder="예: 도서관을 처음 쓰는 주민" />
+        <input
+          className={ui.input}
+          name="audience"
+          maxLength={ITEM_MAX}
+          placeholder="예: 도서관을 처음 쓰는 주민"
+        />
       </label>
       <label className={ui.field}>
         <span>
@@ -26,6 +38,7 @@ export default function BriefFields() {
         <textarea
           className={ui.input}
           name="must"
+          maxLength={ITEM_MAX}
           rows={2}
           placeholder="예: 답할 때 안내문 몇 쪽인지 같이 알려 주기"
         />
@@ -37,6 +50,7 @@ export default function BriefFields() {
         <textarea
           className={ui.input}
           name="must_not"
+          maxLength={ITEM_MAX}
           rows={2}
           placeholder="예: 안내문에 없는 서비스를 된다고 말하지 않기"
         />

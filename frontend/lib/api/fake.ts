@@ -2,17 +2,21 @@
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
 import type {
   ApiError,
+  Bot,
   BotAnswer,
   Compare,
   ConversationTurn,
   DocumentRow,
   Grade,
   JudgeRun,
+  NewBot,
   Question,
+  QuestionSet,
   Report,
   ReportTurn,
   Run,
   RunTurn,
+  StartedRun,
   TurnDetail,
 } from "./types";
 import reportJson from "@/fixtures/report.json";
@@ -250,7 +254,7 @@ const pairs = (text: string) => {
   return new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
 };
 
-export async function askBot(botId: number, question: string): Promise<BotAnswer> {
+export async function askBot(botId: number, question = "안녕하세요"): Promise<BotAnswer> {
   await wait(700);
   const asked = pairs(question);
   const [best] = report.turns
@@ -263,4 +267,26 @@ export async function askBot(botId: number, question: string): Promise<BotAnswer
     ? [{ source: evidence.filename, page: evidence.page, text: evidence.text }]
     : [];
   return { question, answer, sources };
+}
+
+// ── 봇 등록 · 시험지 올리기 · 검사 시작 (저장하지 않고 된 것처럼만 답해요) ──
+
+export async function getBots(): Promise<Bot[]> {
+  const runs = await getJudgeRuns();
+  return runs.map((run) => ({ botId: run.botId, name: run.botName, version: run.botVersion }));
+}
+
+export async function createBot({ name, version }: NewBot): Promise<Bot> {
+  await wait(300);
+  return { botId: 3, name, version };
+}
+
+export async function uploadQuestionSet(name: string): Promise<QuestionSet> {
+  await wait(300);
+  return { questionSetId: 1, name, total: report.summary.total, withAnswer: report.summary.total };
+}
+
+export async function startRun(): Promise<StartedRun> {
+  await wait(300);
+  return { runId: 4, judgeRunId: 9, status: "running" };
 }

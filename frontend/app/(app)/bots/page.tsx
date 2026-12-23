@@ -1,28 +1,30 @@
-// A. 내 봇 (주소 /bots). 봇마다 마지막 검사 한 줄. 봇 목록 API가 생기기 전이라 검사 기록에서 뽑아요.
+// A. 내 봇 (주소 /bots). 봇마다 마지막 검사 한 줄, 등록만 하고 검사 안 한 봇은 맨 아래에 붙여요.
 import Link from "next/link";
-import { getJudgeRuns } from "@/lib/api";
+import { getBots, getJudgeRuns } from "@/lib/api";
 import { shortDate } from "@/lib/date";
 import { newestFirst, percent } from "@/lib/runs";
 import RunStatusLabel, { RunLink } from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
 
 export default async function BotsPage() {
-  const runs = newestFirst(await getJudgeRuns());
+  const [judgeRuns, all] = await Promise.all([getJudgeRuns(), getBots()]);
+  const runs = newestFirst(judgeRuns);
   const bots = runs.filter((run, i) => runs.findIndex((r) => r.botId === run.botId) === i);
+  const unchecked = all.filter((bot) => !bots.some((run) => run.botId === bot.botId));
 
   return (
     <>
       <header className={ui.head}>
         <div>
           <h1 className={ui.title}>내 봇</h1>
-          <p className={ui.meta}>검사한 봇 {bots.length}개</p>
+          <p className={ui.meta}>등록한 봇 {bots.length + unchecked.length}개</p>
         </div>
         <Link href="/bots/new" className={ui.btnDark}>
           + 봇 등록
         </Link>
       </header>
 
-      <section aria-label="검사한 봇" className={ui.tableCard}>
+      <section aria-label="등록한 봇" className={ui.tableCard}>
         <div className={ui.scroll}>
           <table className={ui.table}>
             <thead>
@@ -62,10 +64,29 @@ export default async function BotsPage() {
                   </td>
                 </tr>
               ))}
+              {unchecked.map((bot) => (
+                <tr key={bot.botId}>
+                  <td className={ui.nowrap}>
+                    <b>{bot.name}</b>
+                    <span className={ui.sub}>{bot.version}</span>
+                  </td>
+                  <td>–</td>
+                  <td>–</td>
+                  <td>–</td>
+                  <td className={ui.nowrap}>아직 검사 안 함</td>
+                  <td className={ui.right}>
+                    <Link href={`/exam?bot=${bot.botId}`} className={ui.btn}>
+                      검사하기 →
+                    </Link>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        {bots.length === 0 && <p className={ui.empty}>아직 검사한 봇이 없어요.</p>}
+        {bots.length + unchecked.length === 0 && (
+          <p className={ui.empty}>아직 등록한 봇이 없어요.</p>
+        )}
       </section>
     </>
   );
