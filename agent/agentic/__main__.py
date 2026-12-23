@@ -58,6 +58,9 @@ def main(argv=None):
     s.add_argument("--personas", default="", help="JSON 파일 경로 또는 JSON 글")
     s.add_argument("--mix", default="", help="유형별 칸 수 JSON (기본: 시범 30칸 안)")
     s.add_argument("--seed", type=int, default=42)
+    s.add_argument(
+        "--n", type=int, default=30, help="문항 수 (mix를 안 주면 문서에 맞춰 나눔)"
+    )
     s.add_argument("--out", default="", help="계획표 JSON 저장 경로")
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
@@ -109,6 +112,7 @@ def main(argv=None):
             json.loads(a.mix) if a.mix else None,
             load_personas(a.personas),
             a.seed,
+            a.n,
         )
         if a.out:
             Path(a.out).write_text(

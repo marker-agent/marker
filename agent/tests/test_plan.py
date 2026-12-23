@@ -112,3 +112,36 @@ def test_multi_query_cells_take_scattered_non_adjacent_pages():
     nums = sorted(int(p.rsplit("-p", 1)[1]) for p in cell["pages"])
     assert cell["region"] == "scatter" and len(nums) == 3
     assert all(b - a > 1 for a, b in zip(nums, nums[1:]))  # 바로 옆 쪽은 안 묶음
+
+
+def test_mix_adapts_to_documents():
+    from agentic.plan import adapt_mix
+
+    def reg(table, image, body=100):
+        return {
+            "d": {
+                "body": [0] * body,
+                "table": [0] * table,
+                "image": [0] * image,
+                "pair": [0] * body,
+                "scatter": [0] * body,
+                "cond": [0] * body,
+                "value": [0] * body,
+                "topic": [0],
+            }
+        }
+
+    base, why0 = adapt_mix(reg(table=42, image=10), 30)
+    assert base == DEFAULT_MIX  # 기준값과 같은 문서면 기본 비율 그대로
+    many, why = adapt_mix(reg(table=90, image=0), 30)
+    assert "그림 · 스캔 읽기" not in many and sum(many.values()) == 30
+    assert many["질의 구성"] > DEFAULT_MIX["질의 구성"]  # 표가 많으면 늘림
+    assert (
+        why["그림 · 스캔 읽기"]["count"] == 0
+        and "없음" in why["그림 · 스캔 읽기"]["note"]
+    )
+    few, _ = adapt_mix(reg(table=2, image=1), 200)
+    assert (
+        few["질의 구성"] <= 2 and few["그림 · 스캔 읽기"] <= 1
+    )  # 고를 쪽 수보다 많이 안 줌
+    assert sum(few.values()) == 200

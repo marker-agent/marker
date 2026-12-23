@@ -56,6 +56,11 @@ DEFAULT_MIX = {
     "틀린 전제": 2,
     "애매": 2,
 }
+# 문서에 맞춘 비율 (12/23 하윤 결정): 기본 비율에서 출발해, 문서마다 양이 크게 다른 구역(표 · 그림)은
+# 그 구역이 본문 쪽에서 차지하는 비율에 따라 늘리거나 줄인다. 기준값은 공공 10문서(표 쪽 ≈ 본문의 42%, 그림 ≈ 10%).
+# 한 번 세운 계획은 해시로 고정해 같은 문서 · 같은 봇의 회귀에 쓰므로, 문서끼리 비율이 같을 필요는 없다.
+REF_SHARE = {"table": 0.42, "image": 0.10}
+FACTOR_MIN, FACTOR_MAX = 0.25, 2.0
 LEVELS = {"L1": 0.4, "L2": 0.4, "L3": 0.2}
 LENGTHS = {"짧게": 0.5, "중간": 0.5}
 GROUP_SIZE = 3  # 말투 견고성 한 묶음 = 같은 의도 · 말투만 다른 질문 3개
@@ -194,18 +199,84 @@ def _weighted(weights: dict[str, float], used: dict[str, int]) -> str:
     return min(weights, key=lambda k: ((used.get(k, 0) + 1) / weights[k], k))
 
 
+def adapt_mix(
+    reg: dict, n: int, base: dict[str, int] | None = None
+) -> tuple[dict, dict]:
+    """문서 구역 수로 유형별 칸 수를 정한다 → (칸 수, 유형마다 왜 그 수인지).
+
+    - 출발점: 기본 비율(base, 기본 DEFAULT_MIX)
+    - 표 · 그림: 본문 쪽 중 그 구역 비율 / 기준값만큼 곱함 (최소 ¼배 · 최대 2배)
+    - 그 구역이 문서에 없으면 0 → 남는 칸은 나머지에 비율대로
+    - 있는 유형은 최소 1문항 (n이 유형 수보다 작으면 제외), 고를 수 있는 쪽 수보다 많이 주지 않음
+    """
+    base = dict(base or DEFAULT_MIX)
+    total = {
+        k: sum(len(reg[d].get(k, [])) for d in reg)
+        for k in {SKILLS[s][2] for s in base}
+    }
+    body = max(1, total.get("body", 0) or sum(len(reg[d].get("body", [])) for d in reg))
+    why, weight = {}, {}
+    for s, b in base.items():
+        need = SKILLS[s][2]
+        avail = total.get(need, 0) if need != "topic" else len(reg)
+        w, note = float(b), "기본 비율"
+        if avail == 0:
+            w, note = 0.0, f"문서에 '{need}' 구역이 없음 → 0"
+        elif need in REF_SHARE:
+            share = avail / body
+            f = min(FACTOR_MAX, max(FACTOR_MIN, share / REF_SHARE[need]))
+            w = b * f
+            note = f"'{need}' 쪽이 본문의 {share:.0%} (기준 {REF_SHARE[need]:.0%}) → ×{f:.2f}"
+        weight[s] = w
+        why[s] = {"base": b, "available": avail, "weight": round(w, 3), "note": note}
+    cap = {s: (n if SKILLS[s][2] == "topic" else why[s]["available"]) for s in base}
+    live = [s for s in base if weight[s] > 0]
+    count = {s: 0 for s in base}
+    left = n
+    while left > 0 and live:
+        tw = sum(weight[s] for s in live)
+        raw = {s: left * weight[s] / tw for s in live}
+        add = {s: min(int(raw[s]), cap[s] - count[s]) for s in live}
+        if sum(add.values()) == 0:  # 나머지 하나씩: 몫이 큰 순
+            s = max(live, key=lambda k: (raw[k] - int(raw[k]), weight[k], k))
+            add = {s: 1}
+        for s, a in add.items():
+            count[s] += a
+            left -= a
+        live = [s for s in live if count[s] < cap[s]]
+    # 있는 유형은 최소 1 (가장 많은 유형에서 하나씩 덜어 옴)
+    for s in base:
+        if (
+            weight[s] > 0
+            and count[s] == 0
+            and n >= len([k for k in base if weight[k] > 0])
+        ):
+            donor = max(count, key=lambda k: (count[k], k))
+            if count[donor] > 1:
+                count[donor] -= 1
+                count[s] = 1
+    for s in base:
+        why[s]["count"] = count[s]
+    return {s: c for s, c in count.items() if c > 0}, why
+
+
 def make_plan(
     lib,
     mix: dict[str, int] | None = None,
     personas: list[dict] | None = None,
     seed: int = 42,
+    n: int = 30,
 ) -> dict:
-    mix = dict(mix or DEFAULT_MIX)
+    """mix(유형별 칸 수)를 주면 그대로, 안 주면 문서에 맞춰 n칸을 나눈다 (adapt_mix)."""
+    reg = regions(lib)
+    mix_why = None
+    if mix is None:
+        mix, mix_why = adapt_mix(reg, n)
+    mix = dict(mix)
     unknown = set(mix) - set(SKILLS)
     if unknown:
         raise ValueError(f"모르는 유형: {sorted(unknown)} (가능: {list(SKILLS)})")
     rng = random.Random(seed)
-    reg = regions(lib)
     docs = sorted(reg)
     people = normalize(personas)
     per_doc = {d: 0 for d in docs}
@@ -275,6 +346,7 @@ def make_plan(
     plan = {
         "seed": seed,
         "mix": mix,
+        "mixWhy": mix_why,  # 문서에 맞춘 비율의 근거 (직접 준 mix면 None)
         "personas": people,
         "levels": LEVELS,
         "lengths": LENGTHS,
