@@ -8,7 +8,7 @@
 
 **만든 봇** (장건웅이 봇을 낼 때마다 이 표를 고칩니다. OCR · 전처리 · 구조 그림은 팀 노션 "챗봇 목록 (v 봇)"과 봇 README에 있습니다)
 
-지금 5개이고, `v-paraphrase-01`은 아직 없습니다 (12/29 장건웅 예정, 12/22). 봇은 주마다 장르를 돌아가며 맡아서 봇마다 4장르 색인을 넣습니다 (12/22, 주차별 표는 [marker-bots README](https://github.com/marker-agent/marker-bots#장르별-봇-만들기)). 특징 번호는 그 봇이 시험하는 MARKER 기능입니다: 1 숫자 · 조건, 2 근거, 3 표 · 이미지, 4 모른다, 5 되묻기, 6 주장 쪼개기, 7 앞 대화 기억(꼬리질문), 8 정밀도(헛경보).
+지금 6개입니다 (12/22). 봇은 주마다 장르를 돌아가며 맡아서 봇마다 4장르 색인을 넣습니다 (12/22, 주차별 표는 [marker-bots README](https://github.com/marker-agent/marker-bots#장르별-봇-만들기)). 특징 번호는 그 봇이 시험하는 MARKER 기능입니다: 1 숫자 · 조건, 2 근거, 3 표 · 이미지, 4 모른다, 5 되묻기, 6 주장 쪼개기, 7 앞 대화 기억(꼬리질문), 8 정밀도(헛경보).
 
 | 봇 | 답변 LLM | 검색 | 특징 번호 | 1주차 장르 | 나온 날 | 한 줄 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -17,4 +17,4 @@
 | [v-verbose-01](https://github.com/marker-agent/marker-bots/tree/dev/v-verbose-01) | `gpt-4o-mini` (조각 요약은 로컬 `gemma4:e2b`) | KURE-v1 벡터만 12개 | 6, 2 | 교육 | 12/16 | Map-Reduce: 조각 12개를 따로 요약해 모아 길게 답함. 문장마다 근거 번호 |
 | [v-table-01](https://github.com/marker-agent/marker-bots/tree/dev/v-table-01) | `gpt-5.4-nano` | KURE-v1 벡터만 5개 | 3 | 커머스 | 12/21 | 표 · 그림 조각의 70%를 일부러 망가뜨린 뒤 답함. 망가진 조각 id는 답 meta에 남김 |
 | [v-overconfident-01](https://github.com/marker-agent/marker-bots/tree/dev/v-overconfident-01) | `gemini-3.5-flash-lite` (질문당 3번) | multilingual-e5-large 벡터만 5개 | 4, 5 | 금융 | 12/21 | CRAG 거꾸로: 근거가 없거나 애매하면 학습 지식으로 채우고, 거절 · 되묻기를 안 함. 비교용 honest 모드 있음 |
-| v-paraphrase-01 | - | - | 8 | - | 아직 없음 | - |
+| [v-paraphrase-01](https://github.com/marker-agent/marker-bots/tree/dev/v-paraphrase-01) | `qwen/qwen4-35b-a3b` (NVIDIA Build) | snowflake-arctic-embed-l-v2.0-ko 벡터만 5개 (1,000자 · 겹침 없음, 필요하면 쪽 전체를 읽음) | 8 | - (3주차 금융부터) | 12/22 | 답은 맞게 하되 계산한 값 · 여러 쪽을 합친 답 · 쉬운 말로 바꿔 답함 (ReAct). 비교용 verbatim 모드 있음 |

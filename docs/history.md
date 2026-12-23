@@ -25,4 +25,4 @@
 | v-verbose-01 | 6 + 2 | - | v-education-01 | 있음 ([#87](https://github.com/marker-agent/marker-bots/pull/87)) |
 | v-table-01 | 3 | - | v-commerce-01 | 있음 (#99 · #101 · #103) |
 | v-overconfident-01 | 4 + 5 | - | (계획만 있었던 v-finance-01, A) | 있음 (#97 · #105) |
-| v-paraphrase-01 | 8 | - | (계획만 있었던 v-finance-02, D) | 12/29 (장건웅), Gemini 말고 다른 모델로 (12/22) |
+| v-paraphrase-01 | 8 | - | (계획만 있었던 v-finance-02, D) | 있음 ([#118](https://github.com/marker-agent/marker-bots/pull/118)) |
