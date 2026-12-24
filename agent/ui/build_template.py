@@ -1491,13 +1491,66 @@ function compareDraw(){cmpSaveBtn();""",
 # 밝은 화면은 "좋아짐" 설명 색만 실제 칸에 맞춘다
 rep(
     ".cmpS{margin:12px 0 0;",
-    """:root:not([data-theme=light]) .qgrid button.b,:root:not([data-theme=light]) .key em.b::before{background:#c6f432;border-color:#c6f432;color:#141a02}:root:not([data-theme=light]) .qgrid button.w,:root:not([data-theme=light]) .key em.w::before{background:#ff5c7c;border-color:#ff5c7c;color:#2a0606}:root:not([data-theme=light]) .qgrid button.g,:root:not([data-theme=light]) .key em.g::before{background:#565b57;border-color:#565b57;color:#fff}:root:not([data-theme=light]) .qgrid button.sb,:root:not([data-theme=light]) .key em.sb::before{background:transparent;border-color:#ff5c7c;color:#ff9caf}:root:not([data-theme=light]) .qgrid button:not(.b,.w,.g,.sb),:root:not([data-theme=light]) .key em:not(.b,.w,.g,.sb)::before{border:1px dashed #8b918c;color:#b9beba}
-:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
+    """:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
 :root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}
 :root[data-theme=light] :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 55%,#f0b7b1 55%)}:root[data-theme=light] :is(mark.mk.extra){background:linear-gradient(transparent 55%,#ecd7a0 55%)}:root[data-theme=light] :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 55%,#b3dcc2 55%)}
-:root[data-theme=light] .key em.b::before{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
 .cmpS{margin:12px 0 0;""",
+)
+
+# 비교 화면의 질문 번호: 네모 칸 대신 숫자에 형광펜을 긋는다 (12/24 조영동, #318)
+rep(
+    ":root[data-theme=light] .cm td.hit,:root[data-theme=light] .qgrid button.b{",
+    ":root[data-theme=light] .cm td.hit{",
+)
+rep(
+    ".cmpS{margin:12px 0 0;",
+    """/* 질문 번호 = 숫자에 형광펜 */
+:root{--mkr:rgba(229,48,76,.6);--mkg:rgba(15,159,87,.6)}:root[data-theme=light]{--mkr:rgba(240,183,177,.75);--mkg:rgba(179,220,194,.8)}
+.qgrid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px 4px}
+.qgrid button,.qgrid button:is(.b,.w,.g,.sb){position:relative;isolation:isolate;aspect-ratio:auto;height:38px;border:0;border-radius:0;background:none;font-size:15px;color:var(--dim)}
+.qgrid button:is(.b,.w){color:var(--ink)}.qgrid button.sb{color:var(--red)}
+.qgrid button:is(.b,.w)::before{content:"";position:absolute;z-index:-1;left:50%;top:22px;width:28px;height:6px;margin-left:-14px;transform:rotate(-3deg) skewX(-14deg);background:var(--mkr)}.qgrid button.b::before{background:var(--mkg)}
+.qgrid button:hover{color:var(--ink)}.qgrid button:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.qgrid button[aria-pressed=true]{outline:0;color:var(--ink);font-size:20px;font-weight:700}
+.qgrid button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.cmpS{margin:12px 0 0;""",
+)
+
+# 비교 화면만: 부제목 · 설명 문장을 네모 "?" 하나에 모아 제목 아래 선 바로 밑 오른쪽에 (12/24 조영동, #318)
+rep(
+    "<p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p>",
+    "",
+)
+rep(
+    '      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>',
+    """      <div class="tqr"><span class="tq"><button type="button" aria-label="이 화면 설명" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp">
+       <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>
+       <span class="tl"><b>질문마다 보기</b>번호를 누르면 이전 답과 이후 답이 나란히 나와요.</span>
+       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div>
+      <p class="cmpS" id="cSaveM" role="status"></p>""",
+)
+rep('id="cSave" disabled>', 'id="cSave" disabled aria-describedby="tSave">')
+rep(
+    """<p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "질문마다 보기"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p>""",
+    "",
+)
+rep(
+    ".cmpS{margin:12px 0 0;",
+    """.tqr{position:relative;z-index:30;height:0}.tq{position:absolute;right:0;top:8px}
+.tq>button{all:unset;box-sizing:border-box;cursor:help;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
+.tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tq>.tip{position:absolute;top:100%;right:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none;pointer-events:none}
+.tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}
+.cmpS:empty{display:none}.cmpS{margin:12px 0 0;""",
+)
+rep(
+    "/* pywebview 창 제목줄 · 크기 조절 */",
+    """/* 네모 "?" 설명은 Esc로 닫고, 다시 올리면 뜬다 */
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".tq:hover,.tq:focus-within").forEach(q=>q.classList.add("off"))});
+document.querySelectorAll(".tq").forEach(q=>["mouseleave","focusout"].forEach(n=>q.addEventListener(n,()=>q.classList.remove("off"))));
+/* pywebview 창 제목줄 · 크기 조절 */""",
 )
 
 out.write_text(t, encoding="utf-8")

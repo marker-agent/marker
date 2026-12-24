@@ -309,7 +309,7 @@ pre .k{color:var(--lime)}
 :root[data-theme=light] .ev mark,:root[data-theme=light] mark{background:#cdeedb;color:#0f3d26}
 :root[data-theme=light] .title .ic,:root[data-theme=light] .taskbar .tk.on i{color:#fff}
 :root[data-theme=light] .radio input,:root[data-theme=light] .chk input{accent-color:#1f7a4d}
-:root[data-theme=light] .cm td.hit,:root[data-theme=light] .qgrid button.b{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
+:root[data-theme=light] .cm td.hit{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
 :root[data-theme=light] .welcome{background:rgba(31,122,77,.1)}
 :root[data-theme=light] .v-part{color:#9a6b00}
 .qsgrid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;margin-top:10px}
@@ -460,13 +460,26 @@ pre .k{color:var(--lime)}
 .fi .turns{margin-top:8px;cursor:default}.fi .turn p{font-size:13.5px}.fi .tk{margin-top:5px;font-size:12px;color:var(--mute)}.fi:not(.open) .turns,.fi.open .tk{display:none}
 mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
 .mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
-:root:not([data-theme=light]) .qgrid button.b,:root:not([data-theme=light]) .key em.b::before{background:#c6f432;border-color:#c6f432;color:#141a02}:root:not([data-theme=light]) .qgrid button.w,:root:not([data-theme=light]) .key em.w::before{background:#ff5c7c;border-color:#ff5c7c;color:#2a0606}:root:not([data-theme=light]) .qgrid button.g,:root:not([data-theme=light]) .key em.g::before{background:#565b57;border-color:#565b57;color:#fff}:root:not([data-theme=light]) .qgrid button.sb,:root:not([data-theme=light]) .key em.sb::before{background:transparent;border-color:#ff5c7c;color:#ff9caf}:root:not([data-theme=light]) .qgrid button:not(.b,.w,.g,.sb),:root:not([data-theme=light]) .key em:not(.b,.w,.g,.sb)::before{border:1px dashed #8b918c;color:#b9beba}
 :root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
 :root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}
 :root[data-theme=light] :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 55%,#f0b7b1 55%)}:root[data-theme=light] :is(mark.mk.extra){background:linear-gradient(transparent 55%,#ecd7a0 55%)}:root[data-theme=light] :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 55%,#b3dcc2 55%)}
-:root[data-theme=light] .key em.b::before{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
-.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
+/* 질문 번호 = 숫자에 형광펜 */
+:root{--mkr:rgba(229,48,76,.6);--mkg:rgba(15,159,87,.6)}:root[data-theme=light]{--mkr:rgba(240,183,177,.75);--mkg:rgba(179,220,194,.8)}
+.qgrid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px 4px}
+.qgrid button,.qgrid button:is(.b,.w,.g,.sb){position:relative;isolation:isolate;aspect-ratio:auto;height:38px;border:0;border-radius:0;background:none;font-size:15px;color:var(--dim)}
+.qgrid button:is(.b,.w){color:var(--ink)}.qgrid button.sb{color:var(--red)}
+.qgrid button:is(.b,.w)::before{content:"";position:absolute;z-index:-1;left:50%;top:22px;width:28px;height:6px;margin-left:-14px;transform:rotate(-3deg) skewX(-14deg);background:var(--mkr)}.qgrid button.b::before{background:var(--mkg)}
+.qgrid button:hover{color:var(--ink)}.qgrid button:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.qgrid button[aria-pressed=true]{outline:0;color:var(--ink);font-size:20px;font-weight:700}
+.qgrid button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.tqr{position:relative;z-index:30;height:0}.tq{position:absolute;right:0;top:8px}
+.tq>button{all:unset;box-sizing:border-box;cursor:help;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
+.tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tq>.tip{position:absolute;top:100%;right:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none;pointer-events:none}
+.tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}
+.cmpS:empty{display:none}.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
 .jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
 .rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
@@ -586,10 +599,14 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 
     <!-- 5 COMPARE -->
     <section class="wrap" id="v-compare" hidden>
-      <div class="ph1"><div><h1>비교</h1><p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p></div><div class="acts"><button class="btn" type="button" id="cSave" disabled>파일로 저장</button></div></div>
-      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>
+      <div class="ph1"><div><h1>비교</h1></div><div class="acts"><button class="btn" type="button" id="cSave" disabled aria-describedby="tSave">파일로 저장</button></div></div>
+      <div class="tqr"><span class="tq"><button type="button" aria-label="이 화면 설명" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp">
+       <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>
+       <span class="tl"><b>질문마다 보기</b>번호를 누르면 이전 답과 이후 답이 나란히 나와요.</span>
+       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div>
+      <p class="cmpS" id="cSaveM" role="status"></p>
       <div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>
-      <p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "질문마다 보기"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p><div class="fair" id="fair"></div>
+      <div class="fair" id="fair"></div>
       <table class="delta" id="dt"></table>
       <div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2><div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em class="g">그대로 정답</em><em class="sb">그대로 오답</em><em>그대로 부분 · 판정 실패</em></div></div>
       <div class="qgrid" id="qg"></div>
@@ -1055,6 +1072,9 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 {const L=o=>o[LANG]??o.en;
  }
+/* 네모 "?" 설명은 Esc로 닫고, 다시 올리면 뜬다 */
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".tq:hover,.tq:focus-within").forEach(q=>q.classList.add("off"))});
+document.querySelectorAll(".tq").forEach(q=>["mouseleave","focusout"].forEach(n=>q.addEventListener(n,()=>q.classList.remove("off"))));
 /* pywebview 창 제목줄 · 크기 조절 */
 addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.documentElement.classList.add("framed");
  window.markerMaxed=v=>{document.documentElement.classList.toggle("maxed",v);document.querySelector('[data-wc="toggle_maximize"]').title=v?"원래 크기로":"최대화"};markerMaxed(false);
