@@ -492,6 +492,8 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .qdb h2{margin:0;padding-bottom:22px;border-bottom:1px solid var(--hair);font-size:1.45em;font-weight:700;line-height:1.45;letter-spacing:-.01em;white-space:pre-wrap}.qdb p{margin:22px 0 0;white-space:pre-wrap}
 .qdb mark{-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .qdb h3{margin:24px 0 6px;font-size:.86em;font-weight:600;color:var(--mute)}.qdb ul{margin:0;padding-left:1.2em;font-size:.94em}.qdb li+li{margin-top:4px}.qdb .src{margin-top:28px;font-size:.86em;color:var(--dim)}
+/* 선택칸: 화살표를 테두리에서 띄우고 모든 화면에서 같게 */
+:is(.pick,.orow,.rej,.form,.askbar) select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:13px}
 .cmpS:empty{display:none}.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
 .jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
@@ -867,8 +869,9 @@ function compareDraw(){cmpSaveBtn();const runs=DATA.runs,a=runs[+$("cA").value],
  const pairs=cmpJoin(a,b);
  const same=pairs.length,sameQ=same===a.items.length&&same===b.items.length,sameJ=a.markerVersion===b.markerVersion,sameBot=a.botVersions.join()===b.botVersions.join();
  const changed=[!sameBot&&"봇",!sameJ&&"채점기"].filter(Boolean);
- $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점기 <b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>${sameBot?" ✓":""}</span>`
-  +(changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+ const what=changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서, 점수가 왜 달라졌는지 알 수 없어요</span>'
+  :!changed.length?"<span>봇과 채점기가 같아요</span>":`<span>${changed[0]}만 바뀜 · <b>${sameJ?`${esc(botText(a))} → ${esc(botText(b))}`:`${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}`}</b></span>`;
+ $("fair").innerHTML=!same?'<span class="bad">시험지가 달라요</span>':what+(sameQ?"":`<span>겹치는 질문 ${same}개만 비교해요</span>`);
  $("qgH").hidden=!same;
  if(!same){$("dt").innerHTML="";$("qg").innerHTML="";const ps=cmpPairs().slice(0,3),nm=r=>botText(r)+" · "+judgeText(r.markerVersion)+" · "+r.modified;
   $("qd").innerHTML=`<div class="cmpE"><p>고른 두 결과는 시험지가 달라서 비교할 문항이 없어요. ${ps.length?"시험지가 같은 짝을 골라 보세요.":"같은 질문 파일로 검사를 한 번 더 돌리면 비교할 수 있어요."}</p>${ps.map(p=>`<button type="button" class="tbtn" data-a="${p[0]}" data-b="${p[1]}">${esc(nm(DATA.runs[p[0]]))} → ${esc(nm(DATA.runs[p[1]]))} · ${p[2]}문항</button>`).join("")}</div>`;return}

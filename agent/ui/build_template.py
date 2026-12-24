@@ -1614,5 +1614,22 @@ rep(
  qd.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();qdClose()}else if(e.key==="Tab"){e.preventDefault();$(document.activeElement===$("qwinX")?"qwinB":"qwinX").focus()}});""",
 )
 
+# 비교: 선택칸 아래 줄은 바뀐 것만. 선택칸 화살표는 안쪽으로 (12/24 조영동, #318)
+rep(
+    """ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점기 <b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>${sameBot?" ✓":""}</span>`
+  +(changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+""",
+    """ const what=changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서, 점수가 왜 달라졌는지 알 수 없어요</span>'
+  :!changed.length?"<span>봇과 채점기가 같아요</span>":`<span>${changed[0]}만 바뀜 · <b>${sameJ?`${esc(botText(a))} → ${esc(botText(b))}`:`${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}`}</b></span>`;
+ $("fair").innerHTML=!same?'<span class="bad">시험지가 달라요</span>':what+(sameQ?"":`<span>겹치는 질문 ${same}개만 비교해요</span>`);
+""",
+)
+rep(
+    ".cmpS:empty{display:none}",
+    """/* 선택칸: 화살표를 테두리에서 띄우고 모든 화면에서 같게 */
+:is(.pick,.orow,.rej,.form,.askbar) select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:13px}
+.cmpS:empty{display:none}""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
