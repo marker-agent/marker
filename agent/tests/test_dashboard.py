@@ -279,6 +279,11 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
     assert (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
+    # 걸린 시간: 결과 폴더에 남고, 끝나자마자 읽은 결과에도 있다
+    times = data["runs"][0]["times"]
+    assert times["totalSeconds"] >= times["botSeconds"] >= 0
+    assert st["elapsed"] == pytest.approx(times["totalSeconds"], abs=0.2)
+    assert (runner.out_dir / "times.json").is_file()
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -526,9 +531,24 @@ def test_실시간은_문항마다_판정이_들어오고_지금_묻는_질문�
     assert st["running"] and (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["verdict"] == "grounded"
     assert st["current"] == {"id": "q2", "question": "기한2?"}
+    assert 0 <= st["currentSeconds"] <= st["elapsed"]  # 묻는 중에도 시간이 올라간다
     runner.stop()
     runner.proc.wait(5)
     assert runner.status()["current"] is None
+
+
+def test_걸린_시간은_봇_채점_그_밖으로_나뉜다(tmp_path):
+    from datetime import datetime
+
+    from ui.dashboard import read_times, times_of
+
+    _jl(tmp_path / "answers.jsonl", [{"latency_ms": 48000}, {"latency_ms": None}])
+    _jl(tmp_path / "verdicts.jsonl", [{"m1": {"seconds": 2.0}}, {}])
+    got = times_of(tmp_path, datetime.now(), 60.0)
+    assert (got["botSeconds"], got["judgeSeconds"], got["otherSeconds"]) == (48, 2, 10)
+    assert read_times(tmp_path) is None  # 예전 결과처럼 파일이 없으면 안 보인다
+    (tmp_path / "times.json").write_text("깨짐", encoding="utf-8")
+    assert read_times(tmp_path) is None
 
 
 def test_실시간_멈추기(tmp_path, fake_bot):

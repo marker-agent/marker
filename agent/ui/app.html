@@ -498,7 +498,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .cmpS:empty{display:none}.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
 .jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
-.rb .rq .q,.fi>div>p:first-child{font-size:15px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:22px}.rb .rs{margin:3px 0 8px}
+.rb .rq .q,.fi>div>p:first-child{font-size:17.5px;font-weight:600;line-height:1.4;color:var(--ink)}.ri .id,.fi .id{line-height:25px}.rb .rs{margin:3px 0 12px;font-size:10.5px}.rs .cq{font-size:10px;line-height:14px;padding:0 5px;color:var(--dim);border-color:var(--hair)}.fi>div>p:first-child{margin-bottom:8px}.fi .tm{display:block;margin-top:4px;font-size:12px;color:var(--dim)}
 .app .title .wc i:hover{background:rgba(255,255,255,.14);color:#fff}:root[data-theme=light].app .title .wc i{color:#5d5d58}:root[data-theme=light].app .title .wc i:hover{background:rgba(0,0,0,.1);color:#141414}.app .title .wc i.x:hover,:root[data-theme=light].app .title .wc i.x:hover{background:#c42b1c;color:#fff}
 </style>
 </head>
@@ -723,7 +723,7 @@ function List(p){const s={sel:p.sel||0,filter:"all",page:0,follow:p.follow};cons
   return`<div class="ri ${d[2]?k:"fail"}${open?" open":""}" data-i="${i}"><span class="id">${qid(i)}</span><div class="rb"><button type="button" class="rq" aria-expanded="${!!open}"><span class="cl q">${esc(d[0])}</span></button><p class="rs">${esc([TYK[d[1]]||d[1],Object.values(IT).some(x=>x&&x.bot!==it.bot)&&it.bot].filter(Boolean).join(" · "))}${it.dialogue?`<span class="cq">${talkN(it)}</span>`:""}${warnTag(i)}</p>
    ${cell("봇 답","a",d[6],it.answerMarks)}${bad||open?cell("정답","g"+(bad?"":" ro"),d[7]||(d[1]==="trap"?"문서에 없음. 없다고 답해야 함.":"정답 칸이 비어 있어요."),it.goldMarks):""}${cell("이유","y",d[8])}
    ${open?`<div class="rx">${it.dialogue?`<p><span class="fl">대화</span></p>${talkHTML(it)}`:""}${where?`<p><span class="fl">정답 쪽</span>${esc(where)}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${x.warn.map(w=>`${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}${w[1]?" "+esc(w[1]):""}`).join(" / ")}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":it.dialogue?"대화 보기 ▾":"더 보기 ▾"}</span></div>
-   <div class="rt">${ctag(d[2])}<span>${esc(JK[d[4]]||d[4])}</span>${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
+   <div class="rt">${ctag(d[2])}<span>${esc(JK[d[4]]||d[4])}</span>${took(it)?`<span>${took(it)}</span>`:""}${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
  /* "더 보기"는 정말 잘린 줄에만 */
  const clip=()=>$(p.rows).querySelectorAll(".ri:not(.open)").forEach(el=>{el.querySelector(".more").hidden=!(IT[+el.dataset.i]||{}).dialogue&&![...el.querySelectorAll(".cl")].some(c=>c.scrollHeight>c.clientHeight+1)});
  new ResizeObserver(clip).observe($(p.rows));document.fonts&&document.fonts.ready.then(clip);
@@ -750,9 +750,11 @@ const sum=a=>{const n=a.length;return{avg:n?Math.round(a.reduce((x,d)=>x+d[3],0)
 /* 실시간 (#247): LIVE = 마지막 check_status. 피드는 새 줄만 붙이고 바뀐 줄만 다시 그린다 (몇백 문항이어도 스크롤이 안 튀게) */
 let LIVE=null;const FEED={run:null,key:[],filter:"all",follow:true};
 const fkind=x=>!x.judged?(x.error?"err":x.noGold?"skip":"wait"):x.verdict?bucket(x.verdict):"fail";
+const dur=s=>s==null?"":s<10?Math.round(s*10)/10+"초":s<60?Math.round(s)+"초":Math.floor(Math.round(s)/60)+"분"+(Math.round(s)%60?" "+Math.round(s)%60+"초":"");
+const took=x=>[x.botLatencyMs!=null&&"봇 "+dur(x.botLatencyMs/1000),x.seconds!=null&&"채점 "+dur(x.seconds)].filter(Boolean).join(" · ");
 const FKT={wait:"채점 중…",err:"봇 오류",skip:"정답이 없어 채점 안 함",fail:"판정 실패"};
 function feedRow(x){const k=fkind(x),li=(l,c,t,parts)=>t?`<p class="${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";
- return`<span class="id">${esc(String(x.id))}</span><div><p>${esc(x.question||"")}</p>${li("봇 답","a",x.error?"(봇 오류) "+x.error:x.answer||"(빈 답)",x.error?null:x.answerMarks)}${k==="bad"||k==="part"?li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks):""}${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div><div>${FKT[k]?`<span class="wait">${FKT[k]}</span>`:vtag(x.verdict)}</div>`}
+ return`<span class="id">${esc(String(x.id))}</span><div><p>${esc(x.question||"")}</p>${li("봇 답","a",x.error?"(봇 오류) "+x.error:x.answer||"(빈 답)",x.error?null:x.answerMarks)}${k==="bad"||k==="part"?li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks):""}${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div><div>${FKT[k]?`<span class="wait">${FKT[k]}</span>`:vtag(x.verdict)}${took(x)?`<span class="tm">${took(x)}</span>`:""}</div>`}
 function feedDraw(st){const F=$("feed"),its=st.items||[];
  if(FEED.run!==(st.outDir||null)){FEED.run=st.outDir||null;FEED.key=[];FEED.filter="all";FEED.follow=true;$("lvFol").checked=true;F.innerHTML=""}
  F.querySelector(".now")?.remove();F.querySelector(".empty")?.remove();
@@ -763,14 +765,14 @@ function feedDraw(st){const F=$("feed"),its=st.items||[];
  $("lvF").innerHTML=[["all","전체"],["good","정답"],["part","부분"],["bad","오답"]].map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${FEED.filter===k}">${l}<em>${c[k]}</em></button>`).join("");
  let vis=0;F.querySelectorAll("[data-i]").forEach(el=>{el.hidden=FEED.filter!=="all"&&el.dataset.k!==FEED.filter;if(!el.hidden)vis++});
  const last=its[its.length-1],now=st.current&&!(last&&fkind(last)==="wait"&&!(its.length>1&&fkind(its[its.length-2])==="wait"))?st.current:null;
- if(now&&FEED.filter==="all")F.insertAdjacentHTML("beforeend",`<div class="fi now"><span class="id">${esc(String(now.id??""))}</span><div><p>${esc(now.question)}</p></div><div><span class="wait">봇에 묻는 중…</span></div></div>`);
+ if(now&&FEED.filter==="all")F.insertAdjacentHTML("beforeend",`<div class="fi now"><span class="id">${esc(String(now.id??""))}</span><div><p>${esc(now.question)}</p></div><div><span class="wait">봇에 묻는 중…${st.currentSeconds!=null?" "+dur(Math.floor(st.currentSeconds)):""}</span></div></div>`);
  else if(!vis)F.insertAdjacentHTML("beforeend",`<div class="empty">${its.length?"아직 이 조건에 맞는 문항이 없어요.":st.running?"첫 답을 기다리는 중…":"여기에 질문 · 봇 답 · 판정이 한 줄씩 나와요."}</div>`);
  if(FEED.follow)F.scrollTop=F.scrollHeight;return c}
 function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.running,its=st.items||[],c=feedDraw(st);
  const n=c.good+c.part+c.bad,done=its.filter(x=>fkind(x)!=="wait").length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
  const phase=!st.outDir?"대기":run?(its.length<tot||!tot?"검사 중":done<tot?"채점 중":"마무리 중"):st.code===0?"완료":"멈춤";
  $("lvH").textContent=st.outDir||"실시간";
- $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}${cost?" · 비용 $"+cost.toFixed(4):""}`:"지금 돌고 있는 검사가 없어요. <a href=\"#setup\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
+ $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}${cost?" · 비용 $"+cost.toFixed(4):""}${st.elapsed!=null?" · "+(run?"지금까지 ":"걸린 시간 ")+dur(Math.floor(st.elapsed)):""}`:"지금 돌고 있는 검사가 없어요. <a href=\"#setup\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
  $("pT").textContent=phase;$("pN").textContent=st.outDir?done+" / "+tot:"";$("pB").style.width=(tot?Math.min(100,done/tot*100):0)+"%";
  $("lv").classList.toggle("done",!run);$("pause").hidden=!run;$("lvGo").hidden=run||!st.hasResult;
  $("nDone").innerHTML=n+"<s>/"+tot+"</s>";$("nOk").textContent=c.good;$("nPart").textContent=c.part;$("nWrong").textContent=c.bad;$("nAvg").textContent=n?Math.round(c.good/n*100)+"%":"–";
@@ -826,7 +828,7 @@ function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
  const r=DATA.runs[RUN],s=r.summary,st=r.setup;
  $("rT").textContent="결과 · "+r.name;
  $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
- $("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;
+ $("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}${r.times?` · 걸린 시간 ${dur(r.times.totalSeconds)} (봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)})`:""}`;
  $("rSetup").innerHTML=`<div><dt>봇</dt><dd>${esc(r.bots.join(", "))}</dd></div>
   <div><dt>채점기</dt><dd>${judgeTag(r.markerVersion)}</dd></div>
   <div><dt>LLM</dt><dd>${esc(st.model||"–")} <small>${esc([st.reasoning_effort&&"effort "+st.reasoning_effort,st.prompt,st.grep].filter(Boolean).join(" · "))}</small>${st.mixed?'<span class="flag">설정이 섞임</span>':""}</dd></div>

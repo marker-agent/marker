@@ -1689,5 +1689,43 @@ rep(
 )
 rep(".ri .id,.fi .id{line-height:26px}", ".ri .id,.fi .id{line-height:22px}")
 
+# 질문이 주인공: 질문은 키우고, 종류 · 되묻기 딱지는 작고 흐리게 (16을 고르면 질문 20 · 딱지 12)
+rep(
+    ".rb .rq .q,.fi>div>p:first-child{font-size:15px;font-weight:600;line-height:1.45;color:var(--ink)}",
+    ".rb .rq .q,.fi>div>p:first-child{font-size:17.5px;font-weight:600;line-height:1.4;color:var(--ink)}",
+)
+rep(".ri .id,.fi .id{line-height:22px}", ".ri .id,.fi .id{line-height:25px}")
+rep(
+    ".rb .rs{margin:3px 0 8px}",
+    ".rb .rs{margin:3px 0 12px;font-size:10.5px}.rs .cq{font-size:10px;line-height:14px;padding:0 5px;color:var(--dim);border-color:var(--hair)}.fi>div>p:first-child{margin-bottom:8px}.fi .tm{display:block;margin-top:4px;font-size:12px;color:var(--dim)}",
+)
+# 걸린 시간: 문항마다 봇 · 채점, 묻는 중이면 지금까지, 위에는 전체
+rep(
+    'const FKT={wait:"채점 중…"',
+    """const dur=s=>s==null?"":s<10?Math.round(s*10)/10+"초":s<60?Math.round(s)+"초":Math.floor(Math.round(s)/60)+"분"+(Math.round(s)%60?" "+Math.round(s)%60+"초":"");
+const took=x=>[x.botLatencyMs!=null&&"봇 "+dur(x.botLatencyMs/1000),x.seconds!=null&&"채점 "+dur(x.seconds)].filter(Boolean).join(" · ");
+const FKT={wait:"채점 중…\"""",
+)
+rep(
+    ":vtag(x.verdict)}</div>`}",
+    ':vtag(x.verdict)}${took(x)?`<span class="tm">${took(x)}</span>`:""}</div>`}',
+)
+rep(
+    '<span class="wait">봇에 묻는 중…</span>',
+    '<span class="wait">봇에 묻는 중…${st.currentSeconds!=null?" "+dur(Math.floor(st.currentSeconds)):""}</span>',
+)
+rep(
+    '${cost?" · 비용 $"+cost.toFixed(4):""}`',
+    '${cost?" · 비용 $"+cost.toFixed(4):""}${st.elapsed!=null?" · "+(run?"지금까지 ":"걸린 시간 ")+dur(Math.floor(st.elapsed)):""}`',
+)
+rep(
+    "<span>${esc(JK[d[4]]||d[4])}</span>${H[i]",
+    '<span>${esc(JK[d[4]]||d[4])}</span>${took(it)?`<span>${took(it)}</span>`:""}${H[i]',
+)
+rep(
+    '$("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;',
+    '$("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}${r.times?` · 걸린 시간 ${dur(r.times.totalSeconds)} (봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)})`:""}`;',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
