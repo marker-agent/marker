@@ -28,13 +28,35 @@ jobs:
       - name: server 테스트
         run: uv run pytest server/tests -q
 
+  # 맥은 GitHub에 빌릴 자리가 모자라 오래 기다려서, 개발자 모드에 영향을 주는 파일이 바뀐 때만 넣는다.
+  # HEAD^1 = PR에서는 합칠 곳(dev), push에서는 바로 전 커밋
+  pick-os:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: 맥에서도 돌릴지 고르기
+        id: pick
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if grep -qE '^(agent/|pyproject\.toml$|uv\.lock$|\.python-version$|\.github/workflows/test\.yml$)' <<< "$files"; then
+            echo 'os=["windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
   # 개발자 모드(marker 명령 · 한 줄 흐름 · 개발자 화면)는 팀원 PC에서 돌아서 윈도 · 맥에서도 검사.
   # 리눅스는 위 test 잡이 전체를 돌리니 여기선 뺌. 느린 OS라 전체가 아니라 이 세 파일만
   dev-mode:
+    needs: pick-os
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.pick-os.outputs.os) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
