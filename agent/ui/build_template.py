@@ -1658,5 +1658,36 @@ rep(
 .cmpS:empty{display:none}""",
 )
 
+# 큰 글자 줄이기: 글자 크기 16을 고르면 제목 24 · 숫자 27 · 질문 17로 보인다 (화면 전체가 16/14배라 여기 값은 더 작다)
+rep(
+    ".ph1 h1{margin:0;font-size:clamp(28px,2.6vw,38px);font-weight:500;letter-spacing:-.025em;line-height:1}",
+    ".ph1 h1{margin:0;font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere}",
+)
+rep(
+    ".nums b{display:block;font-size:clamp(28px,2.6vw,40px);",
+    ".nums b{display:block;font-size:24px;",
+)
+rep(".mini b{display:block;font-size:30px;", ".mini b{display:block;font-size:24px;")
+rep(".rcl b{font-size:38px;", ".rcl b{font-size:24px;")
+rep(".rch h2{margin:0;font-size:24px;", ".rch h2{margin:0;font-size:18px;")
+rep(
+    ".rcl h3{margin:10px 0 6px;font-size:17px;",
+    ".rcl h3{margin:10px 0 6px;font-size:15px;",
+)
+rep(
+    ".rb .rq .q,.fi>div>p:first-child{font-size:18px;",
+    ".rb .rq .q,.fi>div>p:first-child{font-size:15px;",
+)
+# 실시간의 문항 번호(T-PUB-W1-38)가 한 줄에 들어가게
+rep(
+    ".fi{display:grid;grid-template-columns:52px minmax(0,1fr) 168px;",
+    ".fi{display:grid;grid-template-columns:88px minmax(0,1fr) 168px;",
+)
+rep(
+    ".ri{display:grid;grid-template-columns:64px minmax(0,1fr) 168px;",
+    ".ri{display:grid;grid-template-columns:88px minmax(0,1fr) 168px;",
+)
+rep(".ri .id,.fi .id{line-height:26px}", ".ri .id,.fi .id{line-height:22px}")
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
