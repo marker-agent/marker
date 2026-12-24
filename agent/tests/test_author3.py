@@ -576,3 +576,31 @@ def test_runtime_recheck_uses_its_own_model(tmp_path):
     assert [c[0] for c in base.calls] == ["points", "written"]
     assert [c[0] for c in strong.calls] == ["recheck"]
     assert got["summary"]["disposition"] == {"사용": 1}
+
+
+def test_value_conflict_only_when_other_value_said():
+    from agentic.author3 import recheck3_verdict, value_conflict
+
+    # Codex 30 Q-20: 설명용 값(50석 미만)을 다시 푼 답이 안 말했을 뿐 → 다르지 않음
+    assert (
+        value_conflict(
+            "최소 2개입니다. 50석 미만이라 40석의 20%인 8석",
+            "최소 2개입니다(8개 중 6개 인정).",
+        )
+        == ""
+    )
+    assert (
+        value_conflict("환불은 30일 이내입니다.", "아니요, 14일 이내입니다.")
+        == "30일 → 14일"
+    )
+    q28 = q(
+        question="악취 민원이 1년 2개월 계속됐고 기준을 세 번 넘었어요. 자동으로 지정되나요?",
+        answer="민원이 1년 이상 지속되고 3회 이상 초과하면 지정할 수 있습니다. 자동 지정은 아닙니다.",
+    )
+    why, _ = recheck3_verdict(
+        q28, rc(answer="아니요, 자동으로 되지 않고 지정해야 합니다.")
+    )
+    assert why == ""
+    wrong = q(answer="수령 후 30일 이내 환불됩니다.")
+    why, _ = recheck3_verdict(wrong, rc(answer="수령 후 14일 이내입니다."))
+    assert "30일 → 14일" in why
