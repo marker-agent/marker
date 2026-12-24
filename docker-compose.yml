@@ -75,6 +75,34 @@ services:
       redis:
         condition: service_healthy
 
+  # 문서 작업자 (RQ): 올린 PDF를 읽기 → 자르기 → 임베딩. 평가가 기다리지 않게 따로 떠요.
+  #   docker compose up --build document-worker
+  # 임베딩(torch) · PyMuPDF가 들어가서 이미지가 커요 (몇 GB). 처음 돌 때 모델(약 2GB)을 받아 hf-cache에 둬요.
+  document-worker:
+    build:
+      context: .
+      dockerfile: docker/worker/Dockerfile
+      args:
+        UV_EXTRAS: "--extra embed --extra pymupdf"
+    container_name: marker-document-worker
+    command: ["python", "-m", "server.worker", "documents"]
+    profiles: ["worker"]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      HF_HOME: /hf-cache
+    volumes:
+      - ./data/uploads:/app/data/uploads:ro   # API 서버가 저장한 원본 (server/documents.py UPLOAD_DIR)
+      - hf-cache:/hf-cache
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+
   # 아래 서비스들은 기술 스택이 정해지면(W2) 각 폴더에 Dockerfile을 만들고 주석을 풉니다.
   # server:   # API 서버 (FastAPI 또는 Spring)
   #   build: ./server
@@ -88,3 +116,4 @@ services:
 volumes:
   db-data:
   redis-data:
+  hf-cache:

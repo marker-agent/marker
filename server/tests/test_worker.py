@@ -1,11 +1,13 @@
 """작업 큐 (server/worker.py, RQ). 실제 Redis 없이 가짜 큐로 본다."""
 
+from types import SimpleNamespace
+
 import pytest
 import rq
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rq.utils import import_attribute
 
-from server import tasks, worker
+from server import documents_db, tasks, worker
 from server.runs_db import STALE_RUNNING_AFTER
 
 
@@ -52,10 +54,13 @@ def test_get_queue_uses_queue_name_without_connecting():
 def test_marker_worker_cleans_stale_before_work(monkeypatch):
     order = []
     monkeypatch.setattr(tasks, "fail_stale_on_start", lambda: order.append("clean"))
+    monkeypatch.setattr(
+        tasks, "fail_stale_documents_on_start", lambda: order.append("clean-docs")
+    )
     monkeypatch.setattr(rq.Worker, "work", lambda self, *a, **k: order.append("work"))
     w = worker.MarkerWorker.__new__(worker.MarkerWorker)  # Redis 없이 work만 본다
     w.work(burst=True)
-    assert order == ["clean", "work"]
+    assert order == ["clean", "clean-docs", "work"]
 
 
 def test_run_evaluation_calls_evaluate(monkeypatch):
@@ -68,3 +73,44 @@ def test_run_evaluation_calls_evaluate(monkeypatch):
     monkeypatch.setattr(tasks, "evaluate", fake_evaluate)
     assert tasks.run_evaluation(5) == {"runId": 5, "status": "done"}
     assert seen == {"run_id": 5}
+
+
+def test_enqueue_document_args():
+    q = FakeQueue()
+    worker.enqueue_document(4, queue=q)
+    [(func, kw)] = q.calls
+    assert kw["args"] == (4,)
+    assert import_attribute(func) is tasks.process_document
+    assert worker.JOB_TIMEOUT < documents_db.STALE_RUNNING_AFTER
+    # 평가가 문서 처리를 기다리지 않게 큐가 다르다
+    assert worker.get_queue(worker.DOCUMENT_QUEUE_NAME).name != worker.QUEUE_NAME
+
+
+@pytest.mark.parametrize(
+    "func,expected", [(worker.DOCUMENT_TASK, [4]), ("server.tasks.run_evaluation", [])]
+)
+def test_killed_document_job_marks_failed(monkeypatch, func, expected):
+    failed = []
+    monkeypatch.setattr(tasks, "fail_killed_document", failed.append)
+    monkeypatch.setattr(rq.Worker, "handle_work_horse_killed", lambda self, *a: None)
+    w = worker.MarkerWorker.__new__(worker.MarkerWorker)
+    w.handle_work_horse_killed(SimpleNamespace(func_name=func, args=(4,)), 1, 9, None)
+    assert failed == expected
+
+
+def test_worker_main_picks_queue(monkeypatch):
+    seen = []
+
+    class W:
+        def __init__(self, queues, connection):
+            seen.append(queues)
+
+        def work(self, logging_level):
+            pass
+
+    monkeypatch.setattr(worker, "MarkerWorker", W)
+    worker.main([])
+    worker.main(["documents"])
+    assert seen == [["marker"], ["marker-documents"]]
+    with pytest.raises(SystemExit):
+        worker.main(["document"])
