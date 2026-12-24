@@ -1637,5 +1637,11 @@ rep(
     '[TYK[d[1]]||d[1],Object.values(IT).some(x=>x&&x.bot!==it.bot)&&it.bot].filter(Boolean).join(" · ")',
 )
 
+# 결과 위쪽 칸: 긴 파일 이름이 옆 칸으로 넘치지 않게 줄을 바꾼다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    "#v-results dd{overflow-wrap:anywhere}.cmpS:empty{display:none}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
