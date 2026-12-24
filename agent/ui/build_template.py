@@ -1727,5 +1727,23 @@ rep(
     '$("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}${r.times?` · 걸린 시간 ${dur(r.times.totalSeconds)} (봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)})`:""}`;',
 )
 
+# 윈도 창 기능 살리기 (#330): 제목줄은 윈도의 진짜 제목 줄처럼(app-region), 가장자리는 여덟 곳 모두. 맥 · 옛 WebView2는 전처럼
+rep(
+    ".app:not(.framed) .rz{display:none}",
+    ".app:not(.framed) .rz{display:none}.app .title{-webkit-app-region:drag}.app .title .wc,.app .rz{-webkit-app-region:no-drag}.rz-l,.rz-t,.rz-tl,.rz-tr,.rz-bl{display:none}.app.nf .rz{display:block}.app.nf.maxed .rz{display:none}.rz-l{top:0;left:0;width:6px;height:100%;cursor:ew-resize}.rz-t{top:0;left:0;height:5px;width:100%;cursor:ns-resize}.rz-tl,.rz-tr,.rz-bl{width:14px;height:14px}.rz-tl{top:0;left:0;width:10px;height:10px;cursor:nwse-resize}.rz-tr{top:0;right:0;width:8px;height:8px;cursor:nesw-resize}.rz-bl{left:0;bottom:0;cursor:nesw-resize}",
+)
+rep(
+    '<i class="rz rz-c" data-rz="c"></i>',
+    '<i class="rz rz-l" data-rz="l"></i><i class="rz rz-t" data-rz="t"></i><i class="rz rz-c" data-rz="c"></i><i class="rz rz-tl" data-rz="tl"></i><i class="rz rz-tr" data-rz="tr"></i><i class="rz rz-bl" data-rz="bl"></i>',
+)
+rep(
+    'document.documentElement.classList.add("framed");',
+    'document.documentElement.classList.add("framed");let nf=false;api.native_frame().then(v=>{nf=v;document.documentElement.classList.toggle("nf",v)});',
+)
+rep(
+    'h.addEventListener("pointerdown",e=>{e.preventDefault();h.setPointerCapture(e.pointerId);',
+    'h.addEventListener("pointerdown",e=>{e.preventDefault();if(e.button)return;if(nf){api.drag_edge(h.dataset.rz);return}h.setPointerCapture(e.pointerId);',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
