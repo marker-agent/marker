@@ -2,13 +2,13 @@
 
 왜: 출제 v1.1 검수에서 걸린 것 대부분이 '바로 옆을 다시 안 봄'(M-02 같은 표 다른 행 · M-12 바로 아래 ※ 군 지역)과
 '이어지는 규정을 못 이음'(선임 30일 → 신고 14일)이었다. 질문을 만들 때마다 문서 전문을 다시 읽히는 대신,
-문서를 한 번 규정 노드 + 관계(예외 · 대안 · 이어짐 · 참조 · 조건)로 펴 두면 출제 · 채점 · 약점 지도가 같이 쓸 수 있다.
+문서를 한 번 규정 노드 + 관계(예외 · 같은 표 · 이어짐 · 참조 · 조건)로 펴 두면 출제 · 채점 · 약점 지도가 같이 쓸 수 있다.
 
     ① 절 나누기      코드   여러 단 번호 제목(3.1.1.)으로 절을 가름. 목차 쪽의 같은 제목은 마지막 것(본문)만 씀
     ② 절 안 노드     LLM    agent.graph: 절 몇 개씩 묶어 → 규정 노드 + 절 안 관계. 코드가 ※ · 다만 문장을 예외 후보로 줌
     ③ 인용 확인      코드   노드 인용이 원문에 있나 (없으면 노드 · 그 관계 버림)
-    ④ 같은 표 행     코드   같은 쪽 같은 표의 행 노드끼리 '대안' (M-02: 비상경보장치 ↔ 간이소화장치)
-    ⑤ 절 사이 관계   LLM    agent.graph-link: 노드 목록(인용 없이 짧게)만 보고 다른 절끼리 이어짐 · 참조 · 예외
+    ④ 같은 표 행     코드   같은 쪽 같은 표의 바로 이웃 행끼리 '같은 표' (M-02: 비상경보장치 ↔ 간이소화장치)
+    ⑤ 놓친 관계      LLM    agent.graph-link: 노드 목록(인용 없이 짧게)만 보고 다른 절끼리 이어짐 · 참조 · 예외 + 같은 절 이어짐
 
 새 라이브러리 없이 JSON으로 저장. 시제품이라 문서 2개(PUB-D01 · PUB-D05)로 먼저 본다.
 """
@@ -25,7 +25,10 @@ from agentic.author2 import _locate
 from agentic.author3 import CLUE, _norm, _units
 from agentic.llm import S, ask_json, obj, schema
 
-PROMPTS = {"agent.graph": "v1.0", "agent.graph-link": "v1.0"}
+PROMPTS = {
+    "agent.graph": "v1.0",
+    "agent.graph-link": "v1.1",
+}  # link v1.1: 같은 절 안의 이어짐도
 GRAPH = load("agent.graph", PROMPTS["agent.graph"])
 LINK = load("agent.graph-link", PROMPTS["agent.graph-link"])
 
@@ -57,7 +60,9 @@ GRAPH_FMT = schema(
 LINK_FMT = schema("links", {"edges": {"type": "array", "items": EDGE}})
 
 BATCH_CHARS = 9000  # 한 번에 보낼 절 글자 수 (절 하나가 더 길면 그 절만)
-TABLE_NEAR = 4  # 같은 표에서 몇 행 안쪽까지 '대안'으로 이을지 (author3.clues와 같은 값)
+# 같은 표에서 몇 행 안쪽까지 이을지. 12/24 시제품은 4행(관계 174개로 시끄러움) → 바로 이웃만 (Astra 검토).
+# 이름도 '대안'에서 '같은 표'로: 같은 표의 행은 서로 대안일 수도, 함께 적용될 수도 있음
+TABLE_NEAR = 1
 MOST_CLUE_HINTS = 12
 
 _HEAD = re.compile(
@@ -154,7 +159,7 @@ def _table_of(node: dict, pages: list[dict]) -> tuple[int, int, int] | None:
 
 
 def extract(doc: str, pages: list[dict], chat) -> dict:
-    """② · ③ · ④: 절마다 노드 + 절 안 관계, 인용 확인, 같은 표 대안. → {sections, nodes, edges, dropped}"""
+    """② · ③ · ④: 절마다 노드 + 절 안 관계, 인용 확인, 같은 표 이웃 행. → {sections, nodes, edges, dropped}"""
     secs = sections(doc, pages)
     nodes: list[dict] = []
     edges: list[dict] = []
@@ -193,7 +198,7 @@ def extract(doc: str, pages: list[dict], chat) -> dict:
 
 
 def table_edges(nodes: list[dict], pages: list[dict]) -> list[dict]:
-    """④ 같은 쪽 같은 표에서 TABLE_NEAR행 안쪽의 행 노드끼리 '대안' (양쪽 다 읽어야 고를 수 있음)."""
+    """④ 같은 쪽 같은 표에서 TABLE_NEAR행 안쪽의 행 노드끼리 '같은 표' (옆 행이 답을 바꾸는지 봐야 함, M-02)."""
     rows = [(n, _table_of(n, pages)) for n in nodes]
     rows = [(n, t) for n, t in rows if t]
     out = []
@@ -204,8 +209,8 @@ def table_edges(nodes: list[dict], pages: list[dict]) -> list[dict]:
                     {
                         "src": a["id"],
                         "dst": b["id"],
-                        "rel": "대안",
-                        "note": "같은 표의 다른 행",
+                        "rel": "같은 표",
+                        "note": "같은 표의 이웃 행",
                         "by": "코드",
                     }
                 )
@@ -225,9 +230,9 @@ def _brief(n: dict) -> dict:
 
 
 def link(graph: dict, chat) -> None:
-    """⑤ 절 사이 관계: 노드 목록만 보고 (문서 전문 없이) → graph['edges']에 더함."""
+    """⑤ 놓친 관계: 노드 목록만 보고 (문서 전문 없이) 절 사이 관계 + 같은 절 이어짐 → graph['edges']에 더함."""
     nodes = graph["nodes"]
-    if len({n["section"] for n in nodes}) < 2:
+    if len(nodes) < 2:
         return
     by = {n["id"]: n for n in nodes}
     brief = "\n".join(json.dumps(_brief(n), ensure_ascii=False) for n in nodes)
@@ -235,11 +240,13 @@ def link(graph: dict, chat) -> None:
     have = {(e["src"], e["dst"]) for e in graph["edges"]}
     for e in got.get("edges", []):
         a, b = by.get(e["src"]), by.get(e["dst"])
-        if not a or not b or a["section"] == b["section"]:
-            graph["dropped"].append({"why": "절 사이 관계가 아님", "edge": e})
+        same = bool(a and b) and a["section"] == b["section"]
+        # 같은 절은 이어짐만 받음 (절 단계가 같은 절 안의 먼 기한끼리를 놓침: CX-01 퇴직 30일 선임 → 14일 신고)
+        if not a or not b or e["src"] == e["dst"] or (same and e["rel"] != "이어짐"):
+            graph["dropped"].append({"why": "놓친 관계로 받을 수 없음", "edge": e})
             continue
         if (e["src"], e["dst"]) not in have:
-            graph["edges"].append({**e, "by": "절 사이"})
+            graph["edges"].append({**e, "by": "같은 절 이어짐" if same else "절 사이"})
             have.add((e["src"], e["dst"]))
 
 

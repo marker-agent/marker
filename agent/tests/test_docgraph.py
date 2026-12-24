@@ -148,7 +148,13 @@ def test_build_verifies_quotes_tables_and_links():
                     "src": "shop:1.2.1#1",
                     "dst": "shop:1.2.1#2",
                     "rel": "이어짐",
-                    "note": "같은 절이라 버림",
+                    "note": "같은 절 이어짐은 받음 (CX-01 선임 → 신고)",
+                },
+                {
+                    "src": "shop:1.2.1#2",
+                    "dst": "shop:1.2.1#1",
+                    "rel": "참조",
+                    "note": "같은 절 참조는 버림",
                 },
                 {
                     "src": "shop:1.1.1#1",
@@ -172,17 +178,19 @@ def test_build_verifies_quotes_tables_and_links():
     ]
     rels = {(e["src"], e["dst"], e["rel"], e["by"]) for e in g["edges"]}
     assert ("shop:1.1.1#2", "shop:1.1.1#1", "예외", "절 안") in rels
-    # 같은 표 다른 행은 코드가 '대안'으로 (M-02)
-    assert ("shop:1.1.1#3", "shop:1.1.1#4", "대안", "코드") in rels
+    # 같은 표 이웃 행은 코드가 '같은 표'로 (M-02)
+    assert ("shop:1.1.1#3", "shop:1.1.1#4", "같은 표", "코드") in rels
     assert ("shop:1.1.1#1", "shop:1.2.1#1", "참조", "절 사이") in rels
-    assert len(rels) == 3
+    assert ("shop:1.2.1#1", "shop:1.2.1#2", "이어짐", "같은 절 이어짐") in rels
+    assert len(rels) == 4
     whys = [d["why"] for d in g["dropped"]]
     assert whys.count("인용이 원문에 없음") == 1
-    assert "관계 끝 노드가 없음" in whys and "절 사이 관계가 아님" in whys
+    assert "관계 끝 노드가 없음" in whys and "놓친 관계로 받을 수 없음" in whys
     s = stats(g)
-    assert s["nodes"] == 6 and s["byRel"] == {"예외": 1, "대안": 1, "참조": 1}
+    assert s["nodes"] == 6
+    assert s["byRel"] == {"예외": 1, "같은 표": 1, "참조": 1, "이어짐": 1}
     html = to_html({"shop": g})
-    assert "매장 기준" in html and "대안" in html
+    assert "매장 기준" in html and "같은 표" in html
 
 
 def test_table_edges_only_same_table():
@@ -213,9 +221,9 @@ def test_runtime_graph_only(tmp_path):
     s = got["summary"]
     assert list(got["graphs"]) == ["shop"] and s["errors"] == {}
     assert s["docs"]["shop"]["nodes"] == 4
-    # 노드가 한 절에만 있으면 절 사이 관계는 안 물음
-    assert set(s["cost"]["byPart"]) == {"graph"}
-    assert s["prompts"] == {"agent.graph": "v1.0", "agent.graph-link": "v1.0"}
+    # 한 절뿐이어도 같은 절 이어짐을 물음 (link v1.1)
+    assert set(s["cost"]["byPart"]) == {"graph", "link"}
+    assert s["prompts"] == {"agent.graph": "v1.0", "agent.graph-link": "v1.1"}
     ids = {e["id"] for e in prompts.registry()}
     assert {f"{k}.{v}" for k, v in s["prompts"].items()} <= ids
     json.dumps(got["graphs"], ensure_ascii=False)  # 저장 가능
