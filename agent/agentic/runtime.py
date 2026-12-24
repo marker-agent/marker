@@ -341,9 +341,15 @@ class Runtime:
         """출제 v1.2 (agentic.author3): Codex처럼 지점 찾기 → 주변 확인(코드) → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기."""
         from agentic.author3 import author_doc
 
+        everything = self.load_docs(
+            docs
+        ).pages  # 함정은 등록 문서 전체에서 확인 (봇은 모든 문서를 가짐)
+
         def run(doc, pages, types, chat):
             parts = ("find", "write", "recheck", "fix")
-            return author_doc(doc, pages, types, {k: chat(k) for k in parts})
+            return author_doc(
+                doc, pages, types, {k: chat(k) for k in parts}, all_pages=everything
+            )
 
         return self._author_docs(docs, mix, max_usd, run)
 

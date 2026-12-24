@@ -880,5 +880,53 @@
   "where": "문서 그래프 ⑤ 노드 목록만 보고 다른 절끼리 이어짐 · 참조 · 예외",
   "why": "선임 30일 → 신고 14일처럼 절을 넘는 이어짐 (CX-01)",
   "file": "agent.graph-link.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "Astra 검토 12/24",
+  "result": "",
+  "parent": "agent.find.v1.0",
+  "change": "반례 칸 추가(CX-05처럼 경계 양쪽을 따져 봄, M-09 조건 누락) · 함정은 대상어 근처에서만 '있음'으로 (CX-15 다른 전화번호)",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.find.v1.1",
+  "name": "agent.find",
+  "version": "v1.1",
+  "where": "출제 v1.2 ① 갈림 지점 찾기 + 반례(flip: 조건 하나를 바꾸면 답이 어떻게 되나) + 함정 대상어(subject_terms)",
+  "why": "Codex처럼 질문 전에 답이 갈리는 지점부터 (v1.1 검수 그대로 쓴 것 18/30 vs Codex 30/30)",
+  "file": "agent.find.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "Astra 검토 12/24",
+  "result": "",
+  "parent": "agent.write.v1.0",
+  "change": "반례 쪽인지 질문만으로 정해지게 · 채점 필수는 asked 인용만(m3.2.4 규칙)",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.write.v1.1",
+  "name": "agent.write",
+  "version": "v1.1",
+  "where": "출제 v1.2 ③ 답 먼저 질문: 반례로 질문 속 사실 정하기 + 인용마다 asked(질문이 직접 묻는 답인지)",
+  "why": "하윤 12/24 검수 규칙(규정 값을 질문에 쓰지 않기 · 상황 먼저 · 애매한 말 금지) + 바로 옆 단서를 놓친 M-02 · M-12",
+  "file": "agent.write.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "Astra 검토 12/24",
+  "result": "",
+  "parent": "agent.graph-link.v1.0",
+  "change": "CX-01 퇴직 30일 선임 → 14일 신고가 같은 절이라 어느 단계도 안 봄",
+  "loadedBy": "agent/agentic/docgraph.py",
+  "version": "v1.1",
+  "id": "agent.graph-link.v1.1",
+  "name": "agent.graph-link",
+  "where": "문서 그래프 ⑤ 놓친 관계: 다른 절끼리 + 같은 절 안의 이어짐",
+  "why": "선임 30일 → 신고 14일처럼 절을 넘는 이어짐 (CX-01)",
+  "file": "agent.graph-link.v1.1.txt"
  }
 ]

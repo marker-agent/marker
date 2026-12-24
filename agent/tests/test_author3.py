@@ -5,10 +5,18 @@
 
 from __future__ import annotations
 
-from agentic.author3 import author_doc, clues, near_pages, prepare, select, trap_hits
+from agentic.author3 import (
+    _point_card,
+    author_doc,
+    clues,
+    near_pages,
+    prepare,
+    select,
+    trap_hits,
+)
 from agentic.runtime import Runtime
 from test_agentic import PAGES, FakeChat
-from test_author2 import Q1, pages, q, rc
+from test_author2 import Q1, Q2, pages, q, rc
 
 TABLE = (
     "설비 기준은 다음과 같습니다.\n"
@@ -25,9 +33,11 @@ def point(typ="직접 확인", evidence=None, **kw):
         "type": typ,
         "rule": "일반 상품은 수령 후 14일 이내 환불",
         "conditions": ["일반 상품인지 불량 상품인지"],
+        "flip": {"change": "", "after": "", "evidence": []},
         "decoy": "불량 상품 30일",
         "decoy_page": 2,
         "missing": "",
+        "subject_terms": [],
         "search_terms": [],
         "evidence": [{"page": 1, "quote": Q1}] if evidence is None else evidence,
     }
@@ -53,9 +63,14 @@ def test_clues_table_rows_and_markers():
 
 def test_trap_hits_and_prepare():
     ps = pages()
-    assert trap_hits(["해외 배송 환불"], ps) == []
-    hit = trap_hits(["출고합니다", "ab"], ps)  # 너무 짧은 말은 안 찾음
-    assert [h["page"] for h in hit] == [3]
+    assert trap_hits(["배송 안내"], ["해외 배송 환불"], ps) == ([], [])
+    hits, loose = trap_hits(
+        ["배송 안내"], ["출고합니다", "ab"], ps
+    )  # 너무 짧은 말은 안 찾음
+    assert [h["page"] for h in hits] == [3] and loose == []
+    # 속성어만 다른 맥락(불량 상품 쪽)에 있고 대상어 근처가 아니면 버리지 않고 loose로 남김 (CX-15 다른 전화번호)
+    hits, loose = trap_hits(["배송 안내"], ["30일 이내"], ps)
+    assert hits == [] and [h["page"] for h in loose] == [2]
     got = prepare(
         [
             point(),
@@ -63,15 +78,90 @@ def test_trap_hits_and_prepare():
                 "문서에 없음",
                 evidence=[],
                 missing="출고 기한",
+                subject_terms=["배송 안내"],
                 search_terms=["3일 안에 출고"],
             ),
             point(evidence=[{"page": 1, "quote": "환불은 1년 안에 됩니다"}]),
+            point(
+                "문서에 없음", evidence=[], search_terms=["출고 기한"]
+            ),  # 대상어 없음
         ],
         ps,
     )
     assert got[0]["why"] == ""
-    assert "함정 검색어가 문서에 있음" in got[1]["why"]
+    assert "함정 검색어가 대상 근처에 있음" in got[1]["why"]
     assert "원문에 없음" in got[2]["why"]
+    assert "확인 못 함" in got[3]["why"]  # 예전엔 검색어가 비면 그냥 통과
+
+
+def test_trap_checks_every_registered_doc():
+    # 봇은 등록된 문서를 다 가짐 → 다른 문서에 답이 있으면 '문서에 없음'이 아님
+    other = {
+        "doc_id": "faq",
+        "page": 7,
+        "text": "해외 배송 상품의 환불은 수령 후 7일 이내에 신청합니다.",
+    }
+    p = point(
+        "문서에 없음",
+        evidence=[],
+        missing="해외 배송 환불 기한",
+        subject_terms=["해외 배송 상품"],
+        search_terms=["7일 이내"],
+    )
+    assert prepare([dict(p)], pages())[0]["why"] == ""  # 이 문서만 보면 없음
+    got = prepare([dict(p)], pages(), pages() + [other])[0]
+    assert "faq 쪽 7" in got["why"]
+
+
+def test_flip_checked_and_sent_to_writer():
+    flip = {
+        "change": "일반 상품 → 불량 상품",
+        "after": "수령 후 30일 이내 환불 또는 교환",
+        "evidence": [{"page": 1, "quote": Q2}],  # 쪽을 틀리게 적어도 코드가 고침
+    }
+    got = prepare(
+        [
+            point("조건 적용"),  # 조건 유형인데 반례 없음 → 버림
+            point(
+                "조건 적용",
+                flip={**flip, "evidence": [{"page": 2, "quote": "30일 뒤에도 됩니다"}]},
+            ),
+            point("조건 적용", flip=flip),
+            point(),  # 직접 확인은 반례가 없어도 됨
+        ],
+        pages(),
+    )
+    assert got[0]["why"].startswith("반례 없음")
+    assert got[1]["why"].startswith("반례 인용이 원문에 없음")
+    assert got[2]["why"] == "" and got[2]["point"]["flip"]["evidence"][0]["page"] == 2
+    assert got[3]["why"] == ""
+    card = _point_card(1, got[2])
+    assert card["flip"]["change"] == "일반 상품 → 불량 상품"
+    assert "flip" not in _point_card(2, got[3])
+
+
+def _run(pts, written_qs, types):
+    chat = FakeChat(
+        {
+            "points": lambda u: {"points": pts},
+            "written": lambda u: {"questions": written_qs},
+            "recheck": lambda u: {"items": [rc()] * 5},
+            "fixed": lambda u: {"items": []},
+        }
+    )
+    return author_doc(
+        "shop", pages(), types, {k: chat for k in ("find", "write", "recheck", "fix")}
+    )
+
+
+def test_written_matched_by_point_number_only():
+    # 예전 버그: 2번 질문만 오면 1번 자리에 순서로 채워 같은 질문을 두 번 쓰고 유형을 1번 것으로 덮었음
+    pts = [point("전제 교정"), point()]
+    out = _run(pts, [written(2)], ["전제 교정", "직접 확인"])
+    assert out[0]["why"] == "질문을 안 씀" and out[0]["q"] is None
+    assert out[1]["q"]["type"] == "직접 확인"
+    out = _run([point(), point()], [written(1), written(1)], ["직접 확인"] * 2)
+    assert [r["why"] for r in out] == ["질문 번호가 겹침", "질문을 안 씀"]
 
 
 def test_near_pages():
@@ -88,11 +178,15 @@ def test_pipeline_fixes_and_selects():
             "문서에 없음",
             evidence=[],
             missing="해외 배송 상품 환불",
+            subject_terms=["해외 배송 상품"],
             search_terms=["해외 배송"],
             decoy_page=3,
         ),
         point(
-            "문서에 없음", evidence=[], search_terms=["출고합니다"]
+            "문서에 없음",
+            evidence=[],
+            subject_terms=["배송 안내"],
+            search_terms=["출고합니다"],
         ),  # 문서에 있음 → 코드가 버림
     ]
     w = [

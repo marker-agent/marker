@@ -189,14 +189,36 @@ def recheck_verdict(q: dict, rc: dict) -> tuple[str, list[str]]:
         return "", flags
     if not rc.get("in_doc"):
         return "다시 풀어 보니 문서에서 근거를 못 찾음", flags
+    # 비교 기준은 정답을 모르는 사람의 답 · 인용만 (12/24 Astra: 예전엔 출제 쪽 인용까지 합쳐서, 의도한 답의 값은
+    # 그 인용에서 왔으니 거의 항상 찾아짐 → 다시 풀기가 값 차이를 못 잡음. v1.1 검수 M-09 · M-14를 놓친 원인 중 하나)
     exp = {
         "answerable": True,
         "answer": rc.get("answer", ""),
-        "points": [{"quote": rc.get("quote", "")}]
-        + [{"quote": e["quote"]} for e in q["evidence"]],
+        "points": [{"quote": rc.get("quote", "")}],
     }
     why = answers_disagree(q["answer"], exp)
+    if not why:
+        a, b = polarity(q["answer"]), polarity(rc.get("answer", ""))
+        if (
+            a and b and a != b
+        ):  # 12/24: v1.1 검수 M-24 의도 '가능합니다' vs 다시 풀기 '아니요'를 못 잡았음
+            why = f"예/아니요가 다름 (의도 {a}, 다시 풀기 {b})"
     return (f"다시 풀기와 다름: {why}" if why else ""), flags
+
+
+_YES = re.compile(
+    r"^\s*(?:네|예|맞(?:아요|습니다)|가능(?:합니다|해요)|됩니다|돼요|할 수 있)"
+)
+_NO = re.compile(r"^\s*(?:아니|아뇨|불가|안 됩니다|안 돼요|할 수 없)")
+
+
+def polarity(answer: str) -> str:
+    """답의 첫머리로 예/아니요 ("" = 어느 쪽도 아님). 첫머리만 봄: 본문 속 '않아도 됩니다' 같은 말에 흔들리지 않게."""
+    if _NO.match(answer):
+        return "아니요"
+    if _YES.match(answer):
+        return "예"
+    return ""
 
 
 def author_doc(
@@ -238,6 +260,10 @@ def to_exam(results: list[dict], genre: str) -> tuple[list[dict], list[dict]]:
         typ = TYPES[q["type"]]
         trap = typ == "trap"
         ev = q["evidence"]
+        # 필수는 질문이 직접 묻는 답의 인용만 (asked, 출제 v1.2부터). asked가 없거나 전부 false면 예전처럼 전부 필수
+        asked = [e.get("asked", True) for e in ev]
+        if not any(asked):
+            asked = [True] * len(ev)
         exam.append(
             {
                 "id": qid,
@@ -245,7 +271,7 @@ def to_exam(results: list[dict], genre: str) -> tuple[list[dict], list[dict]]:
                 "gold_answer": "" if trap else q["answer"],
                 "goldFacts": []
                 if trap
-                else [{"text": e["quote"], "required": True} for e in ev],
+                else [{"text": e["quote"], "required": a} for e, a in zip(ev, asked)],
                 "gold_source": "" if trap else r["doc"],
                 "gold_pages": [] if trap else sorted({e["page"] for e in ev}),
                 "sourceChunkId": None if trap else ev[0]["chunkId"],
@@ -262,6 +288,11 @@ def to_exam(results: list[dict], genre: str) -> tuple[list[dict], list[dict]]:
             "flags": r["flags"],
             "quotes": [{"chunkId": e.get("chunkId"), "quote": e["quote"]} for e in ev],
         }
+        flip = (r.get("point") or {}).get("flip") or {}
+        if (
+            flip.get("change") or ""
+        ).strip():  # 출제 v1.2 반례: 조건을 바꾸면 답이 어떻게 되나 (사람 검수 · 되묻기용)
+            k["counter"] = {"change": flip["change"], "after": flip["after"]}
         if typ == "false_premise":
             k["premise"] = q["premise"]
         if trap:

@@ -40,8 +40,8 @@ from agentic.author2 import (
 from agentic.llm import B, S, ask_json, obj, schema
 
 PROMPTS = {
-    "agent.find": "v1.0",
-    "agent.write": "v1.0",
+    "agent.find": "v1.1",  # v1.1: 반례(flip) · 함정 대상어(subject_terms) (12/24 Astra 검토)
+    "agent.write": "v1.1",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked
     "agent.fix": "v1.0",
     "agent.recheck": "v1.0",
 }
@@ -54,25 +54,33 @@ INT = {"type": "integer"}
 ARR_S = {"type": "array", "items": S}
 TYPE = {"type": "string", "enum": list(TYPES)}
 
+# 반례: 조건 하나를 바꾸면 답이 어떻게 되나 (12/24 Astra: 30/30의 핵심은 CX-05처럼 2,999명 · 3,000명을 둘 다 따져 본 것,
+# v1.1 검수의 M-09는 조건 하나가 빠져 의도한 답이 틀림)
+FLIP = obj({"change": S, "after": S, "evidence": {"type": "array", "items": EV}})
+FLIP_NEEDED = {"조건 적용", "예외 판단"}  # 이 유형은 반례가 없으면 버림
 POINT = obj(
     {
         "type": TYPE,
         "rule": S,
         "conditions": ARR_S,
+        "flip": FLIP,
         "decoy": S,
         "decoy_page": INT,
         "missing": S,
+        "subject_terms": ARR_S,
         "search_terms": ARR_S,
         "evidence": {"type": "array", "items": EV},
     }
 )
 FIND_FMT = schema("points", {"points": {"type": "array", "items": POINT}})
+# asked: 질문이 직접 묻는 답의 인용인지 (true만 채점 필수, 12/24 Astra: 인용 전부를 필수로 넣으면 m3.2.4 규칙과 어긋남)
+EV_ASKED = obj({"page": INT, "quote": S, "asked": B})
 QFIELDS = {
     "type": TYPE,
     "question": S,
     "scope": S,
     "answer": S,
-    "evidence": {"type": "array", "items": EV},
+    "evidence": {"type": "array", "items": EV_ASKED},
     "premise": S,
     "why_hard": S,
     "fixed": S,
@@ -94,6 +102,7 @@ WINDOW = 600  # 근거 앞뒤 글자 수
 TABLE_NEAR = 4  # 근거가 표 행이면 위아래 몇 행까지 (M-02 바로 위 행의 연면적 기준)
 MOST_CLUES = 8
 TERM_MIN = 3  # 함정 검색어 최소 글자 (공백 뺀 길이, 너무 짧으면 아무 데나 걸림)
+TRAP_NEAR = 300  # 속성어(search_terms)가 대상어(subject_terms)에서 이 글자 안이면 '문서에 있을 수 있음' (공백 뺀 글자)
 
 
 def _norm(s: str) -> str:
@@ -170,38 +179,90 @@ def clues(evidence: list[dict], pages: list[dict]) -> list[dict]:
     return out
 
 
-def trap_hits(terms: list[str], pages: list[dict]) -> list[dict]:
-    """함정 검색어를 문서 전체에서 정확히 찾기 (공백 무시). 있으면 '문서에 없음'이 아닐 수 있음."""
-    hits = []
-    for term in terms:
+def _terms(terms: list[str]) -> list[str]:
+    return [t for t in terms if len(_norm(t)) >= TERM_MIN]
+
+
+def trap_hits(
+    subjects: list[str], terms: list[str], pages: list[dict]
+) -> tuple[list[dict], list[dict]]:
+    """함정 확인 (공백 무시) → (hits, loose).
+
+    hits: 속성어가 대상어 TRAP_NEAR 글자 안에 나옴 → 답이 문서에 있을 수 있으니 버림.
+    loose: 속성어만 다른 맥락에 나옴 → 버리지 않고 사람이 보게 남김 (12/24 Astra: CX-15처럼 다른 문의 전화번호가
+    문서에 있다고 '전화번호' 질문을 버리면 안 됨). pages는 등록된 문서 전체 (봇은 모든 문서를 가짐)."""
+    hits, loose = [], []
+    subs = [_norm(t) for t in _terms(subjects)]
+
+    def where(word: str, text: str) -> list[int]:
+        return [m.start() for m in re.finditer(re.escape(word), text)]
+
+    for term in _terms(terms):
         k = _norm(term)
-        if len(k) < TERM_MIN:
-            continue
+        first_loose = None
         for p in pages:
             t = _norm(p["text"])
-            i = t.find(k)
-            if i >= 0:
-                hits.append(
-                    {
-                        "term": term,
-                        "page": p["page"],
-                        "near": t[max(0, i - 40) : i + 60],
-                    }
-                )
+            at = where(k, t)
+            if not at:
+                continue
+            anchors = [j for sub in subs for j in where(sub, t)]
+            near = [i for i in at if any(abs(j - i) <= TRAP_NEAR for j in anchors)]
+            i = (near or at)[0]
+            row = {
+                "term": term,
+                "doc": p.get("doc_id", ""),
+                "page": p["page"],
+                "near": t[max(0, i - 40) : i + 60],
+            }
+            if near:
+                hits.append(row)
                 break
-    return hits
+            first_loose = first_loose or row
+        else:
+            if first_loose:
+                loose.append(first_loose)
+    return hits, loose
 
 
-def prepare(points: list[dict], pages: list[dict]) -> list[dict]:
-    """② 주변 확인 → 지점마다 {point, why, clues, hits}. why가 있으면 질문을 만들지 않음."""
+def check_flip(p: dict, pages: list[dict]) -> str:
+    """반례 확인 → 버릴 이유 ("" 이면 통과). 반례 인용은 원문에 있어야 하고, 조건 · 예외 유형은 반례가 꼭 있어야 함."""
+    f = p.get("flip") or {}
+    if not (f.get("change") or "").strip():
+        return (
+            "반례 없음 (조건을 바꾼 결과를 못 적음)" if p["type"] in FLIP_NEEDED else ""
+        )
+    if not (f.get("after") or "").strip():
+        return "반례의 바뀐 결과가 비어 있음"
+    for e in f.get("evidence") or []:
+        found = _locate(e["quote"], e["page"], pages)
+        if found is None:
+            return f"반례 인용이 원문에 없음: {e['quote'][:60]}"
+        e["page"] = found["page"]
+    return ""
+
+
+def prepare(
+    points: list[dict], pages: list[dict], all_pages: list[dict] | None = None
+) -> list[dict]:
+    """② 주변 확인 → 지점마다 {point, why, clues, hits, loose}. why가 있으면 질문을 만들지 않음.
+    all_pages: 함정을 찾을 등록 문서 전체 (없으면 이 문서만)."""
     out = []
     for p in points:
-        r = {"point": p, "why": "", "clues": [], "hits": []}
+        r = {"point": p, "why": "", "clues": [], "hits": [], "loose": []}
         if p["type"] == "문서에 없음":
-            r["hits"] = trap_hits(p.get("search_terms") or [], pages)
-            if r["hits"]:
-                h = r["hits"][0]
-                r["why"] = f"함정 검색어가 문서에 있음: '{h['term']}' (쪽 {h['page']})"
+            if not _terms(p.get("search_terms") or []) or not _terms(
+                p.get("subject_terms") or []
+            ):
+                r["why"] = "함정 검색어가 없어 '문서에 없음'을 확인 못 함"
+            else:
+                r["hits"], r["loose"] = trap_hits(
+                    p["subject_terms"], p["search_terms"], all_pages or pages
+                )
+                if r["hits"]:
+                    h = r["hits"][0]
+                    r["why"] = (
+                        f"함정 검색어가 대상 근처에 있음: '{h['term']}' ({h['doc']} 쪽 {h['page']})"
+                    )
         elif not p["evidence"]:
             r["why"] = "지점에 근거 인용이 없음"
         else:
@@ -211,6 +272,8 @@ def prepare(points: list[dict], pages: list[dict]) -> list[dict]:
                     r["why"] = f"지점 인용이 원문에 없음: {e['quote'][:60]}"
                     break
                 e["page"] = found["page"]
+            if not r["why"]:
+                r["why"] = check_flip(p, pages)
             if not r["why"]:
                 r["clues"] = clues(p["evidence"], pages)
         out.append(r)
@@ -234,6 +297,13 @@ def _point_card(i: int, r: dict) -> dict:
         "decoy": f"{p['decoy']} (쪽 {p['decoy_page']})" if p["decoy"] else "",
         "evidence": p["evidence"],
     }
+    f = p.get("flip") or {}
+    if (f.get("change") or "").strip():
+        card["flip"] = {
+            "change": f["change"],
+            "after": f["after"],
+            "evidence": f.get("evidence") or [],
+        }
     if p["type"] == "문서에 없음":
         card["missing"] = p["missing"]
     return card
@@ -358,11 +428,16 @@ def select(recs: list[dict], types: list[str]) -> None:
 
 
 def author_doc(
-    doc: str, pages: list[dict], types: list[str], chats: dict
+    doc: str,
+    pages: list[dict],
+    types: list[str],
+    chats: dict,
+    all_pages: list[dict] | None = None,
 ) -> list[dict]:
     """문서 하나 → 지점 · 질문마다 {ok, doc, q, why, flags, point, clues, recheck?, fixedFrom?, spare?}.
 
     chats: {"find", "write", "recheck", "fix"} → chat (부품별 비용을 따로 세려고 나눔)
+    all_pages: 등록 문서 전체 (함정 '문서에 없음' 확인용, 없으면 이 문서만)
     """
     if not types:
         return []
@@ -373,7 +448,7 @@ def author_doc(
         f"<task>지점 {len(types) + SPARE}개: {want}, 그리고 예비 {SPARE}개(위 유형 중 아무거나)</task>"
     )
     points = ask_json(chats["find"], FIND, user, FIND_FMT).get("points", [])
-    prepared = prepare(points, pages)
+    prepared = prepare(points, pages, all_pages)
     recs = [
         {
             "ok": False,
@@ -384,6 +459,7 @@ def author_doc(
             "point": r["point"],
             "clues": [],
             "hits": r["hits"],
+            "loose": r["loose"],
         }
         for r in prepared
         if r["why"]
@@ -400,10 +476,18 @@ def author_doc(
         f"<points>\n{json.dumps(cards, ensure_ascii=False, indent=1)}\n</points>"
     )
     written = ask_json(chats["write"], WRITE, user, WRITE_FMT).get("questions", [])
-    by_point = {w.get("point"): w for w in written}
+    # 지점 번호로만 짝지음 (12/24 Astra: 예전엔 번호가 없으면 순서로 채워서, 2번 질문만 오면 1번에도 같은 질문을 쓰고
+    # 유형만 1번 것으로 덮었음). 번호가 겹치면 어느 쪽이 맞는지 모르니 둘 다 버림
+    by_point: dict[int, dict] = {}
+    twice: set[int] = set()
+    for w in written:
+        n = w.get("point")
+        if n in by_point:
+            twice.add(n)
+        by_point[n] = w
     made = []
     for i, r in enumerate(live, 1):
-        w = by_point.get(i) or (written[i - 1] if i - 1 < len(written) else None)
+        w = None if i in twice else by_point.get(i)
         rec = {
             "ok": False,
             "doc": doc,
@@ -413,9 +497,10 @@ def author_doc(
             "point": r["point"],
             "clues": r["clues"],
             "hits": [],
+            "loose": r["loose"],
         }
         if w is None:
-            rec["why"] = "질문을 안 씀"
+            rec["why"] = "질문 번호가 겹침" if i in twice else "질문을 안 씀"
         else:
             q = {k: w[k] for k in QFIELDS}
             q["type"] = r["point"]["type"]

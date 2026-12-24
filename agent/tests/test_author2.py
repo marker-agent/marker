@@ -5,7 +5,14 @@
 
 from __future__ import annotations
 
-from agentic.author2 import assign, author_doc, check, doc_block, to_exam
+from agentic.author2 import (
+    assign,
+    author_doc,
+    check,
+    doc_block,
+    recheck_verdict,
+    to_exam,
+)
 from agentic.rag import Library
 from agentic.runtime import Runtime
 from test_agentic import PAGES, FakeChat
@@ -178,3 +185,59 @@ def test_runtime_author2(tmp_path):
     assert got["summary"]["passed"] == 1 and got["exam"][0]["id"] == "shop-A01"
     assert got["summary"]["plan"] == {"shop": ["직접 확인"]}
     assert Library  # (모듈 의존 확인용)
+
+
+def test_recheck_compares_only_blind_answer():
+    # 12/24 Astra: 예전엔 출제 쪽 인용(Q1, 14일)까지 비교 기준에 넣어서, 다시 푼 사람이 30일이라고 해도 통과했음
+    why, _ = recheck_verdict(q(), rc(answer="30일 이내에 환불", quote=Q2))
+    assert why.startswith("다시 풀기와 다름")
+    assert recheck_verdict(q(), rc())[0] == ""
+
+
+def test_to_exam_required_only_asked_and_counter_in_key():
+    ev = [
+        {"page": 1, "quote": Q1, "asked": True, "chunkId": "shop-p1"},
+        {"page": 2, "quote": Q2, "asked": False, "chunkId": "shop-p2"},
+    ]
+    r = {
+        "ok": True,
+        "doc": "shop",
+        "q": q(evidence=ev),
+        "flags": [],
+        "point": {"flip": {"change": "일반 → 불량", "after": "30일", "evidence": []}},
+    }
+    exam, key = to_exam([r], "PUB")
+    assert [f["required"] for f in exam[0]["goldFacts"]] == [True, False]
+    assert key[0]["counter"] == {"change": "일반 → 불량", "after": "30일"}
+    # asked가 없는 예전 질문(v1.1)은 전부 필수 그대로, 반례 없음
+    old = {
+        "ok": True,
+        "doc": "shop",
+        "q": q(evidence=[{"page": 1, "quote": Q1, "chunkId": "c"}]),
+        "flags": [],
+    }
+    exam, key = to_exam([old], "PUB")
+    assert [f["required"] for f in exam[0]["goldFacts"]] == [
+        True
+    ] and "counter" not in key[0]
+
+
+def test_recheck_catches_yes_no_disagreement():
+    # v1.1 검수 M-24 실제 문장: 다시 풀기가 '아니요 … 명할 수 있습니다'라 본문에 예 · 아니요가 둘 다 있어서
+    # vet.polarity(본문 전체)는 '애매'로 넘김 → 첫머리만 보는 비교를 덧붙임
+    yes = q(
+        question="빈집정비계획이 아직 없어요. 이런 경우에도 바로 소유자에게 철거 같은 조치를 명할 수 있나요?",
+        answer="가능합니다. 빈집정비계획이 수립되어 있지 않은 경우에는 지방건축위원회의 심의를 거쳐 조치를 명할 수 있습니다.",
+        evidence=[],
+    )
+    blind = "아니요. 빈집정비계획이 없으면 바로 명하는 것은 아니고, 지방건축위원회의 심의를 거쳐 조치를 명할 수 있습니다."
+    why, _ = recheck_verdict(yes, rc(answer=blind, quote=""))
+    assert "예/아니요가 다름 (의도 예, 다시 풀기 아니요)" in why
+    # 첫머리만 봄: 본문의 '않아도 됩니다'에 흔들리지 않음 (M-14처럼 둘 다 같은 답이면 통과 — 그건 반례 칸 몫)
+    no = q(answer="아니요. 30밀리리터 이하는 표시하지 않아도 됩니다.", evidence=[])
+    assert (
+        recheck_verdict(
+            no, rc(answer="아니요, 30밀리리터 이하면 표시 안 해도 됩니다.", quote="")
+        )[0]
+        == ""
+    )
