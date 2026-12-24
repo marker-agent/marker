@@ -196,7 +196,10 @@ def recheck_verdict(q: dict, rc: dict) -> tuple[str, list[str]]:
         "answer": rc.get("answer", ""),
         "points": [{"quote": rc.get("quote", "")}],
     }
-    why = answers_disagree(q["answer"], exp)
+    # 질문 속 값은 주어진 사실이라 비교에서 뺀다. 단 전제 교정은 질문 속 값이 틀린 전제라 의도한 답이
+    # 그 값을 되풀이하면 그게 오류 → 빼지 않음 (12/24)
+    asked = "" if q.get("type") == "전제 교정" else q.get("question", "")
+    why = answers_disagree(q["answer"], exp, asked)
     if not why:
         a, b = polarity(q["answer"]), polarity(rc.get("answer", ""))
         if (

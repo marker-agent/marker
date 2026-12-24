@@ -88,8 +88,10 @@ def polarity(text: str) -> str:
     return "yes" if y and not n else "no" if n and not y else ""
 
 
-def answers_disagree(intended: str, expected: dict) -> str:
-    """③ 의도한 답 vs 모범 답. 다르면 이유, 같으면 ""."""
+def answers_disagree(intended: str, expected: dict, question: str = "") -> str:
+    """③ 의도한 답 vs 모범 답. 다르면 이유, 같으면 "".
+    question을 주면 질문 글에 이미 있는 값은 비교에서 뺀다: 의도한 답이 질문의 값을 되풀이했을 뿐인데
+    다시 푼 답이 그 값을 안 쓰면 '값이 다름'으로 잡히던 오판 (12/24 Codex 30 다시 풀기 Q-20 '40석' · Q-28 '1년')."""
     if not expected.get("answerable"):
         return "모범 답이 문서에서 직접 근거를 못 찾음"
     basis = " ".join(
@@ -101,10 +103,12 @@ def answers_disagree(intended: str, expected: dict) -> str:
         ]
     )
     have = extract_values(basis)
+    asked = extract_values(question or "")
     miss = [
         v.text
         for v in extract_values(intended)
         if not any(same_value(v, h) for h in have)
+        and not any(same_value(v, x) for x in asked)
     ]
     if miss:
         return "의도한 답의 값이 모범 답에 없음: " + ", ".join(miss)

@@ -272,3 +272,37 @@ def test_polarity_reads_only_answer_words():
         "14일 이내에 신고해야 합니다.",
     ]:
         assert polarity(s) == "", s
+
+
+def test_recheck_skips_values_already_in_question():
+    # 12/24 Codex 30 다시 풀기: 같은 답인데 의도한 답이 질문의 값(40석 · 1년)을 되풀이해서 '값이 다름'으로 잡힘
+    from agentic.author2 import recheck_verdict
+
+    q = {
+        "type": "조건 적용",
+        "question": "좌석이 총 40개이고 휠체어 전용공간이 두 곳 있어요. 교통약자용 좌석은 최소 몇 개인가요?",
+        "answer": "최소 2개입니다. 40석의 20%인 8석에서 전용공간 6석을 뺍니다.",
+    }
+    rc = {
+        "answer": "최소 2개입니다. 좌석수의 20%인 8개 중 6개가 전용공간으로 인정됩니다.",
+        "in_doc": True,
+        "quote": "",
+        "other_answer": "",
+    }
+    assert recheck_verdict(q, rc) == ("", [])
+    # 질문에 없는 값이 빠지면 그대로 잡는다
+    rc2 = dict(rc, answer="최소 4개입니다.")
+    assert "다시 풀기와 다름" in recheck_verdict(q, rc2)[0]
+    # 전제 교정은 질문 속 값이 틀린 전제라 빼지 않는다
+    q3 = {
+        "type": "전제 교정",
+        "question": "환불 기한은 30일이죠?",
+        "answer": "아니요, 30일 이내입니다.",
+    }
+    rc3 = {
+        "answer": "아니요, 14일 이내입니다.",
+        "in_doc": True,
+        "quote": "",
+        "other_answer": "",
+    }
+    assert "30일" in recheck_verdict(q3, rc3)[0]
