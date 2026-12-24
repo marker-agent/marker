@@ -1565,7 +1565,7 @@ rep(
     ".cmpS:empty{display:none}",
     """#v-questions{container-type:inline-size}#v-questions .qsgrid{grid-template-columns:minmax(0,1fr)}#v-questions .qsets{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}#v-questions .qsets b,#qsMeta{overflow-wrap:anywhere}
 @container(min-width:1080px){#v-questions .qsgrid{grid-template-columns:220px minmax(0,1fr)}#v-questions .qsets{grid-template-columns:none}}
-.qtab{table-layout:fixed}.qtab td{vertical-align:middle}.qtab td.exp{vertical-align:top}.qtab th,.qtab td{padding-right:18px;overflow-wrap:anywhere}.qtab td:first-child,.qtab th:first-child{width:76px}.qtab td:nth-child(2),.qtab th:nth-child(2){width:32%;max-width:none}.qtab td:nth-child(3),.qtab th:nth-child(3){width:86px;white-space:normal}.qtab th:nth-child(5),.qtab td:nth-child(5){width:130px}.qtab th:last-child,.qtab td:last-child{width:52px;padding-right:8px;text-align:right}.qtab td:last-child{font-size:26px;line-height:1;color:var(--dim)}
+.qtab{table-layout:fixed}.qtab td{vertical-align:middle}.qtab td.exp{vertical-align:top}.qtab th,.qtab td{padding-right:18px;overflow-wrap:anywhere}.qtab td:first-child,.qtab th:first-child{width:76px}.qtab td:nth-child(2),.qtab th:nth-child(2){width:32%;max-width:none}.qtab td:nth-child(3),.qtab th:nth-child(3){width:86px;white-space:normal}.qtab th:nth-child(5),.qtab td:nth-child(5){width:130px}.qtab th:last-child,.qtab td:last-child{width:52px;padding-right:8px;text-align:right}.qtab td:last-child{color:var(--dim)}.qtab td:last-child svg{vertical-align:middle}
 @container(max-width:760px){.qtab :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}}
 .qtab tbody tr[data-i]{cursor:pointer}.qtab tbody tr[data-i]:hover td:last-child{color:var(--ink)}
 .qtab .cl4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.qtab td>button{all:unset;cursor:pointer;display:block;width:100%}.qtab td>button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}.qtab .gn{display:block;margin-top:6px;font-size:12px;color:var(--dim)}
@@ -1593,7 +1593,7 @@ rep(
 )
 rep(
     """<td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};""",
-    """<td class="exp"><span class="cl4">${esc(goldT(r))}</span>${r.facts.length?`<span class="gn">${factN(r)}</span>`:""}</td><td style="color:var(--mute)"><span class="cl4">${esc(srcT(r))}</span></td><td aria-hidden="true">›</td></tr>`).join("")};
+    """<td class="exp"><span class="cl4">${esc(goldT(r))}</span>${r.facts.length?`<span class="gn">${factN(r)}</span>`:""}</td><td style="color:var(--mute)"><span class="cl4">${esc(srcT(r))}</span></td><td aria-hidden="true"><svg width="10" height="15" viewBox="0 0 10 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 8.5 7.5 1.5 13.5"/></svg></td></tr>`).join("")};
  const goldT=r=>r.gold||(r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"),srcT=r=>[r.source,r.pages.map(PGL).join(", ")].filter(Boolean).join(" · ")||"—";
  const factN=r=>{const n=r.facts.filter(g=>g[1]).length,m=r.facts.length-n;return[n&&"필수 "+n,m&&"곁가지 "+m].filter(Boolean).join(" · ")};
  /* 줄을 누르면 질문 · 정답 · 근거를 줄이지 않고 창으로 */
