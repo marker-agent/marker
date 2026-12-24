@@ -526,4 +526,6 @@ def test_함정_이유는_LLM_심판에도_넘기지_않는다(files, fake_bot, 
     assert chat.calls
     for messages in chat.calls:
         user = messages[1]["content"]
-        assert "<gold_answer></gold_answer>" in user and TRAP_REASON not in user
+        # 채점은 <gold_answer>, 형광펜(#300)은 <gold> 칸. 둘 다 비어 있어야 한다
+        assert "<gold_answer></gold_answer>" in user or "<gold></gold>" in user
+        assert TRAP_REASON not in user
