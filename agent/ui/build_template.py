@@ -1005,9 +1005,10 @@ rep(
           <div class="pf wide" id="pf"><div class="pfh"><b>봇 설명서</b><small>선택 · 봇에게는 안 보내고 봇 설정 파일에 적어 둬요</small><span id="pfMsg" role="status"></span><button type="button" class="tbtn" id="pfSave" disabled>저장</button></div>
            <label>주제<input data-pf="topic" maxlength="1000" placeholder="예: 실손의료보험 약관 상담"></label>
            <label>대상<input data-pf="audience" maxlength="1000" placeholder="예: 보험 용어를 잘 모르는 가입 고객"></label>
-           <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것</small></summary><div>
+           <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것 · 지시문</small></summary><div>
             <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>
-            <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label></div></details></div>""",
+            <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label>
+            <label class="wide"><span>지시문 <small>봇에 넣은 명령문을 붙여 넣어 두세요. 비워도 돼요. (지시를 지키는지 보는 기능은 준비 중이에요) · 4,000자까지</small></span><textarea rows="5" data-pf="instructions" maxlength="4000" placeholder="예: 너는 ○○보험 상담원이야. 해요체로 답하고, 약관에 없는 건 확인이 필요하다고 말해."></textarea></label></div></details></div>""",
 )
 rep(
     "/* 검사 시작 (#237):",
@@ -1016,7 +1017,7 @@ const PFD={},PFE=()=>[...document.querySelectorAll("#pf [data-pf]")],pfBot=()=>D
 const pfDirty=b=>!!b&&!!PFD[b.full]&&PFE().some(e=>(PFD[b.full][e.dataset.pf]||"").trim()!==(b.profile[e.dataset.pf]||""));
 function pfBtn(){const b=pfBot();$("pfSave").disabled=!(window.pywebview&&window.pywebview.api)||!pfDirty(b)}
 function pfFill(){const b=pfBot(),v=b?PFD[b.full]||b.profile:{},m=$("pfMsg");PFE().forEach(e=>{e.value=v[e.dataset.pf]||"";e.readOnly=!b||b.example});
- $("pf").querySelector("details").open=!!(v.must||v.must_not);m.className="";m.textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"";pfBtn()}
+ $("pf").querySelector("details").open=!!(v.must||v.must_not||v.instructions);m.className="";m.textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"";pfBtn()}
 async function pfSave(){const b=pfBot(),m=$("pfMsg");if(!pfDirty(b))return true;const sent=PFD[b.full],r=await window.pywebview.api.save_profile(b.full,sent);
  if(r.ok){b.profile=r.profile;if(PFD[b.full]===sent)delete PFD[b.full]}
  if(pfBot()===b){m.className=r.ok?"":"bad";m.textContent=r.ok?"저장했어요":r.error;pfBtn()}return r.ok}

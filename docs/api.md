@@ -45,7 +45,21 @@
 | `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
 | `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
 | `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
-| `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 그 id의 봇 · 시험지 · 평가가 없음 |
+| `invalid_jsonl` | 400 | 시험지 파일의 JSON이 깨짐 (몇 번째 줄인지 `message`에) · UTF-8 아님 · 빈 파일 |
+| `invalid_question` | 400 | 질문 한 줄이 틀림: `id` 빠짐 · `type`이 5가지 밖 · `text` 빔 · `clarifyWith` · `clarify`가 `ambiguous`가 아닌 질문에 있음 · `clarify`에 `botShouldAsk`가 비었거나 `branches`가 빈 목록 · `media` · `goldFacts` · `gold_pages` 모양 · DB 규칙(CHECK 등)에 안 맞는 줄 |
+| `duplicate_question_id` | 400 | 시험지에 같은 `id`가 두 번 |
+| `question_key_mismatch` | 400 | 시험지와 열쇠의 `id`가 안 맞거나 `type`이 다름 |
+| `file_too_large` | 400 | 올린 파일 하나가 5MB를 넘음 |
+| `source_chunk_not_found` | 400 | `sourceChunkId`가 MARKER 문서 조각에 없음 |
+| `question_set_name_taken` | 409 | 같은 프로젝트에 같은 이름의 시험지가 있음 |
+| `project_name_taken` | 409 | 같은 이름의 프로젝트가 있음 |
+| `bot_version_taken` | 409 | 같은 프로젝트에 같은 이름 · 버전의 봇이 있음 |
+| `bot_config_secret_not_allowed` | 400 | 봇 설정에 키를 `${BOT_이름}` 대신 그대로 적음 (`message`에 위치만, 예: `headers.Authorization`) |
+| `bot_config_invalid` | 400 | 연결 시험에서 봇 설정 모양이 틀림 (헤더 · 키 이름) |
+| `bot_env_missing` | 400 | `${BOT_이름}`의 값이 서버 `.env`에 없음 (`message`에 이름만) |
+| `bot_error` | 502 | 봇이 4xx 에러로 답함 (`message`에 상태 번호만) |
+| `bot_bad_response` | 502 | 봇 답에서 `answerPath` 칸을 찾지 못함 |
+| `bot_not_found` · `question_set_not_found` · `run_not_found` · `project_not_found` | 404 | 그 id의 봇 · 시험지 · 평가 · 프로젝트가 없음 |
 | `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
 | `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
 
@@ -134,12 +148,54 @@
   "endpoint": "https://bot.example.com/chat",
   "headers": { "Authorization": "Bearer ${BOT_SOME_KEY}" },
   "request": { "body": { "message": "{question}" } },
-  "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" }
+  "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" },
+  "profile": { "topic": "실손의료보험 약관 상담", "audience": "보험 용어를 잘 모르는 가입 고객",
+               "must": "답할 때 약관 몇 쪽인지 같이 알려 주기", "must_not": "약관에 없는 보장을 된다고 말하지 않기",
+               "instructions": "너는 ○○보험 상담원이야. 해요체로 답해." }
 }
 ```
 
 - 키 값은 받지도 저장하지도 않아요. `${이름}`만 저장하고 실제 값은 서버 `.env`에 둬요.
 - `connector`: `http` · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만 돼요.
+- `profile`(봇 설명서, 12/22): 칸도 칸 안의 항목도 **모두 선택**이에요 (주제 · 대상도 선택). 항목과 글자 수는 [data-format.md](data-format.md) "봇 설명서"와 같아요 (`instructions` 지시문만 4,000자, 나머지 1,000자). 봇에게 보내는 요청에는 넣지 않아요.
+- 모르는 칸을 보내면 `400 invalid_request`예요 (칸 이름을 잘못 적어도 조용히 버리지 않게, #264).
+- 키를 `${BOT_이름}` 대신 그대로 적은 것 같으면 `400 bot_config_secret_not_allowed`예요 (`sk-…`, `Bearer 긴글`, 이름이 Authorization · key · token · secret · password · cookie인 칸에 `${...}`가 아닌 값). 봇 설명서는 봇에게 보내지 않아서 이 검사를 하지 않아요.
+- 응답 `201`은 아래 봇 목록의 한 줄과 같아요. 같은 이름 · 버전이면 `409 bot_version_taken`이에요.
+
+### 봇 목록 `GET /api/projects/{projectId}/bots`
+
+```json
+[ { "botId": 2, "projectId": 1, "name": "korag-admin", "version": "v1-finance", "connector": "http",
+    "endpoint": "https://bot.example.com/chat", "headers": { "Authorization": "Bearer ${BOT_SOME_KEY}" },
+    "request": { "body": { "message": "{question}" } },
+    "response": { "answerPath": "answer", "llmPath": "llm", "sourcesPath": "sources" },
+    "profile": { "topic": "실손의료보험 약관 상담" } } ]
+```
+
+- 헤더에는 `${이름}`만 있어요. 키 값은 서버 `.env`에만 있어요.
+
+### 연결 시험 `POST /api/bots/{botId}/test`
+
+```json
+{ "question": "보험료는 얼마예요?" }
+```
+
+- `question`은 선택이에요 (2,000자까지). 안 보내면 "안녕하세요. 연결 시험이에요. 어떤 질문에 답할 수 있나요?"를 보내요.
+- 한 번만 묻고 다시 묻지 않아요. 30초까지 기다려요. 저장하지 않아요.
+
+```json
+{ "question": "보험료는 얼마예요?", "answer": "보험료는 월 3만원이에요", "llm": "gpt-4o-mini",
+  "sources": [ { "source": "상품.pdf", "page": 3, "chunkId": "c1", "text": null } ], "latencyMs": 1800 }
+```
+
+- 실패하면 `bot_unreachable` · `bot_error` · `bot_bad_response` · `bot_config_invalid` · `bot_env_missing` 중 하나예요 (위 에러 표).
+- **배포 전에 꼭**: 지금은 서버가 아무 주소나 불러요. 내부망 주소(`localhost` · `10.x` · `169.254.x` 등)를 막아야 해요 (#264에 적힌 남은 위험).
+
+### 프로젝트 `POST /api/projects` · `GET /api/projects`
+
+- 만들기: `{ "name": "보험 상담" }` → `201 { "projectId": 1, "name": "보험 상담" }`. 같은 이름이면 `409 project_name_taken`이에요.
+- 목록: `[ { "projectId": 1, "name": "보험 상담" } ]` (만든 순서)
+- 프로젝트 이름은 지금 DB 전체에서 하나예요. 로그인이 생기면 사용자마다 따로 쓸 수 있게 바꿔야 해요.
 
 ### 문서 목록 `GET /api/projects/{projectId}/documents`
 
@@ -179,12 +235,34 @@
 
 - 파일은 한 줄에 질문 하나인 JSONL이고, 칸은 [data-format.md](data-format.md) "질문"을 그대로 써요 (`gold_answer` · `clarifyWith` 등). 2주차부터 시험지 · 열쇠가 나뉜 파일은 `id`로 합쳐서 올려요 ("시험지 · 열쇠 · 지어낸 답").
 - 화면이 받을 때는 정답이 `expectedAnswer`예요 (DB `question.expected_answer`).
+- 보내는 모양은 `multipart/form-data`예요 (#260).
+
+| 폼 칸 | 내용 |
+| --- | --- |
+| `name` (필수) | 시험지 이름 (1~100자, 같은 프로젝트 안에서 겹치면 `409 question_set_name_taken`) |
+| `split` | `tune`(기본) · `test` |
+| `file` (필수) | 시험지 JSONL (1주차는 이 파일 하나) |
+| `keyFile` | 2주차 열쇠 JSONL (선택). 있으면 시험지와 `id`로 합쳐요. 열쇠에서는 `type` · `media` · `clarify`만 가져와요 |
 
 ```json
 { "questionSetId": 1, "name": "finance-1", "total": 30, "withAnswer": 26 }
 ```
 
-- `withAnswer`: 정답이 있는 질문 수. 함정 질문은 원래 정답이 비어 있어요.
+- `withAnswer`: 정답이 있는 질문 수. 함정(`trap`) 질문은 정답 칸에 설명을 적었어도 세지 않아요 (#279).
+- 한 줄이라도 틀리면 아무것도 넣지 않아요 (한 트랜잭션).
+- 사람이 올린 시험지는 문서와 잇지 않아요. 문서를 지워도 시험지는 남아요 (12/12).
+
+### 시험지 질문 목록 `GET /api/question-sets/{questionSetId}/questions`
+
+```json
+[ { "questionId": "q12", "type": "short", "text": "보험금은 언제까지 청구할 수 있어요?",
+    "expectedAnswer": "사고일부터 3년 이내", "goldFacts": [ { "text": "3년 이내", "required": true } ],
+    "goldSource": "약관.pdf", "goldPages": [12], "sourceChunkId": null,
+    "media": null, "clarifyWith": null, "clarify": null } ]
+```
+
+- 순서는 올린 순서예요. `questionId`는 시험지 파일의 `id`예요.
+- `split=test` 시험지도 정답이 보여요. 웹 사용자가 자기가 올린 시험지라서예요 (12/22). 대신 **우리 팀 봉인 시험지는 팀 DB에 올리지 않아요.**
 
 ### 질문 만들기 `POST /api/projects/{projectId}/question-sets/generate`
 
