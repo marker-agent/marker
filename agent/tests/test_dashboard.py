@@ -1273,7 +1273,9 @@ def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
     from ui import dashboard
 
     seen = {}
-    events = types.SimpleNamespace(maximized=_Event(), restored=_Event())
+    events = types.SimpleNamespace(
+        maximized=_Event(), restored=_Event(), shown=_Event()
+    )
     fake = types.SimpleNamespace(
         create_window=lambda *a, **k: types.SimpleNamespace(events=events),
         start=lambda **k: seen.update(k),
@@ -1302,3 +1304,28 @@ def test_최대화하기_전에_작업_표시줄_자리를_비운다(monkeypatch
     api.toggle_maximize()
     on, off = (f"window.markerMaxed?.({v})" for v in ("true", "false"))
     assert did == ["fit", "max", on, "restore", off]  # 버튼 모양도 같이 바뀐다
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="윈도 창에만 있는 표시")
+def test_바탕_화면_보기에_같이_내려가게_최소화_표시를_넣는다():
+    import ctypes
+    import types
+
+    from ui import dashboard
+
+    user32 = ctypes.WinDLL("user32")
+    user32.CreateWindowExW.restype = ctypes.c_void_p
+    user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.DestroyWindow.argtypes = [ctypes.c_void_p]
+    popup = 0x80000000  # 테두리 없는 창, 화면에는 안 보임
+    hwnd = user32.CreateWindowExW(
+        0, "STATIC", "t", popup, 0, 0, 9, 9, None, None, None, None
+    )
+    try:
+        assert not user32.GetWindowLongW(hwnd, -16) & 0x20000
+        handle = types.SimpleNamespace(ToInt64=lambda: hwnd)
+        native = types.SimpleNamespace(Handle=handle)
+        dashboard._allow_minimize(types.SimpleNamespace(native=native))
+        assert user32.GetWindowLongW(hwnd, -16) & 0x20000
+    finally:
+        user32.DestroyWindow(hwnd)
