@@ -40,9 +40,9 @@ from agentic.author2 import (
 from agentic.llm import B, S, ask_json, obj, schema
 
 PROMPTS = {
-    "agent.find": "v1.1",  # v1.1: 반례(flip) · 함정 대상어(subject_terms) (12/24 Astra 검토)
+    "agent.find": "v1.2",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2)
     "agent.write": "v1.1",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked
-    "agent.fix": "v1.0",
+    "agent.fix": "v1.1",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2)
     "agent.recheck": "v1.0",
 }
 FIND = load("agent.find", PROMPTS["agent.find"])
@@ -344,6 +344,18 @@ def _problem(r: dict) -> str:
     return " / ".join(parts)
 
 
+def _flip_of(r: dict) -> dict | None:
+    """고치기에 넘길 반례 (없으면 None). 12/24 Astra 검토 2: 고치기 입력에 반례가 빠져 고친 뒤 반례가 맞는지 몰랐음."""
+    f = (r.get("point") or {}).get("flip") or {}
+    if not (f.get("change") or "").strip():
+        return None
+    return {
+        "change": f["change"],
+        "after": f.get("after", ""),
+        "evidence": f.get("evidence") or [],
+    }
+
+
 def _fix(
     doc: str, pages: list[dict], text: str, recs: list[dict], chat_fix, chat_check
 ) -> None:
@@ -358,6 +370,7 @@ def _fix(
             "answer": r["q"]["answer"],
             "evidence": r["q"]["evidence"],
             "problem": _problem(r),
+            "flip": _flip_of(r),
         }
         for i, r in enumerate(recs)
     ]
@@ -418,9 +431,11 @@ def select(recs: list[dict], types: list[str]) -> None:
         if r:
             chosen.append(r)
             need.remove(t)
-    for _ in need:  # 유형이 모자라면 다른 유형 통과 질문으로 채움 (수를 맞춤)
+    for t in need:  # 유형이 모자라면 다른 유형 통과 질문으로 채움 (수를 맞춤)
         r = next((r for r in ok if r not in chosen), None)
         if r:
+            # 12/24 Astra 검토 2: 같은 유형 비교에선 이건 미달로 세야 함 → 표시를 남김
+            r["filledFor"] = t
             chosen.append(r)
     for r in ok:
         if r not in chosen:

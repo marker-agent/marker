@@ -944,5 +944,37 @@
   "where": "문서 그래프 기한 사슬: 코드가 고른 후보 쌍(A 'X해야' → B 'X한 날부터')만 보고 진짜 이어지는지 확인",
   "why": "CX-01 퇴직 30일 선임 → 14일 신고를 절 단계 · graph-link가 못 잡음. 허브 실험 규칙 B 후보 25 · 맞음 16(엇갈림 9)",
   "file": "agent.graph-chain.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "Astra 검토 2 12/24",
+  "result": "",
+  "loadedBy": "agent/agentic/author3.py",
+  "parent": "agent.find.v1.1",
+  "change": "반례 예시 바로잡음(2,999명도 안전관리비 1.15% · 담당자 1명 이상, '의무 없음' 아님 — CX-05 D02 22~23쪽) · after는 반례 쪽 원문에서 읽은 값만, 경계 아래 구간 기준 다시 확인 · 지역 · 인구 기준이 둘이면 밝히기(M-12 군 예외)",
+  "id": "agent.find.v1.2",
+  "name": "agent.find",
+  "version": "v1.2",
+  "where": "출제 v1.2 ① 갈림 지점 찾기 + 반례 + 함정 대상어",
+  "why": "v1.1 예시가 틀린 반례를 가르침 (Astra 검토 2)",
+  "file": "agent.find.v1.2.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "Astra 검토 2 12/24",
+  "result": "",
+  "loadedBy": "agent/agentic/author3.py",
+  "parent": "agent.fix.v1.0",
+  "change": "items에 반례(flip)를 같이 주고, 고친 질문이 반례 쪽으로 읽히지 않게 · 의도한 답을 고치면 flip.after와 부딪히는지 확인, 부딪히면 포기",
+  "id": "agent.fix.v1.1",
+  "name": "agent.fix",
+  "version": "v1.1",
+  "where": "출제 v1.2 ⑥ 고치기 + 반례 유지",
+  "why": "고치기 입력에 반례가 빠져 고친 뒤 반례가 맞는지 모름 (Astra 검토 2)",
+  "file": "agent.fix.v1.1.txt"
  }
 ]

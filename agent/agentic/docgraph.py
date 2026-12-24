@@ -323,7 +323,8 @@ def chain_candidates(nodes: list[dict]) -> list[dict]:
 def chains(graph: dict, chat) -> None:
     """기한 사슬: 코드 후보 쌍만 LLM이 확인 → '이어짐' (by '기한 사슬'). 후보가 없으면 부르지 않음."""
     by = {n["id"]: n for n in graph["nodes"]}
-    have = {(e["src"], e["dst"]) for e in graph["edges"]}
+    # 12/24 Astra 검토 2: 다른 관계(조건 등)가 있어도 이어짐은 따로 확인 — 이미 이어짐인 쌍만 뺌
+    have = {(e["src"], e["dst"]) for e in graph["edges"] if e["rel"] == "이어짐"}
     cands = [
         c for c in chain_candidates(graph["nodes"]) if (c["src"], c["dst"]) not in have
     ]

@@ -333,3 +333,39 @@ def test_clues_numbered_list_and_note():
     assert [c["text"] for c in got] == [
         "※ 인구 3만명 미만인 지역의 매장은 기준에 따르지 않을 수 있습니다."
     ]
+
+
+def test_select_marks_filled_type():
+    # 12/24 Astra 검토 2: 모자란 유형을 다른 유형으로 채운 칸은 표시 → 같은 유형 비교에선 미달로 셈
+    def r(t):
+        return {"ok": True, "q": {"type": t}, "flags": [], "why": ""}
+
+    a, b = r("직접 확인"), r("조건 적용")
+    select([a, b], ["직접 확인", "예외 판단"])
+    assert "filledFor" not in a and b["filledFor"] == "예외 판단"
+
+
+def test_fix_gets_flip():
+    # 12/24 Astra 검토 2: 고치기 입력에 반례가 빠져 있었음
+    flip = {"change": "불량 상품이면", "after": "30일 이내", "evidence": []}
+    seen = []
+
+    def fixer(u):
+        seen.append(u)
+        return {"items": [dict(q(), give_up=True)]}
+
+    chat = FakeChat(
+        {
+            "points": lambda u: {"points": [point(flip=flip)]},
+            "written": lambda u: {"questions": [written(1)]},
+            "recheck": lambda u: {"items": [rc(other="다르게 읽힘")]},
+            "fixed": fixer,
+        }
+    )
+    author_doc(
+        "shop",
+        pages(),
+        ["직접 확인"],
+        {k: chat for k in ("find", "write", "recheck", "fix")},
+    )
+    assert '"change": "불량 상품이면"' in seen[0] and '"after": "30일 이내"' in seen[0]

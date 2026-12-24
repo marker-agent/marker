@@ -436,6 +436,12 @@ class Runtime:
             "flagged": sum(1 for r in results if r["ok"] and r["flags"]),
             "fixed": sum(1 for r in results if r["ok"] and r.get("fixedFrom")),
             "spare": sum(1 for r in results if r.get("spare")),
+            # 계획한 유형이 모자라 다른 유형으로 채운 칸 (같은 유형 비교에선 미달)
+            "filledFor": [
+                {"doc": r["doc"], "planned": r["filledFor"], "got": r["q"]["type"]}
+                for r in results
+                if r["ok"] and r.get("filledFor")
+            ],
             "dropped": [
                 {
                     "doc": r["doc"],

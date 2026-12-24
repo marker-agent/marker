@@ -311,3 +311,27 @@ def test_chains_confirms_candidates_with_llm():
     empty = {"nodes": [dict(CHAIN_NODES[0])], "edges": [], "dropped": []}
     chains(empty, FakeChat({}))
     assert empty["chainCandidates"] == 0
+
+
+def test_chains_checks_pair_even_with_other_relation():
+    # 12/24 Astra 검토 2: 두 노드 사이에 '조건' 같은 다른 관계가 있어도 이어짐 후보는 확인 (이미 이어짐인 쌍만 뺌)
+    nodes = [dict(n) for n in CHAIN_NODES]
+    g = {
+        "nodes": nodes,
+        "edges": [
+            {"src": "s:1#1", "dst": "s:1#3", "rel": "조건", "note": "", "by": "LLM"},
+            {"src": "s:1#2", "dst": "s:1#4", "rel": "이어짐", "note": "", "by": "LLM"},
+        ],
+        "dropped": [],
+    }
+    seen = []
+
+    def confirm(user):
+        seen.append(user)
+        return {"items": [{"pair": 1, "linked": True, "note": "기한"}]}
+
+    chains(g, FakeChat({"chains": confirm}))
+    assert g["chainCandidates"] == 1 and len(seen) == 1  # 이미 이어짐인 #2→#4만 빠짐
+    assert ("s:1#1", "s:1#3", "이어짐") in {
+        (e["src"], e["dst"], e["rel"]) for e in g["edges"]
+    }

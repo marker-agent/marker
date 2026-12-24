@@ -241,3 +241,34 @@ def test_recheck_catches_yes_no_disagreement():
         )[0]
         == ""
     )
+
+
+def test_polarity_reads_only_answer_words():
+    # 12/24 Astra 검토 2: '예외입니다' · '예상' · '네 가지'를 예로 읽던 버그, '아닙니다'를 못 읽던 버그
+    from agentic.author2 import polarity
+
+    for s in [
+        "네, 가능합니다.",
+        "예. 신고해야 합니다.",
+        "네 가능합니다",
+        "네",
+        "맞습니다. 30일입니다.",
+        "가능합니다.",
+    ]:
+        assert polarity(s) == "예", s
+    for s in [
+        "아니요. 14일입니다.",
+        "아닙니다, 30일입니다.",
+        "아뇨 안 돼요",
+        "불가능합니다.",
+        "아니, 그건 아니에요.",
+    ]:
+        assert polarity(s) == "아니요", s
+    for s in [
+        "예외입니다. 군 지역은 기준이 다릅니다.",
+        "예상 관객이 3천 명이면 1.21%입니다.",
+        "네 가지 서류가 필요합니다.",
+        "아니라 30일 이내입니다.",
+        "14일 이내에 신고해야 합니다.",
+    ]:
+        assert polarity(s) == "", s
