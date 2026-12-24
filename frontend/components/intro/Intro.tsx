@@ -211,22 +211,22 @@ export default function Intro() {
           </div>
 
           <div className={styles.figsWrap}>
-            <dl ref={R.hfigs} className={styles.sbar}>
+            <ul ref={R.hfigs} className={styles.sbar}>
               {FIGS.map((fig) => (
-                <div key={fig.name}>
+                <li key={fig.name}>
                   <span data-ic className={styles.ic} aria-hidden="true">
                     <img src={fig.icon} alt="" width={20} height={20} />
                   </span>
                   <span className={styles.fig}>
-                    <dt>{fig.name}</dt>
-                    <dd>
+                    <span data-name>{fig.name}</span>
+                    <span data-num>
                       <span data-n={fig.to}>{fig.to}</span>
                       {fig.unit}
-                    </dd>
+                    </span>
                   </span>
-                </div>
+                </li>
               ))}
-            </dl>
+            </ul>
           </div>
         </main>
 

@@ -68,8 +68,8 @@ export function drawIntro(t, R) {
     const box = boxes[c.box];
     if (!box) return;
     const n = box.querySelector("[data-n]");
-    const dd = box.querySelector("dd");
-    const dt = box.querySelector("dt");
+    const dd = box.querySelector("[data-num]");
+    const dt = box.querySelector("[data-name]");
     n.textContent = Math.round(+n.dataset.n * easeOut(seg(t, c.cnt[0], c.cnt[1])));
     box.style.opacity = t >= FLY[0] ? 1 : easeOut(seg(t, c.cnt[0], c.cnt[0] + 200));
     const r = box.getBoundingClientRect();

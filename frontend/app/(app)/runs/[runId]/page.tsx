@@ -148,7 +148,7 @@ export default async function RunPage({ params }) {
           <div className={ui.tableTop}>
             <h2 id="list">질문 {turns.length}개</h2>
           </div>
-          <div className={styles.rows}>
+          <div className={styles.rows} role="region" aria-label="질문과 결과 표" tabIndex={0}>
             <table className={ui.table}>
               <thead>
                 <tr>
