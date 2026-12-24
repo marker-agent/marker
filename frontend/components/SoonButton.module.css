@@ -1,0 +1,10 @@
+.box {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+}
+
+.box [role="status"]:not(:empty) {
+  margin-left: var(--space-3);
+}

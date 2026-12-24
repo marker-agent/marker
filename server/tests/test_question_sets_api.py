@@ -3,6 +3,7 @@
 import json
 from contextlib import contextmanager
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -146,6 +147,8 @@ class FakeDb:
         }
 
     def insert(self, conn, project_id, name, split, questions):
+        if isinstance(self.fail_insert, BaseException):
+            raise self.fail_insert
         if self.fail_insert:
             raise RuntimeError("question_clarify_ambiguous_object 위반 at secret-host")
         self.inserted.append((project_id, name, split, questions))
@@ -243,6 +246,32 @@ def test_week2_sheet_and_key_merged_by_id(client, db):
     assert not hasattr(q1, "premise") and not hasattr(q3, "trap_answer")
 
 
+TRAP_REASON = "문서에 나와 있지 않아요. 자료에는 입원비 5만원만 있어요."
+
+
+def test_week1_trap_reason_saved_but_not_counted(client, db):
+    sheet = [
+        {**q, "gold_answer": TRAP_REASON} if q["id"] == "T-2" else q for q in WEEK1
+    ]
+    r = upload(client, jsonl(*sheet))
+    assert r.status_code == 201
+    assert r.json()["total"] == 3 and r.json()["withAnswer"] == 2
+    trap = db.inserted[0][3][1]
+    assert trap.type == "trap" and trap.expected_answer == TRAP_REASON
+
+
+def test_week2_trap_reason_saved_but_not_counted(client, db):
+    # 2주차는 type이 열쇠에 있어서, 합친 뒤의 type으로 세야 한다
+    sheet = [
+        {**q, "gold_answer": TRAP_REASON} if q["id"] == "Q-3" else q for q in SHEET
+    ]
+    r = upload(client, jsonl(*sheet), jsonl(*KEY))
+    assert r.status_code == 201
+    assert r.json()["total"] == 3 and r.json()["withAnswer"] == 2
+    trap = db.inserted[0][3][2]
+    assert trap.type == "trap" and trap.expected_answer == TRAP_REASON
+
+
 def test_week2_sheet_only_defaults_to_short(client, db):
     r = upload(client, jsonl(SHEET[0]))
     assert r.status_code == 201
@@ -279,11 +308,6 @@ def test_name_is_trimmed(client, db):
         ),
         (jsonl({"id": "a", "type": "yesno", "text": "x"}), "invalid_question", "yesno"),
         (jsonl({"id": "a", "text": ""}), "invalid_question", "text"),
-        (
-            jsonl({"id": "a", "type": "trap", "text": "x", "gold_answer": "있음"}),
-            "invalid_question",
-            "함정",
-        ),
         (
             jsonl({"id": "a", "type": "short", "text": "x", "clarifyWith": "청년"}),
             "invalid_question",
@@ -489,3 +513,137 @@ def test_parse_error_carries_line_and_id():
     with pytest.raises(BadQuestionFile) as e:
         parse(jsonl(WEEK1[0], {"id": "T-9", "type": "x", "text": "y"}))
     assert "2번째 줄(id T-9)" in e.value.message
+
+
+# ---------- #260 리뷰 nit ----------
+
+
+def test_unicode_line_separators_inside_text_are_kept():
+    # splitlines()였다면 U+2028 · U+0085에서 줄이 잘려 JSON이 깨졌다
+    text = "첫 줄\u2028둘째 줄\x85셋째 줄"
+    raw = json.dumps({"id": "a", "text": text}, ensure_ascii=False).encode()
+    qs = parse(raw + b"\r\n" + jsonl(WEEK1[0]))  # CRLF 줄바꿈도 받는다
+    assert [q.code for q in qs] == ["a", "T-1"]
+    assert qs[0].text == text
+
+
+def test_upload_with_unicode_line_separators(client, db):
+    row = {**WEEK1[0], "text": "보증금은\u2028얼마\x85예요?"}
+    r = upload(client, jsonl(row))
+    assert r.status_code == 201
+    assert db.inserted[0][3][0].text == "보증금은\u2028얼마\x85예요?"
+
+
+class _Diag:
+    def __init__(self, column=None, constraint=None):
+        self.column_name = column
+        self.constraint_name = constraint
+
+
+def _db_error(cls, column=None, constraint=None):
+    class E(cls):
+        diag = _Diag(column, constraint)
+
+    return E("new row violates check constraint at secret-host")
+
+
+@pytest.mark.parametrize(
+    "exc, where",
+    [
+        (
+            _db_error(psycopg.errors.CheckViolation, constraint="question_type_check"),
+            "question_type_check",
+        ),
+        (_db_error(psycopg.errors.NotNullViolation, column="text"), "text"),
+        (
+            _db_error(
+                psycopg.errors.ForeignKeyViolation,
+                constraint="question_source_chunk_id_fkey",
+            ),
+            "question_source_chunk_id_fkey",
+        ),
+        (_db_error(psycopg.errors.StringDataRightTruncation), None),
+    ],
+)
+def test_db_rejects_row_is_400(client, db, exc, where):
+    db.fail_insert = exc
+    r = upload(client, jsonl(*WEEK1))
+    assert r.status_code == 400 and error_code(r) == "invalid_question"
+    msg = r.json()["error"]["message"]
+    if where:
+        assert where in msg
+    assert "secret-host" not in r.text
+    assert db.pool.outcomes == ["rollback"]  # 그래도 통째로 되돌린다
+
+
+def test_connection_error_stays_503(client, db):
+    db.fail_insert = psycopg.OperationalError(
+        "server closed the connection at secret-host"
+    )
+    r = upload(client, jsonl(*WEEK1))
+    assert r.status_code == 503 and error_code(r) == "db_unavailable"
+    assert "secret-host" not in r.text
+
+
+def _ambiguous(clarify):
+    return jsonl(
+        {
+            "id": "a",
+            "type": "ambiguous",
+            "text": "이자는?",
+            "gold_answer": "2%",
+            "clarify": clarify,
+        }
+    )
+
+
+BRANCH = CLARIFY["branches"][0]
+
+
+@pytest.mark.parametrize(
+    "clarify, words",
+    [
+        ({"branches": [BRANCH]}, "botShouldAsk"),
+        ({"botShouldAsk": True, "branches": [BRANCH]}, "botShouldAsk"),
+        ({"botShouldAsk": "  ", "branches": [BRANCH]}, "botShouldAsk"),
+        ({"botShouldAsk": "상품"}, "branches"),
+        ({"botShouldAsk": "상품", "branches": []}, "branches"),
+        ({"botShouldAsk": "상품", "branches": {"userReply": "x"}}, "branches"),
+        ({"botShouldAsk": "상품", "branches": ["청년"]}, "1번째"),
+        (
+            {"botShouldAsk": "상품", "branches": [BRANCH, {**BRANCH, "userReply": ""}]},
+            "2번째의 userReply",
+        ),
+        ({"botShouldAsk": "상품", "branches": [{"userReply": "청년"}]}, "gold_answer"),
+        (
+            {
+                "botShouldAsk": "상품",
+                "branches": [{**BRANCH, "goldFacts": [{"text": "x"}]}],
+            },
+            "goldFacts",
+        ),
+        (
+            {"botShouldAsk": "상품", "branches": [{**BRANCH, "gold_pages": "3"}]},
+            "gold_pages",
+        ),
+    ],
+)
+def test_bad_clarify_shape_400(client, db, clarify, words):
+    r = upload(client, _ambiguous(clarify))
+    assert r.status_code == 400 and error_code(r) == "invalid_question", r.text
+    assert words in r.json()["error"]["message"]
+    assert db.inserted == []
+
+
+def test_clarify_branch_without_optional_fields_ok(client, db):
+    # goldFacts · gold_pages는 data-format 예시에 있지만 빠져도 받는다 (가볍게만 본다)
+    r = upload(
+        client,
+        _ambiguous(
+            {
+                "botShouldAsk": "상품",
+                "branches": [{"userReply": "청년", "gold_answer": "2%"}],
+            }
+        ),
+    )
+    assert r.status_code == 201

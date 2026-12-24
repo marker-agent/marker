@@ -18,11 +18,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import json
 import os
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from collections import Counter
 from datetime import datetime
@@ -37,9 +39,11 @@ from judge.run_m0 import (
     pair_labels,
     recall_precision,
 )
+from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_words
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
+ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
 PLACEHOLDER = "/*__MARKER_DATA__*/null"
 # 화면에 옮기는 채점 설정 칸. base_url처럼 주소 · 키가 들어갈 수 있는 칸은 일부러 뺀다
 SETUP_KEYS = ("model", "reasoning_effort", "temperature", "prompt", "grep")
@@ -47,7 +51,7 @@ KEY_ENV = ("OPENAI_API_KEY", "JEV_API_KEY")
 FLOOR = {
     "recall": 0.95,
     "precision": 0.70,
-}  # team-context.md "MARKER 채점기 지표" 바닥선
+}  # evaluation.md "MARKER 채점기 지표" 바닥선
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -81,6 +85,34 @@ def _num(x):
         return None
 
 
+def dialogue_of(a: dict) -> list[dict] | None:
+    """되묻기 대화의 모든 줄 (#291). 한 번만 묻고 끝났거나 turns가 없는 예전 답은 None (질문 · 봇 답과 같아서)."""
+    turns = a.get("turns") or []
+    if len(turns) <= 2:
+        return None
+    return [
+        {"role": t.get("role"), "text": t.get("text"), "error": t.get("error")}
+        for t in turns
+    ]
+
+
+def marked(parts: list) -> list | None:
+    """형광펜 (#298): 칠할 조각이 하나라도 있을 때만 [글 조각, 색] 목록. 없으면 None (화면은 글을 그대로 보여 준다)."""
+    return parts if any(css for _, css in parts) else None
+
+
+def legend_of(rows: list[dict], items: list[dict]) -> dict:
+    """그 결과에 실제로 칠한 색의 설명. 숫자 대조(detail.grep)가 있는 판정이면 m2 설명, 아니면 m0 설명."""
+    used = {
+        css
+        for it in items
+        for parts in (it["answerMarks"], it["goldMarks"])
+        for _, css in parts or []
+        if css
+    }
+    return legend(used, any("grep" in (r.get("detail") or {}) for r in rows))
+
+
 def item(v: dict, a: dict | None, human: str | None) -> dict:
     """판정 한 줄 + 답 한 줄 → 문항 목록 한 줄."""
     a = a or {}
@@ -95,6 +127,7 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         if isinstance(s, dict)
     ]
     verdict = v.get("verdict")
+    words = mark_words(v)
     return {
         "id": v["questionId"],
         "bot": v.get("botName") or v.get("botVersion"),
@@ -102,6 +135,9 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "question": a.get("question"),
         "answer": a.get("answer"),
         "gold": a.get("gold_answer"),
+        # 형광펜: report.html과 같은 함수로 정한다
+        "answerMarks": marked(answer_parts(a.get("answer") or "", words)),
+        "goldMarks": marked(gold_parts(a.get("gold_answer") or "", words)),
         "goldSource": a.get("gold_source"),
         "goldPages": _parse(a.get("gold_pages"), []),
         "sources": sources,
@@ -116,6 +152,8 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "refusal": bool((v.get("checks") or {}).get("refusal")),
         "seconds": m.get("seconds"),
         "costUsd": m.get("cost_usd"),
+        "clarifyCount": v.get("clarifyCount") or a.get("clarifyCount") or 0,
+        "dialogue": dialogue_of(a),
         "botLatencyMs": _num(a.get("latency_ms")),
         "human": human,
     }
@@ -182,6 +220,7 @@ def build_run(
     human = {}
     if labels:
         human = {_key(r): h for r, h in pair_labels(rows, labels)}
+    items = [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows]
     return {
         "name": run_name(path),
         "file": path.name,
@@ -200,8 +239,39 @@ def build_run(
         "setup": setup_of(rows),
         "summary": summarize(rows),
         "labels": label_card(rows, labels),
-        "items": [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows],
+        "legend": legend_of(rows, items),
+        "items": items,
+        "times": read_times(path.parent) if path.name == "verdicts.jsonl" else None,
     }
+
+
+TIMES_FILE = "times.json"  # marker ui가 돌린 검사의 걸린 시간 (결과 폴더 안)
+
+
+def times_of(out_dir: Path, started: datetime, seconds: float) -> dict:
+    """전체 · 봇 · 채점 시간(초). 그 밖 = 준비 · 다시 묻기 대기 · 되묻기 판단처럼 따로 안 재는 시간."""
+    answers = _read_whole_lines(out_dir / "answers.jsonl")
+    verdicts = _read_whole_lines(out_dir / "verdicts.jsonl")
+    bot = sum(_num(a.get("latency_ms")) or 0 for a in answers) / 1000
+    judge = sum((v.get("m1") or {}).get("seconds") or 0 for v in verdicts)
+    return {
+        "startedAt": started.isoformat(timespec="seconds"),
+        "totalSeconds": round(seconds, 1),
+        "botSeconds": round(bot, 1),
+        "judgeSeconds": round(judge, 1),
+        "otherSeconds": round(max(0.0, seconds - bot - judge), 1),
+    }
+
+
+def read_times(folder: Path) -> dict | None:
+    try:
+        d = json.loads((folder / TIMES_FILE).read_text(encoding="utf-8"))
+        return {
+            k: float(d[k])
+            for k in ("totalSeconds", "botSeconds", "judgeSeconds", "otherSeconds")
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def in_run_folder(path: Path) -> bool:
@@ -225,11 +295,12 @@ def guess_version(path: Path) -> str:
     return head if head[:1] == "m" else "?"
 
 
-JUDGE_LABELS = {
-    "m0": "규칙만 (키 없이)",
-    "m1": "LLM만",
-    "m2": "LLM + 숫자 · 날짜 대조",
+# 새 검사의 채점기 칸 아래에 보일 설명. 이름은 report.JUDGE_NAMES (리포트와 같이 씀)
+JUDGE_NOTES = {
+    "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
+    "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
 }
+HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
 def _places():
@@ -340,7 +411,15 @@ def setup_options(bots_dir=None) -> dict:
 
     return {
         "bots": bot_options(bots_dir),
-        "judges": [{"name": n, "label": JUDGE_LABELS.get(n, n)} for n in JUDGES],
+        "judges": [
+            {
+                "name": n,
+                "label": JUDGE_NAMES.get(n, n),
+                "note": JUDGE_NOTES.get(n, ""),
+                "hidden": n in HIDDEN_JUDGES,
+            }
+            for n in JUDGES
+        ],
         "defaultJudge": DEFAULT_JUDGE,
         "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,
@@ -418,6 +497,10 @@ def question_sets(base: Path | None = None) -> list[dict]:
                 "dir": f.parent.relative_to(base).as_posix(),
                 "n": len(rows),
                 "truncated": len(rows) > QSET_ROWS,
+                # 봇이 되물으면 줄 조건이 적힌 질문 수 (connect/clarify.py가 읽는 칸)
+                "conditions": sum(
+                    bool(str(r.get("clarifyWith") or "").strip()) for r in rows
+                ),
                 "rows": [_question_row(r, keys) for r in rows[:QSET_ROWS]],
             }
         )
@@ -446,7 +529,11 @@ def _question_row(r: dict, keys: dict) -> dict:
 LOOK_FILE = (
     Path.home() / ".marker" / "ui.json"
 )  # 옵션 창의 보기 설정. 창을 다시 열어도 남게
-LOOK = {"theme": ("dark", "darkplus", "light"), "font": ("13", "14", "15")}
+LOOK = {
+    "theme": ("dark", "darkplus", "light"),
+    "face": ("pretendard", "noto", "nanum", "system"),
+    "font": ("13", "14", "15", "16", "18", "20"),
+}
 
 
 def _clean_look(d) -> dict:
@@ -460,16 +547,21 @@ def _clean_look(d) -> dict:
 
 def load_look(path: Path | None = None) -> dict:
     try:
-        return _clean_look(json.loads((path or LOOK_FILE).read_text(encoding="utf-8")))
+        d = json.loads((path or LOOK_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    look = _clean_look(d)
+    # 예전 파일(v 없음)의 14는 고른 값이 아니라 그때 기본값이다. 새 기본(16)이 보이게 뺀다
+    if look.get("font") == "14" and "v" not in d:
+        del look["font"]
+    return look
 
 
 def save_look(look, path: Path | None = None) -> bool:
     path = path or LOOK_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(_clean_look(look)), encoding="utf-8")
+        path.write_text(json.dumps({**_clean_look(look), "v": 2}), encoding="utf-8")
     except OSError:
         return False
     return True
@@ -568,7 +660,7 @@ def ask_once(
     시험지에 같은 질문이 있으면 그 정답으로 규칙(m0) 채점까지 한다. 없으면 정답이 없어서 채점은 안 한다.
     키는 쓰지 않는다 (LLM 채점 없음). 봇 오류 문구는 connect.http_bot이 키 · 주소를 가린 그대로.
     """
-    from connect.http_bot import BotError, ask
+    from connect.http_bot import BotError, BotGaveUpError, ask
     from connect.run_ask import load_bot
     from judge.rule import judge
 
@@ -586,7 +678,18 @@ def ask_once(
         bot = load_bot(Path(b["full"]))
         r = (asker or ask)(bot, text, env=env)
     except (BotError, ValueError) as e:
-        return {"ok": False, "error": f"봇이 답하지 못했어요: {e}"}
+        why = str(e)
+        if isinstance(e, BotGaveUpError) and "timed out" in why:
+            easy = "봇이 시간 안에 답하지 않았어요. 잠시 뒤에 다시 물어봐 주세요."
+        elif isinstance(e, BotGaveUpError) and (
+            "URLError" in why or "ConnectionRefused" in why
+        ):
+            easy = (
+                "봇에 연결할 수 없어요. 봇이 켜져 있는지, 주소가 맞는지 확인해 주세요."
+            )
+        else:
+            return {"ok": False, "error": f"봇이 답하지 못했어요: {why}"}
+        return {"ok": False, "error": easy, "detail": why}
     sources = [
         {
             "source": x.get("source"),
@@ -617,7 +720,8 @@ def ask_once(
                 "question": text,
                 "answer": out["answer"],
                 "sources": r.get("sources") or [],
-                "gold_answer": q["gold"],
+                # 함정의 정답 칸 글은 이유라 채점에는 안 쓴다 (#315). 화면에는 아래 gold로 보인다
+                "gold_answer": "" if q.get("type") == "trap" else q["gold"],
                 "gold_source": q["source"],
                 "gold_pages": q["pages"],
             },
@@ -680,10 +784,14 @@ class CheckRunner:
         self.bots_dir = bots_dir
         self.runs_dir = runs_dir or self.here.runs_dir
         self.proc = None
+        self.reader: threading.Thread | None = None
         self.lines: list[str] = []
         self.out_dir: Path | None = None
         self.meta: dict = {}  # 실시간 화면 머리말: 봇 · 질문 파일 · 채점기 · 문항 수
         self.asking: list[dict] = []  # 물을 질문 순서 (지금 묻는 질문을 보여 주려고)
+        self.began: float | None = None  # 시작 · 끝 (time.monotonic)
+        self.ended: float | None = None
+        self.last_answer: tuple[int, float] = (0, 0.0)  # 받은 답 수, 그때 시각
 
     def command(self, opts: dict) -> tuple[list[str], Path]:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
@@ -730,6 +838,12 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
+        if opts.get("clarify") is True:
+            if not os.environ.get("OPENAI_API_KEY"):
+                raise ValueError(
+                    "되묻기를 켜려면 .env에 OPENAI_API_KEY가 필요해요. 넣은 뒤 이 창을 다시 열어 주세요"
+                )
+            cmd.append("--clarify")
         try:
             rows = _read_rows(questions)
         except (OSError, ValueError) as e:
@@ -754,6 +868,8 @@ class CheckRunner:
         except ValueError as e:
             return {"ok": False, "error": str(e)}
         self.lines, self.out_dir = [], out_dir
+        started, self.began, self.ended = datetime.now(), time.monotonic(), None
+        self.last_answer = (0, self.began)
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         self.proc = subprocess.Popen(
             cmd,
@@ -765,16 +881,33 @@ class CheckRunner:
             encoding="utf-8",
             errors="replace",
         )
-        threading.Thread(target=self._read, daemon=True).start()
+        self.reader = threading.Thread(
+            target=self._read, args=(self.proc, out_dir, started), daemon=True
+        )
+        self.reader.start()
         return {"ok": True, "outDir": out_dir.name}
 
-    def _read(self):
-        for line in self.proc.stdout:
+    def _read(self, proc, out_dir: Path, started: datetime):
+        began, lines = self.began, self.lines
+        for line in proc.stdout:
             if line.strip():
-                self.lines.append(line.rstrip())
+                lines.append(line.rstrip())
+        proc.wait()
+        ended = time.monotonic()
+        if proc is self.proc:
+            self.ended = ended
+        if out_dir.is_dir():  # 걸린 시간을 결과 폴더에 남긴다 (결과 화면이 읽음)
+            with contextlib.suppress(OSError):
+                (out_dir / TIMES_FILE).write_text(
+                    json.dumps(times_of(out_dir, started, ended - began), indent=2),
+                    encoding="utf-8",
+                )
 
     def status(self) -> dict:
         code = None if self.proc is None else self.proc.poll()
+        # 걸린 시간까지 적은 뒤에 끝난 걸로 본다 (바로 결과를 다시 읽으니까)
+        if code is not None and self.reader is not None:
+            self.reader.join(2)
         done = self.proc is not None and code is not None
         report = self.out_dir and (self.out_dir / "verdicts.jsonl").is_file()
         return {
@@ -801,6 +934,9 @@ class CheckRunner:
         쓰는 중인 줄은 건너뛴다. current는 지금 봇에 묻는 질문 (안 돌거나 다 물었으면 None).
         """
         out = {"meta": self.meta, "asked": 0, "judged": 0, "items": [], "current": None}
+        now = time.monotonic()
+        if self.began is not None:
+            out["elapsed"] = round((self.ended or now) - self.began, 1)
         if not self.out_dir:
             return out
         answers = _read_whole_lines(self.out_dir / "answers.jsonl")
@@ -823,6 +959,9 @@ class CheckRunner:
             )
         if self.proc and self.proc.poll() is None and len(answers) < len(self.asking):
             out["current"] = self.asking[len(answers)]
+            if self.last_answer[0] != len(answers):
+                self.last_answer = (len(answers), now)
+            out["currentSeconds"] = round(now - self.last_answer[1], 1)
         return out
 
 
@@ -875,6 +1014,29 @@ def picked_questions(path: Path, base: Path) -> dict:
     return {"ok": True, "path": shown, "n": len(rows)}
 
 
+def _fit_work_area(window) -> None:
+    """최대화할 자리를 작업 표시줄을 뺀 곳으로. 윈도에서 테두리 없는 창은 그냥 최대화하면 화면을 다 덮는다."""
+    if sys.platform != "win32":
+        return
+    try:
+        from System import Func, Type  # pywebview가 윈도에서 쓰는 .NET (pythonnet)
+        from System.Drawing import Rectangle
+        from System.Windows.Forms import Screen
+
+        form = window.native
+
+        def fit():
+            screen = Screen.FromControl(form)  # 창이 지금 있는 모니터
+            work, full = screen.WorkingArea, screen.Bounds
+            form.MaximizedBounds = Rectangle(
+                work.X - full.X, work.Y - full.Y, work.Width, work.Height
+            )
+
+        form.Invoke(Func[Type](fit))
+    except Exception as e:  # 못 맞춰도 최대화는 된다
+        print(f"작업 표시줄 자리를 못 비웠어요: {e}", file=sys.stderr)
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -907,6 +1069,32 @@ class WindowApi:
         )
         return picked_questions(Path(got[0]), base) if got else None
 
+    def save_compare(self, data):
+        """비교 화면의 "파일로 저장": 어디에 둘지 묻고 compare.html을 쓴다. 취소하면 None."""
+        import webview
+
+        from ui.compare_file import render_compare
+
+        try:
+            html = render_compare(data)
+        except (KeyError, TypeError, ValueError) as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        runs = self._runner.runs_dir
+        got = self._window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(runs if runs.is_dir() else self._runner.here.base),
+            save_filename="compare.html",
+            file_types=("웹 문서 (*.html)",),
+        )
+        if not got:
+            return None
+        path = Path(got if isinstance(got, str) else got[0])
+        try:
+            path.write_text(html, encoding="utf-8")
+        except OSError as e:
+            return {"ok": False, "error": f"비교를 저장하지 못했어요: {e}"}
+        return {"ok": True, "path": str(path)}
+
     def save_look(self, look):
         return save_look(look)
 
@@ -936,14 +1124,28 @@ class WindowApi:
         if self._maximized:
             self._window.restore()
         else:
+            _fit_work_area(self._window)
             self._window.maximize()
-        self._maximized = not self._maximized
+
+    def _on_state(self, maximized: bool):
+        """창이 커지거나 돌아올 때마다 (버튼 · 더블클릭 · 윈도 단축키 모두) 버튼 모양을 맞춘다."""
+        self._maximized = maximized
+        self._window.evaluate_js(f"window.markerMaxed?.({str(maximized).lower()})")
 
     def close(self):
         self._window.destroy()
 
     def resize(self, width, height):
         self._window.resize(max(900, int(width)), max(600, int(height)))
+
+
+def _own_taskbar() -> None:
+    """윈도 작업 표시줄이 파이썬이 아니라 MARKER로 묶고 우리 그림을 쓰게 한다. 실패해도 창은 연다."""
+    if sys.platform == "win32":
+        import ctypes
+
+        with contextlib.suppress(AttributeError, OSError):
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MARKER.ui")
 
 
 def serve(
@@ -987,7 +1189,10 @@ def serve(
             background_color="#121312",
             js_api=api,
         )
-        webview.start()
+        api._window.events.maximized += lambda: api._on_state(True)
+        api._window.events.restored += lambda: api._on_state(False)
+        _own_taskbar()
+        webview.start(icon=str(ICON))
         server.shutdown()
         return
     if window:

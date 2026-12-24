@@ -46,6 +46,11 @@ class Question:
     clarify_with: str | None = None
     clarify: dict | None = field(default=None)
 
+    @property
+    def has_answer(self) -> bool:
+        """채점에 쓸 정답이 있나. 함정(trap)의 정답 칸 글은 이유 설명이라 세지 않는다 (#279)."""
+        return self.type != "trap" and self.expected_answer is not None
+
 
 def read_jsonl(data: bytes, label: str) -> list[tuple[int, dict]]:
     """(줄 번호, 객체) 목록. 빈 줄은 건너뛴다. label은 에러에 쓰는 파일 이름 (시험지 · 열쇠)."""
@@ -54,7 +59,9 @@ def read_jsonl(data: bytes, label: str) -> list[tuple[int, dict]]:
     except UnicodeDecodeError:
         raise BadQuestionFile("invalid_jsonl", f"{label} 파일이 UTF-8이 아니에요")
     rows = []
-    for no, line in enumerate(text.splitlines(), start=1):
+    # splitlines()는 U+2028 · U+0085 같은 글자에서도 줄을 잘라서, JSONL 줄바꿈으로만 나눈다
+    for no, line in enumerate(text.split("\n"), start=1):
+        line = line.removesuffix("\r")
         if not line.strip():
             continue
         try:
@@ -154,6 +161,32 @@ def _pages(v, where: str) -> list[int] | None:
     return v
 
 
+def _check_clarify(clarify: dict, where: str) -> None:
+    """열쇠 clarify 모양만 가볍게 본다 (data-format "시험지 · 열쇠 · 지어낸 답"):
+    {"botShouldAsk": 글자, "branches": [{"userReply", "gold_answer", "goldFacts", "gold_pages"}, ...]}"""
+    ask = clarify.get("botShouldAsk")
+    if not isinstance(ask, str) or not ask.strip():
+        raise BadQuestionFile(
+            "invalid_question",
+            f"{where}: clarify.botShouldAsk(되물어야 할 것)가 비어 있어요",
+        )
+    branches = clarify.get("branches")
+    if not isinstance(branches, list) or not branches:
+        raise BadQuestionFile(
+            "invalid_question",
+            f"{where}: clarify.branches는 가지가 하나 이상인 목록이에요",
+        )
+    for i, b in enumerate(branches, start=1):
+        at = f"{where}: clarify.branches {i}번째"
+        if not isinstance(b, dict):
+            raise BadQuestionFile("invalid_question", f"{at}가 객체가 아니에요")
+        for k in ("userReply", "gold_answer"):
+            if not isinstance(b.get(k), str) or not b[k].strip():
+                raise BadQuestionFile("invalid_question", f"{at}의 {k}가 비어 있어요")
+        _gold_facts(b.get("goldFacts"), at)
+        _pages(b.get("gold_pages"), at)
+
+
 def to_question(code: str, obj: dict, where: str) -> Question:
     """합친 한 줄(시험지 칸 + 열쇠 칸)을 DB 한 줄로 바꾸며 검사한다."""
     qtype = obj.get("type")
@@ -169,12 +202,9 @@ def to_question(code: str, obj: dict, where: str) -> Question:
         raise BadQuestionFile("invalid_question", f"{where}: text(질문)가 비어 있어요")
 
     answer = _opt_str(obj, "gold_answer", where)
-    # 정답 칸을 비워도 되는 건 trap뿐이지만(data-format), 정답 없이 문서로만 채점하는 시험지도
-    # 있어서(api.md withAnswer · nothing_to_judge) 막지 않는다. 함정 질문에 정답이 있는 것만 막는다.
-    if qtype == "trap" and answer is not None:
-        raise BadQuestionFile(
-            "invalid_question", f"{where}: 함정(trap) 질문은 정답 칸을 비워요"
-        )
+    # 정답 칸은 비어 있어도 막지 않는다: 정답 없이 문서로만 채점하는 시험지도 있다
+    # (api.md withAnswer · nothing_to_judge). 함정(trap)은 비우거나 "문서에 나와 있지 않아요"와 이유를
+    # 적는데(#279), 이유는 사람이 읽는 설명이라 그대로 저장만 한다. 함정인지는 type으로 안다.
 
     clarify_with = _opt_str(obj, "clarifyWith", where)
     clarify = obj.get("clarify")
@@ -185,6 +215,8 @@ def to_question(code: str, obj: dict, where: str) -> Question:
             "invalid_question",
             f"{where}: clarifyWith · clarify는 애매한(ambiguous) 질문에만 넣어요",
         )
+    if clarify is not None:
+        _check_clarify(clarify, where)
 
     media = obj.get("media")
     if media is not None and media not in MEDIA:

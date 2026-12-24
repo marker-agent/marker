@@ -1,0 +1,68 @@
+/* 남은 화면 한가운데에 종이 한 장 */
+.wrap {
+  flex: 1;
+  min-height: 420px;
+  display: grid;
+  place-items: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  padding: 36px 40px 40px;
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+}
+
+.sheet > p {
+  margin: var(--space-3) 0 var(--space-6);
+  word-break: keep-all;
+}
+
+.sheet > p:last-child {
+  margin-bottom: 0;
+}
+
+/* 공책 줄 세 개. 가운데 줄은 형광펜이 긋다 만 줄이에요 */
+.art {
+  position: relative;
+  margin-bottom: 28px;
+}
+
+.art i {
+  display: block;
+  height: 36px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.marked {
+  position: relative;
+}
+
+.marked b {
+  position: absolute;
+  left: 0;
+  bottom: 5px;
+  height: 22px;
+  border-radius: 3px 9px 5px 2px;
+  background: var(--color-point);
+}
+
+.art span {
+  position: absolute;
+  top: 36px;
+  font-family: var(--font-hand);
+  font-size: 1.75rem;
+  line-height: 36px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .sheet {
+    padding: 24px 22px 28px;
+  }
+
+  .art span {
+    font-size: 1.5rem;
+  }
+}

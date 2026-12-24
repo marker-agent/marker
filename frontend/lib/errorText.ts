@@ -1,0 +1,16 @@
+// 버튼을 눌렀다가 실패했을 때 보여 줄 말. 서버가 준 message를 쓰고, 어려운 것만 쉬운 말로 바꿔요.
+const EASY: Record<string, string> = {
+  not_built: "이 기능은 서버에서 아직 준비 중이에요.",
+  network: "서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.",
+  queue_unavailable: "검사를 맡길 곳(작업 큐)에 연결하지 못해서 시작하지 못했어요.",
+  bot_version_taken:
+    "같은 이름과 버전의 봇이 이미 있어요. 내용을 고쳤다면 버전 이름을 바꿔 주세요.",
+  bot_bad_response:
+    "봇이 답했지만 답이 들어 있는 칸을 찾지 못했어요. 아래 “답이 오는 칸”을 확인해 주세요.",
+};
+
+export function errorText(error: { code?: string; message?: string } | undefined): string {
+  // code가 없으면 우리 서버가 준 에러가 아니에요 (인터넷이 끊김 등)
+  if (!error?.code) return EASY.network;
+  return EASY[error.code] ?? error.message ?? EASY.network;
+}

@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -203,6 +204,9 @@ def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
 
     s = setup_options()
     assert [j["name"] for j in s["judges"]] == ["m0", "m1", "m2"]
+    # 새로 고를 때는 m1을 숨기고, 이름은 쉬운 말로 (12/23)
+    shown = {j["name"]: j["label"] for j in s["judges"] if not j["hidden"]}
+    assert shown == {"m0": "규칙 채점", "m2": "AI 채점"}
     assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
     assert s["model"] == "gpt-5.4-mini"
     assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
@@ -275,6 +279,11 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
     assert (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
+    # 걸린 시간: 결과 폴더에 남고, 끝나자마자 읽은 결과에도 있다
+    times = data["runs"][0]["times"]
+    assert times["totalSeconds"] >= times["botSeconds"] >= 0
+    assert st["elapsed"] == pytest.approx(times["totalSeconds"], abs=0.2)
+    assert (runner.out_dir / "times.json").is_file()
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -465,6 +474,9 @@ def test_시험지_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert '"questions"' not in todo
     assert "finance-auto-1" not in html and "DATA.questionSets" in html
+    # 긴 글은 줄을 누르면 창으로 전부 보인다. id가 겹치면 엉뚱한 칸이 열린다
+    ids = re.findall(r' id="([^"$]+)"', html)
+    assert ids.count("qwin") == 1 and len(ids) == len(set(ids))
 
 
 # ── 실시간 (#247) ──
@@ -519,9 +531,24 @@ def test_실시간은_문항마다_판정이_들어오고_지금_묻는_질문�
     assert st["running"] and (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["verdict"] == "grounded"
     assert st["current"] == {"id": "q2", "question": "기한2?"}
+    assert 0 <= st["currentSeconds"] <= st["elapsed"]  # 묻는 중에도 시간이 올라간다
     runner.stop()
     runner.proc.wait(5)
     assert runner.status()["current"] is None
+
+
+def test_걸린_시간은_봇_채점_그_밖으로_나뉜다(tmp_path):
+    from datetime import datetime
+
+    from ui.dashboard import read_times, times_of
+
+    _jl(tmp_path / "answers.jsonl", [{"latency_ms": 48000}, {"latency_ms": None}])
+    _jl(tmp_path / "verdicts.jsonl", [{"m1": {"seconds": 2.0}}, {}])
+    got = times_of(tmp_path, datetime.now(), 60.0)
+    assert (got["botSeconds"], got["judgeSeconds"], got["otherSeconds"]) == (48, 2, 10)
+    assert read_times(tmp_path) is None  # 예전 결과처럼 파일이 없으면 안 보인다
+    (tmp_path / "times.json").write_text("깨짐", encoding="utf-8")
+    assert read_times(tmp_path) is None
 
 
 def test_실시간_멈추기(tmp_path, fake_bot):
@@ -595,6 +622,20 @@ def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake
     assert bot.requests  # 봇에 실제로 물음
 
 
+def test_직접_묻기_함정_이유는_채점에_안_쓰고_화면에는_보인다(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    reason = "문서에 나와 있지 않아요. 자료에는 평일 배송비 3,000원만 있어요."
+    bot = fake_bot([(200, {"answer": "주말 배송비는 3,000원이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    q = {"id": "t1", "type": "trap", "text": "주말 배송비는?", "gold_answer": reason}
+    _jl(tmp_path / "data" / "q.jsonl", [q])
+    r = ask_once(
+        {"bot": "0", "question": "주말 배송비는?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["verdict"] == "hallucination" and r["gold"] == reason
+
+
 def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
     from ui.dashboard import ask_once
 
@@ -623,6 +664,36 @@ def test_직접_묻기_오류(tmp_path, fake_bot):
     assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
 
 
+def test_직접_묻기_연결_오류는_쉬운_말과_자세히로(tmp_path):
+    import socket
+
+    from connect.http_bot import BotGaveUpError, ask
+    from ui.dashboard import ask_once
+
+    with socket.socket() as s:  # 닫은 포트 = 꺼진 봇
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    bots = _ask_setup(tmp_path, f"http://127.0.0.1:{port}/chat")
+
+    def once(asker):
+        return ask_once(
+            {"bot": "0", "question": "?"},
+            bots_dir=bots,
+            base=tmp_path,
+            env={},
+            asker=asker,
+        )
+
+    r = once(lambda bot, text, env: ask(bot, text, sleep=lambda s: None, env=env))
+    assert r["ok"] is False and r["error"].startswith("봇에 연결할 수 없어요")
+    assert "URLError" not in r["error"] and "URLError" in r["detail"]
+
+    def slow(bot, text, env):
+        raise BotGaveUpError(3, "TimeoutError: timed out")
+
+    assert "시간 안에" in once(slow)["error"]
+
+
 def test_직접_묻기_화면은_연결됐다():
     from ui.dashboard import TEMPLATE
 
@@ -630,6 +701,9 @@ def test_직접_묻기_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert todo == ""  # 문서까지 모든 메뉴가 연결됐다
     assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
+    # 예시 질문은 입력칸만 채운다. 묻는 건 "봇에게 묻기"
+    sugg = re.search(r'\$\("sugg"\)\.addEventListener\("click".*', html).group(0)
+    assert "requestSubmit" not in sugg
 
 
 # ── 화면을 옮기는 버튼 (12/18): 거르기 칩 사이에 섞이지 않고, 이름에 →가 있다 ──
@@ -853,6 +927,74 @@ def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
     assert load_look(f) == {}
 
 
+FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebview={api:{save_look:v=>saved.push(v.font)}};
+ location.hash="results";setTimeout(()=>{
+ const $=i=>document.getElementById(i),size=()=>String(Math.round(14*document.documentElement.style.getPropertyValue("--fz"))),o={},main=$("main");
+ const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
+ const key=c=>dispatchEvent(new KeyboardEvent("keydown",{code:c,ctrlKey:true,cancelable:true}));
+ o.first=size();const h=px();for(let i=0;i<9;i++)key("Equal");
+ o.max=[size(),px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
+ const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
+ key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");$("optOK").click();o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장된다(tmp_path, monkeypatch):
+    import html as h
+
+    from ui import dashboard
+
+    # 내 PC에 저장된 보기 설정과 상관없이 기본 크기에서 시작
+    monkeypatch.setattr(dashboard, "LOOK_FILE", tmp_path / "ui.json")
+    verdicts, answers, _ = files(tmp_path)
+    f = tmp_path / "p.html"
+    page = render(build([verdicts], answers))
+    f.write_text(page.replace("</body>", FONT_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--window-size=900,900",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["first"] == "16" and o["max"] == ["20", True]
+    assert o["over"] == 0  # 가장 작은 창에서 가장 크게 해도 옆으로 안 넘친다
+    assert o["pager"] < 2  # 쪽 번호는 가운데
+    assert o["face"] == ['"Nanum Gothic"', "15"]  # 옵션에서 고른 글꼴 · 크기
+    assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
+    assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
+    # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
+    assert o["wheel"] == [True, "20", True, "18", False, "18", True, "18"]
+    for size in o["saved"]:  # 화면이 보내는 크기를 저장 쪽도 모두 안다
+        assert dashboard._clean_look({"font": size}) == {"font": size}
+
+
+def test_예전_파일의_글꼴_14는_새_기본_크기를_막지_않는다(tmp_path):
+    from ui.dashboard import load_look, save_look
+
+    f = tmp_path / "ui.json"
+    f.write_text('{"theme": "light", "font": "14"}', encoding="utf-8")
+    assert load_look(f) == {"theme": "light"}
+    f.write_text('{"font": "15"}', encoding="utf-8")
+    assert load_look(f) == {"font": "15"}  # 직접 고른 크기는 그대로
+    save_look({"font": "14"}, f)  # 이제부터 고른 14도 그대로
+    assert load_look(f) == {"font": "14"}
+
+
 def test_옵션_창에_시안의_지어낸_값이_없다():
     from ui.dashboard import TEMPLATE
 
@@ -917,14 +1059,15 @@ def test_봇_설명서는_봇에게_보내지_않는다():
     assert build_request(bot, "질문", env) == build_request(BOT_WITH_KEY, "질문", env)
 
 
-def test_판정은_쉬운_이름과_코드_이름을_같이_보여_준다():
+def test_판정은_한국어_화면에서_한글_이름만_보여_준다():
     from judge.run_m0 import VERDICT_TO_BINARY
     from ui.dashboard import TEMPLATE
 
     html = TEMPLATE.read_text(encoding="utf-8")
     names = re.search(r"const VK=\{(.*?)\};", html).group(1)
     assert set(re.findall(r"(\w+):", names)) == set(VERDICT_TO_BINARY)
-    assert "<small>${VK[v]||v}</small><code>${v}</code>" in html
+    # 한국어 화면은 한글 이름만, 코드 이름은 영어 화면에서만 (#304)
+    assert '${LG==="ko"?`<small>${VK[v]||v}</small>`:`<code>${v}</code>`}' in html
 
 
 def test_실제_값이_없는_시안_화면은_안_들어간다():
@@ -941,3 +1084,221 @@ def test_실제_값이_없는_시안_화면은_안_들어간다():
         "--min-score",
     ):
         assert fake not in html, fake
+
+
+# ── 되묻기 (#291): 새 검사의 켜기 칸 → --clarify, 결과의 대화 보기 ──
+TURNS = [
+    {"seq": 1, "role": "marker", "text": "보증금이 얼마예요?"},
+    {"seq": 2, "role": "bot", "text": "어떤 병인가요? <b>", "clarify": True},
+    {"seq": 3, "role": "marker", "text": "360mL 소주병이요"},
+    {"seq": 4, "role": "bot", "text": "100원이에요", "clarify": False},
+]
+
+
+def test_되묻기를_켜면_marker_run에_clarify가_붙는다(tmp_path, monkeypatch):
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    opts = {"bot": "0", "questions": str(q), "judge": "m0"}
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    assert "--clarify" not in runner.command(opts)[0]
+    assert "--clarify" not in runner.command({**opts, "clarify": False})[0]
+    cmd, _ = runner.command({**opts, "clarify": True})
+    assert cmd[-1] == "--clarify" and KEY not in cmd
+    # 규칙 채점(m0)이어도 되묻기 판단에 키가 필요하다. 봇에 묻기 전에 알려 준다
+    monkeypatch.delenv("OPENAI_API_KEY")
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+        runner.command({**opts, "clarify": True})
+
+
+def _clarify_run(tmp_path):
+    """q1은 되묻기 1번, q2는 되묻지 않은 대화, q3는 turns가 없는 예전 답."""
+    base = {"botName": "bot-a", "botVersion": "v1", "question": "보증금이 얼마예요?"}
+    v = [{**verdict("q1", "clarified"), "clarifyCount": 1}]
+    v += [verdict("q2", "grounded"), verdict("q3", "grounded")]
+    a = [
+        {**base, "questionId": "q1", "answer": "100원이에요", "turns": TURNS},
+        {**base, "questionId": "q2", "answer": "100원", "turns": TURNS[:2]},
+        {**base, "questionId": "q3", "answer": "100원"},
+    ]
+    _jl(tmp_path / "verdicts.jsonl", v)
+    _jl(tmp_path / "answers.jsonl", a)
+    return build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl")
+
+
+def test_대화는_되물음이_있었던_문항에만_실린다(tmp_path):
+    q1, q2, q3 = _clarify_run(tmp_path)["runs"][0]["items"]
+    assert q1["clarifyCount"] == 1
+    assert [(t["role"], t["text"]) for t in q1["dialogue"]] == [
+        (t["role"], t["text"]) for t in TURNS
+    ]
+    assert q2["dialogue"] is None and q3["dialogue"] is None
+    assert q3["clarifyCount"] == 0
+
+
+def test_시험지마다_되물으면_줄_조건이_적힌_질문_수를_센다(tmp_path):
+    from ui.dashboard import question_sets
+
+    q = {"id": "q1", "text": "얼마예요?", "gold_answer": "100원"}
+    _jl(tmp_path / "data" / "q.jsonl", [{**q, "clarifyWith": "소주병"}, q])
+    assert question_sets(tmp_path)[0]["conditions"] == 1
+
+
+CLARIFY_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const q=i=>document.querySelector(`#rowsR [data-i="${i}"]`),o={};
+ o.tag=[0,1,2].map(i=>(q(i).querySelector(".cq")||{}).textContent||"");
+ o.more=[0,1,2].map(i=>{const m=q(i).querySelector(".more");return m.hidden?"":m.textContent});
+ [0,1,2].forEach(i=>q(i).querySelector(".rq").click());
+ o.turns=[0,1,2].map(i=>[...q(i).querySelectorAll(".turn")].map(t=>[...t.children].map(c=>c.textContent)));
+ const cmd=()=>document.getElementById("sCmd").textContent,key=()=>document.getElementById("sKey").textContent;
+ location.hash="setup";setupView();const j=document.getElementById("sJudge");j.value="m0";setupFill();
+ o.off=[cmd(),key()];document.getElementById("sClar").click();o.on=[cmd(),key()];
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_화면에서_되묻기를_켜고_대화를_펼쳐_본다(tmp_path, monkeypatch):
+    import html as h
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(page.replace("</body>", CLARIFY_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["tag"] == ["되묻기 1번", "", ""]
+    assert o["more"][0] == "대화 보기 ▾" and o["more"][1:] == ["", ""]
+    who = {"marker": "MARKER", "bot": "봇"}
+    assert o["turns"] == [[[who[t["role"]], t["text"]] for t in TURNS], [], []]
+    assert "--clarify" not in o["off"][0] and o["off"][1] == "필요 없음"
+    assert o["on"][0].endswith("--clarify") and "OPENAI_API_KEY" in o["on"][1]
+
+
+# ── 형광펜 (#298): report.html과 같은 곳을 칠한다 ──
+def _marks_run(tmp_path, grep):
+    v = {**verdict("q1", "contradiction"), "detail": {"grep": grep}}
+    a = {
+        "questionId": "q1",
+        "botName": "bot-a",
+        "botVersion": "v1",
+        "question": "언제예요?",
+        "answer": "<b> 1월 1일부터예요[1]",
+        "gold_answer": "7월 1일부터",
+    }
+    _jl(tmp_path / "verdicts.jsonl", [v])
+    _jl(tmp_path / "answers.jsonl", [a])
+    return build([tmp_path / "verdicts.jsonl"], tmp_path / "answers.jsonl")
+
+
+GREP = [{"kind": "missing", "text": "7월 1일"}, {"kind": "extra", "text": "1월 1일"}]
+
+
+def test_형광펜은_칠할_곳이_있을_때만_색_설명과_함께(tmp_path):
+    [run] = _marks_run(tmp_path, GREP)["runs"]
+    [it] = run["items"]
+    assert it["answerMarks"] == [
+        ("<b> ", None),
+        ("1월 1일", "extra"),
+        ("부터예요[1]", None),
+    ]
+    assert it["goldMarks"] == [("7월 1일", "miss"), ("부터", None)]
+    assert [c[0] for c in run["legend"]["colors"]] == ["miss", "extra"]
+    assert "꼭 틀린 답은 아니에요" in run["legend"]["note"]
+    [run] = _marks_run(tmp_path, [])["runs"]
+    assert (
+        run["items"][0]["answerMarks"] is None and run["items"][0]["goldMarks"] is None
+    )
+    assert run["legend"] == {"colors": [], "note": ""}
+
+
+MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
+ const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:m("#mkR").map(x=>x[1]),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
+ liveDraw({running:false,done:true,hasResult:true,lines:[],outDir:"x",asked:1,judged:1,meta:{total:1},items:DATA.runs[0].items.map(x=>({...x,judged:true}))});o.live=m("#feed");
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_marks_run(tmp_path, GREP))
+    f.write_text(page.replace("</body>", MARK_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["a"] == [["mk extra", "1월 1일"]] and o["g"] == [["mk miss", "7월 1일"]]
+    assert o["live"] == o["a"] + o["g"]
+    assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
+    assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
+
+
+class _Event:
+    def __iadd__(self, f):
+        return self
+
+
+def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    seen = {}
+    events = types.SimpleNamespace(maximized=_Event(), restored=_Event())
+    fake = types.SimpleNamespace(
+        create_window=lambda *a, **k: types.SimpleNamespace(events=events),
+        start=lambda **k: seen.update(k),
+    )
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    monkeypatch.setattr(dashboard, "_own_taskbar", lambda: seen.update(own=True))
+    dashboard.serve("<html></html>")
+    assert seen["own"]
+    assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
+
+
+def test_최대화하기_전에_작업_표시줄_자리를_비운다(monkeypatch):
+    import types
+
+    from ui import dashboard
+
+    did = []
+    monkeypatch.setattr(dashboard, "_fit_work_area", lambda w: did.append("fit"))
+    api = dashboard.WindowApi()
+    api._window = types.SimpleNamespace(
+        maximize=lambda: did.append("max") or api._on_state(True),
+        restore=lambda: did.append("restore") or api._on_state(False),
+        evaluate_js=did.append,
+    )
+    api.toggle_maximize()
+    api.toggle_maximize()
+    on, off = (f"window.markerMaxed?.({v})" for v in ("true", "false"))
+    assert did == ["fit", "max", on, "restore", off]  # 버튼 모양도 같이 바뀐다

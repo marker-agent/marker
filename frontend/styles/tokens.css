@@ -1,5 +1,5 @@
 /* 색 · 글꼴 · 간격 · 모서리를 한곳에 모아요. 화면 시안(MARKER_디자인시안)에서 뽑았어요.
-   규칙: 포인트 색 1개(+ 판정 구분용 형광펜 색), 모서리 1가지, 글꼴 3개 이하, 그라데이션 · 빛 효과 없음. */
+   규칙: 포인트 색 1개(+ 판정 구분용 형광펜 색), 모서리는 아래 5단계만, 글꼴 3개(+ 소개 페이지와 빈 화면의 손글씨 메모), 그라데이션 · 빛 효과 없음. */
 :root {
   /* 포인트 색 (형광펜 · 선택된 메뉴) */
   --color-point: #c6f432;
@@ -10,15 +10,22 @@
   --marker-ok: var(--color-chip); /* 맞음 (형광펜 없이 회색) */
 
   /* 글자 · 바탕 */
-  --color-ink: #141414; /* 기본 글자, 왼쪽 메뉴 바탕 */
-  --color-ink-soft: #b8b5ad; /* 흐린 글자 */
+  --color-ink: #141414; /* 기본 글자, 선택된 메뉴 바탕 */
+  --color-ink-soft: #b8b5ad; /* 흐린 글자 (어두운 바탕 위) */
+  --color-ink-muted: #56534c; /* 흐린 글자 (밝은 바탕 위, 대비 4.5:1 이상) */
   --color-paper: #ffffff; /* 카드 */
   --color-bg: #e6e8e1; /* 앱 바탕 */
   --color-line: #d6d3cb; /* 구분선 */
+  --color-desk: #c9d1c3; /* 앱 바깥 바탕 */
+  --color-side: #f1ede3; /* 왼쪽 메뉴 종이 */
+  --color-soft: #f4f3ef; /* 카드 안 옅은 칸 */
   --color-chip: #e7e5df; /* 기본 배지 */
+  --color-better: #1f6b35; /* 비교: 좋아짐 */
+  --color-worse: #b4232c; /* 비교: 나빠짐 */
 
   /* 글꼴 (layout.tsx에서 next/font가 변수를 채워요) */
   --font-sans: var(--font-geist), var(--font-noto-kr), system-ui, sans-serif;
+  --font-hand: var(--font-nanum-pen), var(--font-sans);
   --font-mono: var(--font-geist-mono), var(--font-noto-kr), ui-monospace, monospace;
 
   /* 간격 (4의 배수) */
@@ -29,6 +36,10 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* 모서리 */
-  --radius: 4px; /* 메뉴 · 버튼 · 카드 모두 이것 하나 (12/12 영동 결정: 시안보다 더 각지게) */
+  /* 모서리 (12/22 최근 시안대로. 12/12의 "4px 하나"를 바꿨어요) */
+  --radius: 12px; /* 카드 · 메뉴 */
+  --radius-lg: 20px; /* 화면 틀 · 소개페이지의 큰 칸 */
+  --radius-btn: 8px; /* 버튼 · 입력 칸 */
+  --radius-chip: 6px; /* 판정 배지 */
+  --radius-pill: 999px; /* 둥근 버튼 · 거르기 버튼 */
 }

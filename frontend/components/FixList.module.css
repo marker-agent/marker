@@ -1,61 +1,71 @@
 .card {
   background: var(--color-paper);
   border-radius: var(--radius);
-  padding: 28px var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  padding: 20px 22px;
 }
 
 .title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 1.0625rem;
 }
 
 .desc {
-  margin: 0 0 var(--space-2);
-  font-size: 17px;
+  margin: 2px 0 var(--space-1);
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
 }
 
 .list {
   margin: 0;
   padding: 0;
-  list-style: none; /* ul의 점(•)을 지워요 */
+  list-style: none;
 }
 
-/* 한 줄: [근거 배지] [이유] [Q번호]. grid로 세 칸 폭을 고정해서 줄마다 칸이 맞아요 */
+/* 한 줄: [개수] [고치는 법] [버튼] */
 .row {
   display: grid;
-  grid-template-columns: 180px 1fr auto;
-  align-items: baseline;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) 14px;
+  padding: 14px 0;
   border-top: 1px solid var(--color-line);
-  font-size: 18px;
-  line-height: 1.55;
-  text-decoration: none; /* 줄 전체가 링크라 밑줄을 지워요 */
+  word-break: keep-all;
 }
 
-.row:hover {
-  background: var(--color-bg);
+.row:first-child {
+  border-top: 0;
 }
 
-.source {
-  justify-self: start;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius);
-  background: var(--marker-wrong);
-  font-size: 16px;
-  font-weight: 700;
-  /* 파일 이름이 길면 줄바꿈 대신 "…"로 자르고, 마우스를 올리면 전체가 보여요 (title) */
-  max-width: 100%;
+.row button {
+  font-size: 0.875rem;
+  font-weight: 500;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.qid {
-  font-family: var(--font-mono);
-  font-size: 16px;
+.count {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.count small {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.name {
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .row button {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

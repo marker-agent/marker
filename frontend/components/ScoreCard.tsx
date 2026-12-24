@@ -1,50 +1,57 @@
-// 점수 카드: 정답률 큰 숫자 + 정답 · 부분 · 오답 막대.
-// 숫자는 서버가 준 것을 그대로 보여 줘요. 화면에서 다시 계산하지 않아요.
-// 클릭 · useState가 없어서 "use client"가 필요 없어요 (서버에서 그려서 보냄).
+// 한눈에 보기: 한 문장 요약 + 정답 · 부분 · 오답 막대.
+// 숫자는 서버가 준 것을 그대로 보여 줘요. 오답만 wrong + missed로 더해요 (api.md 리포트).
+import type { ReportSummary } from "@/lib/api";
 import styles from "./ScoreCard.module.css";
 
-export default function ScoreCard({ summary }) {
-  const { correctRate, correct, partial, wrong, missed } = summary;
-
-  // 화면의 "오답"은 wrong + missed (api.md 리포트: 모른다고 한 것도 고쳐야 할 답)
+export default function ScoreCard({ summary }: { summary: ReportSummary }) {
+  const { judged, correct, partial, wrong, missed } = summary;
   const wrongTotal = wrong + missed;
+  const fixTotal = wrongTotal + partial;
+  const left = summary.judgeFailed + summary.notJudged + summary.excluded; // 점수에서 뺀 질문
 
-  // 똑같은 모양이 3번 반복되니, 다른 점(글자 · 개수 · 색)만 목록으로 두고 map으로 그려요
   const rows = [
-    { label: "정답", count: correct, chip: styles.chipOk },
-    { label: "부분", count: partial, chip: styles.chipPartial },
-    { label: "오답", count: wrongTotal, chip: styles.chipWrong },
+    { label: "정답", count: correct, desc: "문서와 맞아요", bar: styles.correct },
+    { label: "부분", count: partial, desc: "맞지만 빠진 말이 있어요", bar: styles.partial },
+    { label: "오답", count: wrongTotal, desc: "틀렸거나 모른다고 했어요", bar: styles.wrong },
   ];
 
+  if (judged === 0)
+    return (
+      <section aria-label="한눈에 보기" className={styles.card}>
+        <p className={styles.big}>아직 채점한 답이 없어요.</p>
+      </section>
+    );
+
   return (
-    <section aria-label="점수" className={styles.card}>
-      <div className={styles.rate}>
-        <span className={styles.label}>정답률</span>
-        <span className={styles.big}>
-          {Math.round(correctRate * 100)}
-          <span className={styles.percent}>%</span>
-        </span>
-      </div>
+    <section aria-label="한눈에 보기" className={styles.card}>
+      <p className={styles.big}>
+        질문 {judged}개 중 {correct}개를 맞게 답했어요.
+        <br />
+        {fixTotal > 0 ? `고칠 답은 ${fixTotal}개예요.` : "고칠 답이 없어요."}
+      </p>
 
-      <div className={styles.right}>
-        <div aria-hidden="true" className={styles.bar}>
-          <div className={styles.correct} style={{ flexGrow: correct }} />
-          <div className={styles.partial} style={{ flexGrow: partial }} />
-          <div className={styles.wrong} style={{ flexGrow: wrongTotal }} />
-        </div>
-
-        {/* 막대 아래 "정답 19 · 부분 3 · 오답 6" 줄 */}
-        <dl className={styles.legend}>
-          {rows.map((row) => (
-            <div key={row.label} className={styles.item}>
-              <dt>
-                <span className={`${styles.chip} ${row.chip}`}>{row.label}</span>
-              </dt>
-              <dd className={styles.count}>{row.count}</dd>
-            </div>
+      <div aria-hidden="true" className={styles.bar}>
+        {rows
+          .filter((row) => row.count > 0)
+          .map((row) => (
+            <div key={row.label} className={row.bar} style={{ flexGrow: row.count }} />
           ))}
-        </dl>
       </div>
+
+      <ul className={styles.legend}>
+        {rows.map((row) => (
+          <li key={row.label}>
+            <span aria-hidden="true" className={`${styles.dot} ${row.bar}`} />
+            {row.label} <b>{row.count}</b> {row.desc}
+          </li>
+        ))}
+      </ul>
+
+      {left > 0 && (
+        <p className={styles.note}>
+          질문 {summary.total}개 중 {left}개는 채점하지 못해서 뺐어요.
+        </p>
+      )}
     </section>
   );
 }
