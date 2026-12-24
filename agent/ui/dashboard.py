@@ -24,6 +24,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from collections import Counter
 from datetime import datetime
@@ -240,7 +241,37 @@ def build_run(
         "labels": label_card(rows, labels),
         "legend": legend_of(rows, items),
         "items": items,
+        "times": read_times(path.parent) if path.name == "verdicts.jsonl" else None,
     }
+
+
+TIMES_FILE = "times.json"  # marker ui가 돌린 검사의 걸린 시간 (결과 폴더 안)
+
+
+def times_of(out_dir: Path, started: datetime, seconds: float) -> dict:
+    """전체 · 봇 · 채점 시간(초). 그 밖 = 준비 · 다시 묻기 대기 · 되묻기 판단처럼 따로 안 재는 시간."""
+    answers = _read_whole_lines(out_dir / "answers.jsonl")
+    verdicts = _read_whole_lines(out_dir / "verdicts.jsonl")
+    bot = sum(_num(a.get("latency_ms")) or 0 for a in answers) / 1000
+    judge = sum((v.get("m1") or {}).get("seconds") or 0 for v in verdicts)
+    return {
+        "startedAt": started.isoformat(timespec="seconds"),
+        "totalSeconds": round(seconds, 1),
+        "botSeconds": round(bot, 1),
+        "judgeSeconds": round(judge, 1),
+        "otherSeconds": round(max(0.0, seconds - bot - judge), 1),
+    }
+
+
+def read_times(folder: Path) -> dict | None:
+    try:
+        d = json.loads((folder / TIMES_FILE).read_text(encoding="utf-8"))
+        return {
+            k: float(d[k])
+            for k in ("totalSeconds", "botSeconds", "judgeSeconds", "otherSeconds")
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def in_run_folder(path: Path) -> bool:
@@ -752,10 +783,14 @@ class CheckRunner:
         self.bots_dir = bots_dir
         self.runs_dir = runs_dir or self.here.runs_dir
         self.proc = None
+        self.reader: threading.Thread | None = None
         self.lines: list[str] = []
         self.out_dir: Path | None = None
         self.meta: dict = {}  # 실시간 화면 머리말: 봇 · 질문 파일 · 채점기 · 문항 수
         self.asking: list[dict] = []  # 물을 질문 순서 (지금 묻는 질문을 보여 주려고)
+        self.began: float | None = None  # 시작 · 끝 (time.monotonic)
+        self.ended: float | None = None
+        self.last_answer: tuple[int, float] = (0, 0.0)  # 받은 답 수, 그때 시각
 
     def command(self, opts: dict) -> tuple[list[str], Path]:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
@@ -832,6 +867,8 @@ class CheckRunner:
         except ValueError as e:
             return {"ok": False, "error": str(e)}
         self.lines, self.out_dir = [], out_dir
+        started, self.began, self.ended = datetime.now(), time.monotonic(), None
+        self.last_answer = (0, self.began)
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         self.proc = subprocess.Popen(
             cmd,
@@ -843,16 +880,33 @@ class CheckRunner:
             encoding="utf-8",
             errors="replace",
         )
-        threading.Thread(target=self._read, daemon=True).start()
+        self.reader = threading.Thread(
+            target=self._read, args=(self.proc, out_dir, started), daemon=True
+        )
+        self.reader.start()
         return {"ok": True, "outDir": out_dir.name}
 
-    def _read(self):
-        for line in self.proc.stdout:
+    def _read(self, proc, out_dir: Path, started: datetime):
+        began, lines = self.began, self.lines
+        for line in proc.stdout:
             if line.strip():
-                self.lines.append(line.rstrip())
+                lines.append(line.rstrip())
+        proc.wait()
+        ended = time.monotonic()
+        if proc is self.proc:
+            self.ended = ended
+        if out_dir.is_dir():  # 걸린 시간을 결과 폴더에 남긴다 (결과 화면이 읽음)
+            with contextlib.suppress(OSError):
+                (out_dir / TIMES_FILE).write_text(
+                    json.dumps(times_of(out_dir, started, ended - began), indent=2),
+                    encoding="utf-8",
+                )
 
     def status(self) -> dict:
         code = None if self.proc is None else self.proc.poll()
+        # 걸린 시간까지 적은 뒤에 끝난 걸로 본다 (바로 결과를 다시 읽으니까)
+        if code is not None and self.reader is not None:
+            self.reader.join(2)
         done = self.proc is not None and code is not None
         report = self.out_dir and (self.out_dir / "verdicts.jsonl").is_file()
         return {
@@ -879,6 +933,9 @@ class CheckRunner:
         쓰는 중인 줄은 건너뛴다. current는 지금 봇에 묻는 질문 (안 돌거나 다 물었으면 None).
         """
         out = {"meta": self.meta, "asked": 0, "judged": 0, "items": [], "current": None}
+        now = time.monotonic()
+        if self.began is not None:
+            out["elapsed"] = round((self.ended or now) - self.began, 1)
         if not self.out_dir:
             return out
         answers = _read_whole_lines(self.out_dir / "answers.jsonl")
@@ -901,6 +958,9 @@ class CheckRunner:
             )
         if self.proc and self.proc.poll() is None and len(answers) < len(self.asking):
             out["current"] = self.asking[len(answers)]
+            if self.last_answer[0] != len(answers):
+                self.last_answer = (len(answers), now)
+            out["currentSeconds"] = round(now - self.last_answer[1], 1)
         return out
 
 
