@@ -1,7 +1,7 @@
 """문서 올리기 · 목록 · 상태 · 지우기 (docs/api.md "문서 목록" · "문서 지우기").
 
 - POST /api/projects/{projectId}/documents (multipart/form-data, 폼 칸 file) → 202 문서 한 줄
-  PDF만 받는다. queued로 만들고 문서 큐에 넣는다. 읽기 · 자르기 · 임베딩은 작업자가 한다.
+  PDF만 받는다. queued로 만들고 문서 큐에 넣는다. 읽기 · 자르기는 작업자가 한다.
   같은 내용이 이미 있으면 409, 있는데 failed면 그 문서를 처음부터 다시 처리한다.
 - GET /api/projects/{projectId}/documents → 문서 목록
 - GET /api/documents/{documentId} → 목록의 한 줄과 같은 칸

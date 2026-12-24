@@ -1,7 +1,8 @@
 """작업자(RQ)가 부르는 작업들. 보통 함수라서 큐 없이도 바로 부를 수 있다.
 
 - run_evaluation(run_id): 평가 하나를 뒤에서 끝까지 (server/evaluation.py). API가 worker.enqueue_evaluation으로 넣음
-- process_document(document_id): 문서 하나를 읽기 → 자르기 → 임베딩 (server/documents.py)
+- process_document(document_id): 문서 하나를 읽기 → 자르기 → 저장 (server/documents.py)
+- embed_document(document_id): 그 문서의 빈 벡터 채우기. DOCUMENT_EMBED를 켰을 때만 큐에 들어감
 - fail_killed_document(document_id): 문서 작업 프로세스가 죽었을 때 (메모리 부족 등) failed로
 - fail_stale_on_start(): 작업자가 켜질 때 한 번, running인 채로 오래된 평가 · 문서를 failed로
 """
@@ -10,7 +11,7 @@ import logging
 
 import psycopg
 
-from server import documents, engine
+from server import documents, engine, worker
 from server.config import get_settings
 from server.documents_db import PgDocumentStore
 from server.evaluation import evaluate
@@ -37,9 +38,43 @@ def run_evaluation(run_id: int) -> dict:
 
 
 def process_document(document_id: int) -> dict:
-    """문서 하나를 처리한다. 상태는 document.status에 남기고, queued인 문서만 집는다."""
+    """문서 하나를 처리한다. 상태는 document.status에 남기고, queued인 문서만 집는다.
+
+    임베딩을 켰으면 done 뒤에 따로 큐에 넣는다. 못 넣어도 문서는 done이다 (작업자를 다시 켜면 채움).
+    """
     status = documents.process(document_id, PgDocumentStore(_connect), engine)
+    if status == "done" and get_settings().document_embed:
+        try:
+            worker.enqueue_embedding(document_id)
+        except Exception as e:
+            log.warning(
+                "문서 %d 임베딩 작업 넘기기 실패: %s", document_id, type(e).__name__
+            )
     return {"documentId": document_id, "status": status}
+
+
+def embed_document(document_id: int) -> dict:
+    """문서 하나의 빈 벡터를 채운다. 실패하면 RQ 실패 기록에 남고 문서는 done 그대로다."""
+    saved = documents.embed(
+        document_id, PgDocumentStore(_connect), engine.load_embedder()
+    )
+    return {"documentId": document_id, "embedded": saved}
+
+
+def enqueue_missing_embeddings() -> None:
+    """임베딩을 켰으면, 벡터가 빈 done 문서를 모두 큐에 넣는다 (문서 작업자가 켜질 때)."""
+    if not get_settings().document_embed:
+        return
+    try:
+        model = engine.load_embedder().model_id
+        ids = PgDocumentStore(_connect).documents_without_vector(model)
+        for document_id in ids:
+            worker.enqueue_embedding(document_id)
+    except Exception as e:
+        log.warning("빈 벡터 채우기 준비 실패: %s", type(e).__name__)
+        return
+    if ids:
+        log.info("벡터가 빈 문서 %d개를 임베딩 큐에 넣음", len(ids))
 
 
 def fail_killed_document(document_id: int) -> None:

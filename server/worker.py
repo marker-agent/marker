@@ -8,10 +8,11 @@
     uv run python -m server.worker                # 리눅스 · 맥에서 직접
     uv run rq worker -w server.worker.MarkerWorker --url <REDIS_URL> marker   # rq 명령으로 직접
 
-문서 처리는 큐와 작업자가 따로다 (임베딩이 무겁고 오래 걸려서 평가가 기다리지 않게):
+문서 처리는 큐와 작업자가 따로다 (평가와 서로 기다리지 않게). 읽기 · 자르기를 먼저 하고,
+임베딩(config DOCUMENT_EMBED, 기본 꺼짐)은 문서 큐가 비었을 때 한다:
 
     docker compose up document-worker
-    uv run --extra embed --extra pymupdf python -m server.worker documents
+    uv run --extra pymupdf python -m server.worker documents
 
 작업자가 켜질 때 한 번, running인 채로 오래된 평가 · 문서를 failed로 바꾼다 (MarkerWorker).
 """
@@ -32,6 +33,8 @@ log = logging.getLogger(__name__)
 QUEUE_NAME = "marker"  # 평가 작업 큐 이름 (API와 작업자가 같은 이름을 씀)
 DOCUMENT_QUEUE_NAME = "marker-documents"  # 문서 처리 큐
 DOCUMENT_TASK = "server.tasks.process_document"
+EMBED_QUEUE_NAME = "marker-embeddings"  # 문서 임베딩 큐 (DOCUMENT_EMBED를 켰을 때만)
+EMBED_TASK = "server.tasks.embed_document"
 # 작업 하나(평가 하나 · 문서 하나)의 시간 제한. 질문 수백 개 · 봇이 느리면 오래 걸려서 넉넉히.
 # runs_db.STALE_RUNNING_AFTER(2시간)보다 길면 정리가 먼저 failed로 바꿀 수 있으니 같게 맞춘다
 JOB_TIMEOUT = timedelta(hours=2)
@@ -62,16 +65,28 @@ def enqueue_evaluation(run_id: int, queue: Queue | None = None):
     )
 
 
-def enqueue_document(document_id: int, queue: Queue | None = None):
-    """문서 하나를 문서 큐에 넣는다. Redis가 꺼져 있으면 에러를 그대로 올린다."""
-    queue = queue or get_queue(DOCUMENT_QUEUE_NAME)
+def _enqueue_document_task(task: str, queue: Queue, document_id: int):
     return queue.enqueue_call(
-        DOCUMENT_TASK,
+        task,
         args=(document_id,),
         timeout=int(JOB_TIMEOUT.total_seconds()),
         result_ttl=int(RESULT_TTL.total_seconds()),
         failure_ttl=int(FAILURE_TTL.total_seconds()),
-        description=f"process_document(document_id={document_id})",
+        description=f"{task.rsplit('.', 1)[-1]}(document_id={document_id})",
+    )
+
+
+def enqueue_document(document_id: int, queue: Queue | None = None):
+    """문서 하나를 문서 큐에 넣는다. Redis가 꺼져 있으면 에러를 그대로 올린다."""
+    return _enqueue_document_task(
+        DOCUMENT_TASK, queue or get_queue(DOCUMENT_QUEUE_NAME), document_id
+    )
+
+
+def enqueue_embedding(document_id: int, queue: Queue | None = None):
+    """문서 하나의 임베딩을 임베딩 큐에 넣는다 (DOCUMENT_EMBED를 켰을 때만 부른다)."""
+    return _enqueue_document_task(
+        EMBED_TASK, queue or get_queue(EMBED_QUEUE_NAME), document_id
     )
 
 
@@ -99,9 +114,13 @@ def main(argv: list[str] | None = None) -> None:
     if args not in ([], ["documents"]):
         raise SystemExit("쓰는 법: python -m server.worker [documents]")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    worker = MarkerWorker(
-        [DOCUMENT_QUEUE_NAME if args else QUEUE_NAME], connection=redis_connection()
-    )
+    # 앞에 적은 큐부터 비운다
+    queues = [DOCUMENT_QUEUE_NAME, EMBED_QUEUE_NAME] if args else [QUEUE_NAME]
+    worker = MarkerWorker(queues, connection=redis_connection())
+    if args:
+        from server.tasks import enqueue_missing_embeddings
+
+        enqueue_missing_embeddings()
     worker.work(logging_level="INFO")
 
 

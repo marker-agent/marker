@@ -57,7 +57,10 @@ def split_text(text: str) -> list[str]:
 
 
 def load_embedder():
-    """agent/evidence/embed.py: encode(글 목록) → 벡터, model_id. 선택 설치 `embed`가 필요하다."""
+    """agent/evidence/embed.py: encode(글 목록) → 벡터, model_id. 모델은 엔진 기본값을 쓴다.
+
+    만드는 것만으로는 모델 · torch를 읽지 않는다. encode부터 선택 설치 `embed`가 필요하다.
+    """
     _use_agent()
     from evidence.embed import SentenceEmbedder
 

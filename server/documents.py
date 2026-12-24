@@ -1,4 +1,10 @@
-"""문서 처리 흐름: PDF 글자 읽기 → 자르기 → 임베딩 → 저장. DB 일(store)과 엔진은 밖에서 넣는다.
+"""문서 처리 흐름. DB 일(store)과 엔진은 밖에서 넣는다.
+
+- process: PDF 글자 읽기 → 자르기 → 조각 저장 → done. 임베딩 모델 · torch를 쓰지 않는다.
+- embed: done인 문서의 조각 중 벡터가 없는 것만 임베딩. 따로 도는 작업이고 기본은 꺼짐
+  (config의 DOCUMENT_EMBED). 실패해도 문서와 조각은 done 그대로 남는다.
+
+자르는 크기 · 겹침 · 임베딩 모델은 agent/evidence의 값을 쓴다 (server/engine.py).
 
 올린 원본은 UPLOAD_DIR에 `{documentId}.pdf`로 둔다 (올린 파일 이름은 경로에 쓰지 않음).
 API 서버와 작업자가 같은 폴더를 봐야 한다 (docker-compose.yml document-worker).
@@ -16,7 +22,7 @@ log = logging.getLogger(__name__)
 UPLOAD_DIR = ROOT / "data" / "uploads"  # data/는 .gitignore · .dockerignore에 있음
 # 자르는 방법을 바꾸면 올린다. 1은 id에 안 적고(doc1-p9-c3) 2부터 적는다(doc1-v2-p9-c3)
 CHUNK_VERSION = 1
-EMBED_BATCH = 16  # 이만큼씩 임베딩하고 저장 (chunksDone이 이 단위로 늘어남)
+EMBED_BATCH = 16  # 이만큼씩 임베딩하고 저장 (중간에 멈춰도 저장한 만큼은 남음)
 
 
 def file_path(document_id: int) -> Path:
@@ -32,8 +38,9 @@ def make_chunks(document_id: int, pages: list[dict], split) -> list[dict]:
     """쪽마다 잘라 [{id, page, order, text, version}]. order는 그 쪽 안 순서(1부터)."""
     out = []
     for page in pages:
-        # NUL 글자는 PostgreSQL이 받지 않는다
-        pieces = [t for t in split(page["text"].replace("\x00", "")) if t.strip()]
+        # NUL 글자는 PostgreSQL이 받지 않는다. 자른 뒤에 빼야 자르는 자리가 근거 검색과 같다
+        pieces = [t.replace("\x00", "") for t in split(page["text"])]
+        pieces = [t for t in pieces if t.strip()]
         for order, text in enumerate(pieces, 1):
             out.append(
                 {
@@ -48,7 +55,7 @@ def make_chunks(document_id: int, pages: list[dict], split) -> list[dict]:
 
 
 def process(document_id: int, store, engine) -> str:
-    """문서 하나를 끝까지. 돌려주는 값: done · failed · skipped(queued가 아님 · 그사이 지워짐)."""
+    """문서 하나를 읽고 잘라 저장한다. 돌려주는 값: done · failed · skipped(queued가 아님 · 그사이 지워짐)."""
     if not store.start(document_id):
         return "skipped"
     step = "read"
@@ -64,18 +71,28 @@ def process(document_id: int, store, engine) -> str:
         step = "save"
         if not store.save_chunks(document_id, len(pages), pages[0]["engine"], chunks):
             return "skipped"
-        step = "embed"
-        embedder = engine.load_embedder()
-        for i in range(0, len(chunks), EMBED_BATCH):
-            batch = chunks[i : i + EMBED_BATCH]
-            vectors = embedder.encode([c["text"] for c in batch])
-            pairs = [(c["id"], v) for c, v in zip(batch, vectors, strict=True)]
-            if not store.save_vectors(document_id, embedder.model_id, pairs):
-                return "skipped"
         return "done" if store.finish(document_id) else "skipped"
     except Exception as e:
         # 에러 원문에는 경로 · 접속 정보가 섞일 수 있어서 단계와 종류만 남긴다
         return _fail(store, document_id, f"{step}_failed: {type(e).__name__}")
+
+
+def embed(document_id: int, store, embedder) -> int:
+    """done인 문서에서 이 모델의 벡터가 없는 조각만 임베딩한다. 새로 저장한 조각 수.
+
+    다시 돌려도 있는 벡터는 건너뛴다. 채울 것이 없으면 모델을 읽지 않는다 (encode 때 처음 읽음).
+    에러는 그대로 올려 RQ 실패 기록에 남긴다. 문서 상태는 바꾸지 않는다.
+    """
+    todo = store.chunks_without_vector(document_id, embedder.model_id)
+    saved = 0
+    for i in range(0, len(todo), EMBED_BATCH):
+        batch = todo[i : i + EMBED_BATCH]
+        vectors = embedder.encode([text for _, text in batch])
+        pairs = [(cid, v) for (cid, _), v in zip(batch, vectors, strict=True)]
+        if not store.save_vectors(document_id, embedder.model_id, pairs):
+            break  # 그사이 문서가 지워짐
+        saved += len(pairs)
+    return saved
 
 
 def _fail(store, document_id: int, reason: str) -> str:

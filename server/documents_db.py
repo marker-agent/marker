@@ -166,10 +166,16 @@ def delete_document(
 # ---------- 작업자 (server/documents.py의 store) ----------
 
 
+_NO_VECTOR = (
+    "NOT EXISTS (SELECT 1 FROM marker.chunk_embedding e "
+    "WHERE e.chunk_id = c.id AND e.embed_model = %s)"
+)
+
+
 class PgDocumentStore:
     """documents.process가 쓰는 DB 저장. 부를 때마다 새 연결을 열고 바로 커밋한다 (진행이 보이게).
 
-    save_*와 finish는 문서가 그사이 지워졌거나 running이 아니면 False를 돌려준다.
+    save_*와 finish는 문서가 그사이 지워졌거나 맞는 상태가 아니면 False를 돌려준다.
     """
 
     def __init__(self, connect):
@@ -216,15 +222,40 @@ class PgDocumentStore:
                 )
         return True
 
+    def documents_without_vector(self, model: str) -> list[int]:
+        """done인데 이 모델의 벡터가 없는 조각이 있는 문서 id들."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT d.id FROM marker.document d "
+                "WHERE d.status = 'done' AND EXISTS ("
+                f"SELECT 1 FROM marker.chunk c WHERE c.document_id = d.id AND {_NO_VECTOR}"
+                ") ORDER BY d.id",
+                (model,),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def chunks_without_vector(
+        self, document_id: int, model: str
+    ) -> list[tuple[str, str]]:
+        """done인 문서에서 이 모델의 벡터가 없는 조각 [(chunk_id, 본문)]."""
+        with self._connect() as conn:
+            return conn.execute(
+                "SELECT c.id, c.content FROM marker.chunk c "
+                "JOIN marker.document d ON d.id = c.document_id "
+                f"WHERE d.id = %s AND d.status = 'done' AND {_NO_VECTOR} "
+                "ORDER BY c.page, c.paragraph",
+                (document_id, model),
+            ).fetchall()
+
     def save_vectors(
         self, document_id: int, model: str, vectors: list[tuple[str, list[float]]]
     ) -> bool:
-        """조각 묶음 하나의 임베딩 [(chunk_id, 벡터)]."""
+        """조각 묶음 하나의 임베딩 [(chunk_id, 벡터)]. 이미 있는 벡터는 그대로 둔다."""
         try:
             with self._connect() as conn:
                 row = conn.execute(
                     "SELECT id FROM marker.document "
-                    "WHERE id = %s AND status = 'running' FOR SHARE",
+                    "WHERE id = %s AND status = 'done' FOR SHARE",
                     (document_id,),
                 ).fetchone()
                 if row is None:
@@ -232,7 +263,8 @@ class PgDocumentStore:
                 with conn.cursor() as cur:
                     cur.executemany(
                         "INSERT INTO marker.chunk_embedding "
-                        "(chunk_id, embed_model, embedding) VALUES (%s, %s, %s::vector)",
+                        "(chunk_id, embed_model, embedding) VALUES (%s, %s, %s::vector) "
+                        "ON CONFLICT (chunk_id, embed_model) DO NOTHING",
                         [(cid, model, _vector(v)) for cid, v in vectors],
                     )
         except psycopg.errors.ForeignKeyViolation:  # 그사이 조각이 지워짐

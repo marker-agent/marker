@@ -75,15 +75,16 @@ services:
       redis:
         condition: service_healthy
 
-  # 문서 작업자 (RQ): 올린 PDF를 읽기 → 자르기 → 임베딩. 평가가 기다리지 않게 따로 떠요.
+  # 문서 작업자 (RQ): 올린 PDF를 읽기 → 자르기 → 저장. 평가가 기다리지 않게 따로 떠요.
   #   docker compose up --build document-worker
-  # 임베딩(torch) · PyMuPDF가 들어가서 이미지가 커요 (몇 GB). 처음 돌 때 모델(약 2GB)을 받아 hf-cache에 둬요.
+  # 임베딩은 기본 꺼짐. .env에 DOCUMENT_EMBED=1을 적고 --build로 다시 켜면 torch가 들어가고(몇 GB)
+  # 벡터가 빈 문서까지 채워요. 모델(약 2GB)은 처음 한 번 받아 hf-cache에 둬요.
   document-worker:
     build:
       context: .
       dockerfile: docker/worker/Dockerfile
       args:
-        UV_EXTRAS: "--extra embed --extra pymupdf"
+        UV_EXTRAS: "--extra pymupdf ${DOCUMENT_EMBED:+--extra embed}"
     container_name: marker-document-worker
     command: ["python", "-m", "server.worker", "documents"]
     profiles: ["worker"]

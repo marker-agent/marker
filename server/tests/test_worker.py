@@ -87,7 +87,12 @@ def test_enqueue_document_args():
 
 
 @pytest.mark.parametrize(
-    "func,expected", [(worker.DOCUMENT_TASK, [4]), ("server.tasks.run_evaluation", [])]
+    "func,expected",
+    [
+        (worker.DOCUMENT_TASK, [4]),
+        (worker.EMBED_TASK, []),  # 임베딩이 죽어도 문서는 done 그대로
+        ("server.tasks.run_evaluation", []),
+    ],
 )
 def test_killed_document_job_marks_failed(monkeypatch, func, expected):
     failed = []
@@ -108,9 +113,69 @@ def test_worker_main_picks_queue(monkeypatch):
         def work(self, logging_level):
             pass
 
+    started = []
     monkeypatch.setattr(worker, "MarkerWorker", W)
+    monkeypatch.setattr(tasks, "enqueue_missing_embeddings", lambda: started.append(1))
     worker.main([])
     worker.main(["documents"])
-    assert seen == [["marker"], ["marker-documents"]]
+    # 읽기 · 자르기가 먼저, 임베딩은 문서 큐가 비었을 때
+    assert seen == [["marker"], ["marker-documents", "marker-embeddings"]]
+    assert started == [1]  # 빈 벡터 채우기는 문서 작업자만
     with pytest.raises(SystemExit):
         worker.main(["document"])
+
+
+def test_enqueue_embedding_args():
+    q = FakeQueue()
+    worker.enqueue_embedding(4, queue=q)
+    [(func, kw)] = q.calls
+    assert kw["args"] == (4,)
+    assert import_attribute(func) is tasks.embed_document
+
+
+@pytest.fixture
+def embedding(monkeypatch):
+    """임베딩 설정 · 큐 · DB를 가짜로. sent에 큐에 넣은 문서 id가 쌓인다."""
+    state = SimpleNamespace(sent=[], fail=False)
+
+    def enqueue(document_id):
+        if state.fail:
+            raise RedisConnectionError("secret-host")
+        state.sent.append(document_id)
+
+    def switch(value):
+        monkeypatch.setenv("DOCUMENT_EMBED", value)
+
+    state.switch = switch
+    monkeypatch.setattr(worker, "enqueue_embedding", enqueue)
+    monkeypatch.setattr(tasks.documents, "process", lambda *a: "done")
+    monkeypatch.setattr(
+        documents_db.PgDocumentStore, "documents_without_vector", lambda s, m: [2, 5]
+    )
+    return state
+
+
+@pytest.mark.parametrize("value", ["", "0", "off"])
+def test_embedding_is_off_by_default(embedding, value):
+    embedding.switch(value)
+    assert tasks.process_document(4)["status"] == "done"
+    tasks.enqueue_missing_embeddings()
+    assert embedding.sent == []
+
+
+def test_embedding_on_enqueues_after_done_and_fills_missing(embedding, monkeypatch):
+    embedding.switch("1")
+    tasks.process_document(4)
+    tasks.enqueue_missing_embeddings()
+    assert embedding.sent == [4, 2, 5]
+    monkeypatch.setattr(tasks.documents, "process", lambda *a: "failed")
+    tasks.process_document(6)
+    assert 6 not in embedding.sent
+
+
+def test_embedding_queue_down_keeps_done(embedding, caplog):
+    embedding.switch("1")
+    embedding.fail = True
+    assert tasks.process_document(4) == {"documentId": 4, "status": "done"}
+    tasks.enqueue_missing_embeddings()
+    assert "secret-host" not in caplog.text
