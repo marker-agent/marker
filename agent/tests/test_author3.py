@@ -604,3 +604,16 @@ def test_value_conflict_only_when_other_value_said():
     wrong = q(answer="수령 후 30일 이내 환불됩니다.")
     why, _ = recheck3_verdict(wrong, rc(answer="수령 후 14일 이내입니다."))
     assert "30일 → 14일" in why
+
+
+def test_polarity_reads_answer_head_only():
+    # Codex 30 Q-28: 의도한 답에 네/아니요가 없는데 '지정할 수 있습니다'를 '예'로 읽어 '반대'로 잡던 것
+    from agentic.author3 import recheck3_verdict
+
+    q28 = q(answer="1년 이상 지속되면 지정할 수 있습니다. 자동 지정은 아닙니다.")
+    why, _ = recheck3_verdict(q28, rc(answer="아니요. 1년 이상이면 지정해야 합니다."))
+    assert why == ""
+    # 둘 다 첫머리에 있고 반대면 그대로 잡음 (M-09)
+    m09 = q(answer="네. 비상저감조치를 해야 합니다.")
+    why, _ = recheck3_verdict(m09, rc(answer="아니요. 당일 요건도 있어야 합니다."))
+    assert "예/아니요가 다름" in why

@@ -378,6 +378,15 @@ def recheck3_verdict(q: dict, rc: dict) -> tuple[str, list[str]]:
     """v1.0 판정(recheck_verdict) + 빠진 조건 · 단계 섞임 표시. 문서에 없음 문항엔 두 칸을 보지 않음.
     값 비교는 value_conflict로 바꿈 (다른 값을 말했을 때만 '답이 다름')."""
     why, flags = recheck_verdict(q, rc)
+    if why.startswith("다시 풀기와 다름: 예/아니요가 반대"):
+        # vet.answers_disagree는 예전 예/아니요 판정('할 수 있습니다'를 예로 읽음)이라 첫머리만 읽는 판정으로 다시 봄
+        # (12/24 Codex 30 Q-28: 의도한 답에 네/아니요가 없는데 '지정할 수 있습니다'를 예로 읽음)
+        a, b = polarity(q.get("answer", "")), polarity(rc.get("answer", ""))
+        why = (
+            f"다시 풀기와 다름: 예/아니요가 다름 (의도 {a}, 다시 풀기 {b})"
+            if a and b and a != b
+            else ""
+        )
     if why.startswith("다시 풀기와 다름: 의도한 답의 값이"):
         c = value_conflict(q.get("answer", ""), rc.get("answer", ""))
         if c:
