@@ -720,7 +720,8 @@ def ask_once(
                 "question": text,
                 "answer": out["answer"],
                 "sources": r.get("sources") or [],
-                "gold_answer": q["gold"],
+                # 함정의 정답 칸 글은 이유라 채점에는 안 쓴다 (#315). 화면에는 아래 gold로 보인다
+                "gold_answer": "" if q.get("type") == "trap" else q["gold"],
                 "gold_source": q["source"],
                 "gold_pages": q["pages"],
             },
