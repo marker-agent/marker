@@ -76,8 +76,8 @@ const post = (body: unknown): RequestInit => ({
 });
 
 /** 질문을 비우면 서버가 정해 둔 인사말로 연결만 확인해요 */
-export function askBot(botId: number, question?: string): Promise<BotAnswer> {
-  return request(`/bots/${botId}/test`, post({ question }));
+export function askBot(botId: number, question?: string, signal?: AbortSignal): Promise<BotAnswer> {
+  return request(`/bots/${botId}/test`, { ...post({ question }), signal });
 }
 
 export function getBots(): Promise<Bot[]> {

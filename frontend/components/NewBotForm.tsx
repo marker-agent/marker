@@ -1,7 +1,7 @@
 "use client";
 // 봇 등록 폼: 설명서 → 연결 → 문서 → 시험지 → 검사 시작.
 // 서버의 연결 확인은 등록된 봇에만 할 수 있어서, "연결 확인"을 누르면 봇을 먼저 등록해요.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   askBot,
@@ -43,11 +43,15 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
   // 이미 등록한 봇 · 올린 시험지. 다시 눌러도 같은 내용이면 또 만들지 않아요
   const registered = useRef<{ content: string; botId: number } | null>(null);
   const uploaded = useRef<{ file: File; name: string; questionSetId: number } | null>(null);
+  const testing = useRef<AbortController>(null);
   const [busy, setBusy] = useState<"test" | "start" | null>(null);
   const [reply, setReply] = useState<BotAnswer | null>(null);
   const [testError, setTestError] = useState("");
   const [startError, setStartError] = useState("");
   const [exam, setExam] = useState(exams.length > 0 ? String(exams[0].questionSetId) : UPLOAD);
+
+  // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록 · 검사 시작은 서버에 남는 일이라 취소하지 않아요)
+  useEffect(() => () => testing.current?.abort(), []);
 
   async function register(): Promise<number> {
     const bot = readBot(form.current);
@@ -80,9 +84,12 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
     setBusy("test");
     setReply(null);
     setTestError("");
+    const controller = new AbortController();
+    testing.current = controller;
     try {
-      setReply(await askBot(await register()));
+      setReply(await askBot(await register(), undefined, controller.signal));
     } catch (error) {
+      if (controller.signal.aborted) return;
       setTestError(errorText(error));
     }
     setBusy(null);

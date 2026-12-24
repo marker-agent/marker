@@ -254,8 +254,13 @@ const pairs = (text: string) => {
   return new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
 };
 
-export async function askBot(botId: number, question = "안녕하세요"): Promise<BotAnswer> {
+export async function askBot(
+  botId: number,
+  question = "안녕하세요",
+  signal?: AbortSignal,
+): Promise<BotAnswer> {
   await wait(700);
+  signal?.throwIfAborted();
   const asked = pairs(question);
   const [best] = report.turns
     .filter((t) => t.answer !== null)

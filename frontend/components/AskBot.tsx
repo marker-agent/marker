@@ -29,11 +29,15 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
   const [messages, setMessages] = useState<Message[]>([]);
   const [open, setOpen] = useState<number | null>(null); // 추가 칸이 열린 대화
   const list = useRef<HTMLDivElement>(null);
+  const asking = useRef<AbortController>(null);
   const waiting = messages.some((m) => m.answer === null && !m.error);
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, waiting]);
+
+  // 화면을 떠나면 기다리던 답을 취소해요
+  useEffect(() => () => asking.current?.abort(), []);
 
   const update = (index: number, change: Partial<Message>) =>
     setMessages((all) => all.map((m, i) => (i === index ? { ...m, ...change } : m)));
@@ -46,10 +50,13 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
     const index = messages.length;
     setMessages([...messages, { question, answer: null, sources: [], error: null, added: false }]);
     form.reset();
+    const controller = new AbortController();
+    asking.current = controller;
     try {
-      const { answer, sources } = await askBot(botId, question);
+      const { answer, sources } = await askBot(botId, question, controller.signal);
       update(index, { answer, sources });
     } catch (error) {
+      if (controller.signal.aborted) return;
       update(index, { error: errorText(error?.code) });
     }
   }
