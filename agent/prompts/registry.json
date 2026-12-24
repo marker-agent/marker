@@ -799,6 +799,54 @@
   "change": "처음 만듦",
   "why": "맥락이 빠져 다른 답이 맞을 수 있는 질문(12/23 C27) · 문서에 실제로 있는 '없음' 질문 거르기",
   "file": "agent.recheck.v1.0.txt",
-  "loadedBy": "agent/agentic/author2.py"
+  "loadedBy": "agent/agentic/author2.py · author3.py"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.find.v1.0",
+  "name": "agent.find",
+  "version": "v1.0",
+  "where": "출제 v1.2 ① 갈림 지점 찾기: 문서 전문 → 지점(rule · 답을 바꾸는 조건 · 미끼 · 근거), 함정은 빠진 속성 · 검색어",
+  "why": "Codex처럼 질문 전에 답이 갈리는 지점부터 (v1.1 검수 그대로 쓴 것 18/30 vs Codex 30/30)",
+  "file": "agent.find.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.write.v1.0",
+  "name": "agent.write",
+  "version": "v1.0",
+  "where": "출제 v1.2 ③ 답 먼저 질문: 지점이 있는 쪽 ±1 + 지점 · 근처 단서 → 지점마다 질문",
+  "why": "하윤 12/24 검수 규칙(규정 값을 질문에 쓰지 않기 · 상황 먼저 · 애매한 말 금지) + 바로 옆 단서를 놓친 M-02 · M-12",
+  "file": "agent.write.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.fix.v1.0",
+  "name": "agent.fix",
+  "version": "v1.0",
+  "where": "출제 v1.2 ⑥ 고치기: 코드 검사 · 다시 풀기에서 걸린 이유를 주고 한 번 고침",
+  "why": "Codex가 역검토로 10개를 고친 단계 (v1.1은 표시만 하고 통과시킴)",
+  "file": "agent.fix.v1.0.txt"
  }
 ]

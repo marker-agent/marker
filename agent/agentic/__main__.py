@@ -91,6 +91,14 @@ def main(argv=None):
         "--mix", help='유형별 개수 JSON 파일 (기본 {"직접 확인": 4, ...} 30개)'
     )
     s.add_argument("--max-usd", type=float, default=1.0)
+    s = sub.add_parser(
+        "author3",
+        help="출제 v1.2: Codex처럼 지점 찾기 → 주변 확인 → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기",
+    )
+    s.add_argument("--docs", required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--mix", help="유형별 개수 JSON 파일 (기본 30개)")
+    s.add_argument("--max-usd", type=float, default=1.5)
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
@@ -171,10 +179,11 @@ def main(argv=None):
             json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
         )
         out = got["summary"]
-    elif a.cmd == "author2":
+    elif a.cmd in ("author2", "author3"):
         from pathlib import Path
 
-        got = rt.author2(a.docs, load_json(a.mix) if a.mix else None, a.max_usd)
+        fn = rt.author2 if a.cmd == "author2" else rt.author3
+        got = fn(a.docs, load_json(a.mix) if a.mix else None, a.max_usd)
         d = Path(a.out_dir)
         d.mkdir(parents=True, exist_ok=True)
 

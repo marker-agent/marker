@@ -330,9 +330,28 @@ class Runtime:
 
     def author2(self, docs: str, mix: dict | None = None, max_usd: float = 1.0) -> dict:
         """출제 v1.1 (agentic.author2): 문서 전문으로 문서마다 몇 문항 + 다시 풀기 → {results, exam, key, summary}."""
+        from agentic.author2 import author_doc
+
+        def run(doc, pages, types, chat):
+            return author_doc(doc, pages, types, chat("author"), chat("recheck"))
+
+        return self._author_docs(docs, mix, max_usd, run)
+
+    def author3(self, docs: str, mix: dict | None = None, max_usd: float = 1.5) -> dict:
+        """출제 v1.2 (agentic.author3): Codex처럼 지점 찾기 → 주변 확인(코드) → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기."""
+        from agentic.author3 import author_doc
+
+        def run(doc, pages, types, chat):
+            parts = ("find", "write", "recheck", "fix")
+            return author_doc(doc, pages, types, {k: chat(k) for k in parts})
+
+        return self._author_docs(docs, mix, max_usd, run)
+
+    def _author_docs(self, docs: str, mix: dict | None, max_usd: float, run) -> dict:
+        """문서마다 run(doc, pages, types, chat) → 시험지 · 열쇠 · 요약. chat(부품 이름) = 비용을 부품별로 세는 LLM."""
         from collections import Counter
 
-        from agentic.author2 import DEFAULT_MIX, assign, author_doc, to_exam
+        from agentic.author2 import DEFAULT_MIX, assign, to_exam
 
         meter = Meter(max_usd=max_usd)
         lib = self.load_docs(docs)
@@ -340,12 +359,14 @@ class Runtime:
         for p in lib.pages:
             by_doc.setdefault(p["doc_id"], []).append(p)
         plan = assign(sorted(by_doc), mix or DEFAULT_MIX)
-        chat = Metered(self.chat, meter, "author")
-        chat_check = Metered(self.chat, meter, "recheck")
+
+        def chat(part):
+            return Metered(self.chat, meter, part)
+
         results = []
         for doc, types in plan.items():
             try:
-                results += author_doc(doc, by_doc[doc], types, chat, chat_check)
+                results += run(doc, by_doc[doc], types, chat)
             except BudgetExceeded:
                 results.append(
                     {
@@ -377,14 +398,16 @@ class Runtime:
             "passed": len(exam),
             "byType": {t: {"made": made[t], "passed": ok[t]} for t in made},
             "flagged": sum(1 for r in results if r["ok"] and r["flags"]),
+            "fixed": sum(1 for r in results if r["ok"] and r.get("fixedFrom")),
+            "spare": sum(1 for r in results if r.get("spare")),
             "dropped": [
                 {
                     "doc": r["doc"],
-                    "type": (r.get("q") or {}).get("type"),
+                    "type": (r.get("q") or r.get("point") or {}).get("type"),
                     "why": r["why"],
                 }
                 for r in results
-                if not r["ok"]
+                if not r["ok"] and not r.get("spare")
             ],
             "cost": meter.snapshot(),
         }
