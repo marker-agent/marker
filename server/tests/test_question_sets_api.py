@@ -246,6 +246,32 @@ def test_week2_sheet_and_key_merged_by_id(client, db):
     assert not hasattr(q1, "premise") and not hasattr(q3, "trap_answer")
 
 
+TRAP_REASON = "문서에 나와 있지 않아요. 자료에는 입원비 5만원만 있어요."
+
+
+def test_week1_trap_reason_saved_but_not_counted(client, db):
+    sheet = [
+        {**q, "gold_answer": TRAP_REASON} if q["id"] == "T-2" else q for q in WEEK1
+    ]
+    r = upload(client, jsonl(*sheet))
+    assert r.status_code == 201
+    assert r.json()["total"] == 3 and r.json()["withAnswer"] == 2
+    trap = db.inserted[0][3][1]
+    assert trap.type == "trap" and trap.expected_answer == TRAP_REASON
+
+
+def test_week2_trap_reason_saved_but_not_counted(client, db):
+    # 2주차는 type이 열쇠에 있어서, 합친 뒤의 type으로 세야 한다
+    sheet = [
+        {**q, "gold_answer": TRAP_REASON} if q["id"] == "Q-3" else q for q in SHEET
+    ]
+    r = upload(client, jsonl(*sheet), jsonl(*KEY))
+    assert r.status_code == 201
+    assert r.json()["total"] == 3 and r.json()["withAnswer"] == 2
+    trap = db.inserted[0][3][2]
+    assert trap.type == "trap" and trap.expected_answer == TRAP_REASON
+
+
 def test_week2_sheet_only_defaults_to_short(client, db):
     r = upload(client, jsonl(SHEET[0]))
     assert r.status_code == 201
@@ -282,11 +308,6 @@ def test_name_is_trimmed(client, db):
         ),
         (jsonl({"id": "a", "type": "yesno", "text": "x"}), "invalid_question", "yesno"),
         (jsonl({"id": "a", "text": ""}), "invalid_question", "text"),
-        (
-            jsonl({"id": "a", "type": "trap", "text": "x", "gold_answer": "있음"}),
-            "invalid_question",
-            "함정",
-        ),
         (
             jsonl({"id": "a", "type": "short", "text": "x", "clarifyWith": "청년"}),
             "invalid_question",

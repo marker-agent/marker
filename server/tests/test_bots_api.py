@@ -492,6 +492,18 @@ def test_create_bot_profile_empty_items_not_saved(client, db):
     assert "profile" not in db.bots[2]["config"]
 
 
+def test_create_bot_profile_items_are_trimmed(client, db):
+    profile = {
+        "topic": "  보험 상담 ",
+        "instructions": "\n해요체로 답해.\n짧게 답해.\n",
+    }
+    r = client.post("/api/projects/1/bots", json={**BOT, "profile": profile})
+    assert r.status_code == 201
+    want = {"topic": "보험 상담", "instructions": "해요체로 답해.\n짧게 답해."}
+    assert r.json()["profile"] == want
+    assert db.bots[1]["config"]["profile"] == want
+
+
 def test_create_bot_profile_length_limits(client, db):
     ok = {"instructions": "가" * 4000, "topic": "가" * 1000}
     assert (

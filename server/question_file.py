@@ -46,6 +46,11 @@ class Question:
     clarify_with: str | None = None
     clarify: dict | None = field(default=None)
 
+    @property
+    def has_answer(self) -> bool:
+        """채점에 쓸 정답이 있나. 함정(trap)의 정답 칸 글은 이유 설명이라 세지 않는다 (#279)."""
+        return self.type != "trap" and self.expected_answer is not None
+
 
 def read_jsonl(data: bytes, label: str) -> list[tuple[int, dict]]:
     """(줄 번호, 객체) 목록. 빈 줄은 건너뛴다. label은 에러에 쓰는 파일 이름 (시험지 · 열쇠)."""
@@ -197,12 +202,9 @@ def to_question(code: str, obj: dict, where: str) -> Question:
         raise BadQuestionFile("invalid_question", f"{where}: text(질문)가 비어 있어요")
 
     answer = _opt_str(obj, "gold_answer", where)
-    # 정답 칸을 비워도 되는 건 trap뿐이지만(data-format), 정답 없이 문서로만 채점하는 시험지도
-    # 있어서(api.md withAnswer · nothing_to_judge) 막지 않는다. 함정 질문에 정답이 있는 것만 막는다.
-    if qtype == "trap" and answer is not None:
-        raise BadQuestionFile(
-            "invalid_question", f"{where}: 함정(trap) 질문은 정답 칸을 비워요"
-        )
+    # 정답 칸은 비어 있어도 막지 않는다: 정답 없이 문서로만 채점하는 시험지도 있다
+    # (api.md withAnswer · nothing_to_judge). 함정(trap)은 비우거나 "문서에 나와 있지 않아요"와 이유를
+    # 적는데(#279), 이유는 사람이 읽는 설명이라 그대로 저장만 한다. 함정인지는 type으로 안다.
 
     clarify_with = _opt_str(obj, "clarifyWith", where)
     clarify = obj.get("clarify")

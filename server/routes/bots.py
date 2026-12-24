@@ -140,10 +140,9 @@ def _bot_config(body: NewBot) -> dict:
         if resp:
             config["response"] = resp
     if body.profile is not None:
-        # 빈 항목은 저장하지 않는다 (공백만 있어도 빈 것으로)
-        profile = {
-            k: v for k, v in body.profile.model_dump().items() if v and v.strip()
-        }
+        # 앞뒤 빈칸을 떼고, 빈 항목은 저장하지 않는다 (marker ui clean_profile과 같게)
+        items = body.profile.model_dump(exclude_none=True).items()
+        profile = {k: v.strip() for k, v in items if v.strip()}
         if profile:
             config["profile"] = profile
     return config
