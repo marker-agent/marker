@@ -1604,9 +1604,9 @@ rep(
  let qvis=[],qfrom=null;const qd=$("qwin"),qdClose=()=>{if(qd.hidden)return;qd.hidden=true;getSelection().removeAllRanges();if(qfrom&&qfrom.isConnected)qfrom.focus()};
  $("qrows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(!tr||String(getSelection()))return;const r=qvis[+tr.dataset.i],ul=(h,k)=>{const g=r.facts.filter(f=>f[1]===k);return g.length?`<h3>${h}</h3><ul>${g.map(f=>`<li>${esc(f[0])}</li>`).join("")}</ul>`:""};
   $("qwinT").textContent=[r.id,TYK[r.type]||r.kind||r.type].filter(Boolean).join(" · ");
-  /* 필수 문장이 정답 글에 그대로 있으면 형광펜, 하나라도 말이 다르면 목록으로 */
+  /* 정답 글에 그대로 있는 필수 문장은 형광펜. 하나라도 말이 다르면 필수 목록도 보여 준다 */
   const g=goldT(r),need=r.facts.filter(f=>f[1]).map(f=>f[0]).filter(Boolean),inAll=need.length>0&&need.every(x=>g.includes(x));
-  const on=Array(g.length).fill(false);if(inAll)need.forEach(x=>{for(let i=g.indexOf(x);i>=0;i=g.indexOf(x,i+x.length))on.fill(true,i,i+x.length)});
+  const on=Array(g.length).fill(false);need.forEach(x=>{for(let i=g.indexOf(x);i>=0;i=g.indexOf(x,i+x.length))on.fill(true,i,i+x.length)});
   let h="",i=0;while(i<g.length){let j=i;while(j<g.length&&on[j]===on[i])j++;const t=esc(g.slice(i,j));h+=on[i]?`<mark class="mk hit" title="필수">${t}</mark>`:t;i=j}
   const src=srcT(r);$("qwinB").innerHTML=`<h2 id="qwinQ">${esc(r.text||"")}</h2><p>${h}</p>${inAll?"":ul("필수",true)}${ul("곁가지",false)}${src==="—"?"":`<div class="src">${esc(src)}</div>`}`;
   qfrom=tr.querySelector("button");qd.hidden=false;$("qwinB").scrollTop=0;qd.querySelector(".dlg").focus()});
