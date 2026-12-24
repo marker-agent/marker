@@ -347,6 +347,36 @@ class Runtime:
 
         return self._author_docs(docs, mix, max_usd, run)
 
+    def graph(
+        self, docs: str, only: list[str] | None = None, max_usd: float = 1.0
+    ) -> dict:
+        """문서 그래프 시제품 (agentic.docgraph): 문서마다 절 → 규정 노드 · 관계. → {graphs, summary}."""
+        from agentic import docgraph
+
+        meter = Meter(max_usd=max_usd)
+        lib = self.load_docs(docs)
+        by_doc: dict[str, list[dict]] = {}
+        for p in lib.pages:
+            if not only or p["doc_id"] in only:
+                by_doc.setdefault(p["doc_id"], []).append(p)
+        chats = {k: Metered(self.chat, meter, k) for k in ("graph", "link")}
+        graphs, errors = {}, {}
+        for doc in sorted(by_doc):
+            try:
+                graphs[doc] = docgraph.build(doc, by_doc[doc], chats)
+            except BudgetExceeded:
+                errors[doc] = "예산 소진"
+                break
+            except Exception as e:  # 문서 하나가 실패해도 나머지는 계속
+                errors[doc] = f"{type(e).__name__}: {e}"[:200]
+        summary = {
+            "docs": {d: docgraph.stats(g) for d, g in graphs.items()},
+            "errors": errors,
+            "prompts": docgraph.PROMPTS,
+            "cost": meter.snapshot(),
+        }
+        return {"graphs": graphs, "summary": summary}
+
     def _author_docs(self, docs: str, mix: dict | None, max_usd: float, run) -> dict:
         """문서마다 run(doc, pages, types, chat) → 시험지 · 열쇠 · 요약. chat(부품 이름) = 비용을 부품별로 세는 LLM."""
         from collections import Counter

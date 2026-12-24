@@ -1,0 +1,315 @@
+"""문서 그래프 시제품 (12/24 하윤 제안 "문서가 1장 2장으로 나뉘니까 노드랑 관계 · 예외로 그래프를 만들어 놓기").
+
+왜: 출제 v1.1 검수에서 걸린 것 대부분이 '바로 옆을 다시 안 봄'(M-02 같은 표 다른 행 · M-12 바로 아래 ※ 군 지역)과
+'이어지는 규정을 못 이음'(선임 30일 → 신고 14일)이었다. 질문을 만들 때마다 문서 전문을 다시 읽히는 대신,
+문서를 한 번 규정 노드 + 관계(예외 · 대안 · 이어짐 · 참조 · 조건)로 펴 두면 출제 · 채점 · 약점 지도가 같이 쓸 수 있다.
+
+    ① 절 나누기      코드   여러 단 번호 제목(3.1.1.)으로 절을 가름. 목차 쪽의 같은 제목은 마지막 것(본문)만 씀
+    ② 절 안 노드     LLM    agent.graph: 절 몇 개씩 묶어 → 규정 노드 + 절 안 관계. 코드가 ※ · 다만 문장을 예외 후보로 줌
+    ③ 인용 확인      코드   노드 인용이 원문에 있나 (없으면 노드 · 그 관계 버림)
+    ④ 같은 표 행     코드   같은 쪽 같은 표의 행 노드끼리 '대안' (M-02: 비상경보장치 ↔ 간이소화장치)
+    ⑤ 절 사이 관계   LLM    agent.graph-link: 노드 목록(인용 없이 짧게)만 보고 다른 절끼리 이어짐 · 참조 · 예외
+
+새 라이브러리 없이 JSON으로 저장. 시제품이라 문서 2개(PUB-D01 · PUB-D05)로 먼저 본다.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+
+from prompts import load
+
+from agentic.author2 import _locate
+from agentic.author3 import CLUE, _norm, _units
+from agentic.llm import S, ask_json, obj, schema
+
+PROMPTS = {"agent.graph": "v1.0", "agent.graph-link": "v1.0"}
+GRAPH = load("agent.graph", PROMPTS["agent.graph"])
+LINK = load("agent.graph-link", PROMPTS["agent.graph-link"])
+
+KINDS = ["의무", "기준", "절차", "기한", "금액", "제재", "정의", "예외", "안내"]
+RELS = ["예외", "이어짐", "참조", "조건"]
+INT = {"type": "integer"}
+ARR_S = {"type": "array", "items": S}
+NODE = obj(
+    {
+        "id": S,
+        "kind": {"type": "string", "enum": KINDS},
+        "subject": S,
+        "condition": S,
+        "result": S,
+        "values": ARR_S,
+        "unstated": ARR_S,
+        "quote": S,
+        "page": INT,
+    }
+)
+EDGE = obj({"src": S, "dst": S, "rel": {"type": "string", "enum": RELS}, "note": S})
+GRAPH_FMT = schema(
+    "graph",
+    {
+        "nodes": {"type": "array", "items": NODE},
+        "edges": {"type": "array", "items": EDGE},
+    },
+)
+LINK_FMT = schema("links", {"edges": {"type": "array", "items": EDGE}})
+
+BATCH_CHARS = 9000  # 한 번에 보낼 절 글자 수 (절 하나가 더 길면 그 절만)
+TABLE_NEAR = 4  # 같은 표에서 몇 행 안쪽까지 '대안'으로 이을지 (author3.clues와 같은 값)
+MOST_CLUE_HINTS = 12
+
+_HEAD = re.compile(
+    r"^(\d+(?:\.\d+)+)\.?\s+(\S.{0,45})$"
+)  # 3.1.1. 제목 (한 단 '1.'은 목록 항목과 헷갈려 안 씀)
+_NOISE = re.compile(r"^(?:찾기 쉬운 생활법령|\d+\s*/\s*\d+|\[표\].*|\|[\s|:-]*\|)$")
+
+
+def sections(doc: str, pages: list[dict]) -> list[dict]:
+    """① 쪽 목록 → 절 [{id, doc, title, pages, text}]. text에는 쪽이 바뀌는 곳마다 [쪽 N]."""
+    lines = []  # (쪽, 줄)
+    for p in sorted(pages, key=lambda p: p["page"]):
+        for line in p["text"].splitlines():
+            t = line.strip()
+            if t and not _NOISE.match(t):
+                lines.append((p["page"], t))
+    last = {}  # 제목 번호 → 마지막으로 나온 줄 위치 (앞쪽 목차는 건너뜀)
+    for i, (_, t) in enumerate(lines):
+        m = _HEAD.match(t)
+        if m:
+            last[m.group(1)] = i
+    starts = sorted((i, num) for num, i in last.items())
+    out = []
+    for k, (i, num) in enumerate(starts):
+        end = starts[k + 1][0] if k + 1 < len(starts) else len(lines)
+        body = lines[i + 1 : end]
+        if not body:
+            continue
+        text, cur = [], None
+        for pg, t in body:
+            if pg != cur:
+                text.append(f"[쪽 {pg}]")
+                cur = pg
+            text.append(t)
+        out.append(
+            {
+                "id": num,
+                "doc": doc,
+                "title": _HEAD.match(lines[i][1]).group(2).strip(),
+                "pages": sorted({pg for pg, _ in body}),
+                "text": "\n".join(text),
+            }
+        )
+    return out
+
+
+def clue_hints(sec: dict) -> list[str]:
+    """절 안의 ※ · 다만 · 제외 … 문장 (예외 후보로 LLM에 줌)."""
+    units = _units(re.sub(r"\[쪽 \d+\]", "", sec["text"]))
+    got = [u for u in units if not u.startswith("|") and CLUE.search(u)]
+    return got[:MOST_CLUE_HINTS]
+
+
+def batches(secs: list[dict]) -> list[list[dict]]:
+    out: list[list[dict]] = []
+    size = 0
+    for s in secs:
+        if not out or size + len(s["text"]) > BATCH_CHARS:
+            out.append([])
+            size = 0
+        out[-1].append(s)
+        size += len(s["text"])
+    return out
+
+
+def _user(batch: list[dict]) -> str:
+    parts = []
+    for s in batch:
+        hints = "\n".join(f"- {h}" for h in clue_hints(s))
+        parts.append(
+            f'<section id="{s["id"]}" title="{s["title"]}">\n{s["text"]}\n</section>\n'
+            f'<clues section="{s["id"]}">\n{hints}\n</clues>'
+        )
+    return "<sections>\n" + "\n".join(parts) + "\n</sections>"
+
+
+def _table_of(node: dict, pages: list[dict]) -> tuple[int, int, int] | None:
+    """노드 인용이 표 행이면 (쪽, 표 번호, 행 번호)."""
+    if not node["quote"].lstrip().startswith("|"):
+        return None
+    p = next((p for p in pages if p["page"] == node["page"]), None)
+    if p is None:
+        return None
+    q = _norm(node["quote"])[:30]
+    table, prev_row = -1, False
+    for i, u in enumerate(_units(p["text"])):
+        row = u.startswith("|")
+        if row and not prev_row:
+            table += 1
+        prev_row = row
+        if row and q and q in _norm(u):
+            return (p["page"], table, i)
+    return None
+
+
+def extract(doc: str, pages: list[dict], chat) -> dict:
+    """② · ③ · ④: 절마다 노드 + 절 안 관계, 인용 확인, 같은 표 대안. → {sections, nodes, edges, dropped}"""
+    secs = sections(doc, pages)
+    nodes: list[dict] = []
+    edges: list[dict] = []
+    dropped: list[dict] = []
+    for batch in batches(secs):
+        got = ask_json(chat, GRAPH, _user(batch), GRAPH_FMT)
+        ids = {s["id"] for s in batch}
+        rename = {}  # LLM id → 우리 id (절 번호 + 순번, 코드가 다시 매김)
+        count: dict[str, int] = {}
+        for n in got.get("nodes", []):
+            sec = n["id"].split("#")[0]
+            if sec not in ids:  # 절 번호가 틀리면 쪽으로 찾음
+                sec = next(
+                    (s["id"] for s in batch if n["page"] in s["pages"]), batch[0]["id"]
+                )
+            found = _locate(n["quote"], n["page"], pages)
+            if found is None:
+                dropped.append(
+                    {"why": "인용이 원문에 없음", "quote": n["quote"][:80], "sec": sec}
+                )
+                continue
+            count[sec] = count.get(sec, 0) + 1
+            nid = f"{doc}:{sec}#{count[sec]}"
+            rename[n["id"]] = nid
+            nodes.append(
+                {**n, "id": nid, "doc": doc, "section": sec, "page": found["page"]}
+            )
+        for e in got.get("edges", []):
+            src, dst = rename.get(e["src"]), rename.get(e["dst"])
+            if src and dst and src != dst:
+                edges.append({**e, "src": src, "dst": dst, "by": "절 안"})
+            else:
+                dropped.append({"why": "관계 끝 노드가 없음", "edge": e})
+    edges += table_edges(nodes, pages)
+    return {"sections": secs, "nodes": nodes, "edges": edges, "dropped": dropped}
+
+
+def table_edges(nodes: list[dict], pages: list[dict]) -> list[dict]:
+    """④ 같은 쪽 같은 표에서 TABLE_NEAR행 안쪽의 행 노드끼리 '대안' (양쪽 다 읽어야 고를 수 있음)."""
+    rows = [(n, _table_of(n, pages)) for n in nodes]
+    rows = [(n, t) for n, t in rows if t]
+    out = []
+    for i, (a, ta) in enumerate(rows):
+        for b, tb in rows[i + 1 :]:
+            if ta[:2] == tb[:2] and 0 < abs(ta[2] - tb[2]) <= TABLE_NEAR:
+                out.append(
+                    {
+                        "src": a["id"],
+                        "dst": b["id"],
+                        "rel": "대안",
+                        "note": "같은 표의 다른 행",
+                        "by": "코드",
+                    }
+                )
+    return out
+
+
+def _brief(n: dict) -> dict:
+    return {
+        "id": n["id"],
+        "section": n["section"],
+        "kind": n["kind"],
+        "subject": n["subject"],
+        "condition": n["condition"],
+        "result": n["result"],
+        "values": n["values"],
+    }
+
+
+def link(graph: dict, chat) -> None:
+    """⑤ 절 사이 관계: 노드 목록만 보고 (문서 전문 없이) → graph['edges']에 더함."""
+    nodes = graph["nodes"]
+    if len({n["section"] for n in nodes}) < 2:
+        return
+    by = {n["id"]: n for n in nodes}
+    brief = "\n".join(json.dumps(_brief(n), ensure_ascii=False) for n in nodes)
+    got = ask_json(chat, LINK, f"<nodes>\n{brief}\n</nodes>", LINK_FMT)
+    have = {(e["src"], e["dst"]) for e in graph["edges"]}
+    for e in got.get("edges", []):
+        a, b = by.get(e["src"]), by.get(e["dst"])
+        if not a or not b or a["section"] == b["section"]:
+            graph["dropped"].append({"why": "절 사이 관계가 아님", "edge": e})
+            continue
+        if (e["src"], e["dst"]) not in have:
+            graph["edges"].append({**e, "by": "절 사이"})
+            have.add((e["src"], e["dst"]))
+
+
+def build(doc: str, pages: list[dict], chats: dict) -> dict:
+    """문서 하나 → 그래프. chats: {"graph", "link"} (부품별 비용)."""
+    g = extract(doc, pages, chats["graph"])
+    link(g, chats["link"])
+    return g
+
+
+def stats(g: dict) -> dict:
+    from collections import Counter
+
+    return {
+        "sections": len(g["sections"]),
+        "nodes": len(g["nodes"]),
+        "edges": len(g["edges"]),
+        "byKind": dict(Counter(n["kind"] for n in g["nodes"])),
+        "byRel": dict(Counter(e["rel"] for e in g["edges"])),
+        "dropped": len(g["dropped"]),
+        "unstated": sum(len(n["unstated"]) for n in g["nodes"]),
+    }
+
+
+def to_html(graphs: dict[str, dict]) -> str:
+    """검토용 한 장: 절마다 노드 표 + 관계."""
+    e_ = html.escape
+    out = [
+        "<!doctype html><meta charset=utf-8><title>문서 그래프 시제품</title>",
+        "<style>body{font:14px/1.5 sans-serif;margin:24px;max-width:1200px}"
+        "table{border-collapse:collapse;width:100%;margin:6px 0 18px}"
+        "td,th{border:1px solid #ddd;padding:4px 6px;vertical-align:top}"
+        "th{background:#f4f4f4}.k{white-space:nowrap}.q{color:#555;font-size:12px}"
+        ".rel{display:inline-block;padding:0 6px;border-radius:8px;background:#eef}"
+        "h2{margin-top:36px}h3{margin:18px 0 4px}</style>",
+        "<h1>문서 그래프 시제품</h1>",
+    ]
+    for doc, g in graphs.items():
+        s = stats(g)
+        out.append(
+            f"<h2>{e_(doc)}</h2><p>절 {s['sections']} · 노드 {s['nodes']} · 관계 {s['edges']}"
+            f" · 버림 {s['dropped']}<br>노드 종류 {e_(json.dumps(s['byKind'], ensure_ascii=False))}"
+            f"<br>관계 종류 {e_(json.dumps(s['byRel'], ensure_ascii=False))}</p>"
+        )
+        by = {n["id"]: n for n in g["nodes"]}
+        for sec in g["sections"]:
+            ns = [n for n in g["nodes"] if n["section"] == sec["id"]]
+            if not ns:
+                continue
+            out.append(
+                f"<h3>{e_(sec['id'])} {e_(sec['title'])} <small>(쪽 {sec['pages'][0]}~{sec['pages'][-1]})</small></h3>"
+                "<table><tr><th>id</th><th>종류</th><th>누가 · 조건 → 결과</th><th>값</th><th>안 적힌 것</th><th>관계</th></tr>"
+            )
+            for n in ns:
+                rel = [
+                    f"<span class=rel>{e_(x['rel'])}</span> → {e_(x['dst'].split(':')[1])}"
+                    f" <small>{e_(by[x['dst']]['subject'][:20])}</small>"
+                    for x in g["edges"]
+                    if x["src"] == n["id"]
+                ] + [
+                    f"← <span class=rel>{e_(x['rel'])}</span> {e_(x['src'].split(':')[1])}"
+                    for x in g["edges"]
+                    if x["dst"] == n["id"]
+                ]
+                out.append(
+                    f"<tr><td class=k>{e_(n['id'].split(':')[1])}</td><td class=k>{e_(n['kind'])}</td>"
+                    f"<td><b>{e_(n['subject'])}</b> · {e_(n['condition'])} → {e_(n['result'])}"
+                    f"<div class=q>[쪽 {n['page']}] {e_(n['quote'][:200])}</div></td>"
+                    f"<td>{e_(', '.join(n['values']))}</td><td>{e_(', '.join(n['unstated']))}</td>"
+                    f"<td>{'<br>'.join(rel)}</td></tr>"
+                )
+            out.append("</table>")
+    return "\n".join(out)

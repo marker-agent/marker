@@ -2,6 +2,7 @@
 
     uv run python -m agentic inspect --docs <PDF 폴더>
     uv run --extra embed python -m agentic explore --bot <봇 설정.json> --docs <PDF 폴더> [--seeds 질문.jsonl] [--personas 사람.json] [--max-questions 20 --max-usd 1.0]
+    uv run python -m agentic graph --docs <PDF 폴더> --only PUB-D01,PUB-D05 --out-dir <폴더>   (문서 그래프 시제품)
     uv run python -m agentic personas --docs <PDF 폴더> [-n 4]   (페르소나 후보, 사용자 확인 뒤 --personas로)
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
@@ -99,6 +100,14 @@ def main(argv=None):
     s.add_argument("--out-dir", required=True)
     s.add_argument("--mix", help="유형별 개수 JSON 파일 (기본 30개)")
     s.add_argument("--max-usd", type=float, default=1.5)
+    s = sub.add_parser(
+        "graph",
+        help="문서 그래프 시제품: 절 → 규정 노드 · 관계(예외 · 대안 · 이어짐 · 참조)",
+    )
+    s.add_argument("--docs", required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--only", default="", help="문서 id 쉼표로 (예: PUB-D01,PUB-D05)")
+    s.add_argument("--max-usd", type=float, default=1.0)
     s = sub.add_parser("personas", help="문서를 보고 페르소나 후보 제안 (LLM 한 번)")
     s.add_argument("--docs", required=True)
     s.add_argument("-n", type=int, default=4)
@@ -196,6 +205,23 @@ def main(argv=None):
         rows("exam.jsonl", got["exam"])
         rows("key.jsonl", got["key"])
         rows("results.jsonl", got["results"])
+        (d / "summary.json").write_text(
+            json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        out = got["summary"]
+    elif a.cmd == "graph":
+        from pathlib import Path
+
+        from agentic.docgraph import to_html
+
+        only = [x.strip() for x in a.only.split(",") if x.strip()]
+        got = rt.graph(a.docs, only or None, a.max_usd)
+        d = Path(a.out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "graph.json").write_text(
+            json.dumps(got["graphs"], ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        (d / "graph.html").write_text(to_html(got["graphs"]), encoding="utf-8")
         (d / "summary.json").write_text(
             json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
         )

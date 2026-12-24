@@ -848,5 +848,37 @@
   "where": "출제 v1.2 ⑥ 고치기: 코드 검사 · 다시 풀기에서 걸린 이유를 주고 한 번 고침",
   "why": "Codex가 역검토로 10개를 고친 단계 (v1.1은 표시만 하고 통과시킴)",
   "file": "agent.fix.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/docgraph.py",
+  "version": "v1.0",
+  "id": "agent.graph.v1.0",
+  "name": "agent.graph",
+  "where": "문서 그래프 ② 절 몇 개 → 규정 노드(누가 · 조건 · 결과 · 값 · 안 적힌 것 · 원문 인용) + 절 안 관계(예외 · 이어짐 · 참조 · 조건)",
+  "why": "질문마다 문서 전문을 다시 읽히는 대신 규정 · 예외 · 이어짐을 한 번 펴 두기 (v1.1 검수: 옆 행 · ※ 단서 · 이어지는 규정을 놓침)",
+  "file": "agent.graph.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/docgraph.py",
+  "version": "v1.0",
+  "id": "agent.graph-link.v1.0",
+  "name": "agent.graph-link",
+  "where": "문서 그래프 ⑤ 노드 목록만 보고 다른 절끼리 이어짐 · 참조 · 예외",
+  "why": "선임 30일 → 신고 14일처럼 절을 넘는 이어짐 (CX-01)",
+  "file": "agent.graph-link.v1.0.txt"
  }
 ]
