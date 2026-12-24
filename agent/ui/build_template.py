@@ -1643,5 +1643,20 @@ rep(
     "#v-results dd{overflow-wrap:anywhere}.cmpS:empty{display:none}",
 )
 
+# 직접 묻기: 예시 질문은 입력칸만 채운다(묻는 건 버튼으로). 오류는 쉬운 말 + 자세히 (12/24 조영동, #318)
+rep(
+    'if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}',
+    'if(b){$("askq").value=b.textContent;$("askq").focus()}',
+)
+rep(
+    '$("askout").innerHTML=`<p class="smsg bad">${esc(r.error)}</p>`;return}',
+    '$("askout").innerHTML=`<div class="askerr"><p class="smsg bad">${esc(r.error)}</p>${r.detail?`<details><summary>자세히</summary><p>${esc(r.detail)}</p></details>`:""}</div>`;return}',
+)
+rep(
+    ".cmpS:empty{display:none}",
+    """#askout{margin-top:24px}#askout:empty{margin:0}.askerr details{margin-top:8px;font-size:12.5px;color:var(--mute)}.askerr summary{cursor:pointer;width:max-content}.askerr details p{margin:6px 0 0;overflow-wrap:anywhere}
+.cmpS:empty{display:none}""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

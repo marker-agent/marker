@@ -494,7 +494,8 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .qdb h3{margin:24px 0 6px;font-size:.86em;font-weight:600;color:var(--mute)}.qdb ul{margin:0;padding-left:1.2em;font-size:.94em}.qdb li+li{margin-top:4px}.qdb .src{margin-top:28px;font-size:.86em;color:var(--dim)}
 /* 선택칸: 화살표를 테두리에서 띄우고 모든 화면에서 같게 */
 :is(.pick,.orow,.rej,.form,.askbar) select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:13px}
-#v-results dd{overflow-wrap:anywhere}.cmpS:empty{display:none}.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
+#v-results dd{overflow-wrap:anywhere}#askout{margin-top:24px}#askout:empty{margin:0}.askerr details{margin-top:8px;font-size:12.5px;color:var(--mute)}.askerr summary{cursor:pointer;width:max-content}.askerr details p{margin:6px 0 0;overflow-wrap:anywhere}
+.cmpS:empty{display:none}.cmpS{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute);overflow-wrap:anywhere}.btn:disabled{opacity:.4;cursor:default}
 .jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}.form label,.form .fld{align-content:start}.jnote{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mute)}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;max-width:860px}.pick label{display:grid;gap:6px;min-width:0}.pick select{width:100%;height:38px;border-radius:6px;text-overflow:ellipsis}.pick select:disabled{color:var(--dim);opacity:1}.pick>i{font-style:normal;font-size:16px;line-height:38px;color:var(--mute)}
 .rb .rq .q,.fi>div>p:first-child{font-size:18px;font-weight:600;line-height:1.45;color:var(--ink)}.ri .id,.fi .id{line-height:26px}.rb .rs{margin:3px 0 8px}
@@ -1017,9 +1018,9 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
   const bp=S&&S.bots[+sel.value],pr=bp?bp.profile:{};$("askPf").textContent=[pr.topic&&"봇 주제 · "+pr.topic,pr.audience&&"대상 · "+pr.audience].filter(Boolean).join("   ");
   $("askGo").disabled=!api()||busy;$("askGo").title=api()?"":"marker ui 창에서만 돌아요"};
  $("askBot").addEventListener("change",()=>window.askView());
- $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}});
+ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("askq").value=b.textContent;$("askq").focus()}});
  $("askq").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("askf").requestSubmit()}});
- const show=r=>{if(!r.ok){$("askout").innerHTML=`<p class="smsg bad">${esc(r.error)}</p>`;return}
+ const show=r=>{if(!r.ok){$("askout").innerHTML=`<div class="askerr"><p class="smsg bad">${esc(r.error)}</p>${r.detail?`<details><summary>자세히</summary><p>${esc(r.detail)}</p></details>`:""}</div>`;return}
   const src=r.sources||[],gp=(r.goldPages||[]).map(PGL2).join(", ");
   $("askout").innerHTML=`<div class="askres"><div class="dh"><span>${esc(r.question)}</span>${r.verdict?vtag(r.verdict):'<span class="tag v-none"><b class="bk">채점 안 함</b></span>'}</div><div class="db">
    <div><div class="blk"><div class="lb"><span>봇 답 · ${esc(r.bot)}</span><span>${r.latencyMs!=null?Math.round(r.latencyMs)+" ms":""}</span></div><p class="say">${esc(r.answer||"(빈 답)")}</p></div>

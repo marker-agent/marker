@@ -629,7 +629,7 @@ def ask_once(
     시험지에 같은 질문이 있으면 그 정답으로 규칙(m0) 채점까지 한다. 없으면 정답이 없어서 채점은 안 한다.
     키는 쓰지 않는다 (LLM 채점 없음). 봇 오류 문구는 connect.http_bot이 키 · 주소를 가린 그대로.
     """
-    from connect.http_bot import BotError, ask
+    from connect.http_bot import BotError, BotGaveUpError, ask
     from connect.run_ask import load_bot
     from judge.rule import judge
 
@@ -647,7 +647,18 @@ def ask_once(
         bot = load_bot(Path(b["full"]))
         r = (asker or ask)(bot, text, env=env)
     except (BotError, ValueError) as e:
-        return {"ok": False, "error": f"봇이 답하지 못했어요: {e}"}
+        why = str(e)
+        if isinstance(e, BotGaveUpError) and "timed out" in why:
+            easy = "봇이 시간 안에 답하지 않았어요. 잠시 뒤에 다시 물어봐 주세요."
+        elif isinstance(e, BotGaveUpError) and (
+            "URLError" in why or "ConnectionRefused" in why
+        ):
+            easy = (
+                "봇에 연결할 수 없어요. 봇이 켜져 있는지, 주소가 맞는지 확인해 주세요."
+            )
+        else:
+            return {"ok": False, "error": f"봇이 답하지 못했어요: {why}"}
+        return {"ok": False, "error": easy, "detail": why}
     sources = [
         {
             "source": x.get("source"),

@@ -630,6 +630,36 @@ def test_직접_묻기_오류(tmp_path, fake_bot):
     assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
 
 
+def test_직접_묻기_연결_오류는_쉬운_말과_자세히로(tmp_path):
+    import socket
+
+    from connect.http_bot import BotGaveUpError, ask
+    from ui.dashboard import ask_once
+
+    with socket.socket() as s:  # 닫은 포트 = 꺼진 봇
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    bots = _ask_setup(tmp_path, f"http://127.0.0.1:{port}/chat")
+
+    def once(asker):
+        return ask_once(
+            {"bot": "0", "question": "?"},
+            bots_dir=bots,
+            base=tmp_path,
+            env={},
+            asker=asker,
+        )
+
+    r = once(lambda bot, text, env: ask(bot, text, sleep=lambda s: None, env=env))
+    assert r["ok"] is False and r["error"].startswith("봇에 연결할 수 없어요")
+    assert "URLError" not in r["error"] and "URLError" in r["detail"]
+
+    def slow(bot, text, env):
+        raise BotGaveUpError(3, "TimeoutError: timed out")
+
+    assert "시간 안에" in once(slow)["error"]
+
+
 def test_직접_묻기_화면은_연결됐다():
     from ui.dashboard import TEMPLATE
 
@@ -637,6 +667,9 @@ def test_직접_묻기_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert todo == ""  # 문서까지 모든 메뉴가 연결됐다
     assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
+    # 예시 질문은 입력칸만 채운다. 묻는 건 "봇에게 묻기"
+    sugg = re.search(r'\$\("sugg"\)\.addEventListener\("click".*', html).group(0)
+    assert "requestSubmit" not in sugg
 
 
 # ── 화면을 옮기는 버튼 (12/18): 거르기 칩 사이에 섞이지 않고, 이름에 →가 있다 ──
