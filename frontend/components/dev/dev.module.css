@@ -1,0 +1,655 @@
+/* 개발자 소개 · 사용 가이드가 같이 쓰는 CSS (시안 developers.html · app/guide.css). 어두운 바탕 */
+.page {
+  --dev-line: #2a2a26;
+  --dev-line-strong: #3a3a35;
+  --dev-card: #1d1d1a;
+  --dev-black: #0b0b0a;
+  --dev-text: #edebe5;
+  --dev-soft: #b8b5ad;
+  --dev-dim: #9a978f;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-ink);
+  color: var(--dev-text);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  scroll-behavior: smooth;
+}
+.page :focus-visible {
+  outline-color: var(--color-point);
+}
+.page code,
+.page pre {
+  font-family: var(--font-mono);
+}
+.page > main,
+.layout {
+  flex: 1;
+}
+.point {
+  color: var(--color-point);
+}
+.header > div,
+.footer > div,
+.hero,
+.section,
+.layout {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+.header {
+  border-bottom: 1px solid var(--dev-line);
+}
+.header > div {
+  min-height: 76px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+}
+.header a {
+  text-decoration: none;
+}
+.logo {
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+.logoSub {
+  margin-left: 10px;
+  font: 500 0.875rem var(--font-mono);
+  letter-spacing: 0;
+  color: var(--dev-dim);
+}
+.header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  font-size: 0.9375rem;
+}
+.header nav a {
+  padding: 8px 0;
+  color: var(--dev-soft);
+}
+.header nav a:hover {
+  color: #fff;
+}
+.footer {
+  border-top: 1px solid var(--dev-line);
+  font-size: 0.875rem;
+  color: var(--dev-dim);
+}
+.footer > div {
+  padding-top: 26px;
+  padding-bottom: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* 소개 첫 칸 */
+.hero {
+  padding-top: 64px;
+  padding-bottom: 40px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: center;
+}
+.hero h1 {
+  margin: 0 0 14px;
+  font-size: clamp(2.125rem, 4.4vw, 3.375rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.hero p {
+  max-width: 520px;
+  margin: 0 0 26px;
+  color: var(--dev-soft);
+}
+.hl {
+  padding: 0 4px;
+  background: linear-gradient(transparent 58%, var(--color-point) 58%);
+  color: #fff;
+}
+.buttons {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-btn);
+  font-weight: 600;
+  text-decoration: none;
+}
+.btnLime {
+  composes: btn;
+  border-color: var(--color-point);
+  background: var(--color-point);
+  color: var(--color-ink);
+}
+.term {
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius);
+  background: var(--dev-black);
+  overflow: hidden;
+}
+.termBar {
+  padding: 10px 14px;
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--dev-line);
+}
+.termBar i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dev-line-strong);
+}
+.term pre {
+  margin: 0;
+  padding: 18px 20px;
+  font-size: 0.875rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #d6d3cb;
+}
+.term pre i {
+  font-style: normal;
+  color: var(--dev-dim);
+}
+.term pre b {
+  font-weight: 400;
+  color: var(--color-point);
+}
+
+/* 명령 + 복사 */
+.command {
+  display: flex;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-btn);
+  background: var(--dev-black);
+  overflow: hidden;
+}
+.commandStrong {
+  composes: command;
+  border-color: var(--color-point);
+}
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: #d6d3cb;
+}
+.command code span {
+  color: var(--color-point);
+  user-select: none;
+}
+.copy {
+  flex: none;
+  min-height: 34px;
+  min-width: 64px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--dev-soft);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.command .copy {
+  border-left: 1px solid var(--dev-line-strong);
+}
+.copy:hover,
+.copy:focus-visible {
+  background: var(--color-point);
+  color: var(--color-ink);
+}
+
+.section {
+  padding-top: 44px;
+  padding-bottom: 44px;
+  border-top: 1px solid var(--dev-line);
+  scroll-margin-top: 16px;
+}
+.section h2 {
+  margin: 0 0 6px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.section .sub {
+  margin: 36px 0 12px;
+  font-size: 1.375rem;
+}
+.lead {
+  margin: 0 0 24px;
+  color: var(--dev-soft);
+}
+
+/* 설치 칸 */
+.osTabs {
+  display: flex;
+  border-bottom: 1px solid var(--dev-line);
+}
+.osTabs button {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--dev-dim);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.osTabs button[aria-pressed="true"] {
+  border-bottom-color: var(--color-point);
+  color: var(--dev-text);
+}
+.installGrid {
+  padding-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: start;
+}
+.installGrid > * {
+  min-width: 0;
+}
+.installStep {
+  margin: 20px 0 12px;
+  font-size: 0.9375rem;
+}
+.installStep:first-child {
+  margin-top: 0;
+}
+.installStep b {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-right: 10px;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-chip);
+  font: 600 0.75rem var(--font-mono);
+}
+.installStep small,
+.fine,
+.extras legend small {
+  font-size: 0.8125rem;
+  color: var(--dev-dim);
+}
+.fine {
+  margin: 10px 0 0;
+}
+.extras {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.extras legend {
+  padding: 0 0 8px;
+  font-size: 0.9375rem;
+}
+.extras label {
+  padding: 14px 4px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--dev-line);
+  cursor: pointer;
+}
+.extras label:last-child {
+  border-bottom: 1px solid var(--dev-line);
+}
+.extras input {
+  width: 17px;
+  height: 17px;
+  margin: 6px 0 0;
+  accent-color: var(--color-point);
+}
+.extras code {
+  margin: 0 4px;
+  font-size: 0.8125rem;
+  color: var(--dev-dim);
+}
+.extras i {
+  padding: 1px 8px;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-pill);
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--dev-soft);
+}
+.extras label small {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.875rem;
+  color: var(--dev-soft);
+}
+.extras .extraSoon {
+  cursor: default;
+}
+.extraSoon b {
+  color: var(--dev-dim);
+}
+
+.card {
+  padding: 18px 20px;
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius);
+  background: var(--dev-card);
+}
+.cardOn {
+  composes: card;
+  border-color: var(--color-point);
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+}
+.card p {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--dev-soft);
+}
+.grid,
+.flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+.flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 12px 36px;
+}
+.flow li {
+  position: relative;
+}
+.flow li + li::before {
+  content: "→" / "";
+  position: absolute;
+  left: -28px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.25rem;
+  color: var(--dev-dim);
+}
+.tag {
+  display: inline-block;
+  padding: 1px 9px;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: middle;
+  color: var(--dev-soft);
+}
+.tagNeed {
+  composes: tag;
+  border-color: var(--color-point);
+  background: var(--color-point);
+  color: var(--color-ink);
+}
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.notes li {
+  padding: 14px 18px;
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius);
+  background: var(--dev-card);
+  font-size: 0.9375rem;
+}
+
+/* 사용 가이드: 왼쪽 목차 + 글 */
+.layout {
+  padding-top: 48px;
+  padding-bottom: 96px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 56px;
+  align-content: start;
+}
+.toc {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9375rem;
+}
+.toc b {
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--dev-dim);
+}
+.toc a {
+  padding: 6px 12px;
+  border-left: 2px solid var(--dev-line);
+  color: var(--dev-soft);
+  text-decoration: none;
+}
+.toc a:hover {
+  color: #fff;
+}
+.toc a[aria-current="page"] {
+  border-left-color: var(--color-point);
+  color: #fff;
+  font-weight: 600;
+}
+.article {
+  max-width: 820px;
+  min-width: 0;
+  line-height: 1.75;
+}
+.kicker {
+  margin: 0 0 14px;
+  font-size: 0.9375rem;
+  color: var(--dev-dim);
+}
+.article h1 {
+  margin: 0 0 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: clamp(1.875rem, 3.6vw, 2.625rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.no {
+  padding: 4px 11px;
+  border-radius: var(--radius-btn);
+  background: var(--color-point);
+  color: var(--color-ink);
+  font: 500 1.125rem var(--font-mono);
+  letter-spacing: 0;
+}
+.article h2 {
+  margin: 28px 0 6px;
+  font-size: 1.25rem;
+}
+.article p {
+  margin: 0 0 12px;
+}
+.article ul {
+  padding-left: 20px;
+}
+.article li + li {
+  margin-top: 8px;
+}
+.article :is(p, td, li) code {
+  padding: 1px 6px;
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius-chip);
+  background: var(--dev-card);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.code {
+  margin: 12px 0 16px;
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius);
+  background: var(--dev-black);
+  overflow: hidden;
+}
+.code > div {
+  min-height: 40px;
+  padding-left: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--dev-line);
+  font: 500 0.8125rem var(--font-mono);
+  color: var(--dev-dim);
+}
+.article pre {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 0.875rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #d6d3cb;
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.article table {
+  width: 100%;
+  margin: 8px 0 16px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.article :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--dev-line);
+  text-align: left;
+  vertical-align: top;
+}
+.article th {
+  font-weight: 500;
+  color: var(--dev-dim);
+}
+.article .tip {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--dev-line);
+  border-radius: var(--radius-btn);
+  background: var(--dev-card);
+  font-size: 0.9375rem;
+}
+.soonBox {
+  margin-top: 28px;
+  padding: 18px 20px 8px;
+  border: 1px dashed var(--dev-line-strong);
+  border-radius: var(--radius);
+  color: var(--dev-soft);
+}
+.article .soonBox h2 {
+  margin-top: 0;
+}
+.soonBox pre {
+  padding-left: 0;
+}
+.prevNext {
+  margin-top: 44px;
+  padding-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--dev-line);
+}
+.prevNext a {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--dev-line-strong);
+  border-radius: var(--radius-btn);
+  font-weight: 600;
+  text-decoration: none;
+}
+.prevNext a:hover {
+  border-color: var(--color-point);
+}
+.prevNext small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--dev-dim);
+}
+.next {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .header > div,
+  .footer > div,
+  .hero,
+  .section,
+  .layout {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .header > div {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .hero,
+  .installGrid,
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout {
+    padding-top: 32px;
+    gap: 24px;
+  }
+  .flow li + li::before {
+    content: none;
+  }
+  .toc {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .toc b {
+    display: none;
+  }
+  .toc a {
+    flex: none;
+    border-left: 0;
+    border-bottom: 2px solid var(--dev-line);
+    white-space: nowrap;
+  }
+  .toc a[aria-current="page"] {
+    border-bottom-color: var(--color-point);
+  }
+}

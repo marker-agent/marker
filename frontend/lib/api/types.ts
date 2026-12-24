@@ -4,7 +4,7 @@
 // ── 공통 ──────────────────────────────────────────
 
 /** 질문 종류 (data-format.md "질문") */
-export type QuestionType = "short" | "condition" | "trap" | "ambiguous";
+export type QuestionType = "short" | "condition" | "trap" | "ambiguous" | "false_premise";
 
 /** 판정 8가지 (data-format.md "verdict 종류") */
 export type Verdict =
@@ -71,15 +71,15 @@ export type Evidence = {
 
 /** 리포트의 문항 한 줄. 예전 WrongTurn이에요 (12/17부터 틀린 것만이 아니라 전부) */
 export type ReportTurn = {
-  turnId: number;
+  turnId: number | null; // 봇 응답이 없으면 null
   questionId: string;
   attempt: number;
   type: QuestionType;
   question: string;
-  answer: string;
+  answer: string | null; // 봇 응답이 없으면 null
   grade: Grade | null; // 칩에 쓰는 3칸 판정. null = 채점 못 함
   verdict: Verdict | null; // 칩 옆 작은 세부 이름
-  reason: string;
+  reason: string | null;
   highlights: Highlight[]; // 위치를 모르면 [] (지금 채점기는 늘 [])
   expectedAnswer: string | null;
   evidence: Evidence | null; // 없으면 화면이 expectedAnswer를 보여 줘요
@@ -99,3 +99,147 @@ export type Report = {
   byType: TypeRow[];
   turns: ReportTurn[]; // 채점한 문항 전부. 오답 → 모름 → 부분 → 정답 → 채점 못 함 순서
 };
+
+// ── C-1. 문항 상세  GET /api/judge-runs/{judgeRunId}/turns/{turnId} ──
+
+/** 대화 한 번. kind: null = 첫 질문, clarify = 되묻기, followup = 꼬리 질문 */
+export type ConversationTurn = {
+  seq: number;
+  kind: "clarify" | "followup" | null;
+  prompt: string; // MARKER가 보낸 말
+  answer: string | null; // 봇이 한 말
+};
+
+export type BotSource = { source: string; page: number | null; text: string | null };
+
+/** 리포트 turns 한 줄과 같은 칸 + 대화 전체 + 봇이 댄 근거 */
+export type TurnDetail = ReportTurn & {
+  conversation: ConversationTurn[];
+  botSources: BotSource[];
+};
+
+// ── B. 진행  GET /api/runs/{runId} · /turns ──
+
+export type RunStatus = "queued" | "running" | "done" | "failed";
+
+export type Run = {
+  runId: number;
+  judgeRunId: number;
+  status: RunStatus;
+  total: number;
+  answered: number;
+  judged: number;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+/** 질문마다 지금 상태. 지금 서버는 끝날 때 한꺼번에 저장해서, 도는 동안에는 모두 waiting이에요 */
+export type RunTurn = {
+  questionId: string;
+  attempt: number;
+  turnId: number | null;
+  type: QuestionType;
+  question: string;
+  state: "waiting" | "judging" | "judged" | "failed" | "excluded";
+  grade: Grade | null;
+  verdict: Verdict | null;
+  evidence: { documentId: number; filename: string; page: number } | null;
+  clarifyCount: number | null;
+};
+
+// ── 검사 기록  GET /api/projects/{projectId}/judge-runs ──
+
+export type JudgeRun = {
+  judgeRunId: number;
+  runId: number;
+  botId: number;
+  botName: string;
+  botVersion: string;
+  questionSetId: number;
+  questionSetName: string;
+  status: RunStatus;
+  total: number;
+  judged: number;
+  correctRate: number | null; // 채점한 답이 없으면 null
+  wrong: number;
+  missed: number;
+  startedAt: string;
+};
+
+// ── D. 비교  GET /api/compare?base=&target= ──
+
+export type CompareSide = {
+  judgeRunId: number;
+  botVersion: string;
+  startedAt: string;
+  judged: number;
+  correctRate: number | null;
+};
+
+export type ChangedTurn = { questionId: string; result: "better" | "worse" };
+
+export type Compare = {
+  warnings: string[];
+  base: CompareSide;
+  target: CompareSide;
+  changedTurns: ChangedTurn[];
+};
+
+// ── 문서  GET /api/projects/{projectId}/documents (서버는 아직) ──
+
+export type DocumentRow = {
+  documentId: number;
+  filename: string;
+  pages: number | null; // 글자를 읽는 중이면 null
+  status: RunStatus;
+};
+
+// ── 시험지  GET /api/question-sets/{id}/questions (서버 PR 올라감) ──
+
+export type Question = {
+  questionId: string;
+  type: QuestionType;
+  text: string;
+  expectedAnswer: string | null;
+  goldSource: string | null;
+  goldPages: number[] | null;
+};
+
+// ── 봇  GET · POST /api/projects/{projectId}/bots ──
+
+/** 봇 설명서. 모두 선택이고, 칸 이름은 data-format.md "봇 설명서"와 같아요 */
+export type BotProfile = {
+  topic?: string;
+  audience?: string;
+  must?: string;
+  must_not?: string;
+  instructions?: string;
+};
+
+export type NewBot = {
+  name: string;
+  version: string;
+  endpoint: string;
+  request?: { questionField: string };
+  response?: { answerPath: string };
+  profile: BotProfile;
+};
+
+export type Bot = { botId: number; name: string; version: string };
+
+// ── 시험지 올리기  POST /api/projects/{projectId}/question-sets ──
+
+export type QuestionSet = {
+  questionSetId: number;
+  name: string;
+  total: number;
+  withAnswer: number;
+};
+
+// ── 검사 시작  POST /api/runs ──
+
+export type StartedRun = { runId: number; judgeRunId: number; status: RunStatus };
+
+// ── 직접 물어보기 · 연결 확인  POST /api/bots/{botId}/test (서버 PR 올라감) ──
+
+export type BotAnswer = { question: string; answer: string; sources: BotSource[] };
