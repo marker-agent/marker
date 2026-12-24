@@ -12,7 +12,7 @@
   flex-direction: column;
   background: var(--color-ink);
   color: var(--dev-text);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.65;
   scroll-behavior: smooth;
 }
@@ -56,13 +56,13 @@
   text-decoration: none;
 }
 .logo {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 600;
   letter-spacing: -1px;
 }
 .logoSub {
   margin-left: 10px;
-  font: 500 14px var(--font-mono);
+  font: 500 0.875rem var(--font-mono);
   letter-spacing: 0;
   color: var(--dev-dim);
 }
@@ -70,7 +70,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 22px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .header nav a {
   padding: 8px 0;
@@ -81,7 +81,7 @@
 }
 .footer {
   border-top: 1px solid var(--dev-line);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--dev-dim);
 }
 .footer > div {
@@ -104,7 +104,7 @@
 }
 .hero h1 {
   margin: 0 0 14px;
-  font-size: clamp(34px, 4.4vw, 54px);
+  font-size: clamp(2.125rem, 4.4vw, 3.375rem);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.1;
@@ -162,7 +162,7 @@
 .term pre {
   margin: 0;
   padding: 18px 20px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.9;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -193,7 +193,7 @@
   flex: 1;
   min-width: 0;
   padding: 12px 14px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
   color: #d6d3cb;
@@ -210,7 +210,7 @@
   border: 0;
   background: transparent;
   color: var(--dev-soft);
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 .command .copy {
@@ -230,13 +230,13 @@
 }
 .section h2 {
   margin: 0 0 6px;
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .section .sub {
   margin: 36px 0 12px;
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 .lead {
   margin: 0 0 24px;
@@ -256,7 +256,7 @@
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--dev-dim);
-  font-size: 15px;
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 .osTabs button[aria-pressed="true"] {
@@ -275,7 +275,7 @@
 }
 .installStep {
   margin: 20px 0 12px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .installStep:first-child {
   margin-top: 0;
@@ -283,17 +283,17 @@
 .installStep b {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   margin-right: 10px;
   border: 1px solid var(--dev-line-strong);
   border-radius: var(--radius-chip);
-  font: 600 12px var(--font-mono);
+  font: 600 0.75rem var(--font-mono);
 }
 .installStep small,
 .fine,
 .extras legend small {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--dev-dim);
 }
 .fine {
@@ -306,7 +306,7 @@
 }
 .extras legend {
   padding: 0 0 8px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .extras label {
   padding: 14px 4px;
@@ -327,7 +327,7 @@
 }
 .extras code {
   margin: 0 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--dev-dim);
 }
 .extras i {
@@ -335,13 +335,13 @@
   border: 1px solid var(--dev-line-strong);
   border-radius: var(--radius-pill);
   font-style: normal;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--dev-soft);
 }
 .extras label small {
   display: block;
   margin-top: 5px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--dev-soft);
 }
 .extras .extraSoon {
@@ -363,11 +363,11 @@
 }
 .card h3 {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 .card p {
   margin: 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--dev-soft);
 }
 .grid,
@@ -391,7 +391,7 @@
   left: -28px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 20px;
+  font-size: 1.25rem;
   color: var(--dev-dim);
 }
 .tag {
@@ -399,7 +399,7 @@
   padding: 1px 9px;
   border: 1px solid var(--dev-line-strong);
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0;
   vertical-align: middle;
@@ -423,7 +423,7 @@
   border: 1px solid var(--dev-line);
   border-radius: var(--radius);
   background: var(--dev-card);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* 사용 가이드: 왼쪽 목차 + 글 */
@@ -442,11 +442,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .toc b {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--dev-dim);
 }
@@ -471,7 +471,7 @@
 }
 .kicker {
   margin: 0 0 14px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--dev-dim);
 }
 .article h1 {
@@ -480,7 +480,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  font-size: clamp(30px, 3.6vw, 42px);
+  font-size: clamp(1.875rem, 3.6vw, 2.625rem);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -490,12 +490,12 @@
   border-radius: var(--radius-btn);
   background: var(--color-point);
   color: var(--color-ink);
-  font: 500 18px var(--font-mono);
+  font: 500 1.125rem var(--font-mono);
   letter-spacing: 0;
 }
 .article h2 {
   margin: 28px 0 6px;
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 .article p {
   margin: 0 0 12px;
@@ -528,13 +528,13 @@
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--dev-line);
-  font: 500 13px var(--font-mono);
+  font: 500 0.8125rem var(--font-mono);
   color: var(--dev-dim);
 }
 .article pre {
   margin: 0;
   padding: 14px 16px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -547,7 +547,7 @@
   width: 100%;
   margin: 8px 0 16px;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .article :is(th, td) {
   padding: 10px 12px;
@@ -565,7 +565,7 @@
   border: 1px solid var(--dev-line);
   border-radius: var(--radius-btn);
   background: var(--dev-card);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .soonBox {
   margin-top: 28px;
@@ -601,7 +601,7 @@
   border-color: var(--color-point);
 }
 .prevNext small {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--dev-dim);
 }

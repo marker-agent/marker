@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 32px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: normal;
 }
 
@@ -46,7 +46,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 48px;
+  min-height: 3rem;
   padding: 0 20px;
   border-radius: var(--radius-lg);
   background: var(--color-ink);
@@ -61,7 +61,7 @@
 @media (max-width: 860px) {
   .nav {
     gap: 8px 18px;
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .account {
