@@ -1631,5 +1631,11 @@ rep(
 .cmpS:empty{display:none}""",
 )
 
+# 결과: 봇 이름은 위쪽 "봇" 칸에 한 번만. 한 결과에 봇이 여럿일 때만 문항마다 적는다 (12/24 조영동, #318)
+rep(
+    '[TYK[d[1]]||d[1],it.bot].filter(Boolean).join(" · ")',
+    '[TYK[d[1]]||d[1],Object.values(IT).some(x=>x&&x.bot!==it.bot)&&it.bot].filter(Boolean).join(" · ")',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
