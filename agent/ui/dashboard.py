@@ -41,6 +41,8 @@ from judge.run_m0 import (
 )
 from pipeline.report import JUDGE_NAMES, answer_parts, gold_parts, legend, mark_words
 
+from ui import winframe
+
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
 ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
@@ -1014,47 +1016,6 @@ def picked_questions(path: Path, base: Path) -> dict:
     return {"ok": True, "path": shown, "n": len(rows)}
 
 
-def _fit_work_area(window) -> None:
-    """최대화할 자리를 작업 표시줄을 뺀 곳으로. 윈도에서 테두리 없는 창은 그냥 최대화하면 화면을 다 덮는다."""
-    if sys.platform != "win32":
-        return
-    try:
-        from System import Func, Type  # pywebview가 윈도에서 쓰는 .NET (pythonnet)
-        from System.Drawing import Rectangle
-        from System.Windows.Forms import Screen
-
-        form = window.native
-
-        def fit():
-            screen = Screen.FromControl(form)  # 창이 지금 있는 모니터
-            work, full = screen.WorkingArea, screen.Bounds
-            form.MaximizedBounds = Rectangle(
-                work.X - full.X, work.Y - full.Y, work.Width, work.Height
-            )
-
-        form.Invoke(Func[Type](fit))
-    except Exception as e:  # 못 맞춰도 최대화는 된다
-        print(f"작업 표시줄 자리를 못 비웠어요: {e}", file=sys.stderr)
-
-
-def _allow_minimize(window) -> None:
-    """바탕 화면 보기(Win+D)를 누르면 같이 내려가게 한다. 테두리 없는 창은 이 표시가 없어 혼자 남는다."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-
-        user32 = ctypes.WinDLL("user32")
-        user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        user32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
-        hwnd = window.native.Handle.ToInt64()
-        gwl_style, ws_minimizebox = -16, 0x00020000
-        style = user32.GetWindowLongW(hwnd, gwl_style)
-        user32.SetWindowLongW(hwnd, gwl_style, style | ws_minimizebox)
-    except Exception as e:  # 못 넣어도 창은 쓸 수 있다
-        print(f"바탕 화면 보기에 맞추지 못했어요: {e}", file=sys.stderr)
-
-
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -1139,10 +1100,11 @@ class WindowApi:
         self._window.minimize()
 
     def toggle_maximize(self):
-        if self._maximized:
+        if winframe.ON:
+            winframe.show(self._window, maximized=not self._maximized)
+        elif self._maximized:
             self._window.restore()
         else:
-            _fit_work_area(self._window)
             self._window.maximize()
 
     def _on_state(self, maximized: bool):
@@ -1152,6 +1114,14 @@ class WindowApi:
 
     def close(self):
         self._window.destroy()
+
+    def native_frame(self):
+        """창 기능을 윈도가 맡는지 (참이면 화면이 왼쪽 · 위 가장자리도 쓴다)."""
+        return winframe.ON
+
+    def drag_edge(self, edge):
+        if winframe.ON and edge in winframe.EDGES:
+            winframe.drag_edge(self._window, edge)
 
     def resize(self, width, height):
         self._window.resize(max(900, int(width)), max(600, int(height)))
@@ -1195,21 +1165,23 @@ def serve(
         api = WindowApi()
         api._runner = CheckRunner()
         api._sources = sources or {"verdicts": [], "answers": [], "labels": None}
-        # 테두리 없는 창 + 화면 안의 제목줄 (윈도 기본 제목줄은 너무 얇아서, 12/17 조영동)
+        # 화면 안의 제목줄을 쓴다 (윈도 기본 제목줄은 너무 얇아서, 12/17 조영동)
+        # 윈도: 보통 창에서 제목 줄만 가림 (winframe) · 맥: 테두리 없는 창
         api._window = webview.create_window(
             "MARKER ui",
             url,
             width=1320,
             height=900,
             min_size=(900, 600),
-            frameless=True,
+            frameless=not winframe.ON,
             easy_drag=False,
             background_color="#121312",
             js_api=api,
         )
         api._window.events.maximized += lambda: api._on_state(True)
         api._window.events.restored += lambda: api._on_state(False)
-        api._window.events.shown += lambda: _allow_minimize(api._window)
+        if winframe.ON:
+            api._window.events.before_show += lambda: winframe.attach(api._window)
         _own_taskbar()
         webview.start(icon=str(ICON))
         server.shutdown()

@@ -1274,7 +1274,7 @@ def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
 
     seen = {}
     events = types.SimpleNamespace(
-        maximized=_Event(), restored=_Event(), shown=_Event()
+        maximized=_Event(), restored=_Event(), before_show=_Event()
     )
     fake = types.SimpleNamespace(
         create_window=lambda *a, **k: types.SimpleNamespace(events=events),
@@ -1287,45 +1287,81 @@ def test_창은_파이썬이_아니라_MARKER_그림으로_뜬다(monkeypatch):
     assert Path(seen["icon"]).read_bytes()[:4] == b"\0\0\1\0"  # ico 파일
 
 
-def test_최대화하기_전에_작업_표시줄_자리를_비운다(monkeypatch):
+def test_제목줄_최대화_버튼은_버튼_모양도_같이_바꾼다(monkeypatch):
     import types
 
     from ui import dashboard
 
     did = []
-    monkeypatch.setattr(dashboard, "_fit_work_area", lambda w: did.append("fit"))
     api = dashboard.WindowApi()
     api._window = types.SimpleNamespace(
         maximize=lambda: did.append("max") or api._on_state(True),
         restore=lambda: did.append("restore") or api._on_state(False),
         evaluate_js=did.append,
     )
+    # 윈도에서는 윈도에 바로 시킨다. 결과는 같다
+    monkeypatch.setattr(
+        dashboard.winframe,
+        "show",
+        lambda w, maximized: w.maximize() if maximized else w.restore(),
+    )
     api.toggle_maximize()
     api.toggle_maximize()
     on, off = (f"window.markerMaxed?.({v})" for v in ("true", "false"))
-    assert did == ["fit", "max", on, "restore", off]  # 버튼 모양도 같이 바뀐다
+    assert did == ["max", on, "restore", off]
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="윈도 창에만 있는 표시")
-def test_바탕_화면_보기에_같이_내려가게_최소화_표시를_넣는다():
-    import ctypes
-    import types
-
+def test_가장자리는_윈도에서만_윈도에_맡긴다(monkeypatch):
     from ui import dashboard
+
+    did = []
+    monkeypatch.setattr(dashboard.winframe, "drag_edge", lambda w, e: did.append(e))
+    api = dashboard.WindowApi()
+    monkeypatch.setattr(dashboard.winframe, "ON", False)
+    api.drag_edge("l")
+    assert api.native_frame() is False and did == []
+    monkeypatch.setattr(dashboard.winframe, "ON", True)
+    api.drag_edge("l")
+    api.drag_edge("이상한 값")
+    assert api.native_frame() is True and did == ["l"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="윈도 창에만 있는 일")
+def test_윈도_창_기능은_남기고_제목_줄_자리만_없앤다():
+    import ctypes
+    from ctypes import wintypes
+
+    from ui import winframe
 
     user32 = ctypes.WinDLL("user32")
     user32.CreateWindowExW.restype = ctypes.c_void_p
     user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    for name in ("GetClientRect", "GetWindowRect"):
+        getattr(user32, name).argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(wintypes.RECT),
+        ]
     user32.DestroyWindow.argtypes = [ctypes.c_void_p]
-    popup = 0x80000000  # 테두리 없는 창, 화면에는 안 보임
+    normal = 0x00CF0000  # 제목 줄 · 테두리 · 최소화 · 최대화가 있는 보통 창 (안 보임)
     hwnd = user32.CreateWindowExW(
-        0, "STATIC", "t", popup, 0, 0, 9, 9, None, None, None, None
+        0, "STATIC", "t", normal, 50, 50, 640, 480, None, None, None, None
     )
+
+    def sizes():
+        client, whole = wintypes.RECT(), wintypes.RECT()
+        user32.GetClientRect(hwnd, ctypes.byref(client))
+        user32.GetWindowRect(hwnd, ctypes.byref(whole))
+        return (client.right, client.bottom), (
+            whole.right - whole.left,
+            whole.bottom - whole.top,
+        )
+
     try:
-        assert not user32.GetWindowLongW(hwnd, -16) & 0x20000
-        handle = types.SimpleNamespace(ToInt64=lambda: hwnd)
-        native = types.SimpleNamespace(Handle=handle)
-        dashboard._allow_minimize(types.SimpleNamespace(native=native))
-        assert user32.GetWindowLongW(hwnd, -16) & 0x20000
+        client, whole = sizes()
+        assert client != whole
+        winframe.hide_caption(hwnd)
+        client, after = sizes()
+        assert client == after == whole  # 화면이 창을 꽉 채우고 창 크기는 그대로
+        assert user32.GetWindowLongW(hwnd, -16) & normal == normal
     finally:
         user32.DestroyWindow(hwnd)
