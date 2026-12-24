@@ -469,6 +469,9 @@ def test_시험지_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert '"questions"' not in todo
     assert "finance-auto-1" not in html and "DATA.questionSets" in html
+    # 긴 글은 줄을 누르면 창으로 전부 보인다. id가 겹치면 엉뚱한 칸이 열린다
+    ids = re.findall(r' id="([^"$]+)"', html)
+    assert ids.count("qwin") == 1 and len(ids) == len(set(ids))
 
 
 # ── 실시간 (#247) ──

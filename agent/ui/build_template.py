@@ -1560,5 +1560,51 @@ rep(
 .cmpS:empty{display:none}""",
 )
 
+# 시험지: 표가 창 밖으로 잘리지 않게 하고, 긴 글은 네 줄까지. 줄을 누르면 창으로 전부 보여 준다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    """#v-questions{container-type:inline-size}#v-questions .qsgrid{grid-template-columns:minmax(0,1fr)}#v-questions .qsets{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}#v-questions .qsets b,#qsMeta{overflow-wrap:anywhere}
+@container(min-width:1080px){#v-questions .qsgrid{grid-template-columns:220px minmax(0,1fr)}#v-questions .qsets{grid-template-columns:none}}
+.qtab{table-layout:fixed}.qtab td{vertical-align:middle}.qtab th,.qtab td{padding-right:18px;overflow-wrap:anywhere}.qtab td:first-child,.qtab th:first-child{width:76px}.qtab td:nth-child(2),.qtab th:nth-child(2){width:32%;max-width:none}.qtab td:nth-child(3),.qtab th:nth-child(3){width:86px;white-space:normal}.qtab th:nth-child(5),.qtab td:nth-child(5){width:130px}.qtab th:last-child,.qtab td:last-child{width:18px;padding-right:4px;color:var(--dim);text-align:right}
+@container(max-width:640px){.qtab :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}}
+.qtab tbody tr[data-i]{cursor:pointer}.qtab tbody tr[data-i]:hover td:last-child{color:var(--ink)}
+.qtab .cl4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.qtab td>button{all:unset;cursor:pointer;display:block;width:100%}.qtab td>button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}.qtab .gn{display:block;margin-top:6px;font-size:12px;color:var(--dim)}
+#qwin .dlg{width:min(720px,100%);height:auto;max-height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr)}#qwin .dlgh h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#qwin .x:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+.qdb{grid-row:2;overflow:auto;padding:4px 22px 24px;font-size:calc(14.5px*var(--fz,1));line-height:1.65;overflow-wrap:anywhere;user-select:text}.qdb:focus-visible{outline:2px solid var(--hair2);outline-offset:-2px}.qdb h3{margin:20px 0 6px;font-size:.86em;font-weight:600;color:var(--mute)}.qdb p{margin:0;white-space:pre-wrap}.qdb ul{margin:0;padding-left:1.2em}.qdb li+li{margin-top:4px}
+.cmpS:empty{display:none}""",
+)
+rep(
+    '  <div class="scrim" id="opt" hidden>',
+    """  <div class="scrim" id="qwin" hidden>
+   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="qwinT">
+    <div class="dlgh"><h2 id="qwinT"></h2><button type="button" class="x" id="qwinX" aria-label="닫기">✕</button></div>
+    <div class="qdb" id="qwinB" tabindex="0" role="region" aria-labelledby="qwinT"></div>
+   </div>
+  </div>
+  <div class="scrim" id="opt" hidden>""",
+)
+rep(
+    """<th>정답 <span style="font-weight:400;color:var(--dim);margin-left:8px">● 필수 · ○ 곁가지</span></th><th class="r">근거</th></tr>`;""",
+    """<th>정답</th><th>근거</th><th></th></tr>`;qvis=vis;""",
+)
+rep(
+    """$("qrows").innerHTML=vis.map(r=>`<tr><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td>${esc(r.text||"")}</td>""",
+    """$("qrows").innerHTML=vis.map((r,i)=>`<tr data-i="${i}"><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td><button type="button" aria-haspopup="dialog"><span class="cl4">${esc(r.text||"")}</span></button></td>""",
+)
+rep(
+    """<td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};""",
+    """<td class="exp"><span class="cl4">${esc(goldT(r))}</span>${r.facts.length?`<span class="gn">${factN(r)}</span>`:""}</td><td style="color:var(--mute)"><span class="cl4">${esc(srcT(r))}</span></td><td aria-hidden="true">›</td></tr>`).join("")};
+ const goldT=r=>r.gold||(r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"),srcT=r=>[r.source,r.pages.map(PGL).join(", ")].filter(Boolean).join(" · ")||"—";
+ const factN=r=>{const n=r.facts.filter(g=>g[1]).length,m=r.facts.length-n;return[n&&"필수 "+n,m&&"곁가지 "+m].filter(Boolean).join(" · ")};
+ /* 줄을 누르면 질문 · 정답 · 근거를 줄이지 않고 창으로 */
+ let qvis=[],qfrom=null;const qd=$("qwin"),qdClose=()=>{if(qd.hidden)return;qd.hidden=true;if(qfrom&&qfrom.isConnected)qfrom.focus()};
+ $("qrows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(!tr||String(getSelection()))return;const r=qvis[+tr.dataset.i],ul=(h,k)=>{const g=r.facts.filter(f=>f[1]===k);return g.length?`<h3>${h}</h3><ul>${g.map(f=>`<li>${esc(f[0])}</li>`).join("")}</ul>`:""};
+  $("qwinT").textContent=[r.id,TYK[r.type]||r.kind||r.type].filter(Boolean).join(" · ");
+  $("qwinB").innerHTML=`<h3>질문</h3><p>${esc(r.text||"")}</p><h3>정답</h3><p>${esc(goldT(r))}</p>${ul("필수: 답에 꼭 있어야 해요",true)}${ul("곁가지: 없어도 돼요",false)}<h3>근거</h3><p>${esc(srcT(r))}</p>`;
+  qfrom=tr.querySelector("button");qd.hidden=false;$("qwinB").scrollTop=0;$("qwinX").focus()});
+ $("qwinX").addEventListener("click",qdClose);qd.addEventListener("mousedown",e=>{if(e.target===qd){e.preventDefault();qdClose()}});addEventListener("hashchange",()=>{qd.hidden=true});
+ qd.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();qdClose()}else if(e.key==="Tab"){e.preventDefault();$(document.activeElement===$("qwinX")?"qwinB":"qwinX").focus()}});""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
