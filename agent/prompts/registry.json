@@ -976,5 +976,37 @@
   "where": "출제 v1.2 ⑥ 고치기 + 반례 유지",
   "why": "고치기 입력에 반례가 빠져 고친 뒤 반례가 맞는지 모름 (Astra 검토 2)",
   "file": "agent.fix.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "result": "",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.recheck.v1.1",
+  "name": "agent.recheck",
+  "version": "v1.1",
+  "source": "하윤 12/24 다시 풀기 비교 검토",
+  "where": "출제 v1.3 ⑤ 다시 풀기: + 빠진 조건(missing_condition) · 단계 섞임(stage_mix), 다른 답 가능을 좁힘",
+  "parent": "agent.recheck.v1.0",
+  "change": "missing_condition · stage_mix 칸 추가, other_answer에서 덧붙인 단서 · 질문에 없는 경우 가정 빼기, 부정 질문의 네/아니요",
+  "why": "약한 표시 4개 중 1개만 맞음(헛표시 대부분이 '만약 ~라면 예외'), M-02 · M-12(빠진 조건) · M-09(발령 요건 vs 시행 내용)를 이름 붙여 잡기",
+  "file": "agent.recheck.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "result": "",
+  "loadedBy": "agent/agentic/author3.py",
+  "id": "agent.write.v1.2",
+  "name": "agent.write",
+  "version": "v1.2",
+  "source": "하윤 12/24 M-09 · M-14 메모",
+  "where": "출제 v1.3 ③ 답 먼저 질문: + 한 질문 한 단계 · 부정 질문 네/아니요 · 마지막에 조건만으로 답이 나오는지",
+  "parent": "agent.write.v1.1",
+  "change": "한 단계만 묻기(요건 · 절차 · 내용 · 제재), 예/아니요 질문은 질문 말 그대로에 대한 네/아니요, 마지막 확인에 '질문 속 사실만으로 답이 논리적으로 나오나'",
+  "why": "M-09 발령 요건과 시행 내용 혼동 · M-14 '안 해도 되나요?'에 '아니요…안 해도 됨'",
+  "file": "agent.write.v1.2.txt"
  }
 ]

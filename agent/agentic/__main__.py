@@ -94,12 +94,17 @@ def main(argv=None):
     s.add_argument("--max-usd", type=float, default=1.0)
     s = sub.add_parser(
         "author3",
-        help="출제 v1.2: Codex처럼 지점 찾기 → 주변 확인 → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기",
+        help="출제 v1.3: 지점 찾기 → 주변 확인 → 답 먼저 질문 → 검사 · 강한 모델 다시 풀기 → 고치기 → 최종 처리",
     )
     s.add_argument("--docs", required=True)
     s.add_argument("--out-dir", required=True)
     s.add_argument("--mix", help="유형별 개수 JSON 파일 (기본 30개)")
     s.add_argument("--max-usd", type=float, default=1.5)
+    s.add_argument(
+        "--recheck-model",
+        default=None,
+        help="다시 풀기 모델 (기본 runtime.RECHECK_MODEL, 'same'이면 출제와 같은 모델)",
+    )
     s = sub.add_parser(
         "graph",
         help="문서 그래프 시제품: 절 → 규정 노드 · 관계(예외 · 대안 · 이어짐 · 참조)",
@@ -191,8 +196,14 @@ def main(argv=None):
     elif a.cmd in ("author2", "author3"):
         from pathlib import Path
 
-        fn = rt.author2 if a.cmd == "author2" else rt.author3
-        got = fn(a.docs, load_json(a.mix) if a.mix else None, a.max_usd)
+        mix = load_json(a.mix) if a.mix else None
+        if a.cmd == "author2":
+            got = rt.author2(a.docs, mix, a.max_usd)
+        else:
+            from agentic.runtime import RECHECK_MODEL
+
+            rm = a.recheck_model or RECHECK_MODEL
+            got = rt.author3(a.docs, mix, a.max_usd, None if rm == "same" else rm)
         d = Path(a.out_dir)
         d.mkdir(parents=True, exist_ok=True)
 
@@ -205,6 +216,8 @@ def main(argv=None):
         rows("exam.jsonl", got["exam"])
         rows("key.jsonl", got["key"])
         rows("results.jsonl", got["results"])
+        if got.get("review"):
+            rows("review.jsonl", got["review"])
         (d / "summary.json").write_text(
             json.dumps(got["summary"], ensure_ascii=False, indent=1), encoding="utf-8"
         )

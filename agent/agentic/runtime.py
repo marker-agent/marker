@@ -26,13 +26,15 @@ from agentic.report import build_report, compare, explain
 from agentic.state import Budget, RunState, Store, new_run_id
 
 MODEL, EFFORT = "gpt-5.4-mini", "low"
+# 출제 v1.3 다시 풀기는 출제와 다른 · 더 강한 모델 (12/24 다시 풀기 비교: 같은 mini는 출제자 오답을 따라 함)
+RECHECK_MODEL, RECHECK_EFFORT = "gpt-6.2-sol", "medium"
 
 
-def default_chat(cache: Path):
+def default_chat(cache: Path, model: str = MODEL, effort: str = EFFORT):
     from judge.llm import CachedChat, OpenAIChat
 
     return CachedChat(
-        OpenAIChat(MODEL, temperature=None, reasoning_effort=EFFORT, timeout=120.0),
+        OpenAIChat(model, temperature=None, reasoning_effort=effort, timeout=180.0),
         cache,
     )
 
@@ -85,6 +87,12 @@ class Runtime:
         self.store = Store(runs_dir)
         self.chat_factory = chat_factory or (
             lambda: default_chat(Path(runs_dir) / "_llm_cache.jsonl")
+        )
+        # 부품마다 다른 모델 (지금은 출제 v1.3 다시 풀기). chat_factory를 바꿔 넣은 테스트에선 같은 chat을 씀
+        self.model_chat = (
+            (lambda m, e: default_chat(Path(runs_dir) / "_llm_cache.jsonl", m, e))
+            if chat_factory is None
+            else (lambda m, e: self.chat)
         )
         self._chat = None
         self.embedder = embedder
@@ -337,21 +345,32 @@ class Runtime:
 
         return self._author_docs(docs, mix, max_usd, run)
 
-    def author3(self, docs: str, mix: dict | None = None, max_usd: float = 1.5) -> dict:
-        """출제 v1.2 (agentic.author3): Codex처럼 지점 찾기 → 주변 확인(코드) → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기."""
+    def author3(
+        self,
+        docs: str,
+        mix: dict | None = None,
+        max_usd: float = 1.5,
+        recheck_model: str | None = RECHECK_MODEL,
+    ) -> dict:
+        """출제 v1.3 (agentic.author3): Codex처럼 지점 찾기 → 주변 확인(코드) → 답 먼저 질문 → 검사 · 다시 풀기 → 고치기
+        → 최종 처리. 다시 풀기만 recheck_model (None이면 출제와 같은 모델)."""
         from agentic.author3 import author_doc
 
         everything = self.load_docs(
             docs
         ).pages  # 함정은 등록 문서 전체에서 확인 (봇은 모든 문서를 가짐)
+        strong = (
+            self.model_chat(recheck_model, RECHECK_EFFORT) if recheck_model else None
+        )
 
         def run(doc, pages, types, chat):
-            parts = ("find", "write", "recheck", "fix")
-            return author_doc(
-                doc, pages, types, {k: chat(k) for k in parts}, all_pages=everything
-            )
+            chats = {k: chat(k) for k in ("find", "write", "fix")}
+            chats["recheck"] = chat("recheck", strong)
+            return author_doc(doc, pages, types, chats, all_pages=everything)
 
-        return self._author_docs(docs, mix, max_usd, run)
+        got = self._author_docs(docs, mix, max_usd, run)
+        got["summary"]["recheckModel"] = recheck_model or MODEL
+        return got
 
     def graph(
         self, docs: str, only: list[str] | None = None, max_usd: float = 1.0
@@ -396,8 +415,8 @@ class Runtime:
             by_doc.setdefault(p["doc_id"], []).append(p)
         plan = assign(sorted(by_doc), mix or DEFAULT_MIX)
 
-        def chat(part):
-            return Metered(self.chat, meter, part)
+        def chat(part, inner=None):
+            return Metered(inner or self.chat, meter, part)
 
         results = []
         for doc, types in plan.items():
@@ -425,7 +444,9 @@ class Runtime:
                     }
                 )
         genre = sorted(by_doc)[0].split("-")[0] if by_doc else "Q"
-        exam, key = to_exam(results, genre)
+        # 출제 v1.3부터 최종 처리가 있으면 시험지에는 '사용'만, '사람 확인'은 review로 (사람이 보고 넣음)
+        review = [r for r in results if r.get("disposition") == "사람 확인"]
+        exam, key = to_exam([r for r in results if r not in review], genre)
         made = Counter(r["q"]["type"] for r in results if r.get("q"))
         ok = Counter(r["q"]["type"] for r in results if r["ok"])
         summary = {
@@ -453,7 +474,29 @@ class Runtime:
             ],
             "cost": meter.snapshot(),
         }
-        return {"results": results, "exam": exam, "key": key, "summary": summary}
+        if any("disposition" in r for r in results):
+            summary["disposition"] = dict(
+                Counter(r["disposition"] for r in results if "disposition" in r)
+            )
+            summary["tags"] = {
+                k: dict(
+                    Counter(
+                        r["tags"][k] for r in results if r.get("disposition") == "사용"
+                    )
+                )
+                for k in ("hop", "skill", "made")
+            }
+            summary["review"] = [
+                {"doc": r["doc"], "question": r["q"]["question"], "flags": r["flags"]}
+                for r in review
+            ]
+        return {
+            "results": results,
+            "exam": exam,
+            "key": key,
+            "review": review,
+            "summary": summary,
+        }
 
     def stop(self, run_id: str):
         r = self.runners.get(run_id)

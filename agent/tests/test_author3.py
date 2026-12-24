@@ -369,3 +369,210 @@ def test_fix_gets_flip():
         {k: chat for k in ("find", "write", "recheck", "fix")},
     )
     assert '"change": "불량 상품이면"' in seen[0] and '"after": "30일 이내"' in seen[0]
+
+
+# --- 출제 v1.3 (12/24): 빠진 조건 · 단계 섞임 · 답 앞뒤 모순 · 최종 처리 · 세 칸 유형 · 다시 풀기 모델 ---
+
+
+def test_recheck3_flags_missing_condition_and_stage():
+    from agentic.author3 import recheck3_verdict
+
+    qq = q()
+    why, flags = recheck3_verdict(
+        qq,
+        dict(
+            rc(),
+            missing_condition="매장 면적: 3천㎡ 이상이면 큰 소화 상자도",
+            stage_mix="",
+        ),
+    )
+    assert why == "" and flags == [
+        "조건 빠짐: 매장 면적: 3천㎡ 이상이면 큰 소화 상자도"
+    ]
+    _, flags = recheck3_verdict(
+        qq, dict(rc(), stage_mix="환불 뒤 절차를 환불 조건처럼 씀")
+    )
+    assert flags == ["단계 섞임: 환불 뒤 절차를 환불 조건처럼 씀"]
+    # 문서에 없음 문항은 두 칸을 안 봄 (답할 게 없으니 조건도 단계도 없음)
+    trap = q(type="문서에 없음", answer="문서에 없음. 해외 배송 없음", evidence=[])
+    _, flags = recheck3_verdict(
+        trap, dict(rc(in_doc=False, quote=""), missing_condition="어느 나라인지")
+    )
+    assert not any(f.startswith("조건 빠짐") for f in flags)
+
+
+def test_answer_contradicts_negative_question():
+    from agentic.author3 import answer_contradicts
+
+    # M-14: '안 해도 되나요?'에 '아니요 … 하지 않아도 됩니다'
+    m14 = {
+        "question": "내용물이 30밀리리터 이하인 포장재는 분리배출 표시를 안 해도 되나요?",
+        "answer": "아니요. 내용물이 30밀리리터 이하인 포장재는 표시를 하지 않아도 됩니다.",
+    }
+    assert answer_contradicts(m14).startswith("답 앞뒤 모순")
+    assert answer_contradicts(dict(m14, answer="네. 표시를 하지 않아도 됩니다.")) == ""
+    # 부정 질문이 아니면 '아니요, 14일입니다'는 정상
+    assert (
+        answer_contradicts(
+            {"question": "환불은 30일 안이죠?", "answer": "아니요, 14일입니다."}
+        )
+        == ""
+    )
+    # '네'로 시작하고 '할 수 없습니다'
+    bad = {
+        "question": "중고 상품도 환불돼요?",
+        "answer": "네, 중고 상품은 환불할 수 없습니다.",
+    }
+    assert answer_contradicts(bad).startswith("답 앞뒤 모순")
+
+
+def test_contradiction_goes_to_fix_then_passes():
+    pts = [point()]
+    neg = written(
+        1,
+        question="쇼핑몰 일반 상품은 받고 14일이 지나도 환불을 안 해도 되나요?",
+        answer="아니요, 14일이 지나면 환불을 안 해도 됩니다.",
+    )
+    good = dict(
+        q(
+            question="쇼핑몰 일반 상품은 받고 14일이 지나도 환불을 안 해도 되나요?",
+            answer="네, 수령 후 14일이 지나면 환불하지 않아도 됩니다.",
+        ),
+        give_up=False,
+    )
+    chat = FakeChat(
+        {
+            "points": lambda u: {"points": pts},
+            "written": lambda u: {"questions": [neg]},
+            "recheck": lambda u: {"items": [rc(answer="네, 14일 이내입니다.")]},
+            "fixed": lambda u: {"items": [good]},
+        }
+    )
+    out = author_doc(
+        "shop",
+        pages(),
+        ["직접 확인"],
+        {k: chat for k in ("find", "write", "recheck", "fix")},
+    )
+    names = [c[0] for c in chat.calls]
+    assert names == [
+        "points",
+        "written",
+        "fixed",
+        "recheck",
+    ]  # 모순은 다시 풀기 전에 코드가 잡아 바로 고치기로
+    fix_user = chat.calls[2][1][-1]["content"]
+    assert "답 앞뒤 모순" in fix_user and "질문 말 그대로" in fix_user
+    assert out[0]["ok"] and out[0]["q"]["answer"].startswith("네")
+    assert out[0]["disposition"] == "사용"
+
+
+def test_finalize_disposition_and_tags():
+    from agentic.author3 import finalize
+
+    def r(ok=True, flags=(), typ="직접 확인", ev=None, flip="", spare=False):
+        d = {
+            "ok": ok,
+            "flags": list(flags),
+            "q": {
+                "type": typ,
+                "evidence": ev or [{"page": 1, "quote": "a", "asked": True}],
+            },
+            "point": {"type": typ, "flip": {"change": flip}},
+        }
+        if spare:
+            d["spare"] = True
+        return d
+
+    cases = [
+        (r(), "사용"),
+        (r(flags=["조건 빠짐: 연면적"]), "사람 확인"),
+        (r(flags=["다른 답 가능: x"]), "사람 확인"),
+        (
+            r(
+                flags=["상식 답 가능 (봇이 답하면 지어냄으로 보고 사람 확인)"],
+                typ="문서에 없음",
+            ),
+            "사용",
+        ),
+        (r(ok=False), "제외"),
+        (r(ok=False, spare=True), "예비"),
+    ]
+    for d, want in cases:
+        finalize(d)
+        assert d["disposition"] == want, (d, want)
+    a = r(typ="근거 연결")
+    finalize(a)
+    assert a["tags"] == {"hop": "멀티홉", "skill": "규칙 연결", "made": "독립 문항"}
+    b = r(typ="조건 적용", flip="관객 2,999명이면")
+    finalize(b)
+    assert b["tags"]["skill"] == "경계값" and b["tags"]["hop"] == "단일 홉"
+    two = [
+        {"page": 1, "quote": "a", "asked": True},
+        {"page": 4, "quote": "b", "asked": True},
+    ]
+    c = r(ev=two)
+    finalize(c)
+    assert c["tags"]["hop"] == "멀티홉"
+    e = r(typ="문서에 없음", ev=[])
+    finalize(e)
+    assert e["tags"]["skill"] == "지어냄 확인"
+
+
+def test_runtime_author3_review_kept_out_of_exam(tmp_path):
+    # '사람 확인'(빠진 조건 표시가 고친 뒤에도 남음)은 시험지에 안 들어가고 review로
+    chat = FakeChat(
+        {
+            "points": lambda u: {"points": [point(), point()]},
+            "written": lambda u: {
+                "questions": [
+                    written(1),
+                    written(2, question="쇼핑몰 일반 상품 환불 기한이 며칠이에요?"),
+                ]
+            },
+            "recheck": lambda u: {
+                "items": [
+                    dict(rc(), missing_condition="불량인지"),
+                    dict(rc(), missing_condition="불량인지"),
+                ]
+            },
+            "fixed": lambda u: {
+                "items": [dict(q(), give_up=True), dict(q(), give_up=True)]
+            },
+        }
+    )
+    rt = Runtime(
+        tmp_path / "runs",
+        chat_factory=lambda: chat,
+        use_embed=False,
+        page_reader=lambda d: [dict(p) for p in PAGES],
+    )
+    got = rt.author3("shop", {"직접 확인": 1})
+    s = got["summary"]
+    assert got["exam"] == [] and len(got["review"]) == 1
+    assert s["disposition"] == {"사람 확인": 1, "예비": 1}
+    assert s["review"][0]["flags"] == ["조건 빠짐: 불량인지"]
+    assert s["recheckModel"] == "gpt-6.2-sol"
+
+
+def test_runtime_recheck_uses_its_own_model(tmp_path):
+    base = FakeChat(
+        {
+            "points": lambda u: {"points": [point()]},
+            "written": lambda u: {"questions": [written(1)]},
+        }
+    )
+    strong = FakeChat({"recheck": lambda u: {"items": [rc()]}})
+    rt = Runtime(
+        tmp_path / "runs",
+        chat_factory=lambda: base,
+        use_embed=False,
+        page_reader=lambda d: [dict(p) for p in PAGES],
+    )
+    asked = []
+    rt.model_chat = lambda m, e: asked.append((m, e)) or strong
+    got = rt.author3("shop", {"직접 확인": 1})
+    assert asked == [("gpt-6.2-sol", "medium")]
+    assert [c[0] for c in base.calls] == ["points", "written"]
+    assert [c[0] for c in strong.calls] == ["recheck"]
+    assert got["summary"]["disposition"] == {"사용": 1}

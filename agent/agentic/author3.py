@@ -18,6 +18,16 @@
     고르기             코드         유형별로 필요한 수만큼 (표시 없는 것 먼저), 남는 건 예비
 
 비용 줄이기: ③ · ⑥은 문서 전문 대신 지점이 있는 쪽만, 호출은 문서마다 한 번씩 묶어서.
+
+v1.3 (12/24 하윤 "한 번에 제대로"): 다시 풀기 비교(mini · Claude · Codex, v1.1 27 + Codex 30)에서 배운 것을 넣음
+    - 다시 풀기는 출제와 다른 · 더 강한 모델로 (runtime recheck_model). mini는 출제자와 같은 오답을 따라 함(M-09 · M-14),
+      강한 풀이자의 '답이 다름'은 두 묶음 8/8 진짜 문제
+    - agent.recheck v1.1: 빠진 조건(missing_condition) · 단계 섞임(stage_mix)을 따로 받고, '다른 답 가능'은 좁힘
+      (헛표시 대부분이 '만약 ~라면 예외' 가정). 셋 다 ⑥ 고치기로 보냄
+    - agent.write v1.2: 한 질문 한 단계 · 부정 질문 네/아니요 · 질문 속 사실만으로 답이 나오나 마지막 확인
+    - 코드 검사: 예/아니요 답이 첫머리와 뒷문장에서 어긋남(M-14 '아니요 … 안 해도 됩니다')
+    - 최종 처리(disposition): 사용 · 사람 확인 · 제외 · 예비. 시험지에는 '사용'만 (사람 확인은 review로 따로)
+    - 세 칸 유형(tags): hop(단일 홉 · 멀티홉) · skill(검사할 능력) · made(출제 방식)
 """
 
 from __future__ import annotations
@@ -29,8 +39,6 @@ from prompts import load
 
 from agentic.author2 import (
     EV,
-    RECHECK,
-    RECHECK_FMT,
     TYPES,
     _locate,
     check,
@@ -41,13 +49,35 @@ from agentic.llm import B, S, ask_json, obj, schema
 
 PROMPTS = {
     "agent.find": "v1.2",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2)
-    "agent.write": "v1.1",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked
+    "agent.write": "v1.2",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked / v1.2: 한 단계 · 부정 질문 · 조건만으로 답 (12/24)
     "agent.fix": "v1.1",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2)
-    "agent.recheck": "v1.0",
+    "agent.recheck": "v1.1",  # v1.1: 빠진 조건 · 단계 섞임 칸, 다른 답 가능 좁힘 (12/24 다시 풀기 비교)
 }
 FIND = load("agent.find", PROMPTS["agent.find"])
 WRITE = load("agent.write", PROMPTS["agent.write"])
 FIX = load("agent.fix", PROMPTS["agent.fix"])
+RECHECK3 = load("agent.recheck", PROMPTS["agent.recheck"])
+RECHECK3_FMT = schema(
+    "recheck",
+    {
+        "items": {
+            "type": "array",
+            "items": obj(
+                {
+                    "answer": S,
+                    "in_doc": B,
+                    "quote": S,
+                    "missing_condition": S,
+                    "stage_mix": S,
+                    "other_answer": S,
+                    "common_knowledge": B,
+                }
+            ),
+        }
+    },
+)
+# 고치기로 보내는 표시 (사람 확인으로 남는 것도 이것들). 상식 확인은 '문서에 없음' 설계상 붙는 표시라 고치지 않음
+FIXABLE_FLAGS = ("다른 답 가능", "조건 빠짐", "단계 섞임")
 
 SPARE = 1  # 문서마다 예비 지점 수 (버려지면 이걸로 채움)
 INT = {"type": "integer"}
@@ -310,20 +340,65 @@ def _point_card(i: int, r: dict) -> dict:
 
 
 def _recheck(doc: str, text: str, recs: list[dict], chat_check) -> None:
-    """⑤ 다시 풀기 (v1.1과 같은 프롬프트 · 형식) → recs에 ok · why · flags · recheck를 채움."""
+    """⑤ 다시 풀기 (agent.recheck v1.1) → recs에 ok · why · flags · recheck를 채움."""
     if not recs:
         return
     lines = "\n".join(f"{i + 1}. {r['q']['question']}" for i, r in enumerate(recs))
     user = f'<document id="{doc}">\n{text}\n</document>\n<questions>\n{lines}\n</questions>'
-    items = ask_json(chat_check, RECHECK, user, RECHECK_FMT).get("items", [])
+    items = ask_json(chat_check, RECHECK3, user, RECHECK3_FMT).get("items", [])
     for i, r in enumerate(recs):
         if i >= len(items):
             r.update(ok=False, why="다시 풀기 답이 모자람")
             continue
         r["recheck"] = items[i]
-        why, flags = recheck_verdict(r["q"], items[i])
+        why, flags = recheck3_verdict(r["q"], items[i])
         r["flags"] = flags
         r.update(ok=not why, why=why)
+
+
+def recheck3_verdict(q: dict, rc: dict) -> tuple[str, list[str]]:
+    """v1.0 판정(recheck_verdict) + 빠진 조건 · 단계 섞임 표시. 문서에 없음 문항엔 두 칸을 보지 않음."""
+    why, flags = recheck_verdict(q, rc)
+    if q.get("type") != "문서에 없음":
+        if (rc.get("missing_condition") or "").strip():
+            flags.append("조건 빠짐: " + rc["missing_condition"].strip()[:120])
+        if (rc.get("stage_mix") or "").strip():
+            flags.append("단계 섞임: " + rc["stage_mix"].strip()[:120])
+    return why, flags
+
+
+# 예/아니요 첫머리와 뒷문장이 어긋남: "아니요 … 안 해도 됩니다" (M-14) · "네 … 할 수 없습니다"
+_NO_HEAD = re.compile(r"^\s*(?:아니요|아니오|아뇨|아닙니다)")
+_YES_HEAD = re.compile(r"^\s*(?:네|예)(?:[,.!\s]|$)")
+_FREE = re.compile(
+    r"(?:않아도|안 해도|없어도|안 내도|안 받아도) ?(?:됩니다|돼요|됨|된다)"
+)
+_FREE_Q = re.compile(
+    r"(?:않아도|안 해도|없어도|안 내도|안 받아도) ?(?:되나요|돼요|될까요|되죠|되는지|됩니까)"
+)
+_CANT = re.compile(r"할 수 없|안 됩니다|불가능합니다|해서는 안")
+
+
+def answer_contradicts(q: dict) -> str:
+    """④ 코드 검사에 더함: 부정으로 물은 예/아니요 질문에서 답 첫머리와 내용이 어긋나면 이유."""
+    a = q.get("answer") or ""
+    if (
+        _NO_HEAD.search(a)
+        and _FREE.search(a)
+        and _FREE_Q.search(q.get("question") or "")
+    ):
+        return "답 앞뒤 모순: '안 해도 되나요?'에 '아니요 … 안 해도 됨'"
+    if (
+        _YES_HEAD.search(a)
+        and _CANT.search(a)
+        and not _CANT.search(q.get("question") or "")
+    ):
+        return "답 앞뒤 모순: '네'로 시작하고 '할 수 없음'"
+    return ""
+
+
+def _check3(q: dict, pages: list[dict]) -> str:
+    return check(q, pages) or answer_contradicts(q)
 
 
 def _fixable(r: dict) -> bool:
@@ -331,7 +406,7 @@ def _fixable(r: dict) -> bool:
         ("다시 풀기 답이 모자람", "다시 풀어 보니 문서에 답이 있음")
     ):
         return False
-    return (not r["ok"]) or any(f.startswith("다른 답 가능") for f in r["flags"])
+    return (not r["ok"]) or any(f.startswith(FIXABLE_FLAGS) for f in r["flags"])
 
 
 def _problem(r: dict) -> str:
@@ -339,8 +414,17 @@ def _problem(r: dict) -> str:
     parts = [r["why"]] if r["why"] else []
     if rc:
         parts.append(f"정답을 모르는 사람의 답: {rc.get('answer', '')}")
-        if rc.get("other_answer"):
-            parts.append(f"다른 답 가능: {rc['other_answer']}")
+        for k, name in (
+            ("missing_condition", "질문에 빠진 조건"),
+            ("stage_mix", "단계 섞임"),
+            ("other_answer", "다른 답 가능"),
+        ):
+            if (rc.get(k) or "").strip():
+                parts.append(f"{name}: {rc[k]}")
+    elif r["why"].startswith("답 앞뒤 모순"):
+        parts.append(
+            "예/아니요는 질문 말 그대로에 대한 답 ('안 해도 되나요?'에 안 해도 되면 '네')"
+        )
     return " / ".join(parts)
 
 
@@ -402,7 +486,7 @@ def _fix(
             "problem": _problem(r),
         }
         r["q"], r["flags"], r["recheck"] = new, [], None
-        why = check(new, pages)
+        why = _check3(new, pages)
         r.update(ok=not why, why=why)
         if r["ok"]:
             again.append(r)
@@ -520,7 +604,7 @@ def author_doc(
             q = {k: w[k] for k in QFIELDS}
             q["type"] = r["point"]["type"]
             rec["q"] = q
-            rec["why"] = check(q, pages)
+            rec["why"] = _check3(q, pages)
             rec["ok"] = not rec["why"]
         made.append(rec)
     _recheck(doc, text, [r for r in made if r["ok"]], chats["recheck"])
@@ -533,4 +617,54 @@ def author_doc(
         chats["recheck"],
     )
     select(made, types)
+    for r in recs + made:
+        finalize(r)
     return recs + made
+
+
+# 세 칸 유형 (12/24 하윤 · 상담 정리): 지금 6유형은 축이 섞여 있어서 나눠 적음. 전제 교정 · 문서에 없음도 검사할 능력
+SKILL = {
+    "직접 확인": "기본 규칙",
+    "조건 적용": "조건 적용",
+    "예외 판단": "예외 적용",
+    "근거 연결": "규칙 연결",
+    "전제 교정": "전제 교정",
+    "문서에 없음": "지어냄 확인",
+}
+
+
+def tags(r: dict) -> dict:
+    """{hop, skill, made}. hop은 근거 연결이거나 질문이 직접 묻는(asked) 인용이 서로 다른 쪽 2곳 이상이면 멀티홉.
+    조건 적용인데 반례가 경계값(숫자)을 바꾸면 skill은 경계값."""
+    q = r.get("q") or {}
+    t = q.get("type") or (r.get("point") or {}).get("type") or ""
+    asked = {
+        (e.get("page"), e.get("quote"))
+        for e in q.get("evidence") or []
+        if e.get("asked", True)
+    }
+    multi = t == "근거 연결" or len({p for p, _ in asked}) >= 2
+    skill = SKILL.get(t, t)
+    flip = ((r.get("point") or {}).get("flip") or {}).get("change") or ""
+    if t == "조건 적용" and re.search(r"\d", flip):
+        skill = "경계값"
+    return {
+        "hop": "멀티홉" if multi else "단일 홉",
+        "skill": skill,
+        "made": "독립 문항",
+    }
+
+
+def finalize(r: dict) -> None:
+    """최종 처리: 사용 · 사람 확인(통과했지만 질문 쪽 표시가 남음) · 제외 · 예비. 수정 후 재검수는 ⑥에서 이미 한 번 함
+    (fixedFrom이 있으면 고쳐서 다시 통과한 것). '상식 답 가능'은 봇 채점 때 지어냄 확인용 표시라 질문은 사용
+    (12/23 하윤 결정: 상식 답 함정은 지어냄으로 채점 + 확인 표시)."""
+    if r.get("spare"):
+        r["disposition"] = "예비"
+    elif not r["ok"]:
+        r["disposition"] = "제외"
+    elif any(f.startswith(FIXABLE_FLAGS) for f in r["flags"]):
+        r["disposition"] = "사람 확인"
+    else:
+        r["disposition"] = "사용"
+    r["tags"] = tags(r)
