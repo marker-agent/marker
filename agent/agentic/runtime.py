@@ -365,7 +365,7 @@ class Runtime:
         for p in lib.pages:
             if not only or p["doc_id"] in only:
                 by_doc.setdefault(p["doc_id"], []).append(p)
-        chats = {k: Metered(self.chat, meter, k) for k in ("graph", "link")}
+        chats = {k: Metered(self.chat, meter, k) for k in ("graph", "link", "chain")}
         graphs, errors = {}, {}
         for doc in sorted(by_doc):
             try:

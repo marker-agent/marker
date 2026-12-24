@@ -11,6 +11,8 @@ import prompts
 from agentic.docgraph import (
     batches,
     build,
+    chain_candidates,
+    chains,
     clue_hints,
     sections,
     stats,
@@ -223,7 +225,89 @@ def test_runtime_graph_only(tmp_path):
     assert s["docs"]["shop"]["nodes"] == 4
     # 한 절뿐이어도 같은 절 이어짐을 물음 (link v1.1)
     assert set(s["cost"]["byPart"]) == {"graph", "link"}
-    assert s["prompts"] == {"agent.graph": "v1.0", "agent.graph-link": "v1.1"}
+    assert s["prompts"] == {
+        "agent.graph": "v1.0",
+        "agent.graph-link": "v1.1",
+        "agent.graph-chain": "v1.0",
+    }
     ids = {e["id"] for e in prompts.registry()}
     assert {f"{k}.{v}" for k, v in s["prompts"].items()} <= ids
     json.dumps(got["graphs"], ensure_ascii=False)  # 저장 가능
+
+
+def _n(nid, subject, condition, result, section="1.2.1"):
+    return {
+        "id": nid,
+        "kind": "기한",
+        "subject": subject,
+        "condition": condition,
+        "result": result,
+        "values": [],
+        "unstated": [],
+        "quote": result,
+        "page": 3,
+        "section": section,
+    }
+
+
+CHAIN_NODES = [
+    _n(
+        "s:1#1",
+        "점포 관리자의 퇴직",
+        "관리자가 퇴직한 경우",
+        "퇴직한 날부터 30일 이내에 새 관리자를 선임해야 함",
+    ),
+    _n(
+        "s:1#2",
+        "점포 보조원",
+        "보조원을 둬야 하는 경우",
+        "30일 이내에 보조원을 선임해야 함",
+    ),
+    _n(
+        "s:1#3",
+        "점주",
+        "관리자를 선임한 경우",
+        "선임한 날부터 14일 이내에 구청에 신고해야 함",
+    ),
+    _n(
+        "s:1#4",
+        "점주",
+        "보조원을 선임한 경우",
+        "선임한 날부터 14일 이내에 구청에 신고해야 함",
+    ),
+]
+
+
+def test_chain_candidates_match_action_and_target():
+    # 12/24 허브 실험 규칙 B: A 'X해야' → B 'X한 날부터', B가 대상(관리자/보조원)을 밝혔으면 A에도 있어야 함
+    got = {(c["src"], c["dst"]) for c in chain_candidates(CHAIN_NODES)}
+    assert got == {
+        ("s:1#1", "s:1#3"),
+        ("s:1#2", "s:1#4"),
+    }  # 관리자 ↔ 보조원 엇갈림은 안 나옴
+
+
+def test_chains_confirms_candidates_with_llm():
+    g = {"nodes": [dict(n) for n in CHAIN_NODES], "edges": [], "dropped": []}
+    seen = []
+
+    def confirm(user):
+        seen.append(user)
+        return {
+            "items": [
+                {"pair": 1, "linked": True, "note": "선임한 날부터 신고 기한"},
+                {"pair": 2, "linked": False, "note": "다른 제도"},
+            ]
+        }
+
+    chains(g, FakeChat({"chains": confirm}))
+    assert "quote" not in seen[0]  # 후보 쌍의 짧은 요약만 보냄
+    assert [(e["src"], e["dst"], e["rel"], e["by"]) for e in g["edges"]] == [
+        ("s:1#1", "s:1#3", "이어짐", "기한 사슬")
+    ]
+    assert g["chainCandidates"] == 2
+    assert g["dropped"][0]["why"] == "기한 사슬 후보를 LLM이 아니라고 함"
+    # 후보가 없으면 LLM을 부르지 않음
+    empty = {"nodes": [dict(CHAIN_NODES[0])], "edges": [], "dropped": []}
+    chains(empty, FakeChat({}))
+    assert empty["chainCandidates"] == 0

@@ -27,10 +27,12 @@ from agentic.llm import S, ask_json, obj, schema
 
 PROMPTS = {
     "agent.graph": "v1.0",
-    "agent.graph-link": "v1.1",
-}  # link v1.1: 같은 절 안의 이어짐도
+    "agent.graph-link": "v1.1",  # v1.1: 같은 절 안의 이어짐도
+    "agent.graph-chain": "v1.0",  # 코드가 고른 기한 사슬 후보 쌍만 확인
+}
 GRAPH = load("agent.graph", PROMPTS["agent.graph"])
 LINK = load("agent.graph-link", PROMPTS["agent.graph-link"])
+CHAIN = load("agent.graph-chain", PROMPTS["agent.graph-chain"])
 
 KINDS = ["의무", "기준", "절차", "기한", "금액", "제재", "정의", "예외", "안내"]
 RELS = ["예외", "이어짐", "참조", "조건"]
@@ -58,6 +60,15 @@ GRAPH_FMT = schema(
     },
 )
 LINK_FMT = schema("links", {"edges": {"type": "array", "items": EDGE}})
+CHAIN_FMT = schema(
+    "chains",
+    {
+        "items": {
+            "type": "array",
+            "items": obj({"pair": INT, "linked": {"type": "boolean"}, "note": S}),
+        }
+    },
+)
 
 BATCH_CHARS = 9000  # 한 번에 보낼 절 글자 수 (절 하나가 더 길면 그 절만)
 # 같은 표에서 몇 행 안쪽까지 이을지. 12/24 시제품은 4행(관계 174개로 시끄러움) → 바로 이웃만 (Astra 검토).
@@ -250,10 +261,120 @@ def link(graph: dict, chat) -> None:
             have.add((e["src"], e["dst"]))
 
 
+# 기한 사슬 후보 (12/24 허브 실험 규칙 B): B가 'X한 날부터'로 기한을 세고, A의 결과가 'X해야'로 그 행동을 요구하면 A → B.
+# CX-01(퇴직일부터 30일 안에 선임 → 선임한 날부터 14일 안에 신고)처럼 같은 절 안에서 멀리 떨어진 기한을
+# 절 단계 · graph-link 둘 다 놓쳤음. 실험(D01): 후보 25 · 맞음 16, 틀린 9는 전부 관리자 선임 ↔ 보조자 신고 엇갈림
+_START = re.compile(
+    r"([가-힣]{2,6}?)(?:을|를)?\s?(?:한|된|받은|마친|끝난)\s?날\s?(?:부터|로부터)"
+)
+_DUTY = "(?:해야|하여야|할 것|하고|해 |하며)"
+_WORD = re.compile(r"[가-힣]+")
+_PARTICLE = re.compile(
+    r"(?:으로부터|로부터|에서|에게|으로|부터|까지|이나|에는|은|는|이|가|을|를|의|에|로|와|과|도|만)$"
+)
+
+
+def _words(n: dict) -> set[str]:
+    """띄어쓰기 단위 낱말에서 조사를 떼고 3글자 이상만 (허브 실험과 같은 방식)."""
+    got = {_PARTICLE.sub("", w) for w in _WORD.findall(_text(n))}
+    return {w for w in got if len(w) >= 3}
+
+
+def _text(n: dict) -> str:
+    return f"{n['subject']} {n['condition']} {n['result']}"
+
+
+def _object(n: dict, act: str) -> str:
+    """B에서 그 행동의 대상 ('소방안전관리보조자를 선임한' → 소방안전관리보조자). 없으면 ""."""
+    m = re.search(
+        r"([가-힣]{2,15})(?:을|를)\s?" + re.escape(act) + r"(?:한|된|받은)", _text(n)
+    )
+    return m.group(1) if m else ""
+
+
+def chain_candidates(nodes: list[dict]) -> list[dict]:
+    """코드만으로 기한 사슬 후보 A → B. 둘이 3글자 이상 낱말을 하나는 같이 쓰고,
+    B가 행동의 대상을 밝혔으면 A에도 그 대상이 있어야 함 (관리자 ↔ 보조자 엇갈림 거르기)."""
+    starts = {}
+    for n in nodes:
+        acts = {m.group(1) for m in _START.finditer(n["condition"] + " " + n["result"])}
+        if acts:
+            starts[n["id"]] = acts
+    words = {n["id"]: _words(n) for n in nodes}
+    out = []
+    for b in nodes:
+        for act in sorted(starts.get(b["id"], ())):
+            target = _object(b, act)
+            for a in nodes:
+                if a["id"] == b["id"]:
+                    continue
+                if not re.search(re.escape(act) + _DUTY, a["result"] + " "):
+                    continue
+                if target and _norm(target) not in _norm(_text(a)):
+                    continue
+                if not words[a["id"]] & words[b["id"]]:
+                    continue
+                out.append(
+                    {"src": a["id"], "dst": b["id"], "act": act, "target": target}
+                )
+    return out
+
+
+def chains(graph: dict, chat) -> None:
+    """기한 사슬: 코드 후보 쌍만 LLM이 확인 → '이어짐' (by '기한 사슬'). 후보가 없으면 부르지 않음."""
+    by = {n["id"]: n for n in graph["nodes"]}
+    have = {(e["src"], e["dst"]) for e in graph["edges"]}
+    cands = [
+        c for c in chain_candidates(graph["nodes"]) if (c["src"], c["dst"]) not in have
+    ]
+    graph["chainCandidates"] = len(cands)
+    if not cands:
+        return
+    pairs = [
+        {
+            "pair": i,
+            "A": _brief(by[c["src"]]),
+            "B": _brief(by[c["dst"]]),
+            "action": c["act"],
+        }
+        for i, c in enumerate(cands, 1)
+    ]
+    user = (
+        "<pairs>\n"
+        + "\n".join(json.dumps(p, ensure_ascii=False) for p in pairs)
+        + "\n</pairs>"
+    )
+    got = {
+        it["pair"]: it for it in ask_json(chat, CHAIN, user, CHAIN_FMT).get("items", [])
+    }
+    for i, c in enumerate(cands, 1):
+        it = got.get(i)
+        if it and it["linked"]:
+            graph["edges"].append(
+                {
+                    "src": c["src"],
+                    "dst": c["dst"],
+                    "rel": "이어짐",
+                    "note": it["note"],
+                    "by": "기한 사슬",
+                }
+            )
+        else:
+            graph["dropped"].append(
+                {
+                    "why": "기한 사슬 후보를 LLM이 아니라고 함"
+                    if it
+                    else "기한 사슬 확인 답이 없음",
+                    "edge": c,
+                }
+            )
+
+
 def build(doc: str, pages: list[dict], chats: dict) -> dict:
-    """문서 하나 → 그래프. chats: {"graph", "link"} (부품별 비용)."""
+    """문서 하나 → 그래프. chats: {"graph", "link", "chain"} (부품별 비용, chain이 없으면 link로)."""
     g = extract(doc, pages, chats["graph"])
     link(g, chats["link"])
+    chains(g, chats.get("chain", chats["link"]))
     return g
 
 
@@ -268,6 +389,8 @@ def stats(g: dict) -> dict:
         "byRel": dict(Counter(e["rel"] for e in g["edges"])),
         "dropped": len(g["dropped"]),
         "unstated": sum(len(n["unstated"]) for n in g["nodes"]),
+        "chainCandidates": g.get("chainCandidates", 0),
+        "chainEdges": sum(1 for e in g["edges"] if e.get("by") == "기한 사슬"),
     }
 
 

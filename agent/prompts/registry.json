@@ -928,5 +928,21 @@
   "where": "문서 그래프 ⑤ 놓친 관계: 다른 절끼리 + 같은 절 안의 이어짐",
   "why": "선임 30일 → 신고 14일처럼 절을 넘는 이어짐 (CX-01)",
   "file": "agent.graph-link.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/24",
+  "source": "새로",
+  "result": "",
+  "parent": null,
+  "change": "처음 만듦",
+  "loadedBy": "agent/agentic/docgraph.py",
+  "version": "v1.0",
+  "id": "agent.graph-chain.v1.0",
+  "name": "agent.graph-chain",
+  "where": "문서 그래프 기한 사슬: 코드가 고른 후보 쌍(A 'X해야' → B 'X한 날부터')만 보고 진짜 이어지는지 확인",
+  "why": "CX-01 퇴직 30일 선임 → 14일 신고를 절 단계 · graph-link가 못 잡음. 허브 실험 규칙 B 후보 25 · 맞음 16(엇갈림 9)",
+  "file": "agent.graph-chain.v1.0.txt"
  }
 ]
