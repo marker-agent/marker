@@ -11,7 +11,8 @@ MARKER 채점에 붙일 때는 **경고 · 힌트만** 주고, 판정은 지금�
 | `synonyms_candidates.csv` | 583 | 1주차 튜닝 시험지 정답 명사 258개 중 163개의 **동의어** | 법제처 Open API `lstrmRlt` · `dlytrmRlt` |
 | `not_same.csv` | 26 | 다른 말 짝 (법률 · 숫자 · 금융 · 커머스 · 교육 · 의학) | 사람이 씀 |
 
-모양은 모두 `concept, domain, name, relation, source, status`예요 (`not_same.csv`만 이유를 적은 `note` 칸이 더 있어요).
+`law_abbrev.csv` · `synonyms_candidates.csv`의 모양은 `concept, domain, name, relation, source, status`예요.
+`not_same.csv`는 짝을 두 칸에 나눠 적어서 `name` 대신 `term_a, term_b`가 있고, 이유를 적는 `note` 칸이 더 있어요: `concept, domain, term_a, term_b, relation, source, status, note` (예: `과태료,벌금`).
 
 - `relation`: `대표` · `same`(같은 말) · `not_same`(다른 말, 경고) · `related`(LLM 힌트만)
 - `status`: 지금은 **모두 `candidate`**. 다른 사람 한 명이 확인하면 `confirmed`로 바꾸고, **후보는 채점에 쓰지 않아요.**
