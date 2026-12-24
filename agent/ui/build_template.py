@@ -1553,5 +1553,12 @@ document.querySelectorAll(".tq").forEach(q=>["mouseleave","focusout"].forEach(n=
 /* pywebview 창 제목줄 · 크기 조절 */""",
 )
 
+# 문서 목록: 읽기 완료 = 초록 점 + 진한 글씨, 읽기 전 = 빈 점 + 흐린 글씨. OCR 딱지는 띄운다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    """.dlist .st.okk{color:var(--ink)}.dlist .st.okk::before{background:var(--lime)}.dlist .st:not(.okk,.fail){color:var(--dim)}.dlist .st:not(.okk,.fail)::before{box-sizing:border-box;background:none;border:1.5px solid var(--dim)}.dlist .st+.ocr{margin-left:18px}
+.cmpS:empty{display:none}""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
