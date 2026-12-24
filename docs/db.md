@@ -28,7 +28,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | --- | --- |
 | `project` | 평가 한 건을 담는 묶음 (봇 · 문서 · 시험지). 사람마다, 평가 건마다 다름 |
 | `bot` | 평가할 봇의 한 버전. 이름(`name`) + 버전(`version`)으로 구분. 연결 설정(연결 방식 · 헤더 · 보내는 모양 · 받는 모양)은 `config` JSONB 한 칸에, 키 값은 `${이름}`만 ([003](../server/sql/003_bot_config.sql)) |
-| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음. 처리 상태(`status`)가 `done`이어야 평가에 씀. 실패 이유는 `fail_reason`(짧게, 에러 원문 없음), 작업자가 집은 시각은 `started_at` ([010](../server/sql/010_document_progress.sql), AWS DB에는 아직 반영 전) |
+| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음. 처리 상태(`status`)가 `done`이어야 평가에 씀. 실패 이유는 `fail_reason`(짧게, 에러 원문 없음), 작업자가 집은 시각은 `started_at` ([010](../server/sql/010_document_progress.sql)) |
 | `chunk` | MARKER가 직접 자른 문서 조각 (본문만). 자르는 방법이 바뀌면 `chunk_version`을 올림. `paragraph`에는 그 쪽 안에서 몇 번째 조각인지(1부터)를 적음 |
 | `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |

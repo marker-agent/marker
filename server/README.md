@@ -120,7 +120,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 
 ## 문서
 
-모양은 [docs/api.md](../docs/api.md) "문서 목록" · "문서 지우기"를 따라요. **[010 SQL](sql/010_document_progress.sql)을 DB에 먼저 반영해야 돌아요.**
+모양은 [docs/api.md](../docs/api.md) "문서 목록" · "문서 지우기"를 따라요. [010 SQL](sql/010_document_progress.sql)의 칸을 써요 (AWS DB 반영 완료 2026-12-24). 로컬 DB를 따로 쓰면 010까지 돌려야 해요.
 
 | API | 무엇 |
 | --- | --- |
