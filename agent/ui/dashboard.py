@@ -1037,6 +1037,24 @@ def _fit_work_area(window) -> None:
         print(f"작업 표시줄 자리를 못 비웠어요: {e}", file=sys.stderr)
 
 
+def _allow_minimize(window) -> None:
+    """바탕 화면 보기(Win+D)를 누르면 같이 내려가게 한다. 테두리 없는 창은 이 표시가 없어 혼자 남는다."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        user32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
+        hwnd = window.native.Handle.ToInt64()
+        gwl_style, ws_minimizebox = -16, 0x00020000
+        style = user32.GetWindowLongW(hwnd, gwl_style)
+        user32.SetWindowLongW(hwnd, gwl_style, style | ws_minimizebox)
+    except Exception as e:  # 못 넣어도 창은 쓸 수 있다
+        print(f"바탕 화면 보기에 맞추지 못했어요: {e}", file=sys.stderr)
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -1191,6 +1209,7 @@ def serve(
         )
         api._window.events.maximized += lambda: api._on_state(True)
         api._window.events.restored += lambda: api._on_state(False)
+        api._window.events.shown += lambda: _allow_minimize(api._window)
         _own_taskbar()
         webview.start(icon=str(ICON))
         server.shutdown()
