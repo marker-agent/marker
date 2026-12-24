@@ -24,4 +24,5 @@ button {
 :focus-visible {
   outline: 3px solid var(--color-ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-paper); /* 어두운 바탕에서는 이 흰 테두리가 보여요 */
 }
