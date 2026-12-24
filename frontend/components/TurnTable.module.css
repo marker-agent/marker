@@ -1,0 +1,127 @@
+.card {
+  background: var(--color-paper);
+  border-radius: var(--radius);
+  overflow: hidden;
+  scroll-margin-top: var(--space-4);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filters button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.hint {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.table th {
+  padding: 10px 12px;
+  background: var(--color-soft);
+  font-size: 0.8125rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--color-line);
+  word-break: keep-all;
+}
+
+.table th:first-child,
+.table td:first-child {
+  width: 28%;
+  padding-left: 22px;
+}
+
+.table td:nth-child(2) {
+  width: 32%;
+}
+
+/* 줄 전체를 누를 수 있게: 링크의 투명한 막(::after)을 줄 크기로 펼쳐요 */
+.table tbody tr {
+  position: relative;
+}
+
+.table tbody tr:has(a):hover {
+  background: var(--color-soft);
+}
+
+.link {
+  text-decoration: none;
+}
+
+.link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.reason {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.tag {
+  margin-top: var(--space-1);
+}
+
+.source {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6);
+  text-align: center;
+}

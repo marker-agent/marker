@@ -74,6 +74,17 @@ def test_question_to_engine():
     }
 
 
+def test_question_trap_reason_not_sent_to_engine():
+    # 이유 속 숫자(5만원)를 규칙 채점이 정답 핵심값으로 보면, 지어낸 답이 정답이 된다 (#279)
+    row = {
+        "code": "q48",
+        "type": "trap",
+        "text": "해외 치료도 되나요?",
+        "expected_answer": "문서에 나와 있지 않아요. 자료에는 국내 입원비 5만원만 있어요.",
+    }
+    assert convert.question_to_engine(row)["gold_answer"] == ""
+
+
 def test_question_ambiguous_keeps_clarify():
     row = {
         "code": "q52",

@@ -649,7 +649,7 @@ rep_re(
  window.askView=()=>{const S=DATA&&DATA.setup,sel=$("askBot");
   if(S&&!sel.options.length)sel.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
   const qs=(DATA&&DATA.questionSets||[])[0];
-  $("sugg").innerHTML=qs?`<span class="m">시험지 ${esc(qs.name)}의 앞 질문</span>`+qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
+  $("sugg").setAttribute("role","group");$("sugg").setAttribute("aria-label","시험지의 앞 질문");$("sugg").innerHTML=qs?qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
   $("askq").placeholder=qs&&qs.rows[0]?"예: "+(qs.rows[0].text||""):"봇에게 물을 질문을 적어 주세요";
   $("askGo").disabled=!api()||busy;$("askGo").title=api()?"":"marker ui 창에서만 돌아요"};
  $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}});
@@ -956,7 +956,7 @@ rep(
     "</style>",
     """.wrap,.menu{zoom:var(--fz,1)}
 .dlg{overflow:hidden;border-color:#4b4f49;box-shadow:0 16px 48px rgba(0,0,0,.6)}:root[data-theme=darkplus] .dlg{border-color:#555}:root[data-theme=light] .dlg{border-color:#a5a39b;box-shadow:0 16px 48px rgba(0,0,0,.3)}.app .scrim{inset:0}.app.framed .scrim{top:38px}
-.sugg{align-items:center}.sugg .m{font-size:12px;color:var(--dim)}.oval{overflow-wrap:anywhere;color:var(--mute)}.seg button[disabled]{opacity:.45;cursor:not-allowed}.side .foot .mono{overflow-wrap:anywhere}
+.sugg{align-items:center}.oval{overflow-wrap:anywhere;color:var(--mute)}.seg button[disabled]{opacity:.45;cursor:not-allowed}.side .foot .mono{overflow-wrap:anywhere}
 </style>""",
 )
 
@@ -1491,13 +1491,240 @@ function compareDraw(){cmpSaveBtn();""",
 # 밝은 화면은 "좋아짐" 설명 색만 실제 칸에 맞춘다
 rep(
     ".cmpS{margin:12px 0 0;",
-    """:root:not([data-theme=light]) .qgrid button.b,:root:not([data-theme=light]) .key em.b::before{background:#c6f432;border-color:#c6f432;color:#141a02}:root:not([data-theme=light]) .qgrid button.w,:root:not([data-theme=light]) .key em.w::before{background:#ff5c7c;border-color:#ff5c7c;color:#2a0606}:root:not([data-theme=light]) .qgrid button.g,:root:not([data-theme=light]) .key em.g::before{background:#565b57;border-color:#565b57;color:#fff}:root:not([data-theme=light]) .qgrid button.sb,:root:not([data-theme=light]) .key em.sb::before{background:transparent;border-color:#ff5c7c;color:#ff9caf}:root:not([data-theme=light]) .qgrid button:not(.b,.w,.g,.sb),:root:not([data-theme=light]) .key em:not(.b,.w,.g,.sb)::before{border:1px dashed #8b918c;color:#b9beba}
-:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
+    """:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
 :root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}
 :root[data-theme=light] :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 55%,#f0b7b1 55%)}:root[data-theme=light] :is(mark.mk.extra){background:linear-gradient(transparent 55%,#ecd7a0 55%)}:root[data-theme=light] :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 55%,#b3dcc2 55%)}
-:root[data-theme=light] .key em.b::before{background:rgba(31,122,77,.12);border-color:rgba(31,122,77,.45)}
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
 .cmpS{margin:12px 0 0;""",
+)
+
+# 비교 화면의 질문 번호: 네모 칸 대신 숫자에 형광펜을 긋는다 (12/24 조영동, #318)
+rep(
+    ":root[data-theme=light] .cm td.hit,:root[data-theme=light] .qgrid button.b{",
+    ":root[data-theme=light] .cm td.hit{",
+)
+rep(
+    ".cmpS{margin:12px 0 0;",
+    """/* 질문 번호 = 숫자에 형광펜 */
+:root{--mkr:rgba(229,48,76,.6);--mkg:rgba(15,159,87,.6)}:root[data-theme=light]{--mkr:rgba(240,183,177,.75);--mkg:rgba(179,220,194,.8)}
+.qgrid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px 4px}
+.qgrid button,.qgrid button:is(.b,.w,.g,.sb){position:relative;isolation:isolate;aspect-ratio:auto;height:38px;border:0;border-radius:0;background:none;font-size:15px;color:var(--dim)}
+.qgrid button:is(.b,.w){color:var(--ink)}.qgrid button.sb{color:var(--red)}
+.qgrid button:is(.b,.w)::before{content:"";position:absolute;z-index:-1;left:50%;top:22px;width:28px;height:6px;margin-left:-14px;transform:rotate(-3deg) skewX(-14deg);background:var(--mkr)}.qgrid button.b::before{background:var(--mkg)}
+.qgrid button:hover{color:var(--ink)}.qgrid button:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.qgrid button[aria-pressed=true]{outline:0;color:var(--ink);font-size:20px;font-weight:700}
+.qgrid button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
+.cmpS{margin:12px 0 0;""",
+)
+
+# 비교 화면만: 부제목 · 설명 문장을 네모 "?" 하나에 모아 제목 아래 선 바로 밑 오른쪽에 (12/24 조영동, #318)
+rep(
+    "<p>공정한 비교는 하나만 바꿔요. 질문은 같게 두고, 봇이나 채점기 중 하나만 바꿔요.</p>",
+    "",
+)
+rep(
+    '      <p class="cmpS" id="cSaveM" role="status">받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</p>',
+    """      <div class="tqr"><span class="tq"><button type="button" aria-label="이 화면 설명" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp">
+       <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>
+       <span class="tl"><b>질문마다 보기</b>번호를 누르면 이전 답과 이후 답이 나란히 나와요.</span>
+       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div>
+      <p class="cmpS" id="cSaveM" role="status"></p>""",
+)
+rep('id="cSave" disabled>', 'id="cSave" disabled aria-describedby="tSave">')
+rep(
+    """<p class="cmpH">같은 시험지로 돌린 결과 두 개를 고르면 문항마다 좋아졌는지 나빠졌는지 보여요. "질문마다 보기"의 번호를 누르면 이전 답과 이후 답이 나란히 나와요.</p>""",
+    "",
+)
+rep(
+    ".cmpS{margin:12px 0 0;",
+    """.tqr{position:relative;z-index:30;height:0}.tq{position:absolute;right:0;top:8px}
+.tq>button{all:unset;box-sizing:border-box;cursor:help;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
+.tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tq>.tip{position:absolute;top:100%;right:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none;pointer-events:none}
+.tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}
+.cmpS:empty{display:none}.cmpS{margin:12px 0 0;""",
+)
+rep(
+    "/* pywebview 창 제목줄 · 크기 조절 */",
+    """/* 네모 "?" 설명은 Esc로 닫고, 다시 올리면 뜬다 */
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".tq:hover,.tq:focus-within").forEach(q=>q.classList.add("off"))});
+document.querySelectorAll(".tq").forEach(q=>["mouseleave","focusout"].forEach(n=>q.addEventListener(n,()=>q.classList.remove("off"))));
+/* pywebview 창 제목줄 · 크기 조절 */""",
+)
+
+# 문서 목록: 읽기 완료 = 초록 점 + 진한 글씨, 읽기 전 = 빈 점 + 흐린 글씨. OCR 딱지는 띄운다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    """.dlist .st.okk{color:var(--ink)}.dlist .st.okk::before{background:var(--lime)}.dlist .st:not(.okk,.fail){color:var(--dim)}.dlist .st:not(.okk,.fail)::before{box-sizing:border-box;background:none;border:1.5px solid var(--dim)}.dlist .st+.ocr{margin-left:18px}
+.cmpS:empty{display:none}""",
+)
+
+# 시험지: 표가 창 밖으로 잘리지 않게 하고, 긴 글은 네 줄까지. 줄을 누르면 창으로 전부 보여 준다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    """#v-questions{container-type:inline-size}#v-questions .qsgrid{grid-template-columns:minmax(0,1fr)}#v-questions .qsets{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}#v-questions .qsets b,#qsMeta{overflow-wrap:anywhere}
+@container(min-width:1080px){#v-questions .qsgrid{grid-template-columns:220px minmax(0,1fr)}#v-questions .qsets{grid-template-columns:none}}
+.qtab{table-layout:fixed}.qtab td{vertical-align:middle}.qtab td.exp{vertical-align:top}.qtab th,.qtab td{padding-right:18px;overflow-wrap:anywhere}.qtab td:first-child,.qtab th:first-child{width:76px}.qtab td:nth-child(2),.qtab th:nth-child(2){width:32%;max-width:none}.qtab td:nth-child(3),.qtab th:nth-child(3){width:86px;white-space:normal}.qtab th:nth-child(5),.qtab td:nth-child(5){width:130px}.qtab th:last-child,.qtab td:last-child{width:52px;padding-right:8px;text-align:right}.qtab td:last-child{font-size:26px;line-height:1;color:var(--dim)}
+@container(max-width:760px){.qtab :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}}
+.qtab tbody tr[data-i]{cursor:pointer}.qtab tbody tr[data-i]:hover td:last-child{color:var(--ink)}
+.qtab .cl4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.qtab td>button{all:unset;cursor:pointer;display:block;width:100%}.qtab td>button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}.qtab .gn{display:block;margin-top:6px;font-size:12px;color:var(--dim)}
+#qwin .dlg{width:min(680px,100%);height:auto;max-height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);outline:0}
+.qwh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 16px 0 32px;font-size:calc(12.5px*var(--fz,1));color:var(--dim)}.qwh .x:hover{color:var(--ink)}.qwh .x:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+.qdb{overflow:auto;padding:8px 32px 32px;font-size:calc(14px*var(--fz,1));line-height:1.75;overflow-wrap:anywhere;word-break:keep-all;user-select:text}.qdb:focus-visible{outline:2px solid var(--hair2);outline-offset:-2px}
+.qdb h2{margin:0;padding-bottom:22px;border-bottom:1px solid var(--hair);font-size:1.45em;font-weight:700;line-height:1.45;letter-spacing:-.01em;white-space:pre-wrap}.qdb p{margin:22px 0 0;white-space:pre-wrap}
+.qdb mark{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.qdb h3{margin:24px 0 6px;font-size:.86em;font-weight:600;color:var(--mute)}.qdb ul{margin:0;padding-left:1.2em;font-size:.94em}.qdb li+li{margin-top:4px}.qdb .src{margin-top:28px;font-size:.86em;color:var(--dim)}
+.cmpS:empty{display:none}""",
+)
+rep(
+    '  <div class="scrim" id="opt" hidden>',
+    """  <div class="scrim" id="qwin" hidden>
+   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="qwinQ" tabindex="-1">
+    <div class="qwh"><span id="qwinT"></span><button type="button" class="x" id="qwinX" aria-label="닫기">✕</button></div>
+    <div class="qdb" id="qwinB" tabindex="0" role="region" aria-labelledby="qwinQ"></div>
+   </div>
+  </div>
+  <div class="scrim" id="opt" hidden>""",
+)
+rep(
+    """<th>정답 <span style="font-weight:400;color:var(--dim);margin-left:8px">● 필수 · ○ 곁가지</span></th><th class="r">근거</th></tr>`;""",
+    """<th>정답</th><th>근거</th><th></th></tr>`;qvis=vis;""",
+)
+rep(
+    """$("qrows").innerHTML=vis.map(r=>`<tr><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td>${esc(r.text||"")}</td>""",
+    """$("qrows").innerHTML=vis.map((r,i)=>`<tr data-i="${i}"><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td><button type="button" aria-haspopup="dialog"><span class="cl4">${esc(r.text||"")}</span></button></td>""",
+)
+rep(
+    """<td class="exp">${r.gold?esc(r.gold):r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"}${r.facts.length?`<div class="gf" title="goldFacts">${r.facts.map(g=>`<i class="${g[1]?"core":"side"}">${esc(g[0])}</i>`).join("")}</div>`:""}</td><td class="r mono" style="color:var(--mute)">${r.pages.length?esc((r.source?r.source+" · ":"")+r.pages.map(PGL).join(", ")):"—"}</td></tr>`).join("")};""",
+    """<td class="exp"><span class="cl4">${esc(goldT(r))}</span>${r.facts.length?`<span class="gn">${factN(r)}</span>`:""}</td><td style="color:var(--mute)"><span class="cl4">${esc(srcT(r))}</span></td><td aria-hidden="true">›</td></tr>`).join("")};
+ const goldT=r=>r.gold||(r.type==="trap"?"문서에 없음. 없다고 답해야 함.":"—"),srcT=r=>[r.source,r.pages.map(PGL).join(", ")].filter(Boolean).join(" · ")||"—";
+ const factN=r=>{const n=r.facts.filter(g=>g[1]).length,m=r.facts.length-n;return[n&&"필수 "+n,m&&"곁가지 "+m].filter(Boolean).join(" · ")};
+ /* 줄을 누르면 질문 · 정답 · 근거를 줄이지 않고 창으로 */
+ let qvis=[],qfrom=null;const qd=$("qwin"),qdClose=()=>{if(qd.hidden)return;qd.hidden=true;getSelection().removeAllRanges();if(qfrom&&qfrom.isConnected)qfrom.focus()};
+ $("qrows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(!tr||String(getSelection()))return;const r=qvis[+tr.dataset.i],ul=(h,k)=>{const g=r.facts.filter(f=>f[1]===k);return g.length?`<h3>${h}</h3><ul>${g.map(f=>`<li>${esc(f[0])}</li>`).join("")}</ul>`:""};
+  $("qwinT").textContent=[r.id,TYK[r.type]||r.kind||r.type].filter(Boolean).join(" · ");
+  /* 정답 글에 그대로 있는 필수 문장은 형광펜. 하나라도 말이 다르면 필수 목록도 보여 준다 */
+  const g=goldT(r),need=r.facts.filter(f=>f[1]).map(f=>f[0]).filter(Boolean),inAll=need.length>0&&need.every(x=>g.includes(x));
+  const on=Array(g.length).fill(false);need.forEach(x=>{for(let i=g.indexOf(x);i>=0;i=g.indexOf(x,i+x.length))on.fill(true,i,i+x.length)});
+  let h="",i=0;while(i<g.length){let j=i;while(j<g.length&&on[j]===on[i])j++;const t=esc(g.slice(i,j));h+=on[i]?`<mark class="mk hit" title="필수">${t}</mark>`:t;i=j}
+  const src=srcT(r);$("qwinB").innerHTML=`<h2 id="qwinQ">${esc(r.text||"")}</h2><p>${h}</p>${inAll?"":ul("필수",true)}${ul("곁가지",false)}${src==="—"?"":`<div class="src">${esc(src)}</div>`}`;
+  qfrom=tr.querySelector("button");qd.hidden=false;$("qwinB").scrollTop=0;qd.querySelector(".dlg").focus()});
+ $("qwinX").addEventListener("click",qdClose);qd.addEventListener("mousedown",e=>{if(e.target===qd){e.preventDefault();qdClose()}});addEventListener("hashchange",()=>{qd.hidden=true});
+ qd.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();qdClose()}else if(e.key==="Tab"){e.preventDefault();$(document.activeElement===$("qwinX")?"qwinB":"qwinX").focus()}});""",
+)
+
+# 비교: 선택칸 아래 줄은 바뀐 것만. 선택칸 화살표는 안쪽으로 (12/24 조영동, #318)
+rep(
+    """ $("fair").innerHTML=`<span>질문 <b>${sameQ?"같음":"겹치는 문항 "+same+"개"}</b>${sameQ?" ✓":""}</span><span>채점기 <b>${judgeTag(a.markerVersion)} ${sameJ?"=":"→"} ${judgeTag(b.markerVersion)}</b>${sameJ?" ✓":""}</span><span>봇 <b>${esc(botText(a))} ${sameBot?"=":"→"} ${esc(botText(b))}</b>${sameBot?" ✓":""}</span>`
+  +(changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서 무엇 때문에 달라졌는지 알 수 없어요. 하나만 바꿔서 다시 돌려 주세요.</span>':changed.length?`<span>바뀐 것 <b>${changed[0]}만</b></span>`:"");
+""",
+    """ const what=changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서, 점수가 왜 달라졌는지 알 수 없어요</span>'
+  :!changed.length?"<span>봇과 채점기가 같아요</span>":`<span>${changed[0]}만 바뀜 · <b>${sameJ?`${esc(botText(a))} → ${esc(botText(b))}`:`${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}`}</b></span>`;
+ $("fair").innerHTML=!same?'<span class="bad">시험지가 달라요</span>':what+(sameQ?"":`<span>겹치는 질문 ${same}개만 비교해요</span>`);
+""",
+)
+rep(
+    ".cmpS:empty{display:none}",
+    """/* 선택칸: 화살표를 테두리에서 띄우고 모든 화면에서 같게 */
+:is(.pick,.orow,.rej,.form,.askbar) select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:13px}
+.cmpS:empty{display:none}""",
+)
+
+# 결과: 봇 이름은 위쪽 "봇" 칸에 한 번만. 한 결과에 봇이 여럿일 때만 문항마다 적는다 (12/24 조영동, #318)
+rep(
+    '[TYK[d[1]]||d[1],it.bot].filter(Boolean).join(" · ")',
+    '[TYK[d[1]]||d[1],Object.values(IT).some(x=>x&&x.bot!==it.bot)&&it.bot].filter(Boolean).join(" · ")',
+)
+
+# 결과 위쪽 칸: 긴 파일 이름이 옆 칸으로 넘치지 않게 줄을 바꾼다 (12/24 조영동, #318)
+rep(
+    ".cmpS:empty{display:none}",
+    "#v-results dd{overflow-wrap:anywhere}.cmpS:empty{display:none}",
+)
+
+# 직접 묻기: 예시 질문은 입력칸만 채운다(묻는 건 버튼으로). 오류는 쉬운 말 + 자세히 (12/24 조영동, #318)
+rep(
+    'if(b){$("askq").value=b.textContent;$("askf").requestSubmit()}',
+    'if(b){$("askq").value=b.textContent;$("askq").focus()}',
+)
+rep(
+    '$("askout").innerHTML=`<p class="smsg bad">${esc(r.error)}</p>`;return}',
+    '$("askout").innerHTML=`<div class="askerr"><p class="smsg bad">${esc(r.error)}</p>${r.detail?`<details><summary>자세히</summary><p>${esc(r.detail)}</p></details>`:""}</div>`;return}',
+)
+rep(
+    ".cmpS:empty{display:none}",
+    """#askout{margin-top:24px}#askout:empty{margin:0}.askerr details{margin-top:8px;font-size:12.5px;color:var(--mute)}.askerr summary{cursor:pointer;width:max-content}.askerr details p{margin:6px 0 0;overflow-wrap:anywhere}
+.cmpS:empty{display:none}""",
+)
+
+# 큰 글자 줄이기: 글자 크기 16을 고르면 제목 24 · 숫자 27 · 질문 17로 보인다 (화면 전체가 16/14배라 여기 값은 더 작다)
+rep(
+    ".ph1 h1{margin:0;font-size:clamp(28px,2.6vw,38px);font-weight:500;letter-spacing:-.025em;line-height:1}",
+    ".ph1 h1{margin:0;font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere}",
+)
+rep(
+    ".nums b{display:block;font-size:clamp(28px,2.6vw,40px);",
+    ".nums b{display:block;font-size:24px;",
+)
+rep(".mini b{display:block;font-size:30px;", ".mini b{display:block;font-size:24px;")
+rep(".rcl b{font-size:38px;", ".rcl b{font-size:24px;")
+rep(".rch h2{margin:0;font-size:24px;", ".rch h2{margin:0;font-size:18px;")
+rep(
+    ".rcl h3{margin:10px 0 6px;font-size:17px;",
+    ".rcl h3{margin:10px 0 6px;font-size:15px;",
+)
+rep(
+    ".rb .rq .q,.fi>div>p:first-child{font-size:18px;",
+    ".rb .rq .q,.fi>div>p:first-child{font-size:15px;",
+)
+# 실시간의 문항 번호(T-PUB-W1-38)가 한 줄에 들어가게
+rep(
+    ".fi{display:grid;grid-template-columns:52px minmax(0,1fr) 168px;",
+    ".fi{display:grid;grid-template-columns:88px minmax(0,1fr) 168px;",
+)
+rep(
+    ".ri{display:grid;grid-template-columns:64px minmax(0,1fr) 168px;",
+    ".ri{display:grid;grid-template-columns:88px minmax(0,1fr) 168px;",
+)
+rep(".ri .id,.fi .id{line-height:26px}", ".ri .id,.fi .id{line-height:22px}")
+
+# 질문이 주인공: 질문은 키우고, 종류 · 되묻기 딱지는 작고 흐리게 (16을 고르면 질문 20 · 딱지 12)
+rep(
+    ".rb .rq .q,.fi>div>p:first-child{font-size:15px;font-weight:600;line-height:1.45;color:var(--ink)}",
+    ".rb .rq .q,.fi>div>p:first-child{font-size:17.5px;font-weight:600;line-height:1.4;color:var(--ink)}",
+)
+rep(".ri .id,.fi .id{line-height:22px}", ".ri .id,.fi .id{line-height:25px}")
+rep(
+    ".rb .rs{margin:3px 0 8px}",
+    ".rb .rs{margin:3px 0 12px;font-size:10.5px}.rs .cq{font-size:10px;line-height:14px;padding:0 5px;color:var(--dim);border-color:var(--hair)}.fi>div>p:first-child{margin-bottom:8px}.fi .tm{display:block;margin-top:4px;font-size:12px;color:var(--dim)}",
+)
+# 걸린 시간: 문항마다 봇 · 채점, 묻는 중이면 지금까지, 위에는 전체
+rep(
+    'const FKT={wait:"채점 중…"',
+    """const dur=s=>s==null?"":s<10?Math.round(s*10)/10+"초":s<60?Math.round(s)+"초":Math.floor(Math.round(s)/60)+"분"+(Math.round(s)%60?" "+Math.round(s)%60+"초":"");
+const took=x=>[x.botLatencyMs!=null&&"봇 "+dur(x.botLatencyMs/1000),x.seconds!=null&&"채점 "+dur(x.seconds)].filter(Boolean).join(" · ");
+const FKT={wait:"채점 중…\"""",
+)
+rep(
+    ":vtag(x.verdict)}</div>`}",
+    ':vtag(x.verdict)}${took(x)?`<span class="tm">${took(x)}</span>`:""}</div>`}',
+)
+rep(
+    '<span class="wait">봇에 묻는 중…</span>',
+    '<span class="wait">봇에 묻는 중…${st.currentSeconds!=null?" "+dur(Math.floor(st.currentSeconds)):""}</span>',
+)
+rep(
+    '${cost?" · 비용 $"+cost.toFixed(4):""}`',
+    '${cost?" · 비용 $"+cost.toFixed(4):""}${st.elapsed!=null?" · "+(run?"지금까지 ":"걸린 시간 ")+dur(Math.floor(st.elapsed)):""}`',
+)
+rep(
+    "<span>${esc(JK[d[4]]||d[4])}</span>${H[i]",
+    '<span>${esc(JK[d[4]]||d[4])}</span>${took(it)?`<span>${took(it)}</span>`:""}${H[i]',
+)
+rep(
+    '$("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}`;',
+    '$("rDone").textContent=`${r.file} · 답 ${s.n}개 · ${r.modified||""}${r.times?` · 걸린 시간 ${dur(r.times.totalSeconds)} (봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)})`:""}`;',
 )
 
 out.write_text(t, encoding="utf-8")

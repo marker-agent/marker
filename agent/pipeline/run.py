@@ -71,6 +71,16 @@ def can_judge(answer: dict) -> bool:
     )
 
 
+def for_judge(answer: dict) -> dict:
+    """채점기에 넘길 답 줄. 함정(trap)의 정답 칸 글은 사람이 읽는 이유라 비워서 넘긴다 (#315, 서버는 #288).
+
+    그대로 넘기면 규칙(m0)은 이유 속 숫자 · 단어를 정답의 핵심값으로 맞춰 보고, LLM(m1 · m2)도 정답으로 읽는다.
+    답 파일 · 리포트에는 이유를 그대로 둔다 (넘길 때만 바꾼 사본)."""
+    if answer.get("type") == "trap" and (answer.get("gold_answer") or "").strip():
+        return {**answer, "gold_answer": ""}
+    return answer
+
+
 def judge_rule(answers: list[dict], out: Path, **_) -> tuple[list[dict], None]:
     """m0: 규칙으로 채점하고 out을 새로 쓴다."""
     verdicts = [apply_clarify(judge(a, a.get("type") or "short"), a) for a in answers]
@@ -208,7 +218,7 @@ def run_pipeline(
     def judge_now(row: dict) -> None:
         nonlocal live
         if live and can_judge(row):
-            if not live(row, verdicts_file, chat=chat, model=model):
+            if not live(for_judge(row), verdicts_file, chat=chat, model=model):
                 live = None
 
     # 받는 대로 채점해 한 줄씩 쌓는다. 점수는 아래 JUDGES가 다시 모아 정한다 (m0는 새로 쓰고,
@@ -230,7 +240,7 @@ def run_pipeline(
     }
     answers = [saved[str(q["id"])] for q in questions if str(q["id"]) in saved]
     verdicts, judge_stopped = JUDGES[judge_name](
-        [a for a in answers if can_judge(a)],
+        [for_judge(a) for a in answers if can_judge(a)],
         verdicts_file,
         chat=chat,
         model=model,

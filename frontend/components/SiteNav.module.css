@@ -1,0 +1,72 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  font-size: 1.0625rem;
+  line-height: normal;
+}
+
+.nav a {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 굵은 글자 너비를 미리 잡아 둬서, 고른 메뉴가 굵어져도 옆 글자가 안 밀려요 */
+.item {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.item::after {
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.nav .item[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 2px;
+}
+
+/* 내 계정 쪽: 세로줄로 메뉴와 나누고, 로그인은 버튼 바로 옆에 */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-left: 32px;
+  background: linear-gradient(var(--color-line), var(--color-line)) left center / 1px 18px no-repeat;
+}
+
+.register {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 3rem;
+  padding: 0 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.arrow {
+  color: var(--color-point);
+}
+
+@media (max-width: 860px) {
+  .nav {
+    gap: 8px 18px;
+    font-size: 1rem;
+  }
+
+  .account {
+    gap: 18px;
+    padding-left: 0;
+    background: none;
+  }
+}

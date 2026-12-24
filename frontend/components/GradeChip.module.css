@@ -1,0 +1,36 @@
+.chip {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: var(--radius-chip);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ok {
+  background: var(--marker-ok);
+}
+
+.partial {
+  background: var(--marker-partial);
+}
+
+.wrong {
+  background: var(--marker-wrong);
+}
+
+.none {
+  border: 1px solid var(--color-line);
+  font-weight: 500;
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px dashed var(--color-ink-muted);
+  border-radius: var(--radius-chip);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}

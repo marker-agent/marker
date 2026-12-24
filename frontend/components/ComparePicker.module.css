@@ -1,0 +1,5 @@
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3) var(--space-4);
+}

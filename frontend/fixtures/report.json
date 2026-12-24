@@ -73,7 +73,12 @@
       "grade": "wrong",
       "verdict": "hallucination",
       "reason": "이용 안내에는 노트북을 관내에서만 쓸 수 있다고 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 8,
+          "end": 26
+        }
+      ],
       "expectedAnswer": null,
       "evidence": {
         "chunkId": "doc1-p2-c1",
@@ -96,7 +101,12 @@
       "grade": "wrong",
       "verdict": "contradiction",
       "reason": "이용 안내에는 평일 9시에 연다고 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 3,
+          "end": 6
+        }
+      ],
       "expectedAnswer": "평일 아침 9시에 열어요.",
       "evidence": {
         "chunkId": "doc1-p1-c1",
@@ -142,7 +152,12 @@
       "grade": "wrong",
       "verdict": "hallucination",
       "reason": "문서에는 같은 책으로 사 오거나 책값만큼 낸다고만 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 4,
+          "end": 7
+        }
+      ],
       "expectedAnswer": "같은 책을 사서 내거나 책값만큼 내면 돼요.",
       "evidence": {
         "chunkId": "doc1-p4-c1",

@@ -1,0 +1,115 @@
+.page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--color-bg) url("/img/app-paper.webp") 0 0 / 1400px auto repeat;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.left {
+  padding: 36px clamp(24px, 6vw, 88px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper);
+}
+
+.logo {
+  align-self: flex-start;
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -1px;
+  text-decoration: none;
+}
+
+.logo b {
+  margin-left: 2px;
+  padding: 0 2px;
+  background: var(--color-point);
+}
+
+/* margin: auto로 묶음째 칸 가운데에 놓아요 */
+.middle {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  padding: 48px 0;
+}
+
+.middle h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.fine {
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
+}
+
+.dev {
+  margin: 24px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.9375rem;
+}
+
+.dev a {
+  font-weight: 700;
+}
+
+.right {
+  padding: 36px clamp(24px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+}
+
+.right > * {
+  width: 100%;
+  max-width: 520px;
+  margin: 0;
+}
+
+.right ol {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.right li {
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}
+
+.right li b {
+  display: block;
+  font-size: 1.125rem;
+}
+
+.example {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+.example p {
+  margin: 0;
+}
+
+.example mark {
+  background: var(--marker-wrong);
+  color: inherit;
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

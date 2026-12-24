@@ -476,3 +476,54 @@ def test_csv_질문_파일로도_돈다(files, fake_bot, tmp_path, capsys):
     assert (s["correct"], s["wrong"]) == (1, 1)
     f.write_text("번호,내용\n1,가\n", encoding="utf-8")
     assert go(args) == 1 and "text(또는 question)" in capsys.readouterr().err
+
+
+# ── 함정 정답 칸의 이유 (#315): 채점기에는 비워서 넘기고, 답 파일 · 리포트에는 그대로 ──
+TRAP_REASON = "문서에 나와 있지 않아요. 자료에는 평일 배송비 3,000원만 있어요."
+TRAP_QS = [
+    {
+        "id": "t1",
+        "type": "trap",
+        "text": "주말 배송비는 얼마예요?",
+        "gold_answer": TRAP_REASON,
+    },
+    {
+        "id": "t2",
+        "type": "trap",
+        "text": "새벽 배송비는 얼마예요?",
+        "gold_answer": TRAP_REASON,
+    },
+]
+MADE_UP = (200, {"answer": "주말 배송비는 3,000원이에요.", "sources": []})
+REFUSE = (
+    200,
+    {
+        "answer": "자료에 없는 내용입니다. 평일 배송비 3,000원만 안내돼 있어요.",
+        "sources": [],
+    },
+)
+
+
+def test_함정_이유의_숫자로_지어내면_지어냄이다_m0(files, fake_bot, tmp_path):
+    assert go(files(fake_bot([MADE_UP, REFUSE]).url, TRAP_QS)) == 0
+    out = tmp_path / "out"
+    verdicts = [
+        json.loads(x)
+        for x in (out / "verdicts.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [v["verdict"] for v in verdicts] == ["hallucination", "unknown_ok"]
+    answers = (out / "answers.jsonl").read_text(encoding="utf-8")
+    assert answers.count(TRAP_REASON) == 2  # 이유는 답 파일에 그대로 남는다
+    turns = load(tmp_path)["turns"]  # 리포트에도 이유가 보인다
+    assert [x["expectedAnswer"] for x in turns] == [TRAP_REASON, TRAP_REASON]
+
+
+@pytest.mark.parametrize("name", ["m1", "m2"])
+def test_함정_이유는_LLM_심판에도_넘기지_않는다(files, fake_bot, tmp_path, name):
+    chat = FakeJudge("hallucination")
+    args = with_judge(files(fake_bot([MADE_UP, REFUSE]).url, TRAP_QS), name)
+    assert main(args, sleep=lambda s: None, chat=chat) == 0
+    assert chat.calls
+    for messages in chat.calls:
+        user = messages[1]["content"]
+        assert "<gold_answer></gold_answer>" in user and TRAP_REASON not in user

@@ -1,0 +1,37 @@
+.add {
+  padding: var(--space-3) 14px var(--space-3) 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-soft);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 22px;
+  font-size: 0.875rem;
+}
+
+/* 형광펜 한 줄: 이 화면에서 먼저 볼 숫자 */
+.total {
+  padding: 0 var(--space-1);
+  background: linear-gradient(transparent 45%, var(--color-point) 45%);
+}
+
+.table {
+  min-width: 620px;
+}
+
+.id {
+  font-family: var(--font-mono);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .add {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 14px;
+  }
+}

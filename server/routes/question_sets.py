@@ -101,7 +101,7 @@ async def upload_question_set(
         "questionSetId": set_id,
         "name": name,
         "total": len(questions),
-        "withAnswer": sum(1 for q in questions if q.expected_answer is not None),
+        "withAnswer": sum(1 for q in questions if q.has_answer),
     }
 
 

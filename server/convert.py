@@ -122,12 +122,15 @@ def question_to_engine(row: dict) -> dict:
     """DB question 줄 → 엔진 질문 dict. id는 질문 코드(q48)를 쓴다 (DB id가 아님).
 
     row: {code, type, text, expected_answer, gold_source, gold_pages, clarify_with}
+    함정(trap)의 정답 칸 글은 사람이 읽는 이유라 엔진에는 비워서 넘긴다 (#279). 그대로 넘기면 규칙
+    채점(m0)이 이유 속 숫자 · 단어를 정답의 핵심값으로 보고 답과 맞춰 봐서 판정이 바뀐다.
     """
+    qtype = row.get("type") or "short"
     q = {
         "id": row["code"],
-        "type": row.get("type") or "short",
+        "type": qtype,
         "text": row["text"],
-        "gold_answer": row.get("expected_answer") or "",
+        "gold_answer": "" if qtype == "trap" else row.get("expected_answer") or "",
         "gold_source": row.get("gold_source") or "",
         "gold_pages": list(row.get("gold_pages") or []),
     }

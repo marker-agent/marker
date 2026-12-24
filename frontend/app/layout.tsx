@@ -1,5 +1,5 @@
 // 모든 페이지를 감싸는 공통 틀. 글꼴 · 공통 CSS를 여기서 한 번만 붙여요.
-import { Geist, Geist_Mono, Noto_Sans_KR } from "next/font/google";
+import { Geist, Geist_Mono, Nanum_Pen_Script, Noto_Sans_KR } from "next/font/google";
 import "@/styles/globals.css";
 
 // next/font는 글꼴 파일을 빌드할 때 내려받아 우리 서버에서 줘요 (구글에 매번 안 물음).
@@ -11,6 +11,13 @@ const notoKr = Noto_Sans_KR({
   variable: "--font-noto-kr",
   preload: false,
 });
+// 소개페이지 메모에만 쓰는 손글씨
+const nanumPen = Nanum_Pen_Script({
+  weight: "400",
+  variable: "--font-nanum-pen",
+  preload: false,
+});
+const fonts = [geist, geistMono, notoKr, nanumPen].map((f) => f.variable).join(" ");
 
 export const metadata = {
   title: "MARKER",
@@ -19,7 +26,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${geist.variable} ${geistMono.variable} ${notoKr.variable}`}>
+    <html lang="ko" className={fonts}>
       <body>{children}</body>
     </html>
   );

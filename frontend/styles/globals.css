@@ -14,3 +14,15 @@ body {
 a {
   color: inherit;
 }
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* tab으로 옮겨 다닐 때 지금 어디 있는지 보이게 */
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-paper); /* 어두운 바탕에서는 이 흰 테두리가 보여요 */
+}

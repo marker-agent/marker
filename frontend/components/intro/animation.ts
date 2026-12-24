@@ -1,4 +1,4 @@
-// 소개페이지 움직임 계산. 시안(2_노트그리기버전)의 스크립트를 React 밖으로 그대로 옮겼어요.
+// 소개페이지 움직임 계산. 시안(index.html)의 스크립트를 React 밖으로 그대로 옮겼어요.
 // 생각하는 법: "t밀리초일 때 화면이 어떤 모양인가"를 매번 새로 계산해서 칠해요 (한 프레임 = 한 장).
 // R은 Intro.tsx가 넘겨주는 ref 묶음이에요 (R.h1.current = 제목 태그).
 
@@ -10,19 +10,18 @@ const ease2 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
 
 // 인트로 시간표 (ms): 그리기 → 숫자 → 날아가 첫 화면
 export const DUR = 6500;
-const BIG = 1.4;
+const BIG = 1.1;
 export const FLY = [3800, 5200];
 const C0 = 4300;
 export const SCENE_MS = 2200;
 const STEP = [0, 0.2, 0.5, 0.72];
 
-// 숫자 칸(판정·유형·분야·재현율·정밀도) → 그림 속 자리
+// 숫자 칸(판정 · 유형 · 틀린 답 잡기 · 맞게 짚기) → 그림 속 자리
 const CALL = [
   { box: 1, side: "L", x: 348, y: 248, cnt: [1450, 1900] },
-  { box: 2, side: "L", x: 348, y: 440, cnt: [1700, 2150] },
-  { box: 0, side: "L", x: 348, y: 584, cnt: [1950, 2400] },
-  { box: 3, side: "R", x: 972, y: 250, cnt: [2400, 2850] },
-  { box: 4, side: "R", x: 972, y: 470, cnt: [2550, 3000] },
+  { box: 0, side: "L", x: 348, y: 440, cnt: [1700, 2150] },
+  { box: 2, side: "R", x: 972, y: 250, cnt: [2400, 2850] },
+  { box: 3, side: "R", x: 972, y: 470, cnt: [2550, 3000] },
 ];
 
 // 인트로 한 프레임: 그림 그리기 → 숫자 세기 → 숫자가 제자리로 → 제목·사진 등장
@@ -69,8 +68,8 @@ export function drawIntro(t, R) {
     const box = boxes[c.box];
     if (!box) return;
     const n = box.querySelector("[data-n]");
-    const dd = box.querySelector("dd");
-    const dt = box.querySelector("dt");
+    const dd = box.querySelector("[data-num]");
+    const dt = box.querySelector("[data-name]");
     n.textContent = Math.round(+n.dataset.n * easeOut(seg(t, c.cnt[0], c.cnt[1])));
     box.style.opacity = t >= FLY[0] ? 1 : easeOut(seg(t, c.cnt[0], c.cnt[0] + 200));
     const r = box.getBoundingClientRect();
@@ -78,19 +77,26 @@ export function drawIntro(t, R) {
     const ny = r.top - (box._dy || 0);
     if ((t < FLY[0] || box._fx === undefined) && ctm) {
       const P = new DOMPoint(c.x, c.y).matrixTransform(ctm);
-      const w = Math.max(dd.getBoundingClientRect().width, dt.getBoundingClientRect().width);
-      const hd = dd.getBoundingClientRect().height;
-      box._fx = (c.side === "L" ? P.x - w * BIG : P.x) - nx;
-      box._fy = P.y - (hd * BIG) / 2 - ny;
+      // 화살표 끝에 숫자가 오도록 동그란 아이콘 자리까지 셈에 넣어요
+      const ic = box.querySelector("[data-ic]");
+      const cl = ic.offsetLeft;
+      const w = ic.offsetWidth + 12 + Math.max(dd.offsetWidth, dt.offsetWidth);
+      box._fx = (c.side === "L" ? P.x - 14 - (cl + w) * BIG : P.x + 14 - cl * BIG) - nx;
+      box._fy = P.y - (box.offsetHeight * BIG) / 2 - ny;
     }
     box._dx = (box._fx || 0) * (1 - f);
     box._dy = (box._fy || 0) * (1 - f);
+    box.style.color = f < 0.6 ? "#141414" : ""; // 종이 위에서는 검정, 검은 막대 위에서는 흰색
     box.style.transformOrigin = "0 0";
     box.style.transform =
       f >= 1 ? "none" : `translate(${box._dx}px, ${box._dy}px) scale(${1 + (BIG - 1) * (1 - f)})`;
   });
 
-  // 첫 화면 글·사진·자
+  R.hfigs.current.style.background = `rgba(20, 20, 20, ${ease2(seg(t, FLY[1] - 700, FLY[1]))})`;
+  // 배경: 그림이 끝나고 첫 화면이 나올 때 드러나요
+  R.veil.current.style.opacity = 1 - easeOut(seg(t, C0, C0 + 1400));
+
+  // 첫 화면 글 · 메모
   R.left.current.style.opacity = easeOut(seg(t, C0, C0 + 800));
   R.h1.current.querySelectorAll("[data-ln]").forEach((ln, i) => {
     const k = easeOut(seg(t, C0 + i * 160, C0 + 900 + i * 160));
@@ -104,10 +110,8 @@ export function drawIntro(t, R) {
     opacity: rc,
     transform: `translateY(${(1 - rc) * 24}px)`,
   });
-  R.hruler.current.style.transform = `scaleX(${ease2(seg(t, C0 + 300, C0 + 1300))})`;
-  R.rcap.current.style.opacity = easeOut(seg(t, C0 + 1100, C0 + 1700));
 
-  // 맨 위 띠·메뉴·채점 피드도 그림이 끝날 때 같이
+  // 맨 위 띠·메뉴 · 형광 줄도 그림이 끝날 때 같이
   const nv = ease2(seg(t, C0 + 500, C0 + 1900));
   R.band.current.style.background = `rgba(20, 20, 20, ${nv})`;
   R.head.current.style.background = `rgba(255, 255, 255, ${nv})`;

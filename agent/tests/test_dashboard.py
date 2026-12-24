@@ -279,6 +279,11 @@ def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
     assert st["meta"]["total"] == 1 and st["meta"]["judge"] == "m0"
     assert (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["id"] == "q1" and st["items"][0]["verdict"]
+    # 걸린 시간: 결과 폴더에 남고, 끝나자마자 읽은 결과에도 있다
+    times = data["runs"][0]["times"]
+    assert times["totalSeconds"] >= times["botSeconds"] >= 0
+    assert st["elapsed"] == pytest.approx(times["totalSeconds"], abs=0.2)
+    assert (runner.out_dir / "times.json").is_file()
 
 
 # ── 설치본(uv tool install) 흉내 (#241): 부품 폴더가 marker_agent이면 기준은 지금 폴더 ──
@@ -469,6 +474,9 @@ def test_시험지_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert '"questions"' not in todo
     assert "finance-auto-1" not in html and "DATA.questionSets" in html
+    # 긴 글은 줄을 누르면 창으로 전부 보인다. id가 겹치면 엉뚱한 칸이 열린다
+    ids = re.findall(r' id="([^"$]+)"', html)
+    assert ids.count("qwin") == 1 and len(ids) == len(set(ids))
 
 
 # ── 실시간 (#247) ──
@@ -523,9 +531,24 @@ def test_실시간은_문항마다_판정이_들어오고_지금_묻는_질문�
     assert st["running"] and (st["asked"], st["judged"]) == (1, 1)
     assert st["items"][0]["verdict"] == "grounded"
     assert st["current"] == {"id": "q2", "question": "기한2?"}
+    assert 0 <= st["currentSeconds"] <= st["elapsed"]  # 묻는 중에도 시간이 올라간다
     runner.stop()
     runner.proc.wait(5)
     assert runner.status()["current"] is None
+
+
+def test_걸린_시간은_봇_채점_그_밖으로_나뉜다(tmp_path):
+    from datetime import datetime
+
+    from ui.dashboard import read_times, times_of
+
+    _jl(tmp_path / "answers.jsonl", [{"latency_ms": 48000}, {"latency_ms": None}])
+    _jl(tmp_path / "verdicts.jsonl", [{"m1": {"seconds": 2.0}}, {}])
+    got = times_of(tmp_path, datetime.now(), 60.0)
+    assert (got["botSeconds"], got["judgeSeconds"], got["otherSeconds"]) == (48, 2, 10)
+    assert read_times(tmp_path) is None  # 예전 결과처럼 파일이 없으면 안 보인다
+    (tmp_path / "times.json").write_text("깨짐", encoding="utf-8")
+    assert read_times(tmp_path) is None
 
 
 def test_실시간_멈추기(tmp_path, fake_bot):
@@ -599,6 +622,20 @@ def test_직접_묻기_시험지에_있는_질문은_m0로_채점(tmp_path, fake
     assert bot.requests  # 봇에 실제로 물음
 
 
+def test_직접_묻기_함정_이유는_채점에_안_쓰고_화면에는_보인다(tmp_path, fake_bot):
+    from ui.dashboard import ask_once
+
+    reason = "문서에 나와 있지 않아요. 자료에는 평일 배송비 3,000원만 있어요."
+    bot = fake_bot([(200, {"answer": "주말 배송비는 3,000원이에요.", "sources": []})])
+    bots = _ask_setup(tmp_path, bot.url)
+    q = {"id": "t1", "type": "trap", "text": "주말 배송비는?", "gold_answer": reason}
+    _jl(tmp_path / "data" / "q.jsonl", [q])
+    r = ask_once(
+        {"bot": "0", "question": "주말 배송비는?"}, bots_dir=bots, base=tmp_path, env={}
+    )
+    assert r["verdict"] == "hallucination" and r["gold"] == reason
+
+
 def test_직접_묻기_시험지에_없는_질문은_답만(tmp_path, fake_bot):
     from ui.dashboard import ask_once
 
@@ -627,6 +664,36 @@ def test_직접_묻기_오류(tmp_path, fake_bot):
     assert r["ok"] is False and r["error"].startswith("봇이 답하지 못했어요")
 
 
+def test_직접_묻기_연결_오류는_쉬운_말과_자세히로(tmp_path):
+    import socket
+
+    from connect.http_bot import BotGaveUpError, ask
+    from ui.dashboard import ask_once
+
+    with socket.socket() as s:  # 닫은 포트 = 꺼진 봇
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    bots = _ask_setup(tmp_path, f"http://127.0.0.1:{port}/chat")
+
+    def once(asker):
+        return ask_once(
+            {"bot": "0", "question": "?"},
+            bots_dir=bots,
+            base=tmp_path,
+            env={},
+            asker=asker,
+        )
+
+    r = once(lambda bot, text, env: ask(bot, text, sleep=lambda s: None, env=env))
+    assert r["ok"] is False and r["error"].startswith("봇에 연결할 수 없어요")
+    assert "URLError" not in r["error"] and "URLError" in r["detail"]
+
+    def slow(bot, text, env):
+        raise BotGaveUpError(3, "TimeoutError: timed out")
+
+    assert "시간 안에" in once(slow)["error"]
+
+
 def test_직접_묻기_화면은_연결됐다():
     from ui.dashboard import TEMPLATE
 
@@ -634,6 +701,9 @@ def test_직접_묻기_화면은_연결됐다():
     todo = re.search(r"const TODO=new Set\(\[(.*?)\]\)", html).group(1)
     assert todo == ""  # 문서까지 모든 메뉴가 연결됐다
     assert "ask_bot(" in html and "bot v1-finance · judge m1" not in html
+    # 예시 질문은 입력칸만 채운다. 묻는 건 "봇에게 묻기"
+    sugg = re.search(r'\$\("sugg"\)\.addEventListener\("click".*', html).group(0)
+    assert "requestSubmit" not in sugg
 
 
 # ── 화면을 옮기는 버튼 (12/18): 거르기 칩 사이에 섞이지 않고, 이름에 →가 있다 ──
