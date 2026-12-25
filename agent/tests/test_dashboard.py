@@ -1055,6 +1055,15 @@ def test_예전_파일의_글꼴_14는_새_기본_크기를_막지_않는다(tmp
     assert load_look(f) == {"font": "14"}
 
 
+def test_창에서_글자를_끌어서_고를_수_있다():
+    """text_select가 없으면 pywebview가 화면 전체의 글자 선택 · 복사를 막는다."""
+    import inspect
+
+    from ui import dashboard
+
+    assert "text_select=True" in inspect.getsource(dashboard.serve)
+
+
 def test_옵션_창에_시안의_지어낸_값이_없다():
     from ui.dashboard import TEMPLATE
 
@@ -1534,6 +1543,8 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
   $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
   DATA.documents=D;DATA.runs=R0;loadRun(0)}
+ {location.hash="results";route();const q=()=>document.querySelector("#rowsR .rq"),us=e=>getComputedStyle(e).userSelect,open=()=>!!document.querySelector("#rowsR .ri.open"),hit=n=>{getSelection().selectAllChildren(q());q().dispatchEvent(new MouseEvent("click",{bubbles:true,detail:n}));return open()};if(open())q().click();
+  o.pick=[us(q()),us(document.querySelector(".menu")),us($("askRe")||document.querySelector(".tbtn")),hit(1),hit(0)];getSelection().removeAllRanges();q().click()}
  o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;left:0;top:0;width:800px;height:600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
   F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
   f.style.width="1300px";f.contentWindow.mqs.forEach(m=>m.matches||m.dispatchEvent(new Event("change")));B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;f.srcdoc=f.srcdoc.replace("<head>",`<head><script>{const m=matchMedia.bind(window);window.mqs=[];window.matchMedia=q=>{const x=m(q);mqs.push(x);return x}}<\\/script>`);document.body.append(f)});
@@ -1642,6 +1653,8 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     assert o["dOther"][0] == 1
     assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
+    # 글자 선택: 글은 되고 버튼은 안 된다. 끌어서 골랐으면 줄이 안 열리고, 키보드(detail 0)로는 열린다
+    assert o["pick"] == ["text", "none", "none", False, True]
     # 비교: 답이 길어도 화면은 그대로고 답 칸 안에서 스크롤된다. 목록과 답은 창 아래 끝까지 채운다
     assert o["fill"] == [True] * 6
     # 비교 점수: 정답률의 변화는 %p로 적고, 이전과 이후가 모두 0인 항목은 뺀다

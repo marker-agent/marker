@@ -532,6 +532,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .sw{position:relative;display:block;width:36px;height:20px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sw i{display:block;height:100%;border-radius:10px;background:var(--dim);pointer-events:none;transition:background .15s}.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked+i{background:var(--good)}.sw input:checked+i::after{transform:translateX(16px)}.sw input:focus-visible+i{outline:2px solid var(--lime);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.35}@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
 #onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
 @media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
+button,.btn,.tbtn,.chip,.pg,.side,.sw,summary,.status,.tbl th,.qtab th{-webkit-user-select:none;user-select:none}.rq,.qi,.chunk,.dlist button,#qrows button{-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
@@ -772,7 +773,7 @@ function List(p){const s={sel:p.sel||0,filter:"all",page:0,follow:p.follow};cons
   if(s.jump!=null){s.open.add(s.jump);$(p.rows).querySelector(`[data-i="${s.jump}"]`)?.scrollIntoView({block:"center"});s.jump=null}clip()};
  $(p.chips).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;s.filter=b.dataset.k;s.page=0;if(p.follow!==undefined)s.follow=true;s.render()});
  $(p.pager).addEventListener("click",e=>{if(e.target.closest("[data-latest]")){s.follow=true;s.render();return}const b=e.target.closest(".pg");if(!b||b.disabled)return;s.page=+b.dataset.p;s.follow=false;s.render()});
- $(p.rows).addEventListener("click",e=>{const g=e.target.closest(".gp");if(g){window.openDoc(IT[+g.closest(".ri").dataset.i].goldSource,g.dataset.g?+g.dataset.g:null);return}const el=e.target.closest(".ri");if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;const i=+el.dataset.i,foc=el.contains(document.activeElement);s.open.has(i)?s.open.delete(i):s.open.add(i);el.outerHTML=rowHTML(i,s.open.has(i));clip();if(foc)$(p.rows).querySelector(`[data-i="${i}"] .rq`).focus({preventScroll:true})});
+ $(p.rows).addEventListener("click",e=>{const g=e.target.closest(".gp");if(g){window.openDoc(IT[+g.closest(".ri").dataset.i].goldSource,g.dataset.g?+g.dataset.g:null);return}const el=e.target.closest(".ri");if(!el||dragged(e))return;const i=+el.dataset.i,foc=el.contains(document.activeElement);s.open.has(i)?s.open.delete(i):s.open.add(i);el.outerHTML=rowHTML(i,s.open.has(i));clip();if(foc)$(p.rows).querySelector(`[data-i="${i}"] .rq`).focus({preventScroll:true})});
  $(p.rows).addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const l=[...$(p.rows).querySelectorAll(".rq")],n=l[l.indexOf(document.activeElement)+(e.key==="ArrowDown"?1:-1)];if(n){e.preventDefault();n.focus()}});
  return s}
 
@@ -817,7 +818,7 @@ $("lvFol").addEventListener("change",e=>{FEED.follow=e.target.checked;if(FEED.fo
 /* 위로 올리면 따라가기를 끄고, 맨 아래로 내리면 다시 켠다 */
 $("feed").addEventListener("wheel",e=>{if(e.deltaY<0&&$("feed").scrollTop>0){FEED.follow=false;$("lvFol").checked=false}},{passive:true});
 $("feed").addEventListener("scroll",()=>{const F=$("feed"),end=F.scrollHeight-F.scrollTop-F.clientHeight<4;if(end&&!FEED.follow&&F.scrollHeight>F.clientHeight){FEED.follow=true;$("lvFol").checked=true}else if(F.scrollHeight-F.scrollTop-F.clientHeight>80&&FEED.follow){FEED.follow=false;$("lvFol").checked=false}});
-$("feed").addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(r&&!String(getSelection()))r.classList.toggle("open")});
+$("feed").addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(r&&!dragged(e))r.classList.toggle("open")});
 $("pause").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(api)await api.stop_check()});
 
 /* ---- checks (실제 결과) ---- */
@@ -840,7 +841,7 @@ function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
 /* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */
 let RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);
-$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)});
+$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)&&!e.target.closest(".go"))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)});
 
 /* ---- results (실제 결과) ---- */
 const botText=r=>r.botVersions.map(v=>v.replace(/^(\S+) \1$/,"$1")).join(", ");
@@ -931,7 +932,7 @@ function qlSel(){const L=$("qg"),o=L.querySelector("[aria-selected=true]"),e=CV.
  const {x,y}=CP.find(p=>p.i===CQ),a=DATA.runs[+$("cA").value],z=DATA.runs[+$("cB").value];$("qd").hidden=false;
  $("qd").scrollTop=0;$("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(z.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
 $("qd").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;$("cA").value=b.dataset.a;cmpAfter(+b.dataset.b);CQ=0;compareDraw()});$("cA").addEventListener("change",()=>{cmpAfter(+$("cB").value);CQ=0;compareDraw()});$("cB").addEventListener("change",compareDraw);
-$("qg").addEventListener("click",e=>{const b=e.target.closest(".qi");if(!b)return;CQ=+b.dataset.i;qlSel()});
+$("qg").addEventListener("click",e=>{const b=e.target.closest(".qi");if(!b||dragged(e))return;CQ=+b.dataset.i;qlSel()});
 $("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CF=b.dataset.k;qlDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
 $("qs").addEventListener("input",qlDraw);
 const qlKey=e=>{const at=CV.findIndex(p=>p.i===CQ),d={ArrowDown:1,ArrowUp:-1,PageDown:10,PageUp:-10}[e.key],n=d?at+d:e.key==="Home"&&e.target.id==="qg"?0:e.key==="End"&&e.target.id==="qg"?CV.length-1:null;
@@ -942,6 +943,7 @@ $("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});
 
 /* ---- router ---- */
 const V={checks:"검사 목록",setup:"새 검사",live:"실시간",results:"결과",compare:"비교",questions:"시험지",docs:"문서",ask:"직접 묻기"};
+const dragged=e=>e.detail>0&&!!String(getSelection());
 function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"checks";
  Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key||TODO.has(k));$("v-todo").hidden=!TODO.has(key);if(TODO.has(key))$("todoT").textContent=V[key];
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
@@ -1105,7 +1107,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  const factN=r=>{const n=r.facts.filter(g=>g[1]).length,m=r.facts.length-n;return[n&&"필수 "+n,m&&"곁가지 "+m].filter(Boolean).join(" · ")};
  /* 줄을 누르면 질문 · 정답 · 근거를 줄이지 않고 창으로 */
  let qvis=[],qfrom=null;const qd=$("qwin"),qdClose=()=>{if(qd.hidden)return;qd.hidden=true;getSelection().removeAllRanges();if(qfrom&&qfrom.isConnected)qfrom.focus()};
- $("qrows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(!tr||String(getSelection()))return;const r=qvis[+tr.dataset.i],ul=(h,k)=>{const g=r.facts.filter(f=>f[1]===k);return g.length?`<h3>${h}</h3><ul>${g.map(f=>`<li>${esc(f[0])}</li>`).join("")}</ul>`:""};
+ $("qrows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(!tr||dragged(e))return;const r=qvis[+tr.dataset.i],ul=(h,k)=>{const g=r.facts.filter(f=>f[1]===k);return g.length?`<h3>${h}</h3><ul>${g.map(f=>`<li>${esc(f[0])}</li>`).join("")}</ul>`:""};
   $("qwinT").textContent=[r.id,TYK[r.type]||r.kind||r.type].filter(Boolean).join(" · ");
   /* 정답 글에 그대로 있는 필수 문장은 형광펜. 하나라도 말이 다르면 필수 목록도 보여 준다 */
   const g=goldT(r),need=r.facts.filter(f=>f[1]).map(f=>f[0]).filter(Boolean),inAll=need.length>0&&need.every(x=>g.includes(x));
@@ -1156,6 +1158,8 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  window.addEventListener("pywebviewready",()=>{$("dcAdd").disabled=false;if(!$("v-docs").hidden)drawDocs()});$("dcAdd").disabled=!window.pywebview;
  const wrong=v=>v!=null&&["bad","part"].includes(bucket(v));
  const uses=(us,p)=>us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${(p==null?x.own:x.gold.includes(p))?"정답 근거"+(p==null&&x.gold.length?" "+x.gold.join(", ")+"쪽":""):"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>';
+ /* 바뀐 칸만 다시 그린다: 문서를 읽는 동안에도 골라 둔 글자가 풀리지 않게 */
+ const put=(id,h)=>{const e=$(id);if(e.__h!==h){e.innerHTML=h;e.__h=h}};
  window.drawDocs=again=>{const all=DOCS(),runs=DATA.runs,run=inRun();if(run&&drun!==runs[RUN]){drun=runs[RUN];if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}
   const vis=dvis(),has=all.length>0||vis.length>0||run;$("dcV").hidden=!runs.length;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
   if(runs.length){$("dcView").innerHTML=[["run","이 검사에 쓰인 문서",rdocs().list.filter(x=>x.d.miss||x.use.length).length],["all","전체 문서",all.length]].map(([k,l,n])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${dview===k}">${l}<em>${n}</em></button>`).join("");
@@ -1169,18 +1173,18 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
   $("dcn").hidden=(run?rdocs().list.length:all.length)<=DSHOW;
   $("dcMore").textContent=[!run&&all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 질문이 근거로 쓴 문서가 먼저 나와요.`:"",wait&&window.pywebview?`${vis.length}개 중 ${vis.length-wait}개를 확인했어요. 나머지를 읽는 중이에요.`:""].filter(Boolean).join(" ");
   $("dcNo").textContent=run&&rdocs().none?`질문 ${rdocs().none}개는 시험지에 근거 문서 이름이 없어서 여기서 확인할 수 없어요.`:"";
-  $("dcList").classList.toggle("long",vis.length>DSHOW);$("dcList").innerHTML=vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`;
+  $("dcList").classList.toggle("long",vis.length>DSHOW);put("dcList",vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`);
   $("dcName").textContent=cur?cur.d.name:"";document.querySelector("#v-docs .dcgrid").hidden=!cur;if(!cur){if(!again)dload();return}
   const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=!r||!r.pages;
-  if(!r||r.error){$("chunks").innerHTML=`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`;
-   const show=d.miss||r;$("chunkD").hidden=!show;if(show)$("chunkD").innerHTML=`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`;if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
+  if(!r||r.error){put("chunks",`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`);
+   const show=d.miss||r;$("chunkD").hidden=!show;if(show)put("chunkD",`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`);if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
   let go=false;if(dwant!=null){const w=dwant;dwant=null;go=true;dmiss=w>0&&!r.pages.some(p=>p.page===w)?`이 문서는 ${r.pages.length}쪽까지라서 ${w}쪽이 없어요. 시험지의 쪽 번호를 확인해 주세요.`:"";if(w>0)dpg=w}
   if(!r.pages.some(p=>p.page===dpg)){const h=hard(d);dpg=(h.find(p=>on(cur.use,p.page).length)||r.pages.find(p=>on(cur.use,p.page).length)||h[0]||r.pages[0]||{}).page}
   const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,tag=p=>p.ocr?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";
-  $("chunks").innerHTML=ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>';$("chunks").scrollTop=top;
+  put("chunks",ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>');$("chunks").scrollTop=top;
   const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(cur.use,p.page),bad=us.some(x=>x.run!=null&&x.gold.includes(p.page)&&wrong(x.verdict));
-  $("chunkD").innerHTML=`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
-   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`}
+  put("chunkD",`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
+   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`)}
   if(go)setTimeout(()=>{const c=$("chunks").querySelector("[aria-pressed=true]"),b=$("chunks");if(c)b.scrollTop+=c.getBoundingClientRect().top-b.getBoundingClientRect().top;see()});
   if(!again)dload()};
  const dgo=(p,pick)=>{dsel=p;dpick=pick;dpg=null;dmiss="";dq=$("dcq").value="";$("chunks").scrollTop=0};
@@ -1192,8 +1196,8 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
   DATA.documents=r.documents;r.added.forEach(p=>{delete DR[p];DNEW.add(p)});m.innerHTML=[r.added.length?`${r.added.length}개를 넣었어요. 목록 맨 위에 있어요.`:"",r.same.length?`${esc(r.same.map(x=>x.name).join(", "))}: 이미 있는 문서예요.`:""].filter(Boolean).map(x=>`<span>${x}</span>`).concat(r.errors.map(x=>`<span class="bad">${esc(x.name)}: ${esc(x.error)}</span>`)).join("<br>");
   const f=r.added[0]||(r.same[0]||{}).path;if(f){if(!r.added.length&&inRun()&&!rdocs().list.some(x=>x.d.path===f))dview="all",dname=$("dcn").value=DOCS().find(d=>d.path===f).name;else dname=$("dcn").value="";dgo(f,true)}drawDocs()}
   catch(e){m.innerHTML='<span class="bad">문서를 넣지 못했어요. 다시 해 주세요.</span>'}finally{b.disabled=false}});
- $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dgo(b.dataset.p,true);drawDocs()}});
- $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b){dpg=+b.dataset.c;dmiss="";drawDocs()}});
+ $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&!dragged(e)&&b.dataset.p!==dsel){dgo(b.dataset.p,true);drawDocs()}});
+ $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b&&!dragged(e)){dpg=+b.dataset.c;dmiss="";drawDocs()}});
  $("chunkD").addEventListener("click",e=>{const b=e.target.closest(".go");if(!b)return;if(b.dataset.s){cs=+b.dataset.s;qf="all";location.hash="questions"}else{if(+b.dataset.r!==RUN)loadRun(+b.dataset.r);R.filter="all";R.jump=+b.dataset.i;R.page=Math.floor(R.jump/10);location.hash="results"}});
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 {const L=o=>o[LANG]??o.en;

@@ -1278,6 +1278,7 @@ def serve(
             min_size=(900, 600),
             frameless=not winframe.ON,
             easy_drag=False,
+            text_select=True,  # 없으면 pywebview가 글자 선택 · 복사를 막는다
             background_color="#121312",
             js_api=api,
         )

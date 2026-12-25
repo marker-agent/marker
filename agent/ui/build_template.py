@@ -2310,6 +2310,8 @@ rep_re(
  window.addEventListener("pywebviewready",()=>{$("dcAdd").disabled=false;if(!$("v-docs").hidden)drawDocs()});$("dcAdd").disabled=!window.pywebview;
  const wrong=v=>v!=null&&["bad","part"].includes(bucket(v));
  const uses=(us,p)=>us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${(p==null?x.own:x.gold.includes(p))?"정답 근거"+(p==null&&x.gold.length?" "+x.gold.join(", ")+"쪽":""):"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>';
+ /* 바뀐 칸만 다시 그린다: 문서를 읽는 동안에도 골라 둔 글자가 풀리지 않게 */
+ const put=(id,h)=>{const e=$(id);if(e.__h!==h){e.innerHTML=h;e.__h=h}};
  window.drawDocs=again=>{const all=DOCS(),runs=DATA.runs,run=inRun();if(run&&drun!==runs[RUN]){drun=runs[RUN];if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}
   const vis=dvis(),has=all.length>0||vis.length>0||run;$("dcV").hidden=!runs.length;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
   if(runs.length){$("dcView").innerHTML=[["run","이 검사에 쓰인 문서",rdocs().list.filter(x=>x.d.miss||x.use.length).length],["all","전체 문서",all.length]].map(([k,l,n])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${dview===k}">${l}<em>${n}</em></button>`).join("");
@@ -2323,18 +2325,18 @@ rep_re(
   $("dcn").hidden=(run?rdocs().list.length:all.length)<=DSHOW;
   $("dcMore").textContent=[!run&&all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 질문이 근거로 쓴 문서가 먼저 나와요.`:"",wait&&window.pywebview?`${vis.length}개 중 ${vis.length-wait}개를 확인했어요. 나머지를 읽는 중이에요.`:""].filter(Boolean).join(" ");
   $("dcNo").textContent=run&&rdocs().none?`질문 ${rdocs().none}개는 시험지에 근거 문서 이름이 없어서 여기서 확인할 수 없어요.`:"";
-  $("dcList").classList.toggle("long",vis.length>DSHOW);$("dcList").innerHTML=vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`;
+  $("dcList").classList.toggle("long",vis.length>DSHOW);put("dcList",vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`);
   $("dcName").textContent=cur?cur.d.name:"";document.querySelector("#v-docs .dcgrid").hidden=!cur;if(!cur){if(!again)dload();return}
   const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=!r||!r.pages;
-  if(!r||r.error){$("chunks").innerHTML=`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`;
-   const show=d.miss||r;$("chunkD").hidden=!show;if(show)$("chunkD").innerHTML=`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`;if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
+  if(!r||r.error){put("chunks",`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`);
+   const show=d.miss||r;$("chunkD").hidden=!show;if(show)put("chunkD",`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`);if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
   let go=false;if(dwant!=null){const w=dwant;dwant=null;go=true;dmiss=w>0&&!r.pages.some(p=>p.page===w)?`이 문서는 ${r.pages.length}쪽까지라서 ${w}쪽이 없어요. 시험지의 쪽 번호를 확인해 주세요.`:"";if(w>0)dpg=w}
   if(!r.pages.some(p=>p.page===dpg)){const h=hard(d);dpg=(h.find(p=>on(cur.use,p.page).length)||r.pages.find(p=>on(cur.use,p.page).length)||h[0]||r.pages[0]||{}).page}
   const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,tag=p=>p.ocr?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";
-  $("chunks").innerHTML=ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>';$("chunks").scrollTop=top;
+  put("chunks",ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>');$("chunks").scrollTop=top;
   const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(cur.use,p.page),bad=us.some(x=>x.run!=null&&x.gold.includes(p.page)&&wrong(x.verdict));
-  $("chunkD").innerHTML=`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
-   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`}
+  put("chunkD",`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
+   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`)}
   if(go)setTimeout(()=>{const c=$("chunks").querySelector("[aria-pressed=true]"),b=$("chunks");if(c)b.scrollTop+=c.getBoundingClientRect().top-b.getBoundingClientRect().top;see()});
   if(!again)dload()};
  const dgo=(p,pick)=>{dsel=p;dpick=pick;dpg=null;dmiss="";dq=$("dcq").value="";$("chunks").scrollTop=0};
@@ -2515,6 +2517,43 @@ rep(
 )
 rep('ok:{en:"OK",ko:"확인"},', "")
 rep('cancel:{en:"Cancel",ko:"취소"},apply:{en:"Apply",ko:"적용"},', "")
+
+# 글자 선택: 글은 끌어서 고르고 복사한다 (창은 dashboard의 text_select). 버튼 · 메뉴는 끌어도 안 골라진다.
+# 줄 전체가 눌리는 목록에서는, 끌어서 글자를 골랐으면 누른 것으로 치지 않는다 (키보드로 누른 click은 detail이 0)
+rep(
+    "</style>",
+    """button,.btn,.tbtn,.chip,.pg,.side,.sw,summary,.status,.tbl th,.qtab th{-webkit-user-select:none;user-select:none}.rq,.qi,.chunk,.dlist button,#qrows button{-webkit-user-select:text;user-select:text}
+</style>""",
+)
+rep(
+    "function route(){",
+    "const dragged=e=>e.detail>0&&!!String(getSelection());\nfunction route(){",
+)
+rep(
+    'if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;',
+    "if(!el||dragged(e))return;",
+)
+rep(
+    'if(r&&!String(getSelection()))r.classList.toggle("open")',
+    'if(r&&!dragged(e))r.classList.toggle("open")',
+)
+rep(
+    'if(!tr||!e.target.closest(".go")&&String(getSelection()))return;',
+    'if(!tr||dragged(e)&&!e.target.closest(".go"))return;',
+)
+rep("if(!tr||String(getSelection()))return;", "if(!tr||dragged(e))return;")
+rep(
+    'const b=e.target.closest(".qi");if(!b)return;',
+    'const b=e.target.closest(".qi");if(!b||dragged(e))return;',
+)
+rep(
+    'const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dgo',
+    'const b=e.target.closest("[data-p]");if(b&&!dragged(e)&&b.dataset.p!==dsel){dgo',
+)
+rep(
+    'const b=e.target.closest(".chunk");if(b){dpg=',
+    'const b=e.target.closest(".chunk");if(b&&!dragged(e)){dpg=',
+)
 
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
