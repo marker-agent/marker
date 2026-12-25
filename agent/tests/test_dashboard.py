@@ -817,6 +817,52 @@ def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_�
         assert "없는 문서" in read_document(bad, tmp_path)["error"]
 
 
+def test_문서_추가는_data에_복사하고_있는_문서는_덮어쓰지_않는다(tmp_path):
+    from ui.dashboard import add_documents
+
+    base, out = tmp_path / "기준", tmp_path / "밖"
+    (base / "data" / "rag").mkdir(parents=True)
+    out.mkdir()
+    old = base / "data" / "rag" / "약관.pdf"
+    old.write_bytes(b"%PDF-1.4 old")
+    (out / "새 문서.pdf").write_bytes(b"%PDF-1.4 new")
+    (out / "가짜.pdf").write_bytes(b"not a pdf")
+    (out / "약관.PDF").write_bytes(b"%PDF-1.4 other")
+
+    r = add_documents([out / n for n in ("새 문서.pdf", "가짜.pdf", "약관.PDF")], base)
+    assert r["added"] == ["data/새 문서.pdf"]
+    assert [e["name"] for e in r["errors"]] == ["가짜.pdf", "약관.PDF"]
+    assert "PDF 파일이 아니" in r["errors"][0]["error"]
+    assert "이름이 같은 다른 문서" in r["errors"][1]["error"]
+    assert old.read_bytes() == b"%PDF-1.4 old"
+    assert (base / "data" / "새 문서.pdf").read_bytes() == b"%PDF-1.4 new"
+    assert (out / "새 문서.pdf").exists()  # 원본은 그대로
+    assert "data/새 문서.pdf" in [d["path"] for d in r["documents"]]
+
+    again = add_documents([out / "새 문서.pdf", out / "없음.pdf"], base)
+    assert again["same"] == [{"name": "새 문서.pdf", "path": "data/새 문서.pdf"}]
+    assert again["added"] == [] and again["errors"][0]["name"] == "없음.pdf"
+
+
+def test_문서_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from ui.dashboard import WindowApi
+
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    api = WindowApi()
+    api._runner = types.SimpleNamespace(here=types.SimpleNamespace(base=tmp_path))
+    f = tmp_path / "밖.pdf"
+    f.write_bytes(b"%PDF-1.4")
+    got = {"files": None}
+    api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
+    assert api.add_documents() is None and not (tmp_path / "data").exists()
+    got["files"] = (str(f),)
+    assert api.add_documents()["added"] == ["data/밖.pdf"]
+
+
 # ── 결과 문항 줄: 진짜 브라우저로 그려서 긴 글에 깨지는지 본다 ──
 def _chrome():
     names = ("google-chrome", "chromium", "chromium-browser", "chrome")
@@ -1455,8 +1501,23 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[0].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
  o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const y=e=>{const b=e.getBoundingClientRect();return b.top+b.height/2},a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.every(e=>Math.abs(y(e)-y(s.querySelector("h1")))<=1.5)]});
  {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
- {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();drawDocs();
-  let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,12),n];DATA.documents=D;DATA.questionSets=Q}
+ {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();document.querySelector("#dcView [data-k=all]").click();
+  let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;DATA.questionSets=Q}
+ {const D=DATA.documents,R0=DATA.runs,api=window.pywebview.api,wait=f=>new Promise((ok,no)=>{let n=0;const t=setInterval(()=>{if(f()){clearInterval(t);ok()}else if(++n>200){clearInterval(t);no(Error("wait "+f))}},10)});
+  const pg=(n,bad)=>({pages:Array.from({length:n},(_,i)=>({page:i+1,text:"쪽 글 "+(i+1),ocr:bad.includes(i+1),why:bad.includes(i+1)?["글자 층 없음"]:[]}))}),read=[];
+  const docs={"data/가.pdf":pg(4,[]),"data/나.pdf":pg(5,[4]),"data/남.pdf":pg(2,[1])};api.read_document=async p=>{read.push(p);return docs[p]||pg(1,[])};
+  DATA.documents=["가","나","남"].map(n=>({name:n,path:`data/${n}.pdf`,dir:"data"}));
+  const q=(id,v,s,p,type)=>({id,type:type||"short",question:"질문 "+id,answer:"답",verdict:v,goldSource:s,goldPages:p,sources:[]});
+  DATA.runs=[{...R0[0],items:[q("a","grounded","가.pdf",[2]),q("b","contradiction","나.pdf",[4]),q("c","contradiction","가.pdf",[3]),q("d","contradiction","없는 문서.pdf",[9]),q("e","grounded",null,[]),q("t","grounded",null,[],"trap"),q("f","contradiction","가.pdf",[99])]},{...R0[0],name:"딴 검사",items:[q("z","grounded","남.pdf",[1])]}];
+  loadRun(0);location.hash="docs";route();document.querySelector("#dcView [data-k=run]").click();const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
+  await wait(()=>!rows().some(x=>x.includes("읽기 전")));o.dRun={rows:rows(),read:[...read],none:$("dcNo").textContent,miss:$("chunks").textContent,sel:$("dcName").textContent};
+  const open=async(i,k)=>{location.hash="results";route();R.open.add(i);R.render();document.querySelector(`#rowsR [data-i="${i}"] .gp`).click();o[k+"0"]=document.querySelector(`#rowsR [data-i="${i}"]`).classList.contains("open");await wait(()=>!$("v-docs").hidden);await new Promise(r=>setTimeout(r,30));return[$("dcName").textContent,document.querySelector("#chunks [aria-pressed=true]")?.dataset.c,($("dcWho")||{}).textContent||"",$("chunkD").textContent]};
+  o.dBad=await open(1,"dBad");o.dGood=await open(2,"dGood");o.dMiss=await open(3,"dMiss");o.dOver=await open(6,"dOver");
+  $("chunkD").querySelector(".go")?.click();
+  location.hash="docs";route();api.add_documents=async()=>null;$("dcAdd").disabled=false;$("dcAdd").click();await 0;o.dCancel=$("dcAddM").textContent;
+  api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
+  $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
+  DATA.documents=D;DATA.runs=R0;loadRun(0)}
  o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;left:0;top:0;width:800px;height:600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
   F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
   const N=f.contentWindow.matchMedia("(max-width:1000px)"),turned=new Promise(r=>N.addEventListener("change",r));f.style.width="1300px";await turned;B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;document.body.append(f)});
@@ -1540,7 +1601,28 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert {h[3] for h in o["heads"]} == {1}, o["heads"]  # 왼쪽 선
     assert all(h[4] for h in o["heads"]), o["heads"]
     # 문서: 근거로 쓴 문서가 먼저 나오고, 다시 그릴 때 2,000개를 다시 세지 않는다 (세면 한 번에 0.3초씩 멈춤)
-    assert o["docs"] == ["문서 7근거 문항 2읽", 0]
+    assert o["docs"] == ["문서 7질문 2개읽", 0]
+    # 문서: 고른 검사에 쓰인 것만, 문제 있는 것이 위로. 딴 검사의 문서(남)는 안 읽는다
+    assert o["dRun"]["rows"] == [
+        "없는 문서|질문 1개|이 PC에 없어요",
+        "나|5쪽|질문 1개|못 읽는 쪽 1개 관련 질문 1개",
+        "가|4쪽|질문 3개|모두 읽었어요",
+    ]
+    assert sorted(o["dRun"]["read"]) == ["data/가.pdf", "data/나.pdf"]
+    assert "질문 1개는" in o["dRun"]["none"]  # 문서에 없는 질문(trap)은 안 센다
+    assert o["dRun"]["sel"] == "없는 문서" and "PC에 없어서 볼 수" in o["dRun"]["miss"]
+    # 결과의 "정답 쪽" → 그 문서의 그 쪽. 누른 줄은 접히지 않는다
+    assert o["dBad"][:2] == ["나", "4"] and "문서 탓일 수" in o["dBad"][2]
+    assert o["dGood"][:2] == ["가", "3"] and "봇이 틀렸을" in o["dGood"][2]
+    assert o["dMiss"][0] == "없는 문서" and "질문 d" in o["dMiss"][3]
+    assert o["dOver"][0] == "가" and "99쪽이 없어요" in o["dOver"][3]
+    assert o["dBad0"] and o["dGood0"]
+    # 문서 추가: 취소하면 그대로, 넣으면 맨 위에 열리고 못 넣은 이유도 보인다
+    assert o["dCancel"] == ""
+    assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
+    assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
+    assert o["dOther"][0] == 1
+    assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
     # 비교: 답이 길어도 화면은 그대로고 답 칸 안에서 스크롤된다. 목록과 답은 창 아래 끝까지 채운다
     assert o["fill"] == [True] * 6
     # 비교 점수: 정답률의 변화는 %p로 적고, 이전과 이후가 모두 0인 항목은 뺀다

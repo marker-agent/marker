@@ -523,6 +523,9 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 #v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
 .qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
 @media(max-width:1000px){.qsp:not(.no){grid-template-columns:250px minmax(0,1fr)}.qsp .side2{grid-template:none/minmax(0,1fr);align-content:start}.qsp .side2>div:not(.cmpE){display:block;grid-row:auto}.qsp .side2>div+div{border-left:0;border-top:1px solid var(--hair)}}
+.dcv{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}#dcRunL{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-width:0}#dcRun{max-width:340px;height:30px;padding:0 8px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13px var(--ff)}
+.dcadd{margin:12px 0 0;font-size:13.5px}.dcadd:empty{display:none}.dcadd .bad{color:var(--red)}#dcAdd:disabled{opacity:.45;cursor:not-allowed}#dcNo{margin:4px 0 0}#dcMini{margin-top:14px}#dcNo:empty,#dcMore:empty{display:none}
+#dcList.long{max-height:60vh;overflow:auto}#v-docs .dnew{margin-left:8px;font-size:11.5px;color:var(--good)}#v-docs .dlist .ocr{margin-left:0}.dcwho{margin:0 0 14px;padding:10px 12px;border:1px solid var(--hair);border-radius:6px;font-size:13.5px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -660,9 +663,9 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
     </section>
     <!-- DOCUMENTS -->
     <section class="wrap" id="v-docs" hidden>
-      <div class="ph1"><div><h1 id="dcT"></h1><p id="dcP"></p></div></div><p class="dcmsg" id="dcNone" hidden>문서가 없어요. 이 폴더의 data/ 아래에 PDF를 넣고 창을 다시 열어 주세요.</p><div id="dcBody">
+      <div class="ph1"><div><h1 id="dcT"></h1><p id="dcP"></p></div><div class="acts"><button class="btn" type="button" id="dcAdd">문서 추가</button></div></div><p class="dcadd" id="dcAddM" role="status"></p><div class="dcv" id="dcV"><div class="chips" id="dcView"></div><label id="dcRunL">검사 <select id="dcRun"></select></label></div><p class="dcmsg" id="dcNone" hidden>아직 문서가 없어요. 오른쪽 위 "문서 추가"로 PDF를 넣어 주세요.</p><div id="dcBody">
       <div class="mini" id="dcMini"></div>
-      <input type="search" id="dcn" class="dcsearch" placeholder="문서 이름으로 찾기" aria-label="문서 이름으로 찾기" hidden><ul class="dlist" id="dcList"></ul><p class="m" id="dcMore"></p><h2 id="dcName"></h2>
+      <input type="search" id="dcn" class="dcsearch" placeholder="문서 이름으로 찾기" aria-label="문서 이름으로 찾기" hidden><ul class="dlist" id="dcList"></ul><p class="m" id="dcMore"></p><p class="m" id="dcNo"></p><h2 id="dcName"></h2>
       <div class="dcgrid"><div><input type="search" id="dcq" class="dcsearch"><div class="chunks" id="chunks"></div></div><aside class="detail" id="chunkD"></aside></div></div>
     </section>
     <!-- ASK -->
@@ -742,10 +745,10 @@ function List(p){const s={sel:p.sel||0,filter:"all",page:0,follow:p.follow};cons
  const shown=()=>p.shown();
  /* 결과 문항 줄: 접으면 봇 답 2줄 · 정답 1줄(틀렸을 때) · 이유 1줄, 펼치면 전부 + 봇 근거 */
  const cell=(l,c,t,parts)=>t?`<p class="cl ${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";
- function rowHTML(i,open){const d=D[i],it=IT[i]||{},x=xo(i),k=bucket(d[2]),bad=k==="bad"||k==="part",where=[it.goldSource,(it.goldPages||[]).length?it.goldPages.join(", ")+"쪽":""].filter(Boolean).join(" · "),src=it.sources||[];
+ function rowHTML(i,open){const d=D[i],it=IT[i]||{},x=xo(i),k=bucket(d[2]),bad=k==="bad"||k==="part",gp=it.goldPages||[],gb=(n,t)=>`<button type="button" class="go gp"${n==null?"":` data-g="${esc(n)}"`} aria-label="${esc(t)} · 문서 화면에서 열기">${esc(t)}</button>`,where=it.goldSource?esc(it.goldSource)+" · "+(gp.length?gp.map(n=>gb(n,n+"쪽")).join(" "):gb(null,"문서 열기")):(gp.length?esc(gp.join(", "))+"쪽 · ":"")+(it.type==="trap"?"":"시험지에 근거 문서 이름이 없어요."),src=it.sources||[];
   return`<div class="ri ${d[2]?k:"fail"}${open?" open":""}" data-i="${i}"><span class="id">${qid(i)}</span><div class="rb"><button type="button" class="rq" aria-expanded="${!!open}"><span class="cl q">${esc(d[0])}</span></button><p class="rs">${esc([TYK[d[1]]||d[1],Object.values(IT).some(x=>x&&x.bot!==it.bot)&&it.bot].filter(Boolean).join(" · "))}${it.dialogue?`<span class="cq">${talkN(it)}</span>`:""}${warnTag(i)}</p>
    ${cell("봇 답","a",d[6],it.answerMarks)}${bad||open?cell("정답","g"+(bad?"":" ro"),d[7]||(d[1]==="trap"?"문서에 없음. 없다고 답해야 함.":"정답 칸이 비어 있어요."),it.goldMarks):""}${cell("이유","y",d[8])}
-   ${open?`<div class="rx">${it.dialogue?`<p><span class="fl">대화</span></p>${talkHTML(it)}`:""}${where?`<p><span class="fl">정답 쪽</span>${esc(where)}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${x.warn.map(w=>`${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}${w[1]?" "+esc(w[1]):""}`).join(" / ")}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":it.dialogue?"대화 보기 ▾":"더 보기 ▾"}</span></div>
+   ${open?`<div class="rx">${it.dialogue?`<p><span class="fl">대화</span></p>${talkHTML(it)}`:""}${where?`<p><span class="fl">정답 쪽</span>${where}</p>`:""}<p><span class="fl">봇 근거</span>${src.length?"":"봇이 근거를 주지 않았어요."}</p>${src.map(z=>`<div class="rsrc"><b>${esc([z.source||"문서 이름 없음",z.page!=null?z.page+"쪽":""].filter(Boolean).join(" · "))}</b>${z.text?`<span>${esc(z.text)}</span>`:""}</div>`).join("")}${x.miss?`<p><span class="fl">빠진 내용</span>${esc(x.miss.join(" / "))}</p>`:""}${x.warn?`<p><span class="fl">주의</span>${x.warn.map(w=>`${LG==="ko"&&WN[w[0]]?esc(WN[w[0]]):`<code>${esc(w[0])}</code>`}${w[1]?" "+esc(w[1]):""}`).join(" / ")}</p>`:""}</div>`:""}<span class="more"${open?"":" hidden"}>${open?"접기 ▴":it.dialogue?"대화 보기 ▾":"더 보기 ▾"}</span></div>
    <div class="rt">${ctag(d[2])}<span>${esc(JK[d[4]]||d[4])}</span>${took(it)?`<span>${took(it)}</span>`:""}${H[i]?`<span>사람 라벨 ${hcell(i)}</span>`:""}</div></div>`}
  /* "더 보기"는 정말 잘린 줄에만 */
  const clip=()=>$(p.rows).querySelectorAll(".ri:not(.open)").forEach(el=>{el.querySelector(".more").hidden=!(IT[+el.dataset.i]||{}).dialogue&&![...el.querySelectorAll(".cl")].some(c=>c.scrollHeight>c.clientHeight+1)});
@@ -763,7 +766,7 @@ function List(p){const s={sel:p.sel||0,filter:"all",page:0,follow:p.follow};cons
   if(s.jump!=null){s.open.add(s.jump);$(p.rows).querySelector(`[data-i="${s.jump}"]`)?.scrollIntoView({block:"center"});s.jump=null}clip()};
  $(p.chips).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;s.filter=b.dataset.k;s.page=0;if(p.follow!==undefined)s.follow=true;s.render()});
  $(p.pager).addEventListener("click",e=>{if(e.target.closest("[data-latest]")){s.follow=true;s.render();return}const b=e.target.closest(".pg");if(!b||b.disabled)return;s.page=+b.dataset.p;s.follow=false;s.render()});
- $(p.rows).addEventListener("click",e=>{const el=e.target.closest(".ri");if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;const i=+el.dataset.i,foc=el.contains(document.activeElement);s.open.has(i)?s.open.delete(i):s.open.add(i);el.outerHTML=rowHTML(i,s.open.has(i));clip();if(foc)$(p.rows).querySelector(`[data-i="${i}"] .rq`).focus({preventScroll:true})});
+ $(p.rows).addEventListener("click",e=>{const g=e.target.closest(".gp");if(g){window.openDoc(IT[+g.closest(".ri").dataset.i].goldSource,g.dataset.g?+g.dataset.g:null);return}const el=e.target.closest(".ri");if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;const i=+el.dataset.i,foc=el.contains(document.activeElement);s.open.has(i)?s.open.delete(i):s.open.add(i);el.outerHTML=rowHTML(i,s.open.has(i));clip();if(foc)$(p.rows).querySelector(`[data-i="${i}"] .rq`).focus({preventScroll:true})});
  $(p.rows).addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const l=[...$(p.rows).querySelectorAll(".rq")],n=l[l.indexOf(document.activeElement)+(e.key==="ArrowDown"?1:-1)];if(n){e.preventDefault();n.focus()}});
  return s}
 
@@ -1111,46 +1114,83 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("qsets").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cs=+b.dataset.s;qf="all";drawQS()}});
  $("qsUse").addEventListener("click",()=>{const s=QS()[cs];location.hash="setup";route();$("sQ").value=s.path;setupFill()});
  $("qchips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
- /* 문서: DATA.documents = data/ 아래 PDF 이름. 쪽 글 · OCR 표시는 창이 read_document로 하나씩 읽는다 */
- const DOCS=()=>(DATA&&DATA.documents)||[],DR={},DSHOW=20;let dsel=null,dpg=null,dq="",dname="",dbusy=false;
+ /* 문서: DATA.documents = data/ 아래 PDF 이름. 쪽 글은 창이 read_document로, 지금 보이는 문서만 하나씩 읽는다 */
+ const DOCS=()=>(DATA&&DATA.documents)||[],DR={},DSHOW=20,DNEW=new Set();let dsel=null,dpick=false,dpg=null,dwant=null,dmiss="",dq="",dname="",dbusy=false,dview="run",drun=null;
  const DN=new Map(),dnorm=s=>{s=String(s||"");let v=DN.get(s);if(v===undefined){v=s.normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();DN.set(s,v)}return v};
  const dhit=(d,src)=>{const a=dnorm(d.name),b=dnorm(src);return!!b&&(a===b||a.startsWith(b+" "))};
- /* 이 문서를 근거로 쓴 문항: 최근 결과 먼저, 아직 안 돌린 시험지 문항은 그다음. 같은 문항은 한 번만 */
- function duse(d){const out=[],seen=new Set(),add=(id,q,o)=>{const k=id+"\n"+q;if(seen.has(k))return;seen.add(k);out.push({id,q,...o})};
-  DATA.runs.forEach((r,k)=>r.items.forEach((it,i)=>{const gold=dhit(d,it.goldSource)?(it.goldPages||[]).map(Number):[],bot=(it.sources||[]).filter(s=>dhit(d,s.source)).map(s=>Number(s.page));
-   if(gold.length||bot.length)add(String(it.id),it.question||"",{gold,bot,run:k,i,verdict:it.verdict,name:r.name})}));
-  QS().forEach((s,k)=>s.rows.forEach(r=>{if(dhit(d,r.source))add(r.id,r.text||"",{gold:(r.pages||[]).map(Number),bot:[],set:k,name:s.name})}));return out}
- /* 문서마다 근거 문항 수. 결과나 시험지가 바뀔 때만 다시 센다 */
+ /* 이 문서를 근거로 쓴 질문. k를 주면 그 검사만, 없으면 최근 결과 먼저 · 아직 안 돌린 시험지는 그다음. 같은 질문은 한 번만 */
+ function duse(d,k){const out=[],seen=new Set(),add=(id,q,o)=>{const x=id+"\n"+q;if(seen.has(x))return;seen.add(x);out.push({id,q,...o})};
+  DATA.runs.forEach((r,n)=>(k==null||k===n)&&r.items.forEach((it,i)=>{const own=dhit(d,it.goldSource),gold=own?(it.goldPages||[]).map(Number):[],bot=(it.sources||[]).filter(s=>dhit(d,s.source)).map(s=>Number(s.page));
+   if(own||bot.length)add(String(it.id),it.question||"",{own,gold,bot,run:n,i,verdict:it.verdict,name:r.name})}));
+  if(k==null)QS().forEach((s,n)=>s.rows.forEach(r=>{if(dhit(d,r.source))add(r.id,r.text||"",{own:true,gold:(r.pages||[]).map(Number),bot:[],set:n,name:s.name})}));return out}
+ /* 문서마다 근거 질문 수. 결과나 시험지가 바뀔 때만 다시 센다 (문서가 수천 개라 그릴 때마다 세면 멈춘다) */
  let UC={};const dcount=()=>{const r=DATA.runs,q=DATA.questionSets,l=DATA.documents;if(UC.r===r&&UC.n===r.length&&UC.q===q&&UC.l===l)return UC.m;
   const src=new Set();r.forEach(x=>x.items.forEach(it=>{src.add(it.goldSource);(it.sources||[]).forEach(s=>src.add(s.source))}));QS().forEach(s=>s.rows.forEach(x=>src.add(x.source)));
   const list=[...src],m=new Map(DOCS().map(d=>[d.path,list.some(s=>dhit(d,s))?duse(d).length:0]));UC={r,n:r.length,q,l,m};return m};
- $("dcT").textContent="문서";$("dcP").textContent="정답의 근거가 되는 문서예요. data/ 아래 PDF를 쪽마다 읽어서, 글자를 못 읽는 쪽과 그 쪽을 근거로 쓴 문항을 보여 줘요.";
+ /* 고른 검사에 쓰인 문서: 정답 근거 + 봇이 참고한 문서. PC에 없는 것도 이름으로 넣고, 방금 추가한 것은 늘 보인다 */
+ let RC={};const inRun=()=>dview==="run"&&DATA.runs.length>0,rdocs=()=>{const r=DATA.runs[RUN],l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.n===DNEW.size)return RC;
+  const src=new Set();let none=0;r.items.forEach(it=>{if(it.goldSource)src.add(it.goldSource);else if(it.type!=="trap")none++;(it.sources||[]).forEach(s=>s.source&&src.add(s.source))});
+  const S=[...src].sort((a,b)=>b.length-a.length),list=DOCS().filter(d=>DNEW.has(d.path)||S.some(s=>dhit(d,s)));
+  S.forEach(s=>{if(!list.some(d=>dhit(d,s)))list.push({name:String(s).split(/[\\/]/).pop().replace(/\.pdf$/i,""),path:"?"+s,miss:true})});
+  RC={r,l,n:DNEW.size,none,list:list.map(d=>({d,use:duse(d,RUN)}))};return RC};
+ const hard=d=>{const r=DR[d.path];return r&&r.pages?r.pages.filter(p=>p.ocr):[]},pic=p=>p.why.length===1&&p.why[0]==="그림이 많은 쪽",on=(use,p)=>use.filter(x=>x.gold.includes(p)||x.bot.includes(p));
+ /* 문제 있는 문서가 위로: 방금 추가 → PC에 없거나 못 연 문서 → 못 읽는 쪽에 질문이 걸린 문서 → 못 읽는 쪽이 있는 문서 */
+ const drank=x=>{const h=hard(x.d);x.bad=h.filter(p=>!pic(p)).length;x.pic=h.length-x.bad;x.rel=x.use.filter(q=>h.some(p=>q.gold.includes(p.page)||q.bot.includes(p.page))).length;x.u=x.use.length;
+  x.k=DNEW.has(x.d.path)?5:x.d.miss?(x.use.some(q=>q.own)?4:1):(DR[x.d.path]||{}).error?4:x.rel?3:h.length?2:0;return x};
+ const dvis=()=>{const q=dnorm(dname),ok=d=>!q||dnorm(d.name).includes(q);let l;if(inRun())l=rdocs().list.filter(x=>ok(x.d)).map(x=>({...x}));
+  else{const c=dcount();l=DOCS().filter(ok).map(d=>({d,u:DNEW.has(d.path)?1e9:c.get(d.path)||0})).sort((a,b)=>b.u-a.u).slice(0,DSHOW).map(({d})=>({d,use:duse(d)}))}
+  return l.map(drank).sort((a,b)=>b.k-a.k||b.rel-a.rel||b.bad-a.bad||b.u-a.u)};
+ $("dcT").textContent="문서";$("dcP").textContent="정답의 근거가 되는 문서를 제대로 읽을 수 있는지 봐요. 못 읽는 쪽에서 나온 질문은 봇이 틀려도 문서 탓일 수 있어요.";
  $("dcq").placeholder="이 문서에서 글자 찾기";$("dcq").setAttribute("aria-label","이 문서에서 글자 찾기");$("dcn").addEventListener("input",e=>{dname=e.target.value;drawDocs()});
- const dvis=()=>{const q=dnorm(dname),c=dcount();return DOCS().map(d=>({d,u:c.get(d.path)||0})).filter(x=>!q||dnorm(x.d.name).includes(q)).sort((a,b)=>b.u-a.u).slice(0,DSHOW)};
- const dst=r=>{if(!r)return'<span class="st">읽기 전</span>';if(r.error)return`<span class="st fail">읽기 실패</span> <span class="m">${esc(r.error)}</span>`;const o=r.pages.filter(p=>p.ocr).map(p=>p.page);return o.length===r.pages.length?'<span class="ocr">OCR 필요 · 모든 쪽</span>':o.length?`<span class="st okk">읽기 완료</span><span class="ocr">OCR 필요 · ${o.slice(0,5).join(", ")}쪽${o.length>5?" 외 "+(o.length-5):""}</span>`:'<span class="st okk">읽기 완료</span>'};
+ const plist=a=>a.slice(0,5).map(p=>p.page).join(", ")+"쪽"+(a.length>5?" 외 "+(a.length-5)+"쪽":"");
+ const dst=x=>{const r=DR[x.d.path];if(x.d.miss)return'<span class="st fail">이 PC에 없어요</span>';if(!r)return'<span class="st">읽기 전</span>';if(r.error)return`<span class="st fail">읽기 실패</span> <span class="m">${esc(r.error)}</span>`;
+  const h=hard(x.d),t=[];if(x.bad)t.push(x.bad===r.pages.length?"모든 쪽을 못 읽어요":`못 읽는 쪽 ${x.bad}개`);if(x.pic)t.push(`그림이 많은 쪽 ${x.pic}개`);
+  return h.length?`<span class="ocr" title="${esc(plist(h))}">${t.join(" · ")}</span> <span class="m">관련 질문 ${x.rel}개</span>`:'<span class="st okk">모두 읽었어요</span>'};
  async function dload(){const api=window.pywebview&&window.pywebview.api;if(dbusy||!api)return;dbusy=true;
-  try{for(;;){if($("v-docs").hidden)break;const sel=DOCS().find(d=>d.path===dsel),n=sel&&!DR[dsel]?sel:(dvis().find(x=>!DR[x.d.path])||{}).d;if(!n)break;
+  try{for(;;){if($("v-docs").hidden)break;const sel=DOCS().find(d=>d.path===dsel),n=sel&&!DR[dsel]?sel:(dvis().find(x=>!x.d.miss&&!DR[x.d.path])||{}).d;if(!n)break;
    try{DR[n.path]=await api.read_document(n.path)}catch(e){DR[n.path]={error:"읽지 못했어요"}}drawDocs(true)}}finally{dbusy=false}}
- window.addEventListener("pywebviewready",()=>{if(!$("v-docs").hidden)drawDocs()});
- window.drawDocs=again=>{const all=DOCS(),vis=dvis(),has=all.length>0;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
-  if(!dsel||!all.some(d=>d.path===dsel))dsel=(vis[0]||{d:all[0]}).d.path;
-  const done=Object.values(DR).filter(r=>r.pages),pgs=done.flatMap(r=>r.pages);
-  $("dcMini").innerHTML=[[all.length,"문서"],[pgs.length,"읽은 쪽"],[pgs.filter(p=>p.ocr).length,"OCR이 필요한 쪽"]].map(([b,l])=>`<div><b>${b}</b><span>${l}</span></div>`).join("");
-  $("dcn").hidden=all.length<=DSHOW;$("dcMore").textContent=all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 문항이 근거로 쓴 문서가 먼저 나와요.`:"";
-  $("dcList").innerHTML=vis.map(({d,u})=>{const r=DR[d.path];return`<li><button type="button" data-p="${esc(d.path)}" aria-pressed="${d.path===dsel}"><span>${esc(d.name)}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">근거 문항 ${u}</span><span>${dst(r)}</span></button></li>`}).join("")||'<li class="m">이름이 맞는 문서가 없어요.</li>';
-  const d=all.find(x=>x.path===dsel),r=DR[dsel];$("dcName").textContent=d.name;
-  if(!r||r.error){$("chunks").innerHTML=`<p class="dcmsg">${r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`;$("chunkD").hidden=true;if(!r)dload();return}
-  const use=duse(d),on=p=>use.filter(x=>x.gold.includes(p)||x.bot.includes(p));
-  if(!r.pages.some(p=>p.page===dpg))dpg=(r.pages.find(p=>on(p.page).length)||r.pages[0]||{}).page;
-  const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop;
-  $("chunks").innerHTML=ps.map(p=>{const n=on(p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${p.ocr?'<span class="ocr">OCR 필요</span>':""}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"문항 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>';$("chunks").scrollTop=top;
-  const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(p.page);
-  $("chunkD").innerHTML=`<div class="dh"><span>${p.page}쪽${p.ocr?'<span class="ocr">OCR 필요</span>':""}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db"><div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. OCR(그림에서 글자 읽기)은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
-   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 문항</span><span>${us.length}</span></div>${us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${x.gold.includes(p.page)?"정답 근거":"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>'}</div></div>`}
+ window.addEventListener("pywebviewready",()=>{$("dcAdd").disabled=false;if(!$("v-docs").hidden)drawDocs()});$("dcAdd").disabled=!window.pywebview;
+ const wrong=v=>v!=null&&["bad","part"].includes(bucket(v));
+ const uses=(us,p)=>us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${(p==null?x.own:x.gold.includes(p))?"정답 근거"+(p==null&&x.gold.length?" "+x.gold.join(", ")+"쪽":""):"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>';
+ window.drawDocs=again=>{const all=DOCS(),runs=DATA.runs,run=inRun();if(run&&drun!==runs[RUN]){drun=runs[RUN];if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}
+  const vis=dvis(),has=all.length>0||vis.length>0||run;$("dcV").hidden=!runs.length;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
+  if(runs.length){$("dcView").innerHTML=[["run","이 검사에 쓰인 문서",rdocs().list.filter(x=>x.d.miss||x.use.length).length],["all","전체 문서",all.length]].map(([k,l,n])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${dview===k}">${l}<em>${n}</em></button>`).join("");
+   $("dcRunL").hidden=!run;$("dcRun").innerHTML=runs.map((r,k)=>`<option value="${k}"${k===RUN?" selected":""}>${esc(r.name)}</option>`).join("")}
+  const wait=vis.filter(x=>!x.d.miss&&!DR[x.d.path]).length;
+  /* 사람이 고르기 전에는 다 읽은 뒤 맨 위(가장 문제인) 문서를 연다 */
+  let cur=vis.find(x=>x.d.path===dsel);if(!cur||(!dpick&&!wait)){const c=vis[0];if(c&&c.d.path!==dsel){dsel=c.d.path;dpg=null}cur=c}
+  const sum=k=>vis.reduce((a,x)=>a+x[k],0),rel=new Set(vis.flatMap(x=>{const h=hard(x.d);return x.use.filter(q=>h.some(p=>q.gold.includes(p.page)||q.bot.includes(p.page))).map(q=>q.id+"\n"+q.q)})).size;
+  const gone=vis.filter(x=>x.d.miss).length,none=gone===vis.length;
+  $("dcMini").innerHTML=[[vis.length,(run?"문서":"보이는 문서")+(gone?` · PC에 없음 ${gone}개`:"")],[none?"–":sum("bad"),"못 읽는 쪽"],[none?"–":sum("pic"),"그림이 많은 쪽"],[none?"–":rel,"관련 질문"]].map(([b,l])=>`<div><b>${b}</b><span>${l}</span></div>`).join("");
+  $("dcn").hidden=(run?rdocs().list.length:all.length)<=DSHOW;
+  $("dcMore").textContent=[!run&&all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 질문이 근거로 쓴 문서가 먼저 나와요.`:"",wait&&window.pywebview?`${vis.length}개 중 ${vis.length-wait}개를 확인했어요. 나머지를 읽는 중이에요.`:""].filter(Boolean).join(" ");
+  $("dcNo").textContent=run&&rdocs().none?`질문 ${rdocs().none}개는 시험지에 근거 문서 이름이 없어서 여기서 확인할 수 없어요.`:"";
+  $("dcList").classList.toggle("long",vis.length>DSHOW);$("dcList").innerHTML=vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`;
+  $("dcName").textContent=cur?cur.d.name:"";document.querySelector("#v-docs .dcgrid").hidden=!cur;if(!cur){if(!again)dload();return}
+  const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=!r||!r.pages;
+  if(!r||r.error){$("chunks").innerHTML=`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`;
+   const show=d.miss||r;$("chunkD").hidden=!show;if(show)$("chunkD").innerHTML=`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`;if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
+  let go=false;if(dwant!=null){const w=dwant;dwant=null;go=true;dmiss=w>0&&!r.pages.some(p=>p.page===w)?`이 문서는 ${r.pages.length}쪽까지라서 ${w}쪽이 없어요. 시험지의 쪽 번호를 확인해 주세요.`:"";if(w>0)dpg=w}
+  if(!r.pages.some(p=>p.page===dpg)){const h=hard(d);dpg=(h.find(p=>on(cur.use,p.page).length)||r.pages.find(p=>on(cur.use,p.page).length)||h[0]||r.pages[0]||{}).page}
+  const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,tag=p=>p.ocr?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";
+  $("chunks").innerHTML=ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>';$("chunks").scrollTop=top;
+  const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(cur.use,p.page),bad=us.some(x=>x.run!=null&&x.gold.includes(p.page)&&wrong(x.verdict));
+  $("chunkD").innerHTML=`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
+   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`}
+  if(go)setTimeout(()=>{const c=$("chunks").querySelector("[aria-pressed=true]"),b=$("chunks");if(c)b.scrollTop+=c.getBoundingClientRect().top-b.getBoundingClientRect().top;see()});
   if(!again)dload()};
- $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dsel=b.dataset.p;dpg=null;dq=$("dcq").value="";$("chunks").scrollTop=0;drawDocs()}});
- $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b){dpg=+b.dataset.c;drawDocs()}});
- $("chunkD").addEventListener("click",e=>{const b=e.target.closest(".go");if(!b)return;if(b.dataset.s){cs=+b.dataset.s;qf="all";location.hash="questions"}else{loadRun(+b.dataset.r);R.jump=+b.dataset.i;R.page=Math.floor(R.jump/10);location.hash="results"}});
+ const dgo=(p,pick)=>{dsel=p;dpick=pick;dpg=null;dmiss="";dq=$("dcq").value="";$("chunks").scrollTop=0};
+ /* 결과의 "정답 쪽"에서: 지금 검사의 그 문서 · 그 쪽. page가 null이면 문서만 연다 */
+ window.openDoc=(src,page)=>{dview="run";dname=$("dcn").value="";const l=rdocs().list,x=l.find(x=>dnorm(x.d.name)===dnorm(src))||l.find(x=>dhit(x.d,src));if(x)dgo(x.d.path,true);drun=DATA.runs[RUN];dwant=page==null?0:page;location.hash="docs"};
+ $("dcView").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b||b.dataset.k===dview)return;dview=b.dataset.k;dname=$("dcn").value="";dgo(null,false);$("dcList").scrollTop=0;drawDocs()});
+ $("dcRun").addEventListener("change",e=>{loadRun(+e.target.value);dname=$("dcn").value="";dgo(null,false);drawDocs()});
+ $("dcAdd").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api,b=$("dcAdd"),m=$("dcAddM");if(!api||b.disabled)return;b.disabled=true;try{const r=await api.add_documents();if(!r)return;
+  DATA.documents=r.documents;r.added.forEach(p=>{delete DR[p];DNEW.add(p)});m.innerHTML=[r.added.length?`${r.added.length}개를 넣었어요. 목록 맨 위에 있어요.`:"",r.same.length?`${esc(r.same.map(x=>x.name).join(", "))}: 이미 있는 문서예요.`:""].filter(Boolean).map(x=>`<span>${x}</span>`).concat(r.errors.map(x=>`<span class="bad">${esc(x.name)}: ${esc(x.error)}</span>`)).join("<br>");
+  const f=r.added[0]||(r.same[0]||{}).path;if(f){if(!r.added.length&&inRun()&&!rdocs().list.some(x=>x.d.path===f))dview="all",dname=$("dcn").value=DOCS().find(d=>d.path===f).name;else dname=$("dcn").value="";dgo(f,true)}drawDocs()}
+  catch(e){m.innerHTML='<span class="bad">문서를 넣지 못했어요. 다시 해 주세요.</span>'}finally{b.disabled=false}});
+ $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dgo(b.dataset.p,true);drawDocs()}});
+ $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b){dpg=+b.dataset.c;dmiss="";drawDocs()}});
+ $("chunkD").addEventListener("click",e=>{const b=e.target.closest(".go");if(!b)return;if(b.dataset.s){cs=+b.dataset.s;qf="all";location.hash="questions"}else{if(+b.dataset.r!==RUN)loadRun(+b.dataset.r);R.filter="all";R.jump=+b.dataset.i;R.page=Math.floor(R.jump/10);location.hash="results"}});
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 {const L=o=>o[LANG]??o.en;
  }

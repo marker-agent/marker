@@ -19,12 +19,15 @@ from __future__ import annotations
 import argparse
 import ast
 import contextlib
+import filecmp
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 from collections import Counter
 from datetime import datetime
@@ -672,6 +675,63 @@ def read_document(path: str, base: Path | None = None) -> dict:
     return _DOC_CACHE[key]
 
 
+def add_documents(files, base: Path | None = None) -> dict:
+    """문서 화면의 "문서 추가": 고른 PDF를 base/data/에 복사한다. 원본은 그대로 두고, 있는 파일은 덮어쓰지 않는다.
+
+    이름이 같은 문서가 data/ 아래 어디든 있으면 복사하지 않는다 (내용까지 같으면 same, 다르면 errors).
+    data/는 레포에서 .gitignore라 커밋에 딸려 가지 않는다."""
+    base = _places().base if base is None else base
+    added, same, errors = [], [], []
+    for f in map(Path, files):
+        name = unicodedata.normalize("NFC", f.name)
+        try:
+            with f.open("rb") as src:
+                head = src.read(1024)
+            if f.suffix.lower() != ".pdf" or b"%PDF-" not in head:
+                raise ValueError("PDF 파일이 아니에요")
+            twins = [
+                d
+                for d in document_files(base)
+                if unicodedata.normalize("NFC", Path(d["path"]).name).casefold()
+                == name.casefold()
+            ]
+            twin = next(
+                (d for d in twins if filecmp.cmp(f, base / d["path"], shallow=False)),
+                None,
+            )
+            if twin:
+                same.append({"name": name, "path": twin["path"]})
+                continue
+            if twins:
+                raise ValueError(
+                    "이름이 같은 다른 문서가 이미 있어요. 파일 이름을 바꿔서 다시 넣어 주세요"
+                )
+            out = base / "data" / name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("rb") as src, out.open("xb") as dst:  # x: 있으면 실패
+                try:
+                    shutil.copyfileobj(src, dst)
+                except OSError:
+                    dst.close()
+                    out.unlink(missing_ok=True)  # 반만 복사된 파일은 남기지 않는다
+                    raise
+            added.append(f"data/{name}")
+        except FileExistsError:
+            errors.append({"name": name, "error": "이름이 같은 파일이 이미 있어요"})
+        except ValueError as e:
+            errors.append({"name": name, "error": str(e)})
+        except OSError as e:
+            errors.append(
+                {"name": name, "error": f"파일을 넣지 못했어요 ({type(e).__name__})"}
+            )
+    return {
+        "added": added,
+        "same": same,
+        "errors": errors,
+        "documents": document_files(base),
+    }
+
+
 def find_question(text: str, base: Path | None = None) -> tuple[dict, str] | None:
     """직접 묻기: 시험지(data/ 질문 파일)에 글자가 똑같은 질문이 있으면 (문항, 파일 경로)."""
     want = " ".join(text.split())
@@ -1115,6 +1175,17 @@ class WindowApi:
 
     def read_document(self, path):
         return read_document(str(path))
+
+    def add_documents(self):
+        """문서 화면의 "문서 추가": PDF를 여러 개 고를 수 있다. 취소하면 None."""
+        import webview
+
+        got = self._window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            allow_multiple=True,
+            file_types=("PDF 파일 (*.pdf)",),
+        )
+        return add_documents(got, self._runner.here.base) if got else None
 
     def ask_bot(self, opts):
         return ask_once(opts or {})
