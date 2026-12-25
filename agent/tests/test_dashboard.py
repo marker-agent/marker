@@ -1543,6 +1543,9 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
   $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
   DATA.documents=D;DATA.runs=R0;loadRun(0)}
+ {const D=document.documentElement,was=D.dataset.theme,box=document.createElement("div");box.innerHTML='<div class="pick"><select><option>가</option><option disabled>나</option><option>다</option></select></div><div class="form"><input type="text"><input type="number"></div><div class="askf"><textarea></textarea></div>';document.body.append(box);o.ring={};
+  for(const t of["light","dark","darkplus"]){D.dataset.theme=t;o.ring[t]=[...new Set([...box.querySelectorAll("select,input,textarea"),$("fold")].map(e=>{e.focus({focusVisible:true});const c=getComputedStyle(e);return c.outlineStyle+" "+c.outlineColor}))]}
+  D.dataset.theme=was;const s=box.querySelector("select"),key=k=>{s.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));return s.selectedIndex};let n=0;s.onchange=()=>n++;o.keys=CSS.supports("appearance:base-select")&&!/Mac/.test(navigator.platform)?[key("ArrowDown"),key("ArrowDown"),key("ArrowUp"),key("End"),key("Home"),n]:null;box.remove()}
  {const B=document.querySelector(".body"),F=$("fold"),mid=e=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)},ys=()=>[mid(F),...[...document.querySelectorAll(".menu .mi")].map(mid)],a=ys();B.style.transition="none";F.click();const b=ys(),was=B.classList.contains("folded");F.click();o.side=[was,a,b]}
  {location.hash="results";route();const q=()=>document.querySelector("#rowsR .rq"),us=e=>getComputedStyle(e).userSelect,open=()=>!!document.querySelector("#rowsR .ri.open"),hit=n=>{getSelection().selectAllChildren(q());q().dispatchEvent(new MouseEvent("click",{bubbles:true,detail:n}));return open()};if(open())q().click();
   o.pick=[us(q()),us(document.querySelector(".menu")),us($("askRe")||document.querySelector(".tbtn")),hit(1),hit(0)];getSelection().removeAllRanges();q().click()}
@@ -1654,6 +1657,14 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     assert o["dOther"][0] == 1
     assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
+    # 눌렀을 때 테두리: 밝은 테마는 버튼 초록, 어두운 테마 둘은 형광 한 가지
+    assert o["ring"] == {
+        "light": ["solid rgb(31, 122, 77)"],
+        "dark": ["solid rgb(198, 244, 50)"],
+        "darkplus": ["solid rgb(198, 244, 50)"],
+    }
+    # 닫힌 목록은 위아래 · Home · End 키로 값이 바로 바뀌고, 못 고르는 줄은 건너뛴다
+    assert o["keys"] in (None, [2, 2, 0, 2, 0, 4])
     # 왼쪽 메뉴: 접어도 아이콘이 위아래로 안 튄다. 로고와 첫 메뉴 사이는 메뉴끼리보다 넓다
     folded, a, b = o["side"]
     assert folded and len(a) == 9 and a == b
