@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from server.config import get_settings
 from server.db import close_pool, open_pool
-from server.routes import bots, health, question_sets, results, runs
+from server.routes import bots, documents, health, question_sets, results, runs
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ api.include_router(bots.router)
 api.include_router(runs.router)
 api.include_router(results.router)
 api.include_router(question_sets.router)
+api.include_router(documents.router)
 app.include_router(api)
 
 app.include_router(health.router)
