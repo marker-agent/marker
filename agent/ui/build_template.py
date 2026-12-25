@@ -2205,7 +2205,7 @@ rep(
     "\n</style>",
     """
 /* 위치 맞추기 */
-.ph1{align-items:flex-start;flex-wrap:nowrap}.ph1>div:first-child{flex:1;min-width:0}.ph1 .acts{flex:none;height:26px}#cSave{margin-right:-9px}
+.ph1{align-items:flex-start;flex-wrap:nowrap}.ph1>div:first-child{flex:1;min-width:0}.ph1 .acts{flex:none;align-self:flex-end;margin-bottom:-10px}#v-results .ph1 .acts{margin-bottom:-4px}#cSave{margin-right:-9px}
 .form{margin-top:21px}.nums:not(.six){grid-template-columns:repeat(5,minmax(0,1fr))}.nums:not(.six)>div{padding-top:18px;padding-bottom:16px}.qsgrid{margin-top:4px}
 /* 목록의 첫 글자는 모두 왼쪽 선에서 10px */
 .qtab :is(th,td):first-child{padding-left:10px}.dlist button{padding-inline:10px}.dlist li.m{padding-inline:10px}
