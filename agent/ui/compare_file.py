@@ -90,9 +90,7 @@ def render_compare(data: dict, now: datetime | None = None) -> str:
     a, b, pairs = data["a"], data["b"], data["pairs"]
     if not pairs:
         raise ValueError("겹치는 질문이 없어서 저장할 비교가 없어요")
-    judge = lambda r: (
-        f"{JUDGE_NAMES.get(r.get('judge'), '채점')} ({r.get('judge') or '-'})"
-    )
+    judge = lambda r: JUDGE_NAMES.get(r.get("judge"), r.get("judge") or "-")
     info = "".join(
         f"<tr><td>{label}</td><td>{e(r['name'])}</td><td>{e(r.get('bot') or '-')}</td>"
         f"<td>{e(judge(r))}</td><td>{e(r.get('modified') or '-')}</td></tr>"

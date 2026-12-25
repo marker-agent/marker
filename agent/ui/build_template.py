@@ -1878,5 +1878,215 @@ rep(
     "\n.app #v-todo{padding-left:32px}",
 )
 
+# 채점기는 이름만 ("AI 채점"). m2 같은 번호는 쓰는 사람이 모르는 말이라 뺀다. 그대로 돌아가는 명령 줄의 --judge m2만 남긴다
+rep(
+    'judgeText=v=>judgeOf(v).label?judgeName(v)+" ("+v+")":v,judgeTag=v=>esc(judgeName(v))+(judgeOf(v).label?` <small class="jno">${esc(v)}</small>`:"");',
+    "judgeText=judgeName,judgeTag=v=>esc(judgeName(v));",
+)
+rep(
+    '$("sJudgeH").innerHTML=esc(judgeOf(j).note||"")+` <span class="jno">${esc(j)}</span>`;',
+    '$("sJudgeH").textContent=judgeOf(j).note||"";',
+)
+rep('.jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}', "")
+rep("#rSetup .mono,#v-results .jno{font-size:12px}", "#rSetup .mono{font-size:12px}")
+
+# 검사 목록: 고른 줄의 초록 줄은 두고, 글자 시작 위치는 머리글 · 다른 줄과 맞춘다
+rep(
+    "#v-checks .tbl th{white-space:nowrap}",
+    "#v-checks .tbl th{white-space:nowrap}#v-checks .tbl :is(th,td):first-child{padding-left:10px}",
+)
+# 봇 설명서: 네 칸 → 붙여 넣기 좋은 두 칸. 저장하는 항목 네 개(topic · audience · must · must_not)는 그대로고,
+# "대상:" 같은 이름이 붙은 줄부터 그 항목으로 나눈다. 이름이 없는 글은 칸의 첫 항목으로 가고, 어떻게 나뉘는지 칸 아래에 보인다
+rep_re(
+    r'           <label>주제<input data-pf="topic".*?</div></details></div>\n',
+    """           <label>주제와 대상<textarea rows="4" data-pb="topic" aria-describedby="pbN1" placeholder="주제: 실손의료보험 약관 상담&#10;대상: 보험 용어를 잘 모르는 가입 고객"></textarea><small class="pbn" id="pbN1"></small></label>
+           <label>선택 사항<textarea rows="4" data-pb="must" aria-describedby="pbN2" placeholder="해야 할 것: 답할 때 약관 몇 쪽인지 같이 알려 주기&#10;하면 안 되는 것: 약관에 없는 보장을 된다고 말하지 않기"></textarea><small class="pbn" id="pbN2"></small></label></div>
+""",
+)
+rep_re(
+    r"const PFD=\{\},PFE=.*?function pfBtn\(\)",
+    r"""const PFD={},PFE=()=>[...document.querySelectorAll("#pf [data-pb]")],pfBot=()=>DATA.setup.bots[+$("sBot").value];
+const PFK=[["topic","주제"],["audience","대상"],["must","해야 할 것"],["must_not","하면 안 되는 것"]],PFM=1000;
+const PFR=/^[\s>#*•·\-\d.)\[]*(주제|대상|해야\s*할\s*것|하면\s*안\s*되는\s*것|하지\s*말아야\s*할\s*것)[\s*\]]*(?:[:：][\s*]*(.*))?$/;
+/* 한 칸의 글을 항목으로 나눈다. 버리는 글은 없다: 이름이 없으면 first로, 같은 이름이 또 나오면 이어 붙인다 */
+function pfSplit(text,first){const o={};let k=first;const put=s=>{(o[k]=o[k]||[]).push(s)};
+ String(text).split(/\r?\n/).forEach(l=>{const m=PFR.exec(l);if(!m)return put(l);const n=m[1].replace(/\s/g,"");k=n==="주제"?"topic":n==="대상"?"audience":n==="해야할것"?"must":"must_not";if(m[2])put(m[2])});
+ return Object.fromEntries(Object.entries(o).map(([a,b])=>[a,b.join("\n").trim()]).filter(x=>x[1]))}
+const pfJoin=(p,keys)=>PFK.filter(([k])=>keys.includes(k)&&p[k]).map(([k,n])=>n+":"+(p[k].includes("\n")?"\n":" ")+p[k]).join("\n");
+const pfText=p=>({topic:pfJoin(p,["topic","audience"]),must:pfJoin(p,["must","must_not"])});
+function pfParse(t){const a=pfSplit(t.topic||"","topic"),b=pfSplit(t.must||"","must");return Object.fromEntries(PFK.map(([k])=>[k,[a[k],b[k]].filter(Boolean).join("\n")]).filter(x=>x[1]))}
+function pfNote(){PFE().forEach(e=>{const o=pfSplit(e.value,e.dataset.pb),ks=PFK.filter(([k])=>o[k]),el=$(e.getAttribute("aria-describedby")),cut=s=>{s=s.replace(/\s+/g," ");return s.length>24?s.slice(0,24)+"…":s};
+  const all=pfParse(Object.fromEntries(PFE().map(x=>[x.dataset.pb,x.value]))),over=ks.filter(([k])=>all[k].length>PFM);
+  el.classList.toggle("bad",!!over.length);
+  el.textContent=over.length?over.map(([k,n])=>`${n} ${all[k].length}자`).join(" · ")+" · 한 항목에 "+PFM+"자까지 저장할 수 있어요":ks.length?"이렇게 나눠 저장해요 → "+ks.map(([k,n])=>n+": "+cut(o[k])).join(" / "):""})}
+const pfDirty=b=>{if(!b||!PFD[b.full])return false;const p=pfParse(PFD[b.full]);return PFK.some(([k])=>(p[k]||"")!==(b.profile[k]||""))};
+function pfBtn()""",
+)
+rep_re(
+    r"function pfFill\(\)\{.*?pfBtn\(\)\}\n",
+    """function pfFill(){const b=pfBot(),v=b?PFD[b.full]||pfText(b.profile):{},m=$("pfMsg");PFE().forEach(e=>{e.value=v[e.dataset.pb]||"";e.readOnly=!b||b.example});
+ m.className="";m.textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"";pfNote();pfBtn()}
+""",
+)
+rep("save_profile(b.full,sent);", "save_profile(b.full,pfParse(sent));")
+rep_re(
+    r'PFE\(\)\.forEach\(e=>\{e\.addEventListener\("input".*?pfSave\(\)\}\}\)\}\);\n',
+    """PFE().forEach(e=>e.addEventListener("input",()=>{const b=pfBot();if(!b)return;PFD[b.full]=Object.fromEntries(PFE().map(x=>[x.dataset.pb,x.value]));$("pfMsg").textContent="";pfNote();pfBtn()}));
+""",
+)
+rep(
+    "\n#v-setup .submit{position:sticky",
+    "\n.pbn{line-height:1.5;overflow-wrap:anywhere}.form .pbn.bad{color:var(--red)}.pbn:empty{display:none}\n#v-setup .submit{position:sticky",
+)
+
+# 질문 개수: 고르기 → 직접 적기. 비우면 전체, 파일보다 크면 전체로 돌리고 그렇다고 알려 준다. 0 · 글자는 시작을 막는다
+rep(
+    '<label>질문 개수<select id="sLim"></select></label>',
+    '<label>질문 개수<input id="sLim" inputmode="numeric" autocomplete="off" aria-describedby="sLimH"><small class="pbn" id="sLimH" role="status"></small></label>',
+)
+rep(
+    'limFill();qGhost();const q=$("sQ").value.trim(),n=$("sLim").value.trim();',
+    'const L=limFill();qGhost();const q=$("sQ").value.trim(),n=L.n;',
+)
+rep("go.disabled=!api||!b||!q||RUNNING;", "go.disabled=!api||!b||!q||L.bad||RUNNING;")
+rep(
+    '!q?"질문 파일을 적어 주세요":""}',
+    '!q?"질문 파일을 적어 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+)
+rep('limit:$("sLim").value,', "limit:limFill().n,")
+rep_re(
+    r"/\* 질문 개수: 시험지보다 큰 값은.*?\{passive:false\}\);",
+    """/* 질문 개수: 직접 적는다. n은 marker run에 넘길 값 ("" = 전체) */
+function limFill(){const el=$("sLim"),h=$("sLimH"),q=$("sQ").value.trim(),s=(DATA.questionSets||[]).find(x=>x.path===q),max=s?s.n:PICKN[q],m=/^(\\d+)\\s*(?:개|문항)?$/.exec(el.value.trim()),k=m?+m[1]:0,bad=!!el.value.trim()&&k<1,all=!k||!!max&&k>=max;
+ el.placeholder="전체"+(max?" ("+max+"문항)":"");h.classList.toggle("bad",bad);el.setAttribute("aria-invalid",String(bad));
+ h.textContent=bad?"1 이상의 숫자로 적어 주세요. 비워 두면 전체를 물어요":!k?"비워 두면 전체를 물어요":max&&k>max?"이 파일에는 "+max+"문항만 있어서 전부 물어요":all?"전부 물어요":"앞에서부터 "+k+"문항만 물어요";
+ return{n:bad||all?"":String(k),bad}}""",
+)
+
+# 응답 대기: 고르는 목록 (기본 240초). 고르면 봇 설정 파일의 timeout_sec에 적는다. 목록에 없는 값도 그대로 보인다
+rep(
+    '<label>응답 대기<input id="sWait" readonly></label>',
+    '<label>응답 대기<select id="sWait" aria-describedby="sWaitH"></select><small class="pbn" id="sWaitH" role="status"></small></label>',
+)
+rep('$("sWait").value=b&&b.timeoutSec?b.timeoutSec+" s":"기본";', "waitFill(b);")
+rep(
+    "/* 봇 설명서: 저장 안 한 글은",
+    """/* 응답 대기: 파일에 값이 없으면 기본(240초)을 보이고, 검사를 시작할 때 적는다. 예시 봇은 못 고쳐서 실제 값(없으면 120초)만 보인다 */
+const WAITS=[30,60,120,240,600],WAIT0=240;let WAITB="";
+function waitFill(b){const el=$("sWait"),v=b?b.timeoutSec||(b.example?120:WAIT0):WAIT0,key=b?b.full+"|"+v:"";if(el.options.length&&WAITB===key)return;WAITB=key;
+ el.innerHTML=[...new Set([...WAITS,v])].sort((x,y)=>x-y).map(s=>`<option value="${s}">${s}초${s===WAIT0?" (기본)":""}</option>`).join("");el.value=String(v);el.disabled=!b||b.example;
+ $("sWaitH").className="pbn";$("sWaitH").textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"봇의 답을 이만큼 기다려요"}
+async function waitSave(){const b=pfBot(),v=+$("sWait").value,h=$("sWaitH"),api=window.pywebview&&window.pywebview.api;if(!api||!b||b.example||b.timeoutSec===v)return true;
+ const r=await api.save_timeout(b.full,v);if(r.ok){b.timeoutSec=v;if(pfBot()===b)WAITB=b.full+"|"+v}
+ if(pfBot()===b){h.className=r.ok?"pbn":"pbn bad";h.textContent=r.ok?"봇 설정 파일에 저장했어요":r.error}return r.ok}
+$("sWait").addEventListener("change",waitSave);
+/* 봇 설명서: 저장 안 한 글은""",
+)
+rep(
+    " const r=await api.start_check({bot:",
+    ' if(!await waitSave()){M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}\n const r=await api.start_check({bot:',
+)
+
+rep(
+    '`<option value="${s}">${s}초${s===WAIT0?" (기본)":""}</option>`',
+    '`<option value="${s}">${dur(s)}${s===WAIT0?" (240초, 기본)":""}</option>`',
+)
+# 결과 맨 위: 제목은 봇 이름, 한 줄에는 때 · 답 개수 · 걸린 시간만. 재현할 때 쓰는 값(폴더 · 파일 · 모델 · p- · g-)은 "자세히"에
+rep(
+    '<p id="rDone">–</p><p id="rSetup"></p></div>',
+    '<p id="rDone">–</p><details id="rMore"><summary>자세히</summary><dl id="rSetup"></dl></details></div>',
+)
+rep(
+    '$("rT").textContent="결과 · "+r.name;',
+    '$("rT").textContent=r.bots.join(", ")||r.name;',
+)
+rep_re(
+    r' \$\("rDone"\)\.textContent=`\$\{r\.file\}.*?`;\n',
+    """ $("rDone").innerHTML=[r.modified,"답 "+s.n+"개",r.times&&"걸린 시간 "+dur(r.times.totalSeconds)].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")+(st.mixed?'<span class="bad">채점 설정이 섞임</span>':"");
+""",
+)
+rep_re(
+    r' \$\("rSetup"\)\.innerHTML=\[.*?\.join\(" · "\);\n',
+    """ $("rSetup").innerHTML=[["검사 폴더",r.name],["결과 파일",r.file],["걸린 시간",r.times&&`봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)}`],["채점기",judgeName(r.markerVersion)],["모델",st.model],["effort",st.reasoning_effort],["프롬프트",st.prompt],["숫자 대조",st.grep]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+""",
+)
+rep("#v-results.none #rSetup{display:none}", "#v-results.none #rMore{display:none}")
+rep(
+    "#rSetup b{font-weight:500;color:var(--ink)}#rSetup .mono{font-size:12px}",
+    "#v-results .ph1{align-items:flex-start}#rDone span+span{margin-left:22px}#rDone .bad{color:var(--red)}#rMore{margin-top:8px;font-size:12px}#rMore summary{cursor:pointer;color:var(--mute);width:max-content}#rMore summary:hover{color:var(--ink)}#rMore summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}"
+    "#rSetup{margin:12px 0 2px;display:grid;gap:7px}#rSetup>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}#rSetup dt{color:var(--dim)}#rSetup dd{margin:0;overflow-wrap:anywhere}",
+)
+
+# 시험지: 번호 칸은 그 시험지의 가장 긴 번호에 맞춰 넓힌다. 아주 긴 번호는 칸 안에서 줄을 바꾼다 (실시간도)
+rep(
+    "<tr><th>ID</th><th>질문</th>",
+    '<tr><th style="width:${idW(vis)}px">ID</th><th>질문</th>',
+)
+rep(
+    "const qid=i=>",
+    'const idW=rs=>Math.min(190,Math.max(76,26+8.2*Math.max(0,...rs.map(r=>[...String(r.id)].reduce((n,c)=>n+(c>"\\u10ff"?1.7:1),0)))));\nconst qid=i=>',
+)
+rep(
+    ".tbl tbody tr{cursor:default}.qtab td:first-child{white-space:nowrap}",
+    ".tbl tbody tr{cursor:default}.fi .id{overflow-wrap:anywhere}",
+)
+
+# 비교의 질문마다 보기: 질문이 20개를 넘으면 번호를 보는 질문 둘레 10개만 한 줄로. 이전·다음, 번호로 가기, 틀린 것만
+rep(
+    '      <div class="qgrid" id="qg"></div>',
+    """      <div class="qnav" id="qnT" hidden><div class="chips" id="qnF"></div><span class="qnP"><span id="qnM" role="status"></span><label>번호 <input id="qnI" inputmode="numeric" autocomplete="off" aria-label="갈 질문 번호"></label><span id="qnN"></span></span></div>
+      <div class="qrow"><button type="button" class="tbtn" id="qnA" hidden>← 이전</button><div class="qgrid" id="qg"></div><button type="button" class="tbtn" id="qnB" hidden>다음 →</button></div>""",
+)
+rep(
+    ".qgrid button:focus-visible{outline:2px",
+    ".qnav{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:14px}.qnP{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.qnP input{width:62px;height:32px;padding:0 8px;margin-left:6px;text-align:center;font-size:15px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink)}.qnP input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qnav .chip:disabled,.qrow .tbtn:disabled{opacity:.45;cursor:not-allowed}#qnM.bad{color:var(--red)}\n.qrow{display:flex;align-items:center;gap:12px;margin-top:10px}.qrow .qgrid{flex:1;margin-top:0}.qrow .tbtn{flex:none;white-space:nowrap}.qgrid.one{grid-template-columns:repeat(10,minmax(0,1fr))}\n.qgrid button:focus-visible{outline:2px",
+)
+rep("let CQ=0;", "let CQ=0,CW=false,qgo=()=>{};\nconst QALL=20,QWIN=10;")
+rep(
+    "if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;",
+    'if(runs.length<2){for(const i of["qnT","qnA","qnB"])$(i).hidden=true;const o=t=>`<option>${esc(t)}</option>`;',
+)
+rep(
+    ' $("qgH").hidden=!same;\n',
+    ' $("qgH").hidden=!same;const many=same>QALL;for(const i of["qnT","qnA","qnB"])$(i).hidden=!many;$("qg").classList.toggle("one",many);\n',
+)
+rep(
+    ' $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv',
+    """ const wr=pairs.flatMap(([,y],i)=>BAD.has(y.verdict)?[i]:[]);if(!many||!wr.length)CW=false;
+ const vis=CW?wr:pairs.map((_,i)=>i);if(!vis.includes(CQ))CQ=vis.find(i=>i>CQ)??vis[0];
+ const at=vis.indexOf(CQ),from=many?Math.max(0,Math.min(at-4,vis.length-QWIN)):0,cut=many?vis.slice(from,from+QWIN):vis;
+ if(many){$("qnF").innerHTML=[["전체",same,false],["틀린 것만",wr.length,true]].map(([l,n,w])=>`<button class="chip" type="button" data-w="${w?1:""}" aria-pressed="${CW===w}" ${n?"":"disabled"}${w?' title="이후 결과에서 오답인 질문만 봐요"':""}>${l}<em>${n}</em></button>`).join("");
+  $("qnI").value=CQ+1;$("qnN").textContent="/ "+same;$("qnM").className="";$("qnM").textContent=CW?`틀린 것 ${vis.length}개 중 ${at+1}번째`:"";
+  $("qnA").disabled=at<1;$("qnB").disabled=at>=vis.length-1}
+ qgo=d=>{const n=vis[at+d];if(n!=null){CQ=n;compareDraw()}};
+ $("qg").innerHTML=cut.map(i=>{const[x,y]=pairs[i],dv""",
+)
+rep(
+    "CQ=+b.dataset.i;compareDraw()});\n/* ---- setup",
+    """CQ=+b.dataset.i;compareDraw();$("qg").querySelector("[aria-pressed=true]")?.focus()});
+$("qnA").addEventListener("click",()=>qgo(-1));$("qnB").addEventListener("click",()=>qgo(1));
+$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CW=!!b.dataset.w;compareDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
+/* 번호를 적고 엔터를 누르면 간다. 틀린 것만 보던 중에 다른 번호를 적으면 전체로 돌아간다 */
+$("qnI").addEventListener("change",()=>{const t=$("qnI").value.trim(),max=+$("qnN").textContent.slice(2),n=/^\\d+$/.test(t)?+t:0;
+ if(n<1||n>max){compareDraw();$("qnM").className="bad";$("qnM").textContent=`1부터 ${max} 사이 번호를 적어 주세요`;return}
+ CQ=n-1;if(!BAD.has(cmpJoin(DATA.runs[+$("cA").value],DATA.runs[+$("cB").value])[CQ][1].verdict))CW=false;compareDraw()});
+/* ---- setup""",
+)
+
+# 새 검사: 제목 크기를 하나로, 위쪽 선은 하나만, 봇 파일 이름은 한 줄을 다 쓰고, 시작 버튼이 흐리면 이유를 옆에 보인다
+rep('<label>봇 파일<select id="sBot">', '<label class="wide">봇 파일<select id="sBot">')
+rep(
+    '</div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>',
+    '</div><div class="goB"><small id="sWhy" role="status"></small><button class="btn" type="submit" id="sGo" aria-describedby="sWhy" disabled>검사 시작하고 실시간 보기 →</button></div></div>',
+)
+rep(
+    "#v-setup{padding-bottom:16px}",
+    "#v-setup{padding-bottom:16px}#v-setup .ph1{border-bottom:0;padding-bottom:0}.form legend{padding:0;align-items:baseline;gap:12px}.form legend>span:first-child,.pfh b{font-size:15px;font-weight:700;color:var(--ink)}.form legend .mono{overflow-wrap:anywhere}.goB{display:flex;align-items:center;justify-content:flex-end;gap:8px 14px;flex-wrap:wrap;flex:none;max-width:60%}.goB small{font-size:13px;color:var(--ink)}.goB small:empty{display:none}",
+)
+rep(
+    ' go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+    ' $("sBot").title=b?$("sBot").selectedOptions[0].textContent:"";\n $("sWhy").textContent=RUNNING?"":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 설정 파일이 없어요":!q?"질문 파일을 골라 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

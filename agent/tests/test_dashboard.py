@@ -1051,6 +1051,21 @@ def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받�
     assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
 
 
+def test_응답_대기는_timeout_sec만_바꾸고_이상한_값은_안_받는다(tmp_path):
+    from ui.dashboard import bot_options, save_timeout
+
+    f = _bot_file(tmp_path / "bots")
+    assert save_timeout(str(f), 240, tmp_path / "bots") == {"ok": True}
+    saved = json.loads(f.read_text(encoding="utf-8"))
+    assert saved == {**BOT_WITH_KEY, "timeout_sec": 240}
+    assert bot_options(tmp_path / "bots")[0]["timeoutSec"] == 240
+    for bad in (0, -1, 3601, "60", True, None):
+        assert not save_timeout(str(f), bad, tmp_path / "bots")["ok"]
+    example = ((tmp_path / "bots", True),)
+    assert not save_timeout(str(f), 60, example, tmp_path)["ok"]
+    assert json.loads(f.read_text(encoding="utf-8")) == saved
+
+
 def test_봇_설명서는_봇에게_보내지_않는다():
     from connect.http_bot import build_request
 
@@ -1402,6 +1417,17 @@ def test_흐린_글씨도_세_테마의_배경에서_읽힌다():
                 assert _contrast(c[text], c[back]) >= 4.5, (sel, text, back)
 
 
+def test_채점기_번호는_화면에_안_나온다():
+    """이름만 보인다 (m2 → AI 채점). 이름끼리는 서로 달라야 비교에서 구분된다"""
+    from pipeline.report import JUDGE_NAMES
+    from ui.dashboard import TEMPLATE
+
+    t = TEMPLATE.read_text(encoding="utf-8")
+    assert "judgeText=judgeName,judgeTag=v=>esc(judgeName(v));" in t
+    assert 'class="jno"' not in t
+    assert len(set(JUDGE_NAMES.values())) == len(JUDGE_NAMES)
+
+
 def test_오답_0개는_회색이고_비교에_화살표가_없다():
     from ui.dashboard import TEMPLATE
 
@@ -1409,3 +1435,107 @@ def test_오답_0개는_회색이고_비교에_화살표가_없다():
     assert "↗" not in t and "↘" not in t
     assert 'toggle("zero",!s.wrong)' in t and 'toggle("zero",!c.bad)' in t
     assert "파일로 내보내기 (준비 중)" in t
+
+
+SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTimeout(async()=>{
+ const o={},$=i=>document.getElementById(i),set=(e,v)=>{e.value=v;e.dispatchEvent(new Event("input"))},sent=[];
+ window.pywebview={api:{save_profile:async(f,p)=>{sent.push(p);return{ok:true,profile:p}},save_timeout:async(f,s)=>{o.wait.push(s);return{ok:true}},start_check:async()=>({ok:false,error:"-"})}};o.wait=[];
+ DATA.setup.bots=[{name:"b",version:"v",path:"b.json",full:"b.json",label:"b",headers:[],example:false,profile:{topic:"약관",must:"쪽 적기\\n짧게"}}];
+ $("sBot").innerHTML='<option value="0">b</option>';pfFill();setupFill();
+ const [a,b]=document.querySelectorAll("#pf textarea");o.boxes=document.querySelectorAll("#pf textarea,#pf input").length;
+ o.shown=[a.value,b.value];o.clean=$("pfSave").disabled;
+ const save=async(x,y)=>{set(a,x);set(b,y);const n=$("pbN1").textContent;await pfSave();return[sent[sent.length-1],n]};
+ o.labeled=await save("**주제:** 보험\\n대상: 가입 고객","해야 할 것\\n- 쪽 적기\\n- 짧게\\n하면 안 되는 것: 지어내기");
+ o.plain=await save("보험 상담 봇이에요\\n대상 고객은 어르신","친절하게");
+ o.onebox=await save("주제: 가\\n대상: 나\\n해야 할 것: 다\\n하면 안 되는 것: 라","해야 할 것: 마");
+ set(a,"가".repeat(1001));o.long=[a.value.length,$("pbN1").textContent,$("pbN1").className];
+ const w=$("sWait"),B=DATA.setup.bots[0],ws=()=>[w.value,[...w.options].map(x=>x.textContent)];o.w0=ws();await startCheck();
+ B.timeoutSec=90;setupFill();o.w90=ws();w.value="600";w.dispatchEvent(new Event("change"));await 0;setupFill();o.w600=w.value;
+ B.example=true;B.timeoutSec=null;setupFill();o.wex=[w.value,w.disabled];B.example=false;
+ DATA.questionSets=[{path:"q.jsonl",n:40}];set($("sQ"),"q.jsonl");o.lim={};
+ for(const v of ["","5","5개","40","99","0","열 개","-3","2.5"]){set($("sLim"),v);o.lim[v]=[($("sCmd").textContent.match(/--limit (\\d+)/)||[])[1]||"",$("sGo").disabled,$("sLimH").textContent]}
+ DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
+ location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
+ const run=(name,n,bad)=>({name,file:"",modified:"",markerVersion:"m0",botVersions:[name],items:Array.from({length:n},(_,i)=>({id:"T-"+(i+1),type:"short",question:"질문 "+(i+1),answer:"답",reason:"",verdict:bad.includes(i+1)?"contradiction":"grounded"}))});
+ const cmp=(n,bad)=>{DATA.runs=[run("이후",n,bad),run("이전",n,[])];$("cA").dataset.n="";compareView()};
+ const nav=()=>[[...document.querySelectorAll("#qg button")].map(x=>+x.textContent),+document.querySelector("#qg [aria-pressed=true]").textContent,$("qnM").textContent,$("qnT").hidden,$("qnA").disabled,$("qnB").disabled];
+ const go=v=>{$("qnI").value=v;$("qnI").dispatchEvent(new Event("change"))},pick=k=>document.querySelectorAll("#qnF button")[k].click();
+ location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=nav();cmp(100,[3,40,41,97]);o.nav.first=nav();go("37");o.nav.jump=nav();o.nav.lines=new Set([...document.querySelectorAll("#qg button")].map(x=>x.offsetTop)).size;
+ $("qnB").click();o.nav.next=nav();go("100");o.nav.last=nav();go("101");o.nav.bad=nav();go("37");pick(1);o.nav.wrong=nav();$("qnB").click();o.nav.wrong2=nav();go("5");o.nav.out=nav();
+ cmp(100,[]);o.nav.none=document.querySelectorAll("#qnF button")[1].disabled;
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_새_검사_붙여_넣은_설명서는_안_잃고_질문_개수는_직접_적는다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(page.replace("</body>", SETUP_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    # 저장된 글은 두 칸에 이름을 붙여 보이고, 손대지 않으면 저장할 것이 없다
+    assert o["boxes"] == 2 and o["clean"] is True
+    assert o["shown"] == ["주제: 약관", "해야 할 것:\n쪽 적기\n짧게"]
+    assert o["labeled"][0] == {
+        "topic": "보험",
+        "audience": "가입 고객",
+        "must": "- 쪽 적기\n- 짧게",
+        "must_not": "지어내기",
+    }
+    # 이름이 없는 글은 첫 항목으로 모두 가고, 그렇게 된다고 칸 아래에 보인다
+    assert o["plain"][0] == {
+        "topic": "보험 상담 봇이에요\n대상 고객은 어르신",
+        "must": "친절하게",
+    }
+    assert "주제: 보험 상담" in o["plain"][1]
+    # 한 칸에 다 붙여 넣어도 제자리로 가고, 겹치면 이어 붙인다
+    assert o["onebox"][0] == {
+        "topic": "가",
+        "audience": "나",
+        "must": "다\n마",
+        "must_not": "라",
+    }
+    # 긴 글은 말없이 자르지 않고 알려 준다
+    assert o["long"][0] == 1001 and "1001자" in o["long"][1] and "bad" in o["long"][2]
+    # 비교: 질문이 적으면 번호를 다 보이고, 많으면 보는 질문 둘레 10개만 한 줄로
+    nav, r = o["nav"], lambda x, y: list(range(x, y + 1))
+    assert nav["few"][:4] == [r(1, 5), 1, "", True]
+    assert nav["first"] == [r(1, 10), 1, "", False, True, False]
+    assert nav["jump"][:2] == [r(33, 42), 37] and nav["lines"] == 1
+    assert nav["next"][1] == 38
+    assert nav["last"] == [r(91, 100), 100, "", False, False, True]
+    assert nav["bad"][1:3] == [100, "1부터 100 사이 번호를 적어 주세요"]
+    assert nav["wrong"][:3] == [[3, 40, 41, 97], 40, "틀린 것 4개 중 2번째"]
+    assert nav["wrong2"][1] == 41 and nav["out"][:3] == [r(1, 10), 5, ""]
+    assert nav["none"] is True
+    # 시험지: 긴 번호도 질문과 안 겹치고, 보통 길이는 한 줄
+    assert [x[0] for x in o["over"]] == [True] * 3
+    assert [x[1] for x in o["over"][:2]] == [1, 1]
+    # 응답 대기: 값이 없으면 240초로 시작하면서 적고, 목록에 없는 값(90)도 그대로 보인다
+    seconds = ["30초", "1분", "2분", "4분 (240초, 기본)", "10분"]
+    assert o["w0"] == ["240", seconds]
+    assert o["w90"] == ["90", [*seconds[:2], "1분 30초", *seconds[2:]]]
+    assert o["wait"] == [240, 600] and o["w600"] == "600"
+    assert o["wex"] == ["120", True]
+    lim = o["lim"]
+    assert {k: v[0] for k, v in lim.items() if v[0]} == {"5": "5", "5개": "5"}
+    assert [k for k, v in lim.items() if v[1]] == ["0", "열 개", "-3", "2.5"]
+    assert "40문항만 있어서 전부" in lim["99"][2] and "숫자로" in lim["0"][2]

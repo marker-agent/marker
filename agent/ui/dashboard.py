@@ -371,26 +371,54 @@ def save_profile(full, profile, bots_dir=None, base: Path | None = None) -> dict
     """봇 설정 파일의 profile 칸만 바꾼다. 다른 칸(${이름} 포함)은 그대로 둔다.
 
     full: 화면이 고른 봇 파일. 봇 목록에 있는 파일만 고친다 (예시 봇은 설치 폴더 안이라 안 고침)."""
-    bot = next((b for b in bot_options(bots_dir, base) if b["full"] == full), None)
-    if bot is None:
-        return {
-            "ok": False,
-            "error": "봇 설정 파일이 없어졌어요. 창을 다시 열어 주세요",
-        }
-    if bot["example"]:
-        return {"ok": False, "error": "예시 봇의 설명서는 고칠 수 없어요"}
+    bot, error = _my_bot(full, bots_dir, base)
+    if error:
+        return error
     profile = clean_profile(profile)
     if any(len(v) > PROFILE_MAX for v in profile.values()):
-        return {"ok": False, "error": f"한 칸에 {PROFILE_MAX}자까지 적을 수 있어요"}
+        return {"ok": False, "error": f"한 항목에 {PROFILE_MAX}자까지 적을 수 있어요"}
     if profile == bot["profile"]:
         return {"ok": True, "profile": profile}
-    f = Path(full)
+    return _write_bot(Path(full), "profile", profile) or {
+        "ok": True,
+        "profile": profile,
+    }
+
+
+WAIT_MAX = 3600
+
+
+def save_timeout(full, seconds, bots_dir=None, base: Path | None = None) -> dict:
+    """봇 설정 파일의 timeout_sec(응답 대기, 초)만 바꾼다."""
+    _, error = _my_bot(full, bots_dir, base)
+    if error:
+        return error
+    if type(seconds) not in (int, float) or not 0 < seconds <= WAIT_MAX:
+        return {"ok": False, "error": f"응답 대기는 {WAIT_MAX}초까지예요"}
+    return _write_bot(Path(full), "timeout_sec", seconds) or {"ok": True}
+
+
+def _my_bot(full, bots_dir, base) -> tuple[dict | None, dict | None]:
+    """(고쳐도 되는 봇, 못 고치는 까닭). 봇 목록에 있고 예시가 아닌 파일만."""
+    bot = next((b for b in bot_options(bots_dir, base) if b["full"] == full), None)
+    if bot is None:
+        error = "봇 설정 파일이 없어졌어요. 창을 다시 열어 주세요"
+    elif bot["example"]:
+        error = "예시 봇은 고칠 수 없어요"
+    else:
+        return bot, None
+    return None, {"ok": False, "error": error}
+
+
+def _write_bot(f: Path, key: str, value) -> dict | None:
+    """봇 설정 파일에서 한 칸만 바꾼다 (빈 값이면 칸을 뺀다). 잘 되면 None, 아니면 까닭."""
     tmp = f.with_name(f.name + ".tmp")
     try:
         data = json.loads(f.read_text(encoding="utf-8"))
-        data.pop("profile", None)
-        if profile:
-            data["profile"] = profile
+        if value:
+            data[key] = value
+        else:
+            data.pop(key, None)
         tmp.write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
@@ -398,7 +426,7 @@ def save_profile(full, profile, bots_dir=None, base: Path | None = None) -> dict
     except (OSError, ValueError):
         tmp.unlink(missing_ok=True)
         return {"ok": False, "error": f"{f.name}에 저장하지 못했어요"}
-    return {"ok": True, "profile": profile}
+    return None
 
 
 def setup_options(bots_dir=None) -> dict:
@@ -710,7 +738,7 @@ def ask_once(
         "latencyMs": r.get("latency_ms"),
         "verdict": None,
         "reason": "시험지에 없는 질문이라 정답이 없어서 채점하지 않았어요. "
-        "문서 근거로 채점하는 m3는 준비 중이에요.",
+        "문서 근거로 채점하는 기능은 준비 중이에요.",
     }
     found = find_question(text, base)
     if found:
@@ -1080,6 +1108,10 @@ class WindowApi:
     def save_profile(self, full, profile):
         r = self._runner
         return save_profile(str(full), profile, r.bots_dir, r.here.base)
+
+    def save_timeout(self, full, seconds):
+        r = self._runner
+        return save_timeout(str(full), seconds, r.bots_dir, r.here.base)
 
     def read_document(self, path):
         return read_document(str(path))
