@@ -2555,5 +2555,8 @@ rep(
     'const b=e.target.closest(".chunk");if(b&&!dragged(e)){dpg=',
 )
 
+# 왼쪽 메뉴: 로고와 첫 메뉴 사이를 띄워 묶음을 조금 내리고, 메뉴끼리는 조금 더 붙인다. 접어도 아이콘 높이는 같다
+rep(".app .menu{margin-top:0}", ".app .menu{margin-top:12px}.app .menu a{height:34px}")
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

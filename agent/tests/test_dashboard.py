@@ -1543,6 +1543,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
   $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
   DATA.documents=D;DATA.runs=R0;loadRun(0)}
+ {const B=document.querySelector(".body"),F=$("fold"),mid=e=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)},ys=()=>[mid(F),...[...document.querySelectorAll(".menu .mi")].map(mid)],a=ys();B.style.transition="none";F.click();const b=ys(),was=B.classList.contains("folded");F.click();o.side=[was,a,b]}
  {location.hash="results";route();const q=()=>document.querySelector("#rowsR .rq"),us=e=>getComputedStyle(e).userSelect,open=()=>!!document.querySelector("#rowsR .ri.open"),hit=n=>{getSelection().selectAllChildren(q());q().dispatchEvent(new MouseEvent("click",{bubbles:true,detail:n}));return open()};if(open())q().click();
   o.pick=[us(q()),us(document.querySelector(".menu")),us($("askRe")||document.querySelector(".tbtn")),hit(1),hit(0)];getSelection().removeAllRanges();q().click()}
  o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;left:0;top:0;width:800px;height:600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
@@ -1653,6 +1654,10 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     assert o["dOther"][0] == 1
     assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
+    # 왼쪽 메뉴: 접어도 아이콘이 위아래로 안 튄다. 로고와 첫 메뉴 사이는 메뉴끼리보다 넓다
+    folded, a, b = o["side"]
+    assert folded and len(a) == 9 and a == b
+    assert a[1] - a[0] >= 1.4 * (a[2] - a[1]), a
     # 글자 선택: 글은 되고 버튼은 안 된다. 끌어서 골랐으면 줄이 안 열리고, 키보드(detail 0)로는 열린다
     assert o["pick"] == ["text", "none", "none", False, True]
     # 비교: 답이 길어도 화면은 그대로고 답 칸 안에서 스크롤된다. 목록과 답은 창 아래 끝까지 채운다
