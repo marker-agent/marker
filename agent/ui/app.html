@@ -518,7 +518,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .qsp .side2{grid-template-rows:auto auto auto 1fr}.qsp .side2>div:not(.cmpE){display:grid;grid-row:1/-1;grid-template-rows:subgrid}
 /* 비교: 점수는 한 줄로 줄이고, 질문마다 보기가 창 아래 끝까지 채운다. 목록과 답은 각자 안에서 스크롤된다 */
 #v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
-.cmpN{display:flex;flex-wrap:wrap;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
+.cmpN{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN li:first-child{font-size:13.5px}.cmpN li:first-child b{font-size:21px;letter-spacing:-.02em}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
 #qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
 #v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
 .qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
@@ -902,7 +902,7 @@ function compareDraw(){cmpSaveBtn();const runs=DATA.runs,a=runs[+$("cA").value],
  const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
  const rows=[["정답률",pct(pa),pct(pb),1,"%"],["오답",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
   ...types.map(t=>[(TYK[t]||t)+" 중 오답",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
- $("dt").innerHTML=rows.map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+u:"그대로"}</span></li>`}).join("");
+ $("dt").innerHTML=rows.filter((r,i)=>!i||r[1]||r[2]).map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+(u&&"%p"):"그대로"}</span></li>`}).join("");
  CP=pairs.map(([x,y],i)=>({i,x,y,g:cmpKind(x,y),t:String(y.question||x.question||y.id)})).sort((p,q)=>CG.indexOf(p.g[0])-CG.indexOf(q.g[0])||p.i-q.i);
  if(CK[0]!==a||CK[1]!==b){CK=[a,b];CF="all";$("qs").value="";CQ=CP[0].i}qlDraw()}
 /* 질문 목록 차례: 나빠짐 → 그대로 오답 → 좋아짐 → 그대로 부분 · 판정 실패 → 그대로 정답 */

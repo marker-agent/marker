@@ -2215,7 +2215,7 @@ rep(
 .qsp .side2{grid-template-rows:auto auto auto 1fr}.qsp .side2>div:not(.cmpE){display:grid;grid-row:1/-1;grid-template-rows:subgrid}
 /* 비교: 점수는 한 줄로 줄이고, 질문마다 보기가 창 아래 끝까지 채운다. 목록과 답은 각자 안에서 스크롤된다 */
 #v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
-.cmpN{display:flex;flex-wrap:wrap;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
+.cmpN{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN li:first-child{font-size:13.5px}.cmpN li:first-child b{font-size:21px;letter-spacing:-.02em}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
 #qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
 #v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
 .qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
@@ -2235,7 +2235,7 @@ rep_re(
 )
 rep_re(
     r'\$\("dt"\)\.innerHTML=`<thead>.*?</tbody>`;',
-    """$("dt").innerHTML=rows.map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+u:"그대로"}</span></li>`}).join("");""",
+    """$("dt").innerHTML=rows.filter((r,i)=>!i||r[1]||r[2]).map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+(u&&"%p"):"그대로"}</span></li>`}).join("");""",
 )
 rep(
     '$("qd").innerHTML=`<div><div class="lb">',

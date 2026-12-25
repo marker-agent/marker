@@ -110,9 +110,9 @@ def render_compare(data: dict, now: datetime | None = None) -> str:
         css = "up" if d * good > 0 else "dn" if d else ""
         return (
             f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td>"
-            f'<td class="{css}">{d:+d}{unit}</td></tr>'
+            f'<td class="{css}">{d:+d}{unit and "%p"}</td></tr>'
             if d
-            else f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td><td>0{unit}</td></tr>"
+            else f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td><td>0{unit and '%p'}</td></tr>"
         )
 
     groups = {key: [p for p in pairs if change(p) == key] for key, *_ in SECTIONS}
