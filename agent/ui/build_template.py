@@ -2058,7 +2058,7 @@ $("qg").addEventListener("keydown",qlKey);$("qs").addEventListener("keydown",qlK
 # 검사 목록: 줄 어디를 눌러도 결과가 열린다. 이름을 끌어서 복사하는 중이면 열지 않는다
 rep(
     'if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()',
-    'const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};if(k===RUN||rm)return go();barTo($("runBar"),tr);RGO=setTimeout(go,190)',
+    'const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)',
 )
 rep(
     '$("runs").addEventListener("click"',
