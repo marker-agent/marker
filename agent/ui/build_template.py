@@ -2001,7 +2001,10 @@ rep_re(
         <div class="qll" id="qg" role="listbox" tabindex="0" aria-label="질문 목록"></div></div>
       <div class="side2" id="qd"></div></div>""",
 )
-rep("번호를 누르면 이전 답과 이후 답이 나란히 나와요.", "질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.")
+rep(
+    "번호를 누르면 이전 답과 이후 답이 나란히 나와요.",
+    "질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.",
+)
 rep_re(
     r"\.qgrid\{grid-template-columns:repeat\(auto-fill.*?\.qgrid button:focus-visible\{[^}]*\}",
     """.qsp{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}.qsp.no{grid-template-columns:minmax(0,1fr)}.qsp.no>.ql{display:none}.qsp .side2{margin-top:0}
@@ -2014,10 +2017,13 @@ rep_re(
 )
 rep("let CQ=0;", 'let CQ=0,CF="all",CK=[],CP=[],CV=[];')
 rep(
-    'if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;',
+    "if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;",
     'if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];const o=t=>`<option>${esc(t)}</option>`;',
 )
-rep(' $("qgH").hidden=!same;\n if(!same){', ' $("qgH").hidden=!same;$("qsp").classList.toggle("no",!same);\n if(!same){CK=[];')
+rep(
+    ' $("qgH").hidden=!same;\n if(!same){',
+    ' $("qgH").hidden=!same;$("qsp").classList.toggle("no",!same);\n if(!same){CK=[];',
+)
 rep_re(
     r" if\(CQ>=same\)CQ=0;\n.*?(?=\$\(\"qd\"\)\.addEventListener\(\"click\")",
     """ CP=pairs.map(([x,y],i)=>({i,x,y,g:cmpKind(x,y),t:String(y.question||x.question||y.id)})).sort((p,q)=>CG.indexOf(p.g[0])-CG.indexOf(q.g[0])||p.i-q.i);
@@ -2054,17 +2060,44 @@ rep(
     'if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()',
     'const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};if(k===RUN||rm)return go();barTo($("runBar"),tr);RGO=setTimeout(go,190)',
 )
-rep('$("runs").addEventListener("click"', '/* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */\nlet RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);\n$("runs").addEventListener("click"')
-rep(' if(key==="results")results();', ' if(key==="checks")runBar();if(key==="results")results();')
-rep('<table class="tbl"><thead><tr><th>검사</th>', '<div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th>')
+rep(
+    '$("runs").addEventListener("click"',
+    '/* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */\nlet RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);\n$("runs").addEventListener("click"',
+)
+rep(
+    ' if(key==="results")results();',
+    ' if(key==="checks")runBar();if(key==="results")results();',
+)
+rep(
+    '<table class="tbl"><thead><tr><th>검사</th>',
+    '<div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th>',
+)
 rep('<tbody id="runs"></tbody></table>', '<tbody id="runs"></tbody></table></div>')
-rep(".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--good);padding-left:10px}", ".rel{position:relative}")
+rep(
+    ".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--good);padding-left:10px}",
+    ".rel{position:relative}",
+)
 # 재현율 · 정밀도: 풀어 쓴 말 없이 이름만. 뜻은 마우스를 올리면 나온다
-rep('<span>최근 검사 · 놓치지 않은 비율 (재현율)</span>', '<span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span>')
-rep('<span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span>', '<span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span>')
-rep(".tbl tbody tr{cursor:default}", ".tbl tbody tr{cursor:default}#runs tr[data-k]{cursor:pointer}#runs tr[data-k]:hover .go{color:var(--ink);border-bottom-color:var(--ink)}")
-rep("<span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>", '<span title="사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율 · ${esc(L.recall_of)}</span>')
-rep("<span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>", '<span title="MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도 · ${esc(L.precision_of)}</span>')
+rep(
+    "<span>최근 검사 · 놓치지 않은 비율 (재현율)</span>",
+    '<span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span>',
+)
+rep(
+    "<span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span>",
+    '<span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span>',
+)
+rep(
+    ".tbl tbody tr{cursor:default}",
+    ".tbl tbody tr{cursor:default}#runs tr[data-k]{cursor:pointer}#runs tr[data-k]:hover .go{color:var(--ink);border-bottom-color:var(--ink)}",
+)
+rep(
+    "<span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>",
+    '<span title="사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율 · ${esc(L.recall_of)}</span>',
+)
+rep(
+    "<span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>",
+    '<span title="MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도 · ${esc(L.precision_of)}</span>',
+)
 rep(".ql .chip:disabled{", ".ql .chip{padding:4px 8px}.ql .chip:disabled{")
 # 메뉴: 접히면 로고만 남고, 마우스를 올리거나 키보드로 가면 펴기 버튼으로 바뀐다. 좁은 창에서 펴면 본문 위에 겹쳐 뜨고, 고르면 접힌다
 rep_re(
@@ -2076,8 +2109,14 @@ rep_re(
  N.addEventListener("change",()=>{over=false;show()});document.querySelector(".menu").addEventListener("click",e=>{if(e.target.closest("a"))shut()});B.addEventListener("click",e=>{if(e.target===B)shut()});
  addEventListener("keydown",e=>{if(e.key==="Escape"&&over&&$("opt").hidden){shut();F.focus()}});""",
 )
-rep_re(r'let m0="";try\{m0=localStorage\.getItem\("marker\.mini"\)\|\|""\}catch\(e\)\{\}set\(!!m0\);', 'try{own=!!localStorage.getItem("marker.mini")}catch(e){}show();')
-rep_re(r"@media\(max-width:1000px\)\{\.body\{grid-template-columns:64px minmax\(0,1fr\)\}.*?justify-items:center\}", "@media(max-width:1000px){")
+rep_re(
+    r'let m0="";try\{m0=localStorage\.getItem\("marker\.mini"\)\|\|""\}catch\(e\)\{\}set\(!!m0\);',
+    'try{own=!!localStorage.getItem("marker.mini")}catch(e){}show();',
+)
+rep_re(
+    r"@media\(max-width:1000px\)\{\.body\{grid-template-columns:64px minmax\(0,1fr\)\}.*?justify-items:center\}",
+    "@media(max-width:1000px){",
+)
 rep(
     ".folded .fold{margin:0}",
     """.folded .fold{margin:0;position:relative}
@@ -2138,8 +2177,18 @@ rep(
 
 # 내보내기 · 저장: 글자 없는 작은 아이콘 버튼. 이름은 마우스를 올리거나 키보드로 가면 아래에 뜬다
 _up = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>'
-rep('<button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (준비 중)</button>', '<button class="icb" type="button" aria-disabled="true" aria-label="파일로 내보내기 · 준비 중">' + _up + "</button>")
-rep_re(r'<button class="tbtn" type="button" id="cSave"([^>]*)>파일로 저장</button>', '<button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave">' + _up + "</button>")
+rep(
+    '<button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (준비 중)</button>',
+    '<button class="icb" type="button" aria-disabled="true" aria-label="파일로 내보내기 · 준비 중">'
+    + _up
+    + "</button>",
+)
+rep_re(
+    r'<button class="tbtn" type="button" id="cSave"([^>]*)>파일로 저장</button>',
+    '<button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave">'
+    + _up
+    + "</button>",
+)
 rep_re(
     r"#cSave\{box-sizing[^}]*\}#cSave:disabled\{[^}]*\}",
     ".icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}",
