@@ -482,10 +482,10 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 @media(max-width:1000px){.qsp{grid-template-columns:minmax(0,1fr)}.ql{position:static}.qll{max-height:240px}}
 .key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
 .icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}
-.tq>button{all:unset;box-sizing:border-box;cursor:help;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
+.tq>button{all:unset;box-sizing:border-box;cursor:pointer;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
 .tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.tq>.tip{position:absolute;top:100%;left:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none;pointer-events:none}
-.tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}
+.tq>.tip{position:absolute;top:100%;left:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none}
+.tq.on>.tip{display:block}.tq.on>button{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}
 .dlist .st.okk{color:var(--ink)}.dlist .st.okk::before{background:var(--good)}.dlist .st:not(.okk,.fail){color:var(--dim)}.dlist .st:not(.okk,.fail)::before{box-sizing:border-box;background:none;border:1.5px solid var(--dim)}.dlist .st+.ocr{margin-left:18px}
 #v-questions{container-type:inline-size}#v-questions .qsgrid{grid-template-columns:minmax(0,1fr)}#v-questions .qsets{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}#v-questions .qsets b,#qsMeta{overflow-wrap:anywhere}
 @container(min-width:1080px){#v-questions .qsgrid{grid-template-columns:220px minmax(0,1fr)}#v-questions .qsets{grid-template-columns:none}}
@@ -520,12 +520,18 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 #v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
 .cmpN{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN li:first-child{font-size:13.5px}.cmpN li:first-child b{font-size:21px;letter-spacing:-.02em}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
 #qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
-#v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
+#v-compare>.qsp:not(.no){flex:1 0 240px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
 .qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
 @media(max-width:1000px){.qsp:not(.no){grid-template-columns:250px minmax(0,1fr)}.qsp .side2{grid-template:none/minmax(0,1fr);align-content:start}.qsp .side2>div:not(.cmpE){display:block;grid-row:auto}.qsp .side2>div+div{border-left:0;border-top:1px solid var(--hair)}}
 .dcv{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}#dcRunL{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-width:0}#dcRun{max-width:340px;height:30px;padding:0 8px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13px var(--ff)}
 .dcadd{margin:12px 0 0;font-size:13.5px}.dcadd:empty{display:none}.dcadd .bad{color:var(--red)}#dcAdd:disabled{opacity:.45;cursor:not-allowed}#dcNo{margin:4px 0 0}#dcMini{margin-top:14px}#dcNo:empty,#dcMore:empty{display:none}
 #dcList.long{max-height:60vh;overflow:auto}#v-docs .dnew{margin-left:8px;font-size:11.5px;color:var(--good)}#v-docs .dlist .ocr{margin-left:0}.dcwho{margin:0 0 14px;padding:10px 12px;border:1px solid var(--hair);border-radius:6px;font-size:13.5px;line-height:1.5}
+#opt .orow{grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}#opt .orow>.ol{min-width:0}#opt .ol label{font-size:13.5px;color:var(--ink)}#opt .ol small{display:block;margin-top:3px;color:var(--mute);font-size:12.5px;line-height:1.5;word-break:keep-all}
+#opt .ctl{display:flex;justify-content:flex-end;max-width:340px;font-size:13px;color:var(--mute);text-align:right;overflow-wrap:anywhere}#opt .ctl:empty{display:none}#opt .orow select{width:auto;min-width:190px;max-width:260px;text-align:left}#opt .ctl kbd{font:12px "JetBrains Mono",var(--ff),monospace;border:1px solid var(--hair2);border-radius:4px;padding:1px 6px;background:var(--bg2);color:var(--ink);white-space:nowrap}
+#opt .soon{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:var(--bg3);color:var(--mute);font-size:11.5px;line-height:1.5;white-space:nowrap}#opt .ogrp{margin-top:24px;font-size:13.5px;font-weight:600;color:var(--ink)}#opt .ogrp:first-child{margin-top:14px}#opt .ogrp::after{display:none}
+.sw{position:relative;display:block;width:36px;height:20px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sw i{display:block;height:100%;border-radius:10px;background:var(--dim);pointer-events:none;transition:background .15s}.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked+i{background:var(--good)}.sw input:checked+i::after{transform:translateX(16px)}.sw input:focus-visible+i{outline:2px solid var(--lime);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.35}@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+#onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
+@media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
 </style>
 </head>
 <body>
@@ -640,10 +646,10 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 
     <!-- 5 COMPARE -->
     <section class="wrap" id="v-compare" hidden>
-      <div class="ph1"><div class="cmpT"><h1>비교</h1><span class="tq"><button type="button" aria-label="이 화면 설명" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp">
+      <div class="ph1"><div><div class="cmpT"><h1>비교</h1><span class="tq"><button type="button" aria-label="이 화면 설명" aria-expanded="false" aria-controls="tCmp">?</button><span class="tip" id="tCmp">
        <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>
        <span class="tl"><b>질문마다 보기</b>질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.</span>
-       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div><div class="acts"><button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button></div></div>
+       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div><p>두 검사를 나란히 놓고 달라진 답을 봐요.</p></div><div class="acts"><button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button></div></div>
       <p class="cmpS" id="cSaveM" role="status"></p>
       <div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>
       <div class="fair" id="fair"></div>
@@ -693,7 +699,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
      <div class="otree"><input id="oq" type="search" autocomplete="off"><nav id="onav" role="tablist"></nav></div>
      <div class="opane"><div class="crumb" id="ocrumb"></div><div class="oscroll" id="obody"></div></div>
     </div>
-    <div class="dlgf"><button type="button" class="help" id="oHelp">?</button><button type="button" class="lnk" id="optReset"></button><span class="sp"></span><button type="button" class="btn" id="optOK"></button><button type="button" class="tbtn" id="optCancel"></button><button type="button" class="tbtn" id="optApply" disabled></button></div>
+    <div class="dlgf"><button type="button" class="help" id="oHelp">?</button><button type="button" class="lnk" id="optReset"></button><span class="sp"></span><button type="button" class="btn" id="optOK"></button></div>
    </div>
   </div>
 </div>
@@ -947,13 +953,12 @@ addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
 {const T=o=>o[LANG]??o.en;
  const UI={title:{en:"Options",ko:"옵션"},welcome:{en:"Welcome to MARKER. Check these once before your first run. Everything can be changed later in Options.",ko:"MARKER에 오신 걸 환영해요. 첫 검사 전에 한 번만 확인해 주세요. 나중에 옵션에서 언제든 바꿀 수 있어요."},
-  search:{en:"Search options",ko:"옵션 검색"},ok:{en:"OK",ko:"확인"},start:{en:"Save and start",ko:"저장하고 시작"},cancel:{en:"Cancel",ko:"취소"},apply:{en:"Apply",ko:"적용"},reset:{en:"Show first-run setup",ko:"첫 실행 화면 보기"},none:{en:"No options match.",ko:"맞는 옵션이 없어요."},close:{en:"Close",ko:"닫기"},help:{en:"Help",ko:"도움말"}};
+  search:{en:"Search options",ko:"옵션 검색"},start:{en:"Save and start",ko:"저장하고 시작"},reset:{en:"Show first-run setup",ko:"첫 실행 화면 보기"},none:{en:"No options match.",ko:"맞는 옵션이 없어요."},close:{en:"Close",ko:"닫기"},help:{en:"Help",ko:"도움말"}};
  const seg=(k,opts)=>`<div class="seg" data-k="${k}">${opts.map(([v,l])=>`<button type="button" data-v="${v}">${T(l)}</button>`).join("")}</div>`;
  const sel=(k,opts)=>`<select data-k="${k}">${opts.map(o=>`<option value="${o[0]}">${T(o[1])}</option>`).join("")}</select>`;
- const chk=(k,l)=>`<label class="chk"><input type="checkbox" data-k="${k}"><span>${T(l)}</span></label>`;
- const num=(k,unit)=>`<span class="inl"><input type="number" data-k="${k}" style="width:90px">${unit?(typeof unit==="string"?unit:T(unit)):""}</span>`;
- const txt=(k)=>`<input type="text" class="mono" data-k="${k}">`;
- const SU=(DATA&&DATA.setup)||{},KY=(DATA&&DATA.keys)||{},AB=(DATA&&DATA.about)||{},val=x=>`<span class="oval">${esc(x??"")}</span>`,soon=val(T({en:"Coming soon",ko:"준비 중"}));
+ const swi=(k,l)=>`<span class="sw"><input type="checkbox" role="switch" ${k?`data-k="${k}"`:"disabled"} aria-label="${l}"><i></i></span>`;
+ const SU=(DATA&&DATA.setup)||{},KY=(DATA&&DATA.keys)||{},AB=(DATA&&DATA.about)||{},val=x=>`<span class="oval">${esc(x??"")}</span>`,SOON=`<span class="soon">${T({en:"Coming soon",ko:"준비 중"})}</span>`;
+ /* 한 줄: [이름, 오른쪽 값이나 조작, 설명, 준비 중인가] */
  const S=[
  {id:"appearance",n:{en:"Appearance",ko:"화면"},g:[
   [null,[
@@ -961,85 +966,84 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
    [{en:"Theme",ko:"테마"},sel("theme",[["dark",{en:"Darcula",ko:"Darcula"}],["darkplus",{en:"Dark+",ko:"Dark+"}],["light",{en:"Light",ko:"Light"}]]),{en:"Darcula and Dark+ follow IntelliJ and VS Code.",ko:"Darcula와 Dark+는 IntelliJ, VS Code 색을 따라요."}],
    [{en:"Font",ko:"글꼴"},sel("face",[["pretendard",{en:"Pretendard · default",ko:"Pretendard · 기본"}],["noto",{en:"Noto Sans KR",ko:"본고딕 (Noto Sans KR)"}],["nanum",{en:"Nanum Gothic",ko:"나눔고딕"}],["system",{en:"System font",ko:"컴퓨터 기본 글꼴 (맑은 고딕 등)"}]]),null],
    [{en:"Font size",ko:"글자 크기"},sel("font",[["13",{en:"13 · small",ko:"13 · 작게"}],["14",{en:"14",ko:"14"}],["15",{en:"15",ko:"15"}],["16",{en:"16 · default",ko:"16 · 기본"}],["18",{en:"18 · large",ko:"18 · 크게"}],["20",{en:"20 · largest",ko:"20 · 아주 크게"}]]),{en:"Also Ctrl with + or -, or Ctrl and the wheel.",ko:"Ctrl과 마우스 휠, Ctrl과 +, -로도 바꿔요."}],
-   [{en:"Density",ko:"밀도"},chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]]]]},
+   [{en:"Compact view",ko:"촘촘하게 보기"},swi("compact","촘촘하게 보기"),{en:"Compact rows in lists and tables",ko:"목록과 표의 줄 간격을 좁혀요."}]]]]},
  {id:"models",n:{en:"Models",ko:"모델"},g:[
   [{en:"LLM",ko:"LLM"},[
    [{en:"Judge model",ko:"채점 모델"},val("OpenAI "+SU.model+" · effort "+SU.effort),{en:"Picking another provider or model is coming soon.",ko:"다른 회사 · 모델 고르기는 준비 중이에요."}],
    [{en:"API key",ko:"API 키"},KY.OPENAI_API_KEY?`<span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span>`:val(T({en:"Not set",ko:"없음"})),{en:"Write OPENAI_API_KEY in the .env file of this folder, then reopen the window. The value is never shown here.",ko:"이 폴더의 .env 파일에 OPENAI_API_KEY로 적고 창을 다시 열어 주세요. 값은 여기에 안 보여요."}],
-   [{en:"Connection test",ko:"연결 테스트"},soon,null],
-   [{en:"VLM key",ko:"그림 읽는 AI 키 (VLM)"},soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}],
-   [{en:"Jev key",ko:"Jev 키"},soon,{en:"A small judge model. It will look before the LLM from m6.",ko:"작은 채점 모델이에요. m6부터 LLM보다 먼저 볼 예정이에요."}]]],
+   [{en:"Connection test",ko:"연결 테스트"},"",{en:"Checks that the key works.",ko:"키가 제대로 되는지 눌러서 확인해요."},true],
+   [{en:"VLM key",ko:"그림 읽는 AI 키 (VLM)"},"",{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."},true],
+   [{en:"Jev key",ko:"Jev 키"},"",{en:"A small judge model that will look before the LLM.",ko:"작은 채점 모델이에요. 나중에 LLM보다 먼저 답을 볼 거예요."},true]]],
   [{en:"Judge",ko:"채점"},[
    [{en:"Default judge",ko:"기본 채점"},val(judgeText(SU.defaultJudge)),{en:"You can pick another one in New check.",ko:"새 검사 화면에서 검사마다 바꿀 수 있어요."}]]]]},
  {id:"run",n:{en:"Run defaults",ko:"실행 기본값"},g:[
   [null,[
-   [{en:"Timeout",ko:"응답 대기"},val(T({en:"Set in each bot file (timeout_sec)",ko:"봇 파일마다 따로 (timeout_sec)"})),null],
-   [{en:"Parallel questions",ko:"동시 실행 수"},soon,{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."}],
-   [{en:"Retries",ko:"재시도"},val(T({en:"Up to 3 tries, or max_attempts in the bot file",ko:"3번까지, 봇 파일의 max_attempts로 바꿈"})),null],
-   [{en:"Budget per check",ko:"검사당 예산"},soon,{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."}]]]]},
+   [{en:"Timeout",ko:"응답 대기"},val(T({en:"Per bot",ko:"봇마다 따로"})),{en:"Change it in New check.",ko:"새 검사 화면에서 봇마다 바꿔요."}],
+   [{en:"Parallel questions",ko:"동시 실행 수"},"",{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."},true],
+   [{en:"Retries",ko:"재시도"},val(T({en:"Up to 3 tries",ko:"3번까지"})),{en:"Change max_attempts in the bot file.",ko:"봇 파일의 max_attempts로 바꿔요."}],
+   [{en:"Budget per check",ko:"검사당 예산"},"",{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."},true]]]]},
  {id:"data",n:{en:"Data",ko:"데이터"},g:[
   [null,[
    [{en:"Runs folder",ko:"결과 폴더"},val(AB.runs),{en:"Each check is saved as a folder here. Nothing is deleted automatically.",ko:"검사 하나가 여기 폴더 하나로 저장돼요. 저절로 지우지 않아요."}]]],
   [{en:"Reading documents",ko:"문서 읽기"},[
    [{en:"PDF reader",ko:"PDF 읽기"},val(AB.pdf==="pymupdf"?"PyMuPDF · AGPL":"pypdf · BSD"),{en:"PyMuPDF is used when it is installed, pypdf otherwise.",ko:"PyMuPDF가 깔려 있으면 PyMuPDF, 없으면 pypdf로 읽어요."}],
-   [{en:"Scanned pages",ko:"스캔된 쪽"},val(T({en:"Marked in Documents",ko:"문서 화면에 OCR 필요로 표시"})),{en:"OCR itself is not built in yet.",ko:"OCR 자체는 아직 없어요."}]]]]},
+   [{en:"Scanned pages",ko:"스캔된 쪽"},"",{en:"Marked in Documents. OCR itself is not built in yet.",ko:"문서 화면에 \"못 읽음\"으로 표시해요. 그림에서 글자를 읽는 기능은 아직 없어요."}]]]]},
  {id:"privacy",n:{en:"Privacy",ko:"개인정보"},g:[
   [null,[
-   [{en:"Where data goes",ko:"데이터 위치"},`<span>${T({en:"Documents and results stay on this machine. Questions go to the bot you test. With AI judging, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, AI로 채점하면 채점할 글이 OpenAI로도 가요."})}</span>`,null],
-   [{en:"De-identify",ko:"개인정보 가리기"},soon,{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."}],
-   [{en:"Logs",ko:"기록"},val(T({en:"Question and answer text is kept in the runs folder",ko:"질문과 답 원문이 결과 폴더에 남아요"})),null]]]]},
+   [{en:"Where data goes",ko:"데이터 위치"},"",{en:"Documents and results stay on this machine. Questions go to the bot you test. With AI judging, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, AI로 채점하면 채점할 글이 OpenAI로도 가요."}],
+   [{en:"De-identify",ko:"개인정보 가리기"},swi(null,"개인정보 가리기 · 준비 중"),{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."},true],
+   [{en:"Logs",ko:"기록"},"",{en:"Question and answer text is kept in the runs folder.",ko:"질문과 답 원문이 결과 폴더에 남아요."}]]]]},
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
-  [null,[[{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]]]]},
+  [null,[[{en:"When a check ends",ko:"검사가 끝나면 알리기"},swi(null,"검사가 끝나면 알리기 · 준비 중"),{en:"System notification and sound.",ko:"시스템 알림과 소리로 알려 줘요."},true]]]]},
  {id:"keymap",n:{en:"Keymap",ko:"단축키"},g:[
-  [null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>`<tr><td>${T(r[0])}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}${[{en:"Pause or resume",ko:"일시정지 · 계속"},{en:"Re-judge",ko:"다시 채점"}].map(r=>`<tr><td>${T(r)}</td><td>${soon}</td></tr>`).join("")}</table>`,null]]]]},
+  [null,[...[[{en:"New check",ko:"새 검사 열기"},"Ctrl+N"],[{en:"Fold or unfold the menu",ko:"메뉴 접기 · 펴기"},"Ctrl+B"],[{en:"Options",ko:"옵션 열기"},"Ctrl+,"],[{en:"Text larger or smaller (0 resets)",ko:"글자 크게 · 작게 (0은 기본)"},"Ctrl + - 0 · 휠"],[{en:"Close options",ko:"옵션 닫기"},"Esc"],[{en:"Next or previous question (Results)",ko:"다음 · 이전 문항 (결과)"},"↓ ↑"],[{en:"Open or close a question (Results)",ko:"문항 펼치기 · 접기 (결과)"},"Enter"],[{en:"Send the question (Ask)",ko:"질문 보내기 (직접 묻기)"},"Ctrl+Enter"],[{en:"Fill in the suggested path (New check)",ko:"예상 경로 채우기 (새 검사)"},"Tab"]].map(r=>[r[0],`<kbd>${r[1]}</kbd>`,null]),[{en:"Pause or resume",ko:"일시정지 · 계속"},"",null,true],[{en:"Re-judge",ko:"다시 채점"},"",null,true]]]]},
  {id:"about",n:{en:"About",ko:"정보"},g:[
   [null,[
    [{en:"Version",ko:"버전"},val("MARKER "+AB.version+" · Python "+AB.python),null],
    [{en:"This window",ko:"이 창"},val(location.host),{en:"Opens only on this computer.",ko:"이 컴퓨터 안에서만 열려요."}],
-   [{en:"Updates",ko:"업데이트"},soon,null]]]]}];
+   [{en:"Updates",ko:"업데이트"},"",null,true]]]]}];
  const DEF={lang:LANG,theme:"dark",face:"pretendard",font:"16",compact:false};
  let saved={...DEF};Object.assign(saved,(DATA&&DATA.look)||{});
  let cur={...saved},page="appearance",q="",first=false;
  const opt=$("opt"),body=$("obody"),nav=$("onav");
+ const NI={appearance:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',models:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',run:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',data:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>',privacy:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',notify:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"/>',keymap:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>',about:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'};
+ const nic=k=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NI[k]}</svg>`;
  const hl=(t,q)=>{if(!q)return t;const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+"<mark>"+t.slice(i,i+q.length)+"</mark>"+t.slice(i+q.length)};
  const rowText=r=>(T(r[0])+" "+(r[2]?T(r[2]):"")+" "+r[1].replace(/<[^>]+>/g," ")).toLowerCase();
  const FF={pretendard:'"Pretendard Variable"',noto:'"Noto Sans KR"',nanum:'"Nanum Gothic"',system:'"Malgun Gothic","Apple SD Gothic Neo"'};
  const FS=["13","14","15","16","18","20"];
  const applyLook=v=>{const r=document.documentElement;r.dataset.theme=v.theme;r.style.fontSize="";r.style.setProperty("--fz",v.font/14);r.classList.toggle("big",v.font>=18);r.style.setProperty("--ff",FF[v.face]||FF.pretendard);r.classList.toggle("compact",!!v.compact)};
- const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);
  function draw(){
   const ql=q.trim().toLowerCase();
   const hits=S.map(s=>({s,rows:s.g.flatMap(g=>g[1]).filter(r=>!ql||T(s.n).toLowerCase().includes(ql)||rowText(r).includes(ql))})).filter(x=>x.rows.length);
   if(ql&&hits.length&&!hits.some(h=>h.s.id===page))page=hits[0].s.id;
-  nav.innerHTML=(ql?hits.map(h=>h.s):S).map(s=>`<button type="button" role="tab" data-p="${s.id}" aria-selected="${s.id===page}">${hl(T(s.n),q.trim())}</button>`).join("");
+  nav.innerHTML=(ql?hits.map(h=>h.s):S).map(s=>`<button type="button" role="tab" data-p="${s.id}" aria-selected="${s.id===page}">${nic(s.id)}${hl(T(s.n),q.trim())}</button>`).join("");
   const s=S.find(x=>x.id===page);$("ocrumb").innerHTML=`<b>${T(s.n)}</b>`;
   if(ql&&!hits.length){body.innerHTML=`<p class="oempty">${T(UI.none)}</p>`;return}
   body.innerHTML=s.g.map(([gn,rows])=>{const rs=rows.filter(r=>!ql||T(s.n).toLowerCase().includes(ql)||rowText(r).includes(ql));if(!rs.length)return"";
-   return(gn?`<div class="ogrp">${T(gn)}</div>`:"")+rs.map(r=>`<div class="orow"><label>${hl(T(r[0]),q.trim())}</label><div class="ctl">${r[1]}${r[2]?(typeof r[2]==="string"?r[2]:`<small>${T(r[2])}</small>`):""}</div></div>`).join("")}).join("");
+   return(gn?`<div class="ogrp">${T(gn)}</div>`:"")+rs.map(r=>`<div class="orow"><div class="ol"><label>${hl(T(r[0]),q.trim())}</label>${r[3]?SOON:""}${r[2]?`<small>${T(r[2])}</small>`:""}</div><div class="ctl">${r[1]}</div></div>`).join("")}).join("");
   body.querySelectorAll("[data-k]").forEach(el=>{const k=el.dataset.k,v=cur[k];
    if(el.classList.contains("seg"))el.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
-   else if(el.type==="checkbox")el.checked=!!v;else el.value=v});
-  $("optApply").disabled=!dirty()}
- const set=(k,v)=>{cur[k]=v;if(k==="theme"||k==="face"||k==="font"||k==="compact")applyLook(cur);$("optApply").disabled=!dirty();if(k==="lang")draw()};
+   else{if(el.type==="checkbox")el.checked=!!v;else el.value=v;if(!el.hasAttribute("aria-label"))el.setAttribute("aria-label",el.closest(".orow").querySelector("label").textContent)}})}
+ const set=(k,v)=>{cur[k]=v;if(k==="theme"||k==="face"||k==="font"||k==="compact")applyLook(cur);if(!first)commit();if(k==="lang")draw()};
  body.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(b){set(b.parentElement.dataset.k,b.dataset.v);b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}});
  body.addEventListener("change",e=>{const el=e.target;if(!el.dataset.k)return;set(el.dataset.k,el.type==="checkbox"?el.checked:el.type==="number"?+el.value:el.value)});
  nav.addEventListener("click",e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;draw()}});
  $("oq").addEventListener("input",e=>{q=e.target.value;draw()});
- const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";$("optS").hidden=!f;$("optX").hidden=f;$("optCancel").hidden=f;$("optOK").textContent=T(f?UI.start:UI.ok);opt.hidden=false;draw();$("oq").focus()};
+ const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";$("optS").hidden=!f;$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;opt.hidden=false;draw();$("oq").focus()};
  const close=()=>{applyLook(saved);opt.hidden=true};
- const commit=()=>{saved={...cur};applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved);return false};
+ const commit=()=>{saved={...cur};applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
  $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder="⌕ "+T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
  $("optX").setAttribute("aria-label",T(UI.close));$("oHelp").setAttribute("aria-label",T(UI.help));$("oHelp").title=T(UI.help);
- $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);
+ $("optOK").textContent=T(UI.start);$("optReset").textContent=T(UI.reset);
  /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
  const fzStep=d=>{const f=d?FS[FS.indexOf(saved.font)+d]:DEF.font;if(!f||f===saved.font)return;saved.font=f;applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
  addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const d={Equal:1,NumpadAdd:1,Minus:-1,NumpadSubtract:-1,Digit0:0,Numpad0:0}[e.code];if(d===undefined)return;e.preventDefault();if(opt.hidden)fzStep(d)});
  /* Ctrl + 휠: 창 전체 확대 대신 글자 크기를 한 칸씩. 터치패드는 조금씩 와서 모았다가 바꾼다 */
  let fzW=0;addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();e.stopPropagation();if(!opt.hidden)return;if(fzW*e.deltaY<0)fzW=0;fzW+=e.deltaY;if(Math.abs(fzW)>=50){fzStep(fzW<0?1:-1);fzW=0}},{passive:false,capture:true});
  $("optOpen").addEventListener("click",()=>open(false));
- $("optX").addEventListener("click",close);$("optCancel").addEventListener("click",close);
- $("optApply").addEventListener("click",()=>{if(!commit())draw()});
- $("optOK").addEventListener("click",()=>{if(!commit())opt.hidden=true});
+ $("optX").addEventListener("click",close);
+ $("optOK").addEventListener("click",()=>{commit();opt.hidden=true});
  $("optReset").hidden=$("oHelp").hidden=true;
  /* e.code로 본다: 한글 입력 중이면 e.key가 "ㅠ"처럼 올 수 있다 */
  addEventListener("keydown",e=>{const mod=(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey;
@@ -1194,9 +1198,10 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 {const L=o=>o[LANG]??o.en;
  }
-/* 네모 "?" 설명은 Esc로 닫고, 다시 올리면 뜬다 */
-document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".tq:hover,.tq:focus-within").forEach(q=>q.classList.add("off"))});
-document.querySelectorAll(".tq").forEach(q=>["mouseleave","focusout"].forEach(n=>q.addEventListener(n,()=>q.classList.remove("off"))));
+/* 네모 "?" 설명: 누르면 열리고, 다시 누르거나 바깥을 누르거나 Esc면 닫힌다 */
+{const tq=(q,on)=>{q.classList.toggle("on",on);q.querySelector("button").setAttribute("aria-expanded",on)},shut=x=>document.querySelectorAll(".tq.on").forEach(q=>q!==x&&tq(q,false));
+document.addEventListener("click",e=>{const q=e.target.closest(".tq");shut(q);if(q&&e.target.closest("button"))tq(q,!q.classList.contains("on"))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});addEventListener("hashchange",()=>shut())}
 /* pywebview 창 제목줄 · 크기 조절 */
 addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.documentElement.classList.add("framed");let nf=false;api.native_frame().then(v=>{nf=v;document.documentElement.classList.toggle("nf",v)});
  window.markerMaxed=v=>{document.documentElement.classList.toggle("maxed",v);document.querySelector('[data-wc="toggle_maximize"]').title=v?"원래 크기로":"최대화"};markerMaxed(false);

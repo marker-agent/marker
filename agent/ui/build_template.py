@@ -2217,7 +2217,7 @@ rep(
 #v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
 .cmpN{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN li:first-child{font-size:13.5px}.cmpN li:first-child b{font-size:21px;letter-spacing:-.02em}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
 #qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
-#v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
+#v-compare>.qsp:not(.no){flex:1 0 240px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
 .qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
 @media(max-width:1000px){.qsp:not(.no){grid-template-columns:250px minmax(0,1fr)}.qsp .side2{grid-template:none/minmax(0,1fr);align-content:start}.qsp .side2>div:not(.cmpE){display:block;grid-row:auto}.qsp .side2>div+div{border-left:0;border-top:1px solid var(--hair)}}
 </style>""",
@@ -2352,6 +2352,169 @@ rep_re(
  $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
 """,
 )
+
+# 비교: 다른 화면처럼 짧은 설명 한 줄. 자세한 설명은 ?를 눌러서 본다
+rep('<div class="ph1"><div class="cmpT">', '<div class="ph1"><div><div class="cmpT">')
+rep_re(
+    r"조심해 주세요\.</span></span></span></div>",
+    "조심해 주세요.</span></span></span></div><p>두 검사를 나란히 놓고 달라진 답을 봐요.</p></div>",
+)
+rep(
+    'aria-label="이 화면 설명" aria-describedby="tCmp"',
+    'aria-label="이 화면 설명" aria-expanded="false" aria-controls="tCmp"',
+)
+rep('<span class="tip" role="tooltip" id="tCmp">', '<span class="tip" id="tCmp">')
+rep(
+    ".tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}",
+    ".tq.on>.tip{display:block}.tq.on>button{background:var(--ink);border-color:var(--ink);color:var(--bg)}",
+)
+rep(
+    ".tq>button{all:unset;box-sizing:border-box;cursor:help;",
+    ".tq>button{all:unset;box-sizing:border-box;cursor:pointer;",
+)
+rep(
+    "word-break:keep-all;display:none;pointer-events:none}",
+    "word-break:keep-all;display:none}",
+)
+rep_re(
+    r'/\* 네모 "\?" 설명은 Esc로.*?classList\.remove\("off"\)\)\)\);',
+    """/* 네모 "?" 설명: 누르면 열리고, 다시 누르거나 바깥을 누르거나 Esc면 닫힌다 */
+{const tq=(q,on)=>{q.classList.toggle("on",on);q.querySelector("button").setAttribute("aria-expanded",on)},shut=x=>document.querySelectorAll(".tq.on").forEach(q=>q!==x&&tq(q,false));
+document.addEventListener("click",e=>{const q=e.target.closest(".tq");shut(q);if(q&&e.target.closest("button"))tq(q,!q.classList.contains("on"))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});addEventListener("hashchange",()=>shut())}""",
+)
+
+# 옵션: 줄마다 이름과 설명은 왼쪽, 값은 오른쪽 끝. 켜고 끄는 것은 스위치. 바꾸면 바로 적용 · 저장된다 (확인 · 취소 없음)
+rep(
+    "</style>",
+    """#opt .orow{grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}#opt .orow>.ol{min-width:0}#opt .ol label{font-size:13.5px;color:var(--ink)}#opt .ol small{display:block;margin-top:3px;color:var(--mute);font-size:12.5px;line-height:1.5;word-break:keep-all}
+#opt .ctl{display:flex;justify-content:flex-end;max-width:340px;font-size:13px;color:var(--mute);text-align:right;overflow-wrap:anywhere}#opt .ctl:empty{display:none}#opt .orow select{width:auto;min-width:190px;max-width:260px;text-align:left}#opt .ctl kbd{font:12px "JetBrains Mono",var(--ff),monospace;border:1px solid var(--hair2);border-radius:4px;padding:1px 6px;background:var(--bg2);color:var(--ink);white-space:nowrap}
+#opt .soon{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:var(--bg3);color:var(--mute);font-size:11.5px;line-height:1.5;white-space:nowrap}#opt .ogrp{margin-top:24px;font-size:13.5px;font-weight:600;color:var(--ink)}#opt .ogrp:first-child{margin-top:14px}#opt .ogrp::after{display:none}
+.sw{position:relative;display:block;width:36px;height:20px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sw i{display:block;height:100%;border-radius:10px;background:var(--dim);pointer-events:none;transition:background .15s}.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked+i{background:var(--good)}.sw input:checked+i::after{transform:translateX(16px)}.sw input:focus-visible+i{outline:2px solid var(--lime);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.35}@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+#onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
+@media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
+</style>""",
+)
+rep_re(
+    r" const chk=\(k,l\)=>.*?\n const num=.*?\n const txt=.*?\n",
+    """ const swi=(k,l)=>`<span class="sw"><input type="checkbox" role="switch" ${k?`data-k="${k}"`:"disabled"} aria-label="${l}"><i></i></span>`;
+""",
+)
+rep(
+    ',soon=val(T({en:"Coming soon",ko:"준비 중"}));',
+    ',SOON=`<span class="soon">${T({en:"Coming soon",ko:"준비 중"})}</span>`;\n /* 한 줄: [이름, 오른쪽 값이나 조작, 설명, 준비 중인가] */',
+)
+rep(
+    'chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]',
+    'swi("compact","촘촘하게 보기"),{en:"Compact rows in lists and tables",ko:"목록과 표의 줄 간격을 좁혀요."}]',
+)
+rep('{en:"Density",ko:"밀도"}', '{en:"Compact view",ko:"촘촘하게 보기"}')
+rep(
+    '[{en:"Connection test",ko:"연결 테스트"},soon,null]',
+    '[{en:"Connection test",ko:"연결 테스트"},"",{en:"Checks that the key works.",ko:"키가 제대로 되는지 눌러서 확인해요."},true]',
+)
+rep(
+    'soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}]',
+    '"",{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."},true]',
+)
+rep(
+    'soon,{en:"A small judge model. It will look before the LLM from m6.",ko:"작은 채점 모델이에요. m6부터 LLM보다 먼저 볼 예정이에요."}]',
+    '"",{en:"A small judge model that will look before the LLM.",ko:"작은 채점 모델이에요. 나중에 LLM보다 먼저 답을 볼 거예요."},true]',
+)
+rep(
+    'val(T({en:"Set in each bot file (timeout_sec)",ko:"봇 파일마다 따로 (timeout_sec)"})),null]',
+    'val(T({en:"Per bot",ko:"봇마다 따로"})),{en:"Change it in New check.",ko:"새 검사 화면에서 봇마다 바꿔요."}]',
+)
+rep(
+    'soon,{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."}]',
+    '"",{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."},true]',
+)
+rep(
+    'val(T({en:"Up to 3 tries, or max_attempts in the bot file",ko:"3번까지, 봇 파일의 max_attempts로 바꿈"})),null]',
+    'val(T({en:"Up to 3 tries",ko:"3번까지"})),{en:"Change max_attempts in the bot file.",ko:"봇 파일의 max_attempts로 바꿔요."}]',
+)
+rep(
+    'soon,{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."}]',
+    '"",{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."},true]',
+)
+rep(
+    'val(T({en:"Marked in Documents",ko:"문서 화면에 OCR 필요로 표시"})),{en:"OCR itself is not built in yet.",ko:"OCR 자체는 아직 없어요."}]',
+    '"",{en:"Marked in Documents. OCR itself is not built in yet.",ko:"문서 화면에 \\"못 읽음\\"으로 표시해요. 그림에서 글자를 읽는 기능은 아직 없어요."}]',
+)
+rep_re(
+    r'`<span>\$\{T\((\{en:"Documents and results stay.*?\})\)\}</span>`,null\]',
+    '"",{en:"Documents and results stay on this machine. Questions go to the bot you test. With AI judging, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, AI로 채점하면 채점할 글이 OpenAI로도 가요."}]',
+)
+rep(
+    '[{en:"De-identify",ko:"개인정보 가리기"},soon,',
+    '[{en:"De-identify",ko:"개인정보 가리기"},swi(null,"개인정보 가리기 · 준비 중"),',
+)
+rep(
+    '개인정보가 든 문서나 질문은 쓰지 마세요."}]',
+    '개인정보가 든 문서나 질문은 쓰지 마세요."},true]',
+)
+rep(
+    'val(T({en:"Question and answer text is kept in the runs folder",ko:"질문과 답 원문이 결과 폴더에 남아요"})),null]',
+    '"",{en:"Question and answer text is kept in the runs folder.",ko:"질문과 답 원문이 결과 폴더에 남아요."}]',
+)
+rep(
+    '{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]',
+    '{en:"When a check ends",ko:"검사가 끝나면 알리기"},swi(null,"검사가 끝나면 알리기 · 준비 중"),{en:"System notification and sound.",ko:"시스템 알림과 소리로 알려 줘요."},true]',
+)
+rep('[null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[', "[null,[...[[")
+rep_re(
+    r'"Tab"\]\]\.map\(r=>`<tr>.*?</table>`,null\]\]\]\]\}',
+    '"Tab"]].map(r=>[r[0],`<kbd>${r[1]}</kbd>`,null]),[{en:"Pause or resume",ko:"일시정지 · 계속"},"",null,true],[{en:"Re-judge",ko:"다시 채점"},"",null,true]]]]}',
+)
+rep(
+    '[{en:"Updates",ko:"업데이트"},soon,null]',
+    '[{en:"Updates",ko:"업데이트"},"",null,true]',
+)
+rep(
+    ' const opt=$("opt"),body=$("obody"),nav=$("onav");',
+    """ const opt=$("opt"),body=$("obody"),nav=$("onav");
+ const NI={appearance:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',models:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',run:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',data:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>',privacy:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',notify:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"/>',keymap:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>',about:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'};
+ const nic=k=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NI[k]}</svg>`;""",
+)
+rep(
+    'aria-selected="${s.id===page}">${hl(',
+    'aria-selected="${s.id===page}">${nic(s.id)}${hl(',
+)
+rep(
+    '`<div class="orow"><label>${hl(T(r[0]),q.trim())}</label><div class="ctl">${r[1]}${r[2]?(typeof r[2]==="string"?r[2]:`<small>${T(r[2])}</small>`):""}</div></div>`',
+    '`<div class="orow"><div class="ol"><label>${hl(T(r[0]),q.trim())}</label>${r[3]?SOON:""}${r[2]?`<small>${T(r[2])}</small>`:""}</div><div class="ctl">${r[1]}</div></div>`',
+)
+rep(
+    'else if(el.type==="checkbox")el.checked=!!v;else el.value=v});\n  $("optApply").disabled=!dirty()}',
+    'else{if(el.type==="checkbox")el.checked=!!v;else el.value=v;if(!el.hasAttribute("aria-label"))el.setAttribute("aria-label",el.closest(".orow").querySelector("label").textContent)}})}',
+)
+rep(" const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);\n", "")
+rep(
+    'applyLook(cur);$("optApply").disabled=!dirty();if(k==="lang")draw()};',
+    'applyLook(cur);if(!first)commit();if(k==="lang")draw()};',
+)
+rep(
+    '$("optX").hidden=f;$("optCancel").hidden=f;$("optOK").textContent=T(f?UI.start:UI.ok);',
+    '$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;',
+)
+rep(
+    'if(api)api.save_look(saved);return false};\n $("optT")',
+    'if(api)api.save_look(saved)};\n $("optT")',
+)
+rep(
+    ' $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);\n',
+    ' $("optOK").textContent=T(UI.start);$("optReset").textContent=T(UI.reset);\n',
+)
+rep(
+    '$("optCancel").addEventListener("click",close);\n $("optApply").addEventListener("click",()=>{if(!commit())draw()});\n $("optOK").addEventListener("click",()=>{if(!commit())opt.hidden=true});',
+    '\n $("optOK").addEventListener("click",()=>{commit();opt.hidden=true});',
+)
+rep(
+    '<button type="button" class="tbtn" id="optCancel"></button><button type="button" class="tbtn" id="optApply" disabled></button>',
+    "",
+)
+rep('ok:{en:"OK",ko:"확인"},', "")
+rep('cancel:{en:"Cancel",ko:"취소"},apply:{en:"Apply",ko:"적용"},', "")
 
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
