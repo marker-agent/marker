@@ -107,7 +107,7 @@ def marked(parts: list) -> list | None:
 
 
 def legend_of(rows: list[dict], items: list[dict]) -> dict:
-    """그 결과에 실제로 칠한 색의 설명. 숫자 대조(detail.grep)가 있는 판정이면 m2 설명, 아니면 m0 설명."""
+    """그 결과에 실제로 칠한 색의 설명. AI가 짚은 구절(detail.highlights)이 있으면 그 설명, 숫자 대조(detail.grep)가 있으면 m2 설명, 아니면 m0 설명."""
     used = {
         css
         for it in items
@@ -115,7 +115,9 @@ def legend_of(rows: list[dict], items: list[dict]) -> dict:
         for _, css in parts or []
         if css
     }
-    return legend(used, any("grep" in (r.get("detail") or {}) for r in rows))
+    has = lambda key: any(key in (r.get("detail") or {}) for r in rows)
+    kind = "span" if has("highlights") else "number" if has("grep") else "fact"
+    return legend(used, kind)
 
 
 def item(v: dict, a: dict | None, human: str | None) -> dict:
@@ -753,6 +755,7 @@ def ask_once(
     from connect.http_bot import BotError, BotGaveUpError, ask
     from connect.run_ask import load_bot
     from judge.rule import judge
+    from pipeline.run import for_judge
 
     base = _places().base if base is None else base
     env = os.environ if env is None else env
@@ -803,20 +806,19 @@ def ask_once(
     found = find_question(text, base)
     if found:
         q, path = found
-        v = judge(
-            {
-                "id": q["id"],
-                "version": bot["version"],
-                "question": text,
-                "answer": out["answer"],
-                "sources": r.get("sources") or [],
-                # 함정의 정답 칸 글은 이유라 채점에는 안 쓴다 (#315). 화면에는 아래 gold로 보인다
-                "gold_answer": "" if q.get("type") == "trap" else q["gold"],
-                "gold_source": q["source"],
-                "gold_pages": q["pages"],
-            },
-            q.get("type") or "short",
-        )
+        row = {
+            "id": q["id"],
+            "type": q.get("type"),
+            "version": bot["version"],
+            "question": text,
+            "answer": out["answer"],
+            "sources": r.get("sources") or [],
+            "gold_answer": q["gold"],
+            "gold_source": q["source"],
+            "gold_pages": q["pages"],
+        }
+        # 함정 정답 칸의 이유는 for_judge가 비운다 (#315). 화면에는 아래 gold로 보인다
+        v = judge(for_judge(row), q.get("type") or "short")
         out.update(
             verdict=v.get("verdict"),
             reason=v.get("reason") or "",

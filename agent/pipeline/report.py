@@ -13,6 +13,7 @@ import re
 from datetime import datetime
 from html import escape
 
+from judge.highlight import find
 from judge.numbers import VALUE_RE
 from judge.rule import DATE_RE, TIME_RE
 
@@ -80,7 +81,7 @@ def build_report(
                 "group": GROUP.get(v["verdict"]) if v else None,
                 "reason": v["reason"] if v else "정답이 없어서 맞춰 볼 수 없음",
                 "flags": v["flags"] if v else [],
-                # 색칠할 값: factsMatched · factsMissing(m0) · numbersMissing · numbersExtra(m2)
+                # 색칠할 값: highlights(AI가 짚은 구절) · factsMatched · factsMissing(m0) · numbersMissing · numbersExtra(m2)
                 **mark_words(v),
                 "expectedAnswer": a.get("gold_answer") or None,
                 "expectedSource": {
@@ -158,7 +159,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:44px 0 12px}
 .bar i{background:var(--c)}.counts li{color:var(--c);font-weight:600}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin:0 0 14px}
 mark{color:inherit;border-radius:3px;padding:1px 3px;font-weight:600}
-mark.hit{background:var(--correct-bg);color:#0b5c41}mark.miss{background:var(--wrong-bg);color:#9c1f1f}mark.extra{background:var(--partial-bg);color:#7a4200}
+mark.hit,mark.right{background:var(--correct-bg);color:#0b5c41}mark.miss,mark.wrong{background:var(--wrong-bg);color:#9c1f1f}mark.extra{background:var(--partial-bg);color:#7a4200}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
 th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}th:first-child,td:first-child{text-align:left}
 th{font-weight:600;color:var(--c,var(--mute))}
@@ -221,12 +222,25 @@ def _number_parts(text: str, words: list[str], css: str) -> Parts:
     return [(p, c) for p, c in [*parts, (text[at:], None)] if p]
 
 
+def _span_parts(text: str, spots: list[tuple[int, int]], css: str) -> Parts:
+    """AI가 짚은 자리. 겹치는 자리는 앞의 것만."""
+    parts, at = [], 0
+    for start, end in sorted(set(spots)):
+        if start < at:
+            continue
+        parts += [(text[at:start], None), (text[start:end], css)]
+        at = end
+    return [(p, c) for p, c in [*parts, (text[at:], None)] if p]
+
+
 def mark_words(verdict: dict | None) -> dict:
-    """판정 한 줄에서 칠할 값: m0은 checks의 핵심값, m2는 detail.grep의 후보(틀렸다는 확정이 아니다). m1은 모두 빈 목록."""
+    """판정 한 줄에서 칠할 값: m0은 checks의 핵심값, m2는 detail.grep의 후보(틀렸다는 확정이 아니다). m1은 모두 빈 목록.
+    highlights: AI가 짚은 틀린 구절 (#300). 이 칸이 있는 판정은 이것만 칠하고, 없는 예전 판정(None)은 위 값으로 칠한다."""
     v = verdict or {}
-    checks = v.get("checks") or {}
-    grep = (v.get("detail") or {}).get("grep") or []
+    checks, detail = v.get("checks") or {}, v.get("detail") or {}
+    grep = detail.get("grep") or []
     return {
+        "highlights": detail.get("highlights"),
         "factsMatched": checks.get("facts_matched", []),
         "factsMissing": checks.get("facts_missing", []),
         "numbersMissing": [w["text"] for w in grep if w["kind"] == "missing"],
@@ -235,12 +249,19 @@ def mark_words(verdict: dict | None) -> dict:
 
 
 def answer_parts(text: str, words: dict) -> Parts:
+    if words["highlights"] is not None:
+        return _span_parts(
+            text, [(h["start"], h["end"]) for h in words["highlights"]], "wrong"
+        )
     if words["numbersExtra"]:
         return _number_parts(text, words["numbersExtra"], "extra")
     return _fact_parts(text, words["factsMatched"], [])
 
 
 def gold_parts(text: str, words: dict) -> Parts:
+    if words["highlights"] is not None:
+        spots = [find(text, h["right"]) for h in words["highlights"]]
+        return _span_parts(text, [s for s in spots if s], "right")
     if words["numbersMissing"]:
         return _number_parts(text, words["numbersMissing"], "miss")
     return _fact_parts(text, words["factsMatched"], words["factsMissing"])
@@ -266,18 +287,27 @@ NUMBER_KEYS = {
 }
 
 
-MAYBE = "숫자 · 날짜가 다른 곳을 찾아 칠한 거예요. 칠해졌다고 꼭 틀린 답은 아니에요."
+# 판정에 highlights가 있을 때 (#300)
+SPAN_KEYS = {
+    "wrong": ("빨강", "봇 답에서 틀린 부분"),
+    "right": ("초록", "정답에서 그 자리에 와야 할 부분"),
+}
+KEYS = {"fact": FACT_KEYS, "number": NUMBER_KEYS, "span": SPAN_KEYS}
+NOTES = {
+    "number": "숫자 · 날짜가 다른 곳을 찾아 칠한 거예요. 칠해졌다고 꼭 틀린 답은 아니에요.",
+    "span": "틀린 답에서 AI가 짚은 부분이에요. 잘못 짚을 수도 있으니 직접 확인해 주세요.",
+}
 
 
-def legend(used: set[str], numbers: bool) -> dict:
-    """실제로 칠한 색만: {"colors": [[색 이름, 글자, 뜻]], "note": 후보라는 안내}. 칠한 게 없으면 빈 목록."""
-    keys = NUMBER_KEYS if numbers else FACT_KEYS
+def legend(used: set[str], kind: str) -> dict:
+    """kind는 KEYS의 이름. 실제로 칠한 색만: {"colors": [[색 이름, 글자, 뜻]], "note": 후보라는 안내}. 칠한 게 없으면 빈 목록."""
+    keys = KEYS[kind]
     colors = [[css, *keys[css]] for css in keys if css in used]
-    return {"colors": colors, "note": MAYBE if numbers and colors else ""}
+    return {"colors": colors, "note": NOTES.get(kind, "") if colors else ""}
 
 
-def _legend(cards: str, numbers: bool) -> str:
-    got = legend(set(re.findall(r'<mark class="(\w+)">', cards)), numbers)
+def _legend(cards: str, kind: str) -> str:
+    got = legend(set(re.findall(r'<mark class="(\w+)">', cards)), kind)
     if not got["colors"]:
         return ""
     shown = "".join(
@@ -368,10 +398,12 @@ def render_html(r: dict) -> str:
     good = [t for t in turns if t["group"] == "correct"]
     skip = [t for t in turns if t["group"] is None]
     rule_only = r["markerVersion"] == "m0"
+    spans = any(t["highlights"] is not None for t in r["turns"])
+    kind = "span" if spans else "fact" if rule_only else "number"
 
     def cards(ts):
         html = "".join(map(_card, ts))
-        return _legend(html, numbers=not rule_only) + html
+        return _legend(html, kind) + html
 
     how = "규칙으로만 채점해서" if rule_only else "AI가 채점해서"
     shown = ["correct", "partial", "wrong", "missed"]

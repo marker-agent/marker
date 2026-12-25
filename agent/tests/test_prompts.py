@@ -59,12 +59,13 @@ def test_registry_entries_match_files():
 
 def test_versions_used_by_code_are_in_registry():
     ids = {e["id"] for e in prompts.registry()}
-    from judge import expected
+    from judge import expected, highlight
 
     for name, version in {
         **llm.PROMPTS,
         **grep_warn.PROMPTS,
         **expected.PROMPTS,
+        **highlight.PROMPTS,
     }.items():
         assert f"{name}.{version}" in ids
 
