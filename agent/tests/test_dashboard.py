@@ -1453,6 +1453,8 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
  location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
  DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[0].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
+ o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const y=e=>{const b=e.getBoundingClientRect();return b.top+b.height/2},a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.every(e=>Math.abs(y(e)-y(s.querySelector("h1")))<=1.5)]});
+ {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];DATA.runs=R;$("cA").dataset.n=""}
  o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.width="800px";f.style.height="600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
   F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
   f.style.width="1300px";f.offsetWidth;await new Promise(r=>setTimeout(r,300));B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;document.body.append(f)});
@@ -1491,6 +1493,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
             "--no-sandbox",
             "--disable-gpu",
             f"--user-data-dir={tmp_path / 'chrome'}",
+            "--window-size=1320,900",
             "--virtual-time-budget=5000",
             "--dump-dom",
             f.as_uri(),
@@ -1529,6 +1532,13 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert nav["none"] == ["맞는 질문이 없어요", True] and nav["back"] == [1000, False]
     # 검사 목록: 줄 어디를 눌러도 그 결과가 열린다
     assert o["row"] == ["#checks", "#results", 1]
+    # 어느 화면이든 제목이 같은 높이에서 시작하고, 오른쪽 버튼은 제목 줄 가운데에 온다
+    assert len({h[1] for h in o["heads"]}) == 1, o["heads"]
+    assert len({h[2] for h in o["heads"] if h[2]}) == 1, o["heads"]  # 설명 줄
+    assert {h[3] for h in o["heads"]} == {1}, o["heads"]  # 왼쪽 선
+    assert all(h[4] for h in o["heads"]), o["heads"]
+    # 비교: 답이 길어도 화면은 그대로고 답 칸 안에서 스크롤된다. 목록과 답은 창 아래 끝까지 채운다
+    assert o["fill"] == [True] * 6
     # 메뉴: 좁은 창에서는 접혀 있고, 펴면 본문을 밀지 않고 겹쳐 뜬다. 메뉴나 바깥을 누르면 접힌다. 넓히면 원래대로
     narrow, wide = o["menu"]
     assert narrow == [True, 56, False, 56, 236, True, True]

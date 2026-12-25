@@ -2194,5 +2194,53 @@ rep_re(
     ".icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}",
 )
 
+# 위치: 어느 화면이든 제목 · 설명 · 첫 구분선 · 본문이 같은 자리에서 시작하고, 오른쪽 버튼은 제목 줄 가운데에 온다
+rep(
+    "#v-results .ph1{padding:18px 0 14px}#v-results .ph1 p{font-size:13.5px;margin-top:6px}#v-results .ph1{align-items:flex-start}",
+    "#v-results .ph1{padding-bottom:14px}",
+)
+rep("#v-compare .ph1{align-items:center}", "")
+rep("#v-results .grid2{margin-top:16px}", "#v-results .grid2{margin-top:18px}")
+rep(
+    "\n</style>",
+    """
+/* 위치 맞추기 */
+.ph1{align-items:flex-start;flex-wrap:nowrap}.ph1>div:first-child{flex:1;min-width:0}.ph1 .acts{flex:none;height:26px}#cSave{margin-right:-9px}
+.form{margin-top:21px}.nums:not(.six){grid-template-columns:repeat(5,minmax(0,1fr))}.nums:not(.six)>div{padding-top:18px;padding-bottom:16px}.qsgrid{margin-top:4px}
+/* 목록의 첫 글자는 모두 왼쪽 선에서 10px */
+.qtab :is(th,td):first-child{padding-left:10px}.dlist button{padding-inline:10px}.dlist li.m{padding-inline:10px}
+/* 두 칸은 상자 테두리가 아니라 글자 첫 줄을 맞춘다 */
+.qtab td,.qtab td.exp{vertical-align:baseline}.qtab td:last-child{vertical-align:middle}
+@container(min-width:1080px){#v-questions .qsets{margin-top:12px}}
+.qsp .side2{grid-template-rows:auto auto auto 1fr}.qsp .side2>div:not(.cmpE){display:grid;grid-row:1/-1;grid-template-rows:subgrid}
+/* 비교: 점수는 한 줄로 줄이고, 질문마다 보기가 창 아래 끝까지 채운다. 목록과 답은 각자 안에서 스크롤된다 */
+#v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
+.cmpN{display:flex;flex-wrap:wrap;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
+#qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
+#v-compare>.qsp:not(.no){flex:1 0 300px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
+.qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
+@media(max-width:1000px){.qsp:not(.no){grid-template-columns:250px minmax(0,1fr)}.qsp .side2{grid-template:none/minmax(0,1fr);align-content:start}.qsp .side2>div:not(.cmpE){display:block;grid-row:auto}.qsp .side2>div+div{border-left:0;border-top:1px solid var(--hair)}}
+</style>""",
+)
+rep("${idW(vis)}px", "${idW(vis)+6}px")
+rep_re(r"\.delta\{width.*?\.delta td\.r,\.delta th\.r\{[^}]*\}\n", "")
+rep(
+    '<table class="delta" id="dt"></table>',
+    '<ul class="cmpN" id="dt" aria-label="점수 비교: 이전, 이후, 변화"></ul>',
+)
+rep(' id="qgH" style="margin-top:34px"', ' id="qgH"')
+rep_re(
+    r'\(sameQ\?"":`<span>겹치는 질문 \$\{same\}개만 비교해요</span>`\)',
+    "`<span>${sameQ?`질문 ${same}개`:`겹치는 질문 ${same}개만 비교해요`}</span>`",
+)
+rep_re(
+    r'\$\("dt"\)\.innerHTML=`<thead>.*?</tbody>`;',
+    """$("dt").innerHTML=rows.map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+u:"그대로"}</span></li>`}).join("");""",
+)
+rep(
+    '$("qd").innerHTML=`<div><div class="lb">',
+    '$("qd").scrollTop=0;$("qd").innerHTML=`<div><div class="lb">',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
