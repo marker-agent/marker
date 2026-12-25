@@ -1113,16 +1113,20 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("qchips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){qf=b.dataset.k;drawQS()}});
  /* 문서: DATA.documents = data/ 아래 PDF 이름. 쪽 글 · OCR 표시는 창이 read_document로 하나씩 읽는다 */
  const DOCS=()=>(DATA&&DATA.documents)||[],DR={},DSHOW=20;let dsel=null,dpg=null,dq="",dname="",dbusy=false;
- const dnorm=s=>String(s||"").normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();
+ const DN=new Map(),dnorm=s=>{s=String(s||"");let v=DN.get(s);if(v===undefined){v=s.normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();DN.set(s,v)}return v};
  const dhit=(d,src)=>{const a=dnorm(d.name),b=dnorm(src);return!!b&&(a===b||a.startsWith(b+" "))};
  /* 이 문서를 근거로 쓴 문항: 최근 결과 먼저, 아직 안 돌린 시험지 문항은 그다음. 같은 문항은 한 번만 */
  function duse(d){const out=[],seen=new Set(),add=(id,q,o)=>{const k=id+"\n"+q;if(seen.has(k))return;seen.add(k);out.push({id,q,...o})};
   DATA.runs.forEach((r,k)=>r.items.forEach((it,i)=>{const gold=dhit(d,it.goldSource)?(it.goldPages||[]).map(Number):[],bot=(it.sources||[]).filter(s=>dhit(d,s.source)).map(s=>Number(s.page));
    if(gold.length||bot.length)add(String(it.id),it.question||"",{gold,bot,run:k,i,verdict:it.verdict,name:r.name})}));
   QS().forEach((s,k)=>s.rows.forEach(r=>{if(dhit(d,r.source))add(r.id,r.text||"",{gold:(r.pages||[]).map(Number),bot:[],set:k,name:s.name})}));return out}
+ /* 문서마다 근거 문항 수. 결과나 시험지가 바뀔 때만 다시 센다 */
+ let UC={};const dcount=()=>{const r=DATA.runs,q=DATA.questionSets,l=DATA.documents;if(UC.r===r&&UC.n===r.length&&UC.q===q&&UC.l===l)return UC.m;
+  const src=new Set();r.forEach(x=>x.items.forEach(it=>{src.add(it.goldSource);(it.sources||[]).forEach(s=>src.add(s.source))}));QS().forEach(s=>s.rows.forEach(x=>src.add(x.source)));
+  const list=[...src],m=new Map(DOCS().map(d=>[d.path,list.some(s=>dhit(d,s))?duse(d).length:0]));UC={r,n:r.length,q,l,m};return m};
  $("dcT").textContent="문서";$("dcP").textContent="정답의 근거가 되는 문서예요. data/ 아래 PDF를 쪽마다 읽어서, 글자를 못 읽는 쪽과 그 쪽을 근거로 쓴 문항을 보여 줘요.";
  $("dcq").placeholder="이 문서에서 글자 찾기";$("dcq").setAttribute("aria-label","이 문서에서 글자 찾기");$("dcn").addEventListener("input",e=>{dname=e.target.value;drawDocs()});
- const dvis=()=>{const q=dnorm(dname);return DOCS().map(d=>({d,u:duse(d).length})).filter(x=>!q||dnorm(x.d.name).includes(q)).sort((a,b)=>b.u-a.u).slice(0,DSHOW)};
+ const dvis=()=>{const q=dnorm(dname),c=dcount();return DOCS().map(d=>({d,u:c.get(d.path)||0})).filter(x=>!q||dnorm(x.d.name).includes(q)).sort((a,b)=>b.u-a.u).slice(0,DSHOW)};
  const dst=r=>{if(!r)return'<span class="st">읽기 전</span>';if(r.error)return`<span class="st fail">읽기 실패</span> <span class="m">${esc(r.error)}</span>`;const o=r.pages.filter(p=>p.ocr).map(p=>p.page);return o.length===r.pages.length?'<span class="ocr">OCR 필요 · 모든 쪽</span>':o.length?`<span class="st okk">읽기 완료</span><span class="ocr">OCR 필요 · ${o.slice(0,5).join(", ")}쪽${o.length>5?" 외 "+(o.length-5):""}</span>`:'<span class="st okk">읽기 완료</span>'};
  async function dload(){const api=window.pywebview&&window.pywebview.api;if(dbusy||!api)return;dbusy=true;
   try{for(;;){if($("v-docs").hidden)break;const sel=DOCS().find(d=>d.path===dsel),n=sel&&!DR[dsel]?sel:(dvis().find(x=>!DR[x.d.path])||{}).d;if(!n)break;

@@ -2242,5 +2242,23 @@ rep(
     '$("qd").scrollTop=0;$("qd").innerHTML=`<div><div class="lb">',
 )
 
+# 문서: 문서마다 근거 문항을 다시 세느라 멈추던 것 (문서 1,885개에서 한 번 그릴 때 0.3초). 한 번 센 값을 다시 쓴다
+rep(
+    r""" const dnorm=s=>String(s||"").normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();""",
+    r""" const DN=new Map(),dnorm=s=>{s=String(s||"");let v=DN.get(s);if(v===undefined){v=s.normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();DN.set(s,v)}return v};""",
+)
+rep(
+    ' $("dcT").textContent="문서";',
+    """ /* 문서마다 근거 문항 수. 결과나 시험지가 바뀔 때만 다시 센다 */
+ let UC={};const dcount=()=>{const r=DATA.runs,q=DATA.questionSets,l=DATA.documents;if(UC.r===r&&UC.n===r.length&&UC.q===q&&UC.l===l)return UC.m;
+  const src=new Set();r.forEach(x=>x.items.forEach(it=>{src.add(it.goldSource);(it.sources||[]).forEach(s=>src.add(s.source))}));QS().forEach(s=>s.rows.forEach(x=>src.add(x.source)));
+  const list=[...src],m=new Map(DOCS().map(d=>[d.path,list.some(s=>dhit(d,s))?duse(d).length:0]));UC={r,n:r.length,q,l,m};return m};
+ $("dcT").textContent="문서";""",
+)
+rep(
+    "const q=dnorm(dname);return DOCS().map(d=>({d,u:duse(d).length}))",
+    "const q=dnorm(dname),c=dcount();return DOCS().map(d=>({d,u:c.get(d.path)||0}))",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
