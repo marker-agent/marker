@@ -2583,5 +2583,12 @@ rep(
 </style>""",
 )
 
+# 검색칸의 지우기 ✕는 브라우저 기본 파랑 대신 회색
+rep(
+    "</style>",
+    """input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;width:14px;height:14px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
