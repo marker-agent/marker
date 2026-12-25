@@ -972,7 +972,7 @@ def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
     assert load_look(f) == {}
 
 
-FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebview={api:{save_look:v=>saved.push(v.font)}};
+FONT_JS = """<script>addEventListener("load",()=>{const saved=[],looks=[];window.pywebview={api:{save_look:v=>{saved.push(v.font);looks.push({...v})}}};
  location.hash="results";setTimeout(()=>{
  const $=i=>document.getElementById(i),size=()=>String(Math.round(14*document.documentElement.style.getPropertyValue("--fz"))),o={},main=$("main");
  const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
@@ -981,7 +981,14 @@ FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebvie
  o.max=[size(),px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
  key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
- o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");$("optOK").click();o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");
+ const all=[...document.querySelectorAll("#onav button")].map(b=>b.dataset.p),go=k=>document.querySelector(`#onav [data-p=${k}]`).click(),sw=()=>document.querySelector("#obody [role=switch]"),foot=()=>$("optOK").offsetParent!==null;
+ sw().click();o.opt={compact:[document.documentElement.classList.contains("compact"),looks.at(-1).compact],foot:foot()};
+ o.opt.soon=["privacy","notify"].map(k=>{go(k);const s=sw(),n=looks.length;s.click();return[s.disabled,s.checked,looks.length===n,s.closest(".orow").querySelector(".soon")!==null]});
+ o.opt.over=all.map(k=>{go(k);const b=$("obody");return b.scrollWidth-b.clientWidth});o.opt.rows=all.map(k=>{go(k);return document.querySelectorAll("#obody .orow").length});o.opt.text=all.map(k=>{go(k);return $("obody").textContent}).join(" ");
+ $("optX").click();o.opt.closed=[$("opt").hidden,document.documentElement.classList.contains("compact")];
+ location.hash="compare";route();const Q=document.querySelector(".tq"),tip=()=>$("tCmp").offsetParent!==null,qb=Q.querySelector("button");o.tip=[tip()];qb.click();o.tip.push(tip(),qb.getAttribute("aria-expanded"));qb.click();o.tip.push(tip());qb.click();document.querySelector("#v-compare h1").click();o.tip.push(tip());qb.click();dispatchEvent.call(document,new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));o.tip.push(tip());
+ o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
@@ -1022,6 +1029,14 @@ def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장�
     assert o["face"] == ['"Nanum Gothic"', "15"]  # 옵션에서 고른 글꼴 · 크기
     assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
     assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
+    # 옵션: 바꾸면 바로 적용 · 저장되고 확인 버튼이 없다. 없는 기능의 스위치는 안 눌리고 "준비 중"이 붙는다
+    assert o["opt"]["compact"] == [True, True] and not o["opt"]["foot"]
+    assert o["opt"]["soon"] == [[True, False, True, True]] * 2
+    assert o["opt"]["closed"] == [True, True]
+    assert max(o["opt"]["over"]) == 0 and min(o["opt"]["rows"]) >= 1
+    assert not re.search(r"\bm\d|undefined|null", o["opt"]["text"])
+    # 비교의 "?": 눌러야 열리고, 다시 누르기 · 바깥 누르기 · Esc로 닫힌다
+    assert o["tip"] == [False, True, "true", False, False, False]
     # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
     assert o["wheel"] == [True, "20", True, "18", False, "18", True, "18"]
     for size in o["saved"]:  # 화면이 보내는 크기를 저장 쪽도 모두 안다
@@ -1482,6 +1497,7 @@ def test_오답_0개는_회색이고_비교에_화살표가_없다():
     assert 'aria-label="파일로 내보내기 · 준비 중"' in t
 
 
+# 창 폭이 바뀐 알림(matchMedia change)은 화면을 새로 그릴 때 오는데, 바쁜 PC의 헤드리스 크롬은 안 그리고 끝나기도 한다. 그래서 직접 보낸다
 SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTimeout(async()=>{
  const o={},$=i=>document.getElementById(i),set=(e,v)=>{e.value=v;e.dispatchEvent(new Event("input"))},sent=[];
  window.pywebview={api:{save_profile:async(f,p)=>{sent.push(p);return{ok:true,profile:p}},save_timeout:async(f,s)=>{o.wait.push(s);return{ok:true}},start_check:async()=>({ok:false,error:"-"})}};o.wait=[];
@@ -1520,7 +1536,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   DATA.documents=D;DATA.runs=R0;loadRun(0)}
  o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;left:0;top:0;width:800px;height:600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
   F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
-  const N=f.contentWindow.matchMedia("(max-width:1000px)"),turned=new Promise(r=>N.addEventListener("change",r));f.style.width="1300px";await turned;B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;document.body.append(f)});
+  f.style.width="1300px";f.contentWindow.mqs.forEach(m=>m.matches||m.dispatchEvent(new Event("change")));B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;f.srcdoc=f.srcdoc.replace("<head>",`<head><script>{const m=matchMedia.bind(window);window.mqs=[];window.matchMedia=q=>{const x=m(q);mqs.push(x);return x}}<\\/script>`);document.body.append(f)});
  const run=(name,n,bad)=>({name,file:"",modified:"",markerVersion:"m0",botVersions:[name],items:Array.from({length:n},(_,i)=>({id:"T-"+(i+1),type:"short",question:"질문 "+(i+1),answer:"답",reason:"",verdict:bad.includes(i+1)?"contradiction":"grounded"}))});
  const cmp=(n,bad)=>{DATA.runs=[run("이후",n,bad),run("이전",n,[])];$("cA").dataset.n="";compareView()};
  const ls=()=>[[...document.querySelectorAll("#qg .qi span:first-child")].map(x=>+x.textContent),+document.querySelector("#qg [aria-selected] span")?.textContent,$("qd").textContent.includes("질문 "+(CQ+1))];
@@ -1557,7 +1573,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
             "--disable-gpu",
             f"--user-data-dir={tmp_path / 'chrome'}",
             "--window-size=1320,900",
-            "--virtual-time-budget=5000",
+            "--virtual-time-budget=60000",  # 화면 속 시간이라 실제로는 몇 초
             "--dump-dom",
             f.as_uri(),
         ],
