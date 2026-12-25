@@ -719,7 +719,6 @@ def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
     assert "qsUse" not in body and "이 시험지로 새 검사" not in html
     for label in re.findall(r'<a class="btn"[^>]*href="#\w+"[^>]*>(.*?)</a>', html):
         assert label.endswith("→"), label
-    assert 'if(!e.target.closest(".go"))return' in html  # 검사 목록은 줄 전체가 아니라
 
 
 # ── 질문 파일 고르기 (12/18): csv도 읽고, 파일 찾기로 고른 파일은 짧은 경로로 ──
@@ -816,6 +815,52 @@ def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_�
     assert "열지 못했어요" in read_document("data/깨짐.pdf", tmp_path)["error"]
     for bad in ("밖.pdf", "data/../밖.pdf", "data/없음.pdf"):
         assert "없는 문서" in read_document(bad, tmp_path)["error"]
+
+
+def test_문서_추가는_data에_복사하고_있는_문서는_덮어쓰지_않는다(tmp_path):
+    from ui.dashboard import add_documents
+
+    base, out = tmp_path / "기준", tmp_path / "밖"
+    (base / "data" / "rag").mkdir(parents=True)
+    out.mkdir()
+    old = base / "data" / "rag" / "약관.pdf"
+    old.write_bytes(b"%PDF-1.4 old")
+    (out / "새 문서.pdf").write_bytes(b"%PDF-1.4 new")
+    (out / "가짜.pdf").write_bytes(b"not a pdf")
+    (out / "약관.PDF").write_bytes(b"%PDF-1.4 other")
+
+    r = add_documents([out / n for n in ("새 문서.pdf", "가짜.pdf", "약관.PDF")], base)
+    assert r["added"] == ["data/새 문서.pdf"]
+    assert [e["name"] for e in r["errors"]] == ["가짜.pdf", "약관.PDF"]
+    assert "PDF 파일이 아니" in r["errors"][0]["error"]
+    assert "이름이 같은 다른 문서" in r["errors"][1]["error"]
+    assert old.read_bytes() == b"%PDF-1.4 old"
+    assert (base / "data" / "새 문서.pdf").read_bytes() == b"%PDF-1.4 new"
+    assert (out / "새 문서.pdf").exists()  # 원본은 그대로
+    assert "data/새 문서.pdf" in [d["path"] for d in r["documents"]]
+
+    again = add_documents([out / "새 문서.pdf", out / "없음.pdf"], base)
+    assert again["same"] == [{"name": "새 문서.pdf", "path": "data/새 문서.pdf"}]
+    assert again["added"] == [] and again["errors"][0]["name"] == "없음.pdf"
+
+
+def test_문서_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from ui.dashboard import WindowApi
+
+    fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10))
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    api = WindowApi()
+    api._runner = types.SimpleNamespace(here=types.SimpleNamespace(base=tmp_path))
+    f = tmp_path / "밖.pdf"
+    f.write_bytes(b"%PDF-1.4")
+    got = {"files": None}
+    api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
+    assert api.add_documents() is None and not (tmp_path / "data").exists()
+    got["files"] = (str(f),)
+    assert api.add_documents()["added"] == ["data/밖.pdf"]
 
 
 # ── 결과 문항 줄: 진짜 브라우저로 그려서 긴 글에 깨지는지 본다 ──
@@ -927,7 +972,7 @@ def test_보기_설정은_저장되고_모르는_값은_버린다(tmp_path):
     assert load_look(f) == {}
 
 
-FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebview={api:{save_look:v=>saved.push(v.font)}};
+FONT_JS = """<script>addEventListener("load",()=>{const saved=[],looks=[];window.pywebview={api:{save_look:v=>{saved.push(v.font);looks.push({...v})}}};
  location.hash="results";setTimeout(()=>{
  const $=i=>document.getElementById(i),size=()=>String(Math.round(14*document.documentElement.style.getPropertyValue("--fz"))),o={},main=$("main");
  const px=()=>document.querySelector("#rowsR .a").getBoundingClientRect().height;
@@ -936,7 +981,14 @@ FONT_JS = """<script>addEventListener("load",()=>{const saved=[];window.pywebvie
  o.max=[size(),px()>h*1.15];document.querySelector("#rowsR .rq").click();o.over=main.scrollWidth-main.clientWidth;
  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};o.pager=Math.abs(mid(document.querySelector("#pagerR .pbtns"))-mid($("pagerR")));
  key("Minus");o.minus=size();key("Digit0");o.reset=size();key("Equal");o.plus=size();const wh=(y,c)=>{const e=new WheelEvent("wheel",{deltaY:y,ctrlKey:c,cancelable:true,bubbles:true});main.dispatchEvent(e);return e.defaultPrevented};
- o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");$("optOK").click();o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
+ o.wheel=[wh(-100,true),size(),wh(100,true),size(),wh(-100,false),size(),wh(-20,true),size()];o.saved=[...saved];$("optOpen").click();const pick=(k,v)=>{const s=document.querySelector(`#obody [data-k=${k}]`);s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}))};pick("face","nanum");pick("font","15");
+ const all=[...document.querySelectorAll("#onav button")].map(b=>b.dataset.p),go=k=>document.querySelector(`#onav [data-p=${k}]`).click(),sw=()=>document.querySelector("#obody [role=switch]"),foot=()=>$("optOK").offsetParent!==null;
+ sw().click();o.opt={compact:[document.documentElement.classList.contains("compact"),looks.at(-1).compact],foot:foot()};
+ o.opt.soon=["privacy","notify"].map(k=>{go(k);const s=sw(),n=looks.length;s.click();return[s.disabled,s.checked,looks.length===n,s.closest(".orow").querySelector(".soon")!==null]});
+ o.opt.over=all.map(k=>{go(k);const b=$("obody");return b.scrollWidth-b.clientWidth});o.opt.rows=all.map(k=>{go(k);return document.querySelectorAll("#obody .orow").length});o.opt.text=all.map(k=>{go(k);return $("obody").textContent}).join(" ");
+ $("optX").click();o.opt.closed=[$("opt").hidden,document.documentElement.classList.contains("compact")];
+ location.hash="compare";route();const Q=document.querySelector(".tq"),tip=()=>$("tCmp").offsetParent!==null,qb=Q.querySelector("button");o.tip=[tip()];qb.click();o.tip.push(tip(),qb.getAttribute("aria-expanded"));qb.click();o.tip.push(tip());qb.click();document.querySelector("#v-compare h1").click();o.tip.push(tip());qb.click();dispatchEvent.call(document,new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));o.tip.push(tip());
+ o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
@@ -977,6 +1029,14 @@ def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장�
     assert o["face"] == ['"Nanum Gothic"', "15"]  # 옵션에서 고른 글꼴 · 크기
     assert (o["minus"], o["reset"], o["plus"]) == ("18", "16", "18")
     assert o["saved"] == ["18", "20", "18", "16", "18", "20", "18"]
+    # 옵션: 바꾸면 바로 적용 · 저장되고 확인 버튼이 없다. 없는 기능의 스위치는 안 눌리고 "준비 중"이 붙는다
+    assert o["opt"]["compact"] == [True, True] and not o["opt"]["foot"]
+    assert o["opt"]["soon"] == [[True, False, True, True]] * 2
+    assert o["opt"]["closed"] == [True, True]
+    assert max(o["opt"]["over"]) == 0 and min(o["opt"]["rows"]) >= 1
+    assert not re.search(r"\bm\d|undefined|null", o["opt"]["text"])
+    # 비교의 "?": 눌러야 열리고, 다시 누르기 · 바깥 누르기 · Esc로 닫힌다
+    assert o["tip"] == [False, True, "true", False, False, False]
     # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
     assert o["wheel"] == [True, "20", True, "18", False, "18", True, "18"]
     for size in o["saved"]:  # 화면이 보내는 크기를 저장 쪽도 모두 안다
@@ -993,6 +1053,15 @@ def test_예전_파일의_글꼴_14는_새_기본_크기를_막지_않는다(tmp
     assert load_look(f) == {"font": "15"}  # 직접 고른 크기는 그대로
     save_look({"font": "14"}, f)  # 이제부터 고른 14도 그대로
     assert load_look(f) == {"font": "14"}
+
+
+def test_창에서_글자를_끌어서_고를_수_있다():
+    """text_select가 없으면 pywebview가 화면 전체의 글자 선택 · 복사를 막는다."""
+    import inspect
+
+    from ui import dashboard
+
+    assert "text_select=True" in inspect.getsource(dashboard.serve)
 
 
 def test_옵션_창에_시안의_지어낸_값이_없다():
@@ -1049,6 +1118,21 @@ def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받�
     assert other.read_bytes() == before
     long = {"topic": "가" * 1001}
     assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
+
+
+def test_응답_대기는_timeout_sec만_바꾸고_이상한_값은_안_받는다(tmp_path):
+    from ui.dashboard import bot_options, save_timeout
+
+    f = _bot_file(tmp_path / "bots")
+    assert save_timeout(str(f), 240, tmp_path / "bots") == {"ok": True}
+    saved = json.loads(f.read_text(encoding="utf-8"))
+    assert saved == {**BOT_WITH_KEY, "timeout_sec": 240}
+    assert bot_options(tmp_path / "bots")[0]["timeoutSec"] == 240
+    for bad in (0, -1, 3601, "60", True, None):
+        assert not save_timeout(str(f), bad, tmp_path / "bots")["ok"]
+    example = ((tmp_path / "bots", True),)
+    assert not save_timeout(str(f), 60, example, tmp_path)["ok"]
+    assert json.loads(f.read_text(encoding="utf-8")) == saved
 
 
 def test_봇_설명서는_봇에게_보내지_않는다():
@@ -1365,3 +1449,241 @@ def test_윈도_창_기능은_남기고_제목_줄_자리만_없앤다():
         assert user32.GetWindowLongW(hwnd, -16) & normal == normal
     finally:
         user32.DestroyWindow(hwnd)
+
+
+# ── 화면 다듬기 (#332) ──
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(h):
+        v = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    x, y = sorted((lum(a), lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def test_흐린_글씨도_세_테마의_배경에서_읽힌다():
+    """--dim · --mute · --good은 창 · 옆 메뉴 · 칸 배경 위에서 대비 4.5:1 이상"""
+    from ui.dashboard import TEMPLATE
+
+    css = TEMPLATE.read_text(encoding="utf-8")
+    base = {}
+    for sel in (
+        ":root{color-scheme:dark;",
+        ":root[data-theme=light]{color-scheme:light;",
+        ":root[data-theme=darkplus]{--bg",
+    ):
+        i = css.index(sel)
+        own = dict(
+            re.findall(r"--([a-z0-9]+):(#[0-9a-f]{6})\b", css[i : css.index("}", i)])
+        )
+        base = base or own
+        c = {**base, **own}
+        for text in ("dim", "mute", "good"):
+            for back in ("bg", "bg2", "side"):
+                assert _contrast(c[text], c[back]) >= 4.5, (sel, text, back)
+
+
+def test_채점기_번호는_화면에_안_나온다():
+    """이름만 보인다 (m2 → AI 채점). 이름끼리는 서로 달라야 비교에서 구분된다"""
+    from pipeline.report import JUDGE_NAMES
+    from ui.dashboard import TEMPLATE
+
+    t = TEMPLATE.read_text(encoding="utf-8")
+    assert "judgeText=judgeName,judgeTag=v=>esc(judgeName(v));" in t
+    assert 'class="jno"' not in t
+    assert len(set(JUDGE_NAMES.values())) == len(JUDGE_NAMES)
+
+
+def test_오답_0개는_회색이고_비교에_화살표가_없다():
+    from ui.dashboard import TEMPLATE
+
+    t = TEMPLATE.read_text(encoding="utf-8")
+    assert "↗" not in t and "↘" not in t
+    assert 'toggle("zero",!s.wrong)' in t and 'toggle("zero",!c.bad)' in t
+    assert 'aria-label="파일로 내보내기 · 준비 중"' in t
+
+
+# 창 폭이 바뀐 알림(matchMedia change)은 화면을 새로 그릴 때 오는데, 바쁜 PC의 헤드리스 크롬은 안 그리고 끝나기도 한다. 그래서 직접 보낸다
+SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTimeout(async()=>{
+ const o={},$=i=>document.getElementById(i),set=(e,v)=>{e.value=v;e.dispatchEvent(new Event("input"))},sent=[];
+ window.pywebview={api:{save_profile:async(f,p)=>{sent.push(p);return{ok:true,profile:p}},save_timeout:async(f,s)=>{o.wait.push(s);return{ok:true}},start_check:async()=>({ok:false,error:"-"})}};o.wait=[];
+ DATA.setup.bots=[{name:"b",version:"v",path:"b.json",full:"b.json",label:"b",headers:[],example:false,profile:{topic:"약관",must:"쪽 적기\\n짧게"}}];
+ $("sBot").innerHTML='<option value="0">b</option>';pfFill();setupFill();
+ const f=k=>document.querySelector(`#pf [data-pf=${k}]`),d=document.querySelector("#pf details");
+ o.boxes=["topic","audience","must","must_not"].map(k=>[f(k).tagName,d.contains(f(k))]);o.shown=[f("topic").value,f("must").value];o.open=[d.open];o.clean=$("pfSave").disabled;
+ set(f("audience"),"가입 고객");set(f("must_not"),"지어내기");await pfSave();o.saved=sent[0];
+ DATA.setup.bots[0].profile={topic:"약관"};pfFill();o.open.push(d.open);
+ const w=$("sWait"),B=DATA.setup.bots[0],ws=()=>[w.value,[...w.options].map(x=>x.textContent)];o.w0=ws();await startCheck();
+ B.timeoutSec=90;setupFill();o.w90=ws();w.value="600";w.dispatchEvent(new Event("change"));await 0;setupFill();o.w600=w.value;
+ B.example=true;B.timeoutSec=null;setupFill();o.wex=[w.value,w.disabled];B.example=false;
+ DATA.questionSets=[{path:"q.jsonl",n:40}];set($("sQ"),"q.jsonl");o.lim={};
+ for(const v of ["","5","5개","40","99","0","열 개","-3","2.5"]){set($("sLim"),v);o.lim[v]=[($("sCmd").textContent.match(/--limit (\\d+)/)||[])[1]||"",$("sGo").disabled,$("sLimH").textContent]}
+ DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
+ location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
+ DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[0].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
+ o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.length?Math.round(s.querySelector(".ph1").getBoundingClientRect().bottom-Math.max(...a.map(e=>e.getBoundingClientRect().bottom))):null]});
+ {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
+ {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();document.querySelector("#dcView [data-k=all]").click();
+  let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;DATA.questionSets=Q}
+ {const D=DATA.documents,R0=DATA.runs,api=window.pywebview.api,wait=f=>new Promise((ok,no)=>{let n=0;const t=setInterval(()=>{if(f()){clearInterval(t);ok()}else if(++n>200){clearInterval(t);no(Error("wait "+f))}},10)});
+  const pg=(n,bad)=>({pages:Array.from({length:n},(_,i)=>({page:i+1,text:"쪽 글 "+(i+1),ocr:bad.includes(i+1),why:bad.includes(i+1)?["글자 층 없음"]:[]}))}),read=[];
+  const docs={"data/가.pdf":pg(4,[]),"data/나.pdf":pg(5,[4]),"data/남.pdf":pg(2,[1])};api.read_document=async p=>{read.push(p);return docs[p]||pg(1,[])};
+  DATA.documents=["가","나","남"].map(n=>({name:n,path:`data/${n}.pdf`,dir:"data"}));
+  const q=(id,v,s,p,type)=>({id,type:type||"short",question:"질문 "+id,answer:"답",verdict:v,goldSource:s,goldPages:p,sources:[]});
+  DATA.runs=[{...R0[0],items:[q("a","grounded","가.pdf",[2]),q("b","contradiction","나.pdf",[4]),q("c","contradiction","가.pdf",[3]),q("d","contradiction","없는 문서.pdf",[9]),q("e","grounded",null,[]),q("t","grounded",null,[],"trap"),q("f","contradiction","가.pdf",[99])]},{...R0[0],name:"딴 검사",items:[q("z","grounded","남.pdf",[1])]}];
+  loadRun(0);location.hash="docs";route();document.querySelector("#dcView [data-k=run]").click();const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
+  await wait(()=>!rows().some(x=>x.includes("읽기 전")));o.dRun={rows:rows(),read:[...read],none:$("dcNo").textContent,miss:$("chunks").textContent,sel:$("dcName").textContent};
+  const open=async(i,k)=>{location.hash="results";route();R.open.add(i);R.render();document.querySelector(`#rowsR [data-i="${i}"] .gp`).click();o[k+"0"]=document.querySelector(`#rowsR [data-i="${i}"]`).classList.contains("open");await wait(()=>!$("v-docs").hidden);await new Promise(r=>setTimeout(r,30));return[$("dcName").textContent,document.querySelector("#chunks [aria-pressed=true]")?.dataset.c,($("dcWho")||{}).textContent||"",$("chunkD").textContent]};
+  o.dBad=await open(1,"dBad");o.dGood=await open(2,"dGood");o.dMiss=await open(3,"dMiss");o.dOver=await open(6,"dOver");
+  $("chunkD").querySelector(".go")?.click();
+  location.hash="docs";route();api.add_documents=async()=>null;$("dcAdd").disabled=false;$("dcAdd").click();await 0;o.dCancel=$("dcAddM").textContent;
+  api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
+  $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
+  DATA.documents=D;DATA.runs=R0;loadRun(0)}
+ {const B=document.querySelector(".body"),F=$("fold"),mid=e=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)},ys=()=>[mid(F),...[...document.querySelectorAll(".menu .mi")].map(mid)],a=ys();B.style.transition="none";F.click();const b=ys(),was=B.classList.contains("folded");F.click();o.side=[was,a,b]}
+ {location.hash="results";route();const q=()=>document.querySelector("#rowsR .rq"),us=e=>getComputedStyle(e).userSelect,open=()=>!!document.querySelector("#rowsR .ri.open"),hit=n=>{getSelection().selectAllChildren(q());q().dispatchEvent(new MouseEvent("click",{bubbles:true,detail:n}));return open()};if(open())q().click();
+  o.pick=[us(q()),us(document.querySelector(".menu")),us($("askRe")||document.querySelector(".tbtn")),hit(1),hit(0)];getSelection().removeAllRanges();q().click()}
+ o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;left:0;top:0;width:800px;height:600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
+  F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
+  f.style.width="1300px";f.contentWindow.mqs.forEach(m=>m.matches||m.dispatchEvent(new Event("change")));B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;f.srcdoc=f.srcdoc.replace("<head>",`<head><script>{const m=matchMedia.bind(window);window.mqs=[];window.matchMedia=q=>{const x=m(q);mqs.push(x);return x}}<\\/script>`);document.body.append(f)});
+ const run=(name,n,bad)=>({name,file:"",modified:"",markerVersion:"m0",botVersions:[name],items:Array.from({length:n},(_,i)=>({id:"T-"+(i+1),type:"short",question:"질문 "+(i+1),answer:"답",reason:"",verdict:bad.includes(i+1)?"contradiction":"grounded"}))});
+ const cmp=(n,bad)=>{DATA.runs=[run("이후",n,bad),run("이전",n,[])];$("cA").dataset.n="";compareView()};
+ const ls=()=>[[...document.querySelectorAll("#qg .qi span:first-child")].map(x=>+x.textContent),+document.querySelector("#qg [aria-selected] span")?.textContent,$("qd").textContent.includes("질문 "+(CQ+1))];
+ const find=v=>set($("qs"),v),pick=k=>document.querySelector(`#qnF [data-k=${k}]`).click(),key=k=>$("qg").dispatchEvent(new KeyboardEvent("keydown",{key:k,cancelable:true}));
+ location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
+ cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
+ const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
+ key("ArrowDown");o.nav.down=top()[1];key("End");const L=$("qg").getBoundingClientRect(),E=document.querySelector("#qg [aria-selected]").getBoundingClientRect();o.nav.end=[top()[1],E.bottom<=L.bottom+1&&E.top>=L.top-1];
+ document.querySelectorAll("#qg .qi")[4].click();o.nav.click=top()[1];pick("w");o.nav.worse=ls();pick("all");find("질문 99");o.nav.text=ls();find("7");o.nav.num=top();find("없는 말");o.nav.none=[$("qg").textContent,$("qd").hidden];find("");o.nav.back=[document.querySelectorAll("#qg .qi").length,$("qd").hidden];
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(
+        page.replace(
+            "</body>",
+            SETUP_JS.replace(
+                "=PAGE;", "=" + json.dumps(page).replace("<", "\\u003c") + ";"
+            )
+            + "</body>",
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--window-size=1320,900",
+            "--virtual-time-budget=60000",  # 화면 속 시간이라 실제로는 몇 초
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    # 주제와 대상은 따로 보이고, 선택 사항은 접어 둔다. 적어 둔 것이 있으면 펼친다
+    assert o["boxes"] == [
+        ["INPUT", False],
+        ["INPUT", False],
+        ["TEXTAREA", True],
+        ["TEXTAREA", True],
+    ]
+    assert o["shown"] == ["약관", "쪽 적기\n짧게"] and o["clean"] is True
+    assert o["open"] == [True, False]
+    assert o["saved"] == {
+        "topic": "약관",
+        "audience": "가입 고객",
+        "must": "쪽 적기\n짧게",
+        "must_not": "지어내기",
+    }
+    # 비교: 질문 목록은 나빠진 것부터. 개수와 상관없이 같은 모양이고, 거르기 · 찾기 · 화살표 키가 된다
+    nav = o["nav"]
+    assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]
+    assert nav["first"] == [[3, 997, 40, 7, 1], 3, True]
+    assert nav["n"] == [1000, 2, 1, 1]
+    assert nav["down"] == 997 and nav["end"] == [1000, True] and nav["click"] == 1
+    assert nav["worse"] == [[3, 997], 3, True]
+    assert nav["text"][0] == [997, 99, *range(990, 997), 998, 999]
+    assert nav["num"][0][0] == 7 and nav["num"][1:] == [7, True]
+    assert nav["none"] == ["맞는 질문이 없어요", True] and nav["back"] == [1000, False]
+    # 검사 목록: 줄 어디를 눌러도 그 결과가 열린다
+    assert o["row"] == ["#checks", "#results", 1]
+    # 어느 화면이든 제목이 같은 높이에서 시작하고, 오른쪽 버튼은 제목 줄 가운데에 온다
+    assert len({h[1] for h in o["heads"]}) == 1, o["heads"]
+    assert len({h[2] for h in o["heads"] if h[2]}) == 1, o["heads"]  # 설명 줄
+    assert {h[3] for h in o["heads"]} == {1}, o["heads"]  # 왼쪽 선
+    gaps = {h[4] for h in o["heads"]} - {
+        None
+    }  # 오른쪽 위 버튼: 구분선 바로 위, 같은 간격
+    assert len(gaps) == 1 and gaps <= {10, 11, 12}, o["heads"]
+    # 문서: 근거로 쓴 문서가 먼저 나오고, 다시 그릴 때 2,000개를 다시 세지 않는다 (세면 한 번에 0.3초씩 멈춤)
+    assert o["docs"] == ["문서 7질문 2개읽", 0]
+    # 문서: 고른 검사에 쓰인 것만, 문제 있는 것이 위로. 딴 검사의 문서(남)는 안 읽는다
+    assert o["dRun"]["rows"] == [
+        "없는 문서|질문 1개|이 PC에 없어요",
+        "나|5쪽|질문 1개|못 읽는 쪽 1개 관련 질문 1개",
+        "가|4쪽|질문 3개|모두 읽었어요",
+    ]
+    assert sorted(o["dRun"]["read"]) == ["data/가.pdf", "data/나.pdf"]
+    assert "질문 1개는" in o["dRun"]["none"]  # 문서에 없는 질문(trap)은 안 센다
+    assert o["dRun"]["sel"] == "없는 문서" and "PC에 없어서 볼 수" in o["dRun"]["miss"]
+    # 결과의 "정답 쪽" → 그 문서의 그 쪽. 누른 줄은 접히지 않는다
+    assert o["dBad"][:2] == ["나", "4"] and "문서 탓일 수" in o["dBad"][2]
+    assert o["dGood"][:2] == ["가", "3"] and "봇이 틀렸을" in o["dGood"][2]
+    assert o["dMiss"][0] == "없는 문서" and "질문 d" in o["dMiss"][3]
+    assert o["dOver"][0] == "가" and "99쪽이 없어요" in o["dOver"][3]
+    assert o["dBad0"] and o["dGood0"]
+    # 문서 추가: 취소하면 그대로, 넣으면 맨 위에 열리고 못 넣은 이유도 보인다
+    assert o["dCancel"] == ""
+    assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
+    assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
+    assert o["dOther"][0] == 1
+    assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
+    # 왼쪽 메뉴: 접어도 아이콘이 위아래로 안 튄다. 로고와 첫 메뉴 사이는 메뉴끼리보다 넓다
+    folded, a, b = o["side"]
+    assert folded and len(a) == 9 and a == b
+    assert a[1] - a[0] >= 1.4 * (a[2] - a[1]), a
+    # 글자 선택: 글은 되고 버튼은 안 된다. 끌어서 골랐으면 줄이 안 열리고, 키보드(detail 0)로는 열린다
+    assert o["pick"] == ["text", "none", "none", False, True]
+    # 비교: 답이 길어도 화면은 그대로고 답 칸 안에서 스크롤된다. 목록과 답은 창 아래 끝까지 채운다
+    assert o["fill"] == [True] * 6
+    # 비교 점수: 정답률의 변화는 %p로 적고, 이전과 이후가 모두 0인 항목은 뺀다
+    assert o["score"] == [
+        "정답률 50% → 100% +50%p",
+        "오답 1 → 0 -1",
+        "짧은 질문 중 오답 1 → 0 -1",
+    ]
+    # 메뉴: 좁은 창에서는 접혀 있고, 펴면 본문을 밀지 않고 겹쳐 뜬다. 메뉴나 바깥을 누르면 접힌다. 넓히면 원래대로
+    narrow, wide = o["menu"]
+    assert narrow == [True, 56, False, 56, 236, True, True]
+    assert wide == [False, True, "메뉴 펴기", 56]
+    # 초록 막대는 누른 줄로 가고, 목록에 돌아와도 그 줄에 있다
+    assert o["bar"] == [True, True] and o["bar2"] == [True, True]
+    # 시험지: 긴 번호도 질문과 안 겹치고, 보통 길이는 한 줄
+    assert [x[0] for x in o["over"]] == [True] * 3
+    assert [x[1] for x in o["over"][:2]] == [1, 1]
+    # 응답 대기: 값이 없으면 240초로 시작하면서 적고, 목록에 없는 값(90)도 그대로 보인다
+    seconds = ["30초", "1분", "2분", "4분 (240초, 기본)", "10분"]
+    assert o["w0"] == ["240", seconds]
+    assert o["w90"] == ["90", [*seconds[:2], "1분 30초", *seconds[2:]]]
+    assert o["wait"] == [240, 600] and o["w600"] == "600"
+    assert o["wex"] == ["120", True]
+    lim = o["lim"]
+    assert {k: v[0] for k, v in lim.items() if v[0]} == {"5": "5", "5개": "5"}
+    assert [k for k, v in lim.items() if v[1]] == ["0", "열 개", "-3", "2.5"]
+    assert "40문항만 있어서 전부" in lim["99"][2] and "숫자로" in lim["0"][2]

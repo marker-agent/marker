@@ -90,9 +90,7 @@ def render_compare(data: dict, now: datetime | None = None) -> str:
     a, b, pairs = data["a"], data["b"], data["pairs"]
     if not pairs:
         raise ValueError("겹치는 질문이 없어서 저장할 비교가 없어요")
-    judge = lambda r: (
-        f"{JUDGE_NAMES.get(r.get('judge'), '채점')} ({r.get('judge') or '-'})"
-    )
+    judge = lambda r: JUDGE_NAMES.get(r.get("judge"), r.get("judge") or "-")
     info = "".join(
         f"<tr><td>{label}</td><td>{e(r['name'])}</td><td>{e(r.get('bot') or '-')}</td>"
         f"<td>{e(judge(r))}</td><td>{e(r.get('modified') or '-')}</td></tr>"
@@ -112,9 +110,9 @@ def render_compare(data: dict, now: datetime | None = None) -> str:
         css = "up" if d * good > 0 else "dn" if d else ""
         return (
             f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td>"
-            f'<td class="{css}">{d:+d}{unit}</td></tr>'
+            f'<td class="{css}">{d:+d}{unit and "%p"}</td></tr>'
             if d
-            else f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td><td>0{unit}</td></tr>"
+            else f"<tr><td>{e(name)}</td><td>{x}{unit}</td><td>{y}{unit}</td><td>0{unit and '%p'}</td></tr>"
         )
 
     groups = {key: [p for p in pairs if change(p) == key] for key, *_ in SECTIONS}

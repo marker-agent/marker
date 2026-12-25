@@ -56,7 +56,7 @@ def test_파일_하나로_열리고_남의_글은_글자로만_보인다():
     assert not re.search(
         r"(?:src|href)=|url\(|@import", html
     )  # 밖에서 받아 오는 것 없음
-    assert "회사 밖으로 보낼 때" in html and "AI 채점 (m2)" in html
+    assert "회사 밖으로 보낼 때" in html and "AI 채점" in html and "m2" not in html
     assert "나빠진 질문 2개" in html and "좋아진 질문 1개" in html
     assert "둘 다 바뀌어서" not in html
     with pytest.raises(ValueError):

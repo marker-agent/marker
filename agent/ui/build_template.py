@@ -1745,5 +1745,818 @@ rep(
     'h.addEventListener("pointerdown",e=>{e.preventDefault();if(e.button)return;if(nf){api.drag_edge(h.dataset.rz);return}h.setPointerCapture(e.pointerId);',
 )
 
+# ── #332 화면 다듬기 ──
+# 결과: 위쪽 빈칸을 줄이고, 설정 6칸 + 숫자 6칸 두 줄을 "설정 한 줄(글) + 숫자 한 줄"로. 질문 수 · LLM 키는 다른 자리에 이미 나와서 뺀다
+rep(
+    ".app .wrap{padding-top:clamp(24px,8vh,96px)}.app .brand{padding:6px 8px 12px}.app .menu{margin-top:max(0px,calc(clamp(24px,8vh,96px) - 25.5px))}",
+    ".app .wrap{padding-top:0}.app .brand{padding:6px 8px 12px}.app .menu{margin-top:0}",
+)
+rep_re(
+    r'      <dl class="setup" id="rSetup"></dl>\n      <section class="nums six".*?</section>\n',
+    """      <section class="nums six" aria-label="결과 요약">
+        <div class="w"><span>오답</span><b id="rWrong">–</b></div>
+        <div title="사람 라벨과 견줄 때는 틀림으로 세요"><span>부분</span><b id="rPart">–</b></div>
+        <div><span>AI가 채점</span><b id="rEsc">–</b></div>
+        <div><span>채점 실패</span><b id="rFail">–</b></div>
+        <div><span>답당 채점</span><b id="rSec">–</b></div>
+        <div><span>비용</span><b id="rCost">–</b></div>
+      </section>
+""",
+)
+rep('<p id="rDone">–</p></div>', '<p id="rDone">–</p><p id="rSetup"></p></div>')
+rep_re(
+    r' \$\("rSetup"\)\.innerHTML=`<div><dt>봇</dt>.*?</dd></div>`;\n',
+    """ $("rSetup").innerHTML=[`<b>${esc(r.bots.join(", "))}</b>`,judgeTag(r.markerVersion),esc(st.model||""),...[st.reasoning_effort&&"effort "+st.reasoning_effort,st.prompt,st.grep].filter(Boolean).map(x=>`<span class="mono">${esc(x)}</span>`),st.mixed&&'<span class="bad">설정이 섞임</span>'].filter(Boolean).join(" · ");
+""",
+)
+rep(
+    '$("rCost").textContent=usdx(s.costPerAnswerUsd);',
+    '$("rCost").innerHTML=usdx(s.costTotalUsd)+(s.costTotalUsd==null?"":`<s>답당 ${usdx(s.costPerAnswerUsd)}${s.costComplete?"":" · 일부 모름"}</s>`);',
+)
+# 오답이 0이면 회색, 1개부터 빨강 (결과 · 실시간)
+rep(
+    ".nums .w b{color:var(--red)}",
+    ".nums .w b{color:var(--red)}.nums .w.zero b{color:var(--mute)}",
+)
+rep(
+    '$("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";',
+    '$("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";$("rWrong").parentElement.classList.toggle("zero",!s.wrong);',
+)
+rep('<div class="w"><b id="nWrong">', '<div class="w zero"><b id="nWrong">')
+rep(
+    '$("nWrong").textContent=c.bad;',
+    '$("nWrong").textContent=c.bad;$("nWrong").parentElement.classList.toggle("zero",!c.bad);',
+)
+rep("파일로 내보내기 (JSON)", "파일로 내보내기 (준비 중)")
+# 비교: 오답이 준 것(-3)에 오르는 화살표가 붙어 헷갈린다. 좋아짐 · 나빠짐은 색으로만
+rep('${good?" ↗":d?" ↘":""}', "")
+# 검사 목록: 모두 같은 값인 "답 파일" 칸을 빼고, 숫자와 날짜는 한 줄로
+rep("<th>답 파일</th>", "")
+rep('<td class="mono">${esc(DATA.answersFile||"–")}</td>', "")
+rep('<td colspan="9">아직 검사가', '<td colspan="8">아직 검사가')
+# 새 검사: 봇 설정 파일 경로는 대소문자 그대로
+rep(
+    "color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;display:flex;justify-content:space-between}\n.form label",
+    "color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between}\n.form label",
+)
+# 색: 흐린 글씨(--dim)는 세 테마 모두 대비 4.5:1 이상. 어두운 테마는 칸을 배경보다 한 단계씩 밝게
+rep(
+    "--bg:#121312;--bg2:#171917;--bg3:#1d1f1c;--ink:#ecece8;--mute:#9a9a95;--dim:#6b6b68;--hair:#2a2c29;--hair2:#353833;",
+    "--bg:#121312;--bg2:#1b1d1b;--bg3:#252825;--ink:#ecece8;--mute:#a8a8a3;--dim:#8f8f8a;--hair:#2f322e;--hair2:#40443e;--good:#5fc98f;",
+)
+rep("--side:#0f100f;", "--side:#0c0d0c;")
+rep(
+    "--bg3:#d9d8d1;--ink:#141414;--mute:#5d5d58;--dim:#85857f;",
+    "--bg3:#d9d8d1;--ink:#141414;--mute:#4b4b47;--dim:#5e5e59;--good:#1a6d44;",
+)
+rep(
+    ":root[data-theme=darkplus]{--bg:#1e1e1e;--bg2:#252526;--bg3:#2d2d2d;--side:#181818;--hair:#333;--hair2:#3c3c3c;",
+    ":root[data-theme=darkplus]{--bg:#1e1e1e;--bg2:#282829;--bg3:#333334;--side:#181818;--hair:#3a3a3b;--hair2:#4a4a4b;--mute:#b0b0ab;--dim:#9b9b97;",
+)
+rep(".chip em{font-style:normal;opacity:.6;", ".chip em{font-style:normal;opacity:.85;")
+# 형광 연두(--lime)는 버튼 · 지금 메뉴 · 로고 · 키보드 초점에만. "정답" · "설정됨" · 진행 표시는 다른 초록(--good)
+for old in (
+    ".menu a .dot{width:6px;height:6px;border-radius:50%;background:var(--lime)",
+    ".side .foot .ok{color:var(--lime)}",
+    ".live i{width:7px;height:7px;background:var(--lime)",
+    ".prog .bar i{display:block;height:100%;width:0;background:var(--lime)",
+    ".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--lime)",
+    ".st.run{color:var(--lime)}.st.run::before{background:var(--lime)",
+    ".keyrow .ok{color:var(--lime)}",
+    "\n.ok{color:var(--lime)}",
+    ".v-good{color:var(--lime)}",
+    ".pinfo.following{color:var(--lime)}",
+    ".up{color:var(--lime)}.dn",
+    ".tres.ok{color:var(--lime)}",
+    "pre .k{color:var(--lime)}",
+    ".turn.m span{color:var(--lime)}",
+    "vertical-align:1px;color:var(--lime)}",
+    "border:1px solid var(--lime);color:var(--lime);margin-left:6px}",
+    ".chg ins{color:var(--lime);",
+    ".lvfol input{accent-color:var(--lime)",
+    "margin-right:7px;border-radius:50%;background:var(--lime)",
+    ".go:hover{text-decoration-color:var(--lime)}",
+    "flex:none;accent-color:var(--lime)",
+    ".dlist .st.okk::before{background:var(--lime)}",
+):
+    rep(old, old.replace("--lime", "--good"))
+for old in (
+    "0%{box-shadow:0 0 0 0 rgba(198,244,50,.5)}",
+    "70%{box-shadow:0 0 0 6px rgba(198,244,50,0)}",
+    "100%{box-shadow:0 0 0 0 rgba(198,244,50,0)}",
+    ".qgrid button.b{background:rgba(198,244,50,.16);border-color:rgba(198,244,50,.5)",
+    ".key em.b::before{background:rgba(198,244,50,.3)",
+    ".cm td.hit{background:rgba(198,244,50,.09)}",
+    ".qtab tr.added td{background:rgba(198,244,50,.06)}",
+):
+    rep(old, old.replace("198,244,50", "95,201,143"))
+rep(":root[data-theme=light] .up,:root[data-theme=light] .chg ins{color:#1F7A4D}\n", "")
+# 결과 화면의 글자 크기는 21 · 17.5 · 15 · 13.5 · 12 · 10.5 여섯 가지만
+rep(
+    "#v-results.none>:not(.ph1),#v-results.none .acts{display:none}",
+    """#v-results.none>:not(.ph1),#v-results.none .acts,#v-results.none #rSetup{display:none}
+#v-results .ph1{padding:18px 0 14px}#v-results .ph1 p{font-size:13.5px;margin-top:6px}#rSetup b{font-weight:500;color:var(--ink)}#rSetup .mono,#v-results .jno{font-size:12px}
+#v-results .nums.six{display:flex;flex-wrap:wrap;gap:4px 26px;padding:10px 0}#v-results .nums.six>div{display:flex;align-items:baseline;gap:7px;padding:0;border:0;white-space:nowrap}
+#v-results .nums.six span{margin:0;font-size:12px}#v-results .nums.six b{font-size:15px;font-weight:500;letter-spacing:0}#v-results .nums.six b s{font-size:12px;font-weight:400;margin-left:3px}
+#v-results .grid2{margin-top:16px}#v-results .chip,#v-results .mkkey,#v-results .note,#v-results .pg,#v-results .tag .bk,#v-results .cm,#v-results .rp span,#v-results .rp .runs2,#v-results .types .tv s{font-size:12px}
+#v-results .btn,#v-results .tbtn,#v-results .types .ty,#v-results .types .tv b{font-size:13.5px}#v-results .cm td,#v-results .rp b{font-size:21px}#v-results .cm td small{font-size:12px}#v-results .rs .cq,#v-results .rs .warn{font-size:10.5px}
+#v-checks .tbl .r{white-space:nowrap}#v-checks .tbl th{white-space:nowrap}""",
+)
+
+# 새 검사: 시작 버튼 줄은 스크롤과 상관없이 창 아래에 늘 보인다. 시작 못 한 까닭(sMsg)도 버튼 옆에 있어야 안 가려진다
+rep(
+    '<div class="cmd" id="sCmd"></div></div>',
+    '<div class="cmd" id="sCmd"></div><p class="smsg" id="sMsg" role="status"></p></div>',
+)
+rep(
+    '        <p class="smsg" id="sMsg" role="status"></p><pre class="slog"',
+    '        <pre class="slog"',
+)
+rep(
+    "\n.app #v-todo{padding-left:32px}",
+    "\n#v-setup .submit{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0}#v-setup .submit>div{min-width:0}#v-setup .cmd{overflow-wrap:anywhere}#v-setup .submit .btn{flex:none}#v-setup .submit .smsg:not(:empty){margin-top:6px}#v-setup .submit .smsg:not(.bad){color:var(--ink)}#v-setup{padding-bottom:16px}"
+    "\n.app #v-todo{padding-left:32px}",
+)
+
+# 채점기는 이름만 ("AI 채점"). m2 같은 번호는 쓰는 사람이 모르는 말이라 뺀다. 그대로 돌아가는 명령 줄의 --judge m2만 남긴다
+rep(
+    'judgeText=v=>judgeOf(v).label?judgeName(v)+" ("+v+")":v,judgeTag=v=>esc(judgeName(v))+(judgeOf(v).label?` <small class="jno">${esc(v)}</small>`:"");',
+    "judgeText=judgeName,judgeTag=v=>esc(judgeName(v));",
+)
+rep(
+    '$("sJudgeH").innerHTML=esc(judgeOf(j).note||"")+` <span class="jno">${esc(j)}</span>`;',
+    '$("sJudgeH").textContent=judgeOf(j).note||"";',
+)
+rep('.jno{font:11px "JetBrains Mono",var(--ff),monospace;color:var(--dim)}', "")
+rep("#rSetup .mono,#v-results .jno{font-size:12px}", "#rSetup .mono{font-size:12px}")
+
+# 검사 목록: 고른 줄의 초록 줄은 두고, 글자 시작 위치는 머리글 · 다른 줄과 맞춘다
+rep(
+    "#v-checks .tbl th{white-space:nowrap}",
+    "#v-checks .tbl th{white-space:nowrap}#v-checks .tbl :is(th,td):first-child{padding-left:10px}",
+)
+# 칸 아래 작은 안내 글 (응답 대기 · 질문 개수)
+rep(
+    "\n#v-setup .submit{position:sticky",
+    "\n.pbn{line-height:1.5;overflow-wrap:anywhere}.form .pbn.bad{color:var(--red)}.pbn:empty{display:none}\n#v-setup .submit{position:sticky",
+)
+
+# 질문 개수: 고르기 → 직접 적기. 비우면 전체, 파일보다 크면 전체로 돌리고 그렇다고 알려 준다. 0 · 글자는 시작을 막는다
+rep(
+    '<label>질문 개수<select id="sLim"></select></label>',
+    '<label>질문 개수<input id="sLim" inputmode="numeric" autocomplete="off" aria-describedby="sLimH"><small class="pbn" id="sLimH" role="status"></small></label>',
+)
+rep(
+    'limFill();qGhost();const q=$("sQ").value.trim(),n=$("sLim").value.trim();',
+    'const L=limFill();qGhost();const q=$("sQ").value.trim(),n=L.n;',
+)
+rep("go.disabled=!api||!b||!q||RUNNING;", "go.disabled=!api||!b||!q||L.bad||RUNNING;")
+rep(
+    '!q?"질문 파일을 적어 주세요":""}',
+    '!q?"질문 파일을 적어 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+)
+rep('limit:$("sLim").value,', "limit:limFill().n,")
+rep_re(
+    r"/\* 질문 개수: 시험지보다 큰 값은.*?\{passive:false\}\);",
+    """/* 질문 개수: 직접 적는다. n은 marker run에 넘길 값 ("" = 전체) */
+function limFill(){const el=$("sLim"),h=$("sLimH"),q=$("sQ").value.trim(),s=(DATA.questionSets||[]).find(x=>x.path===q),max=s?s.n:PICKN[q],m=/^(\\d+)\\s*(?:개|문항)?$/.exec(el.value.trim()),k=m?+m[1]:0,bad=!!el.value.trim()&&k<1,all=!k||!!max&&k>=max;
+ el.placeholder="전체"+(max?" ("+max+"문항)":"");h.classList.toggle("bad",bad);el.setAttribute("aria-invalid",String(bad));
+ h.textContent=bad?"1 이상의 숫자로 적어 주세요. 비워 두면 전체를 물어요":!k?"비워 두면 전체를 물어요":max&&k>max?"이 파일에는 "+max+"문항만 있어서 전부 물어요":all?"전부 물어요":"앞에서부터 "+k+"문항만 물어요";
+ return{n:bad||all?"":String(k),bad}}""",
+)
+
+# 응답 대기: 고르는 목록 (기본 240초). 고르면 봇 설정 파일의 timeout_sec에 적는다. 목록에 없는 값도 그대로 보인다
+rep(
+    '<label>응답 대기<input id="sWait" readonly></label>',
+    '<label>응답 대기<select id="sWait" aria-describedby="sWaitH"></select><small class="pbn" id="sWaitH" role="status"></small></label>',
+)
+rep('$("sWait").value=b&&b.timeoutSec?b.timeoutSec+" s":"기본";', "waitFill(b);")
+rep(
+    "/* 봇 설명서: 저장 안 한 글은",
+    """/* 응답 대기: 파일에 값이 없으면 기본(240초)을 보이고, 검사를 시작할 때 적는다. 예시 봇은 못 고쳐서 실제 값(없으면 120초)만 보인다 */
+const WAITS=[30,60,120,240,600],WAIT0=240;let WAITB="";
+function waitFill(b){const el=$("sWait"),v=b?b.timeoutSec||(b.example?120:WAIT0):WAIT0,key=b?b.full+"|"+v:"";if(el.options.length&&WAITB===key)return;WAITB=key;
+ el.innerHTML=[...new Set([...WAITS,v])].sort((x,y)=>x-y).map(s=>`<option value="${s}">${s}초${s===WAIT0?" (기본)":""}</option>`).join("");el.value=String(v);el.disabled=!b||b.example;
+ $("sWaitH").className="pbn";$("sWaitH").textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"봇의 답을 이만큼 기다려요"}
+async function waitSave(){const b=pfBot(),v=+$("sWait").value,h=$("sWaitH"),api=window.pywebview&&window.pywebview.api;if(!api||!b||b.example||b.timeoutSec===v)return true;
+ const r=await api.save_timeout(b.full,v);if(r.ok){b.timeoutSec=v;if(pfBot()===b)WAITB=b.full+"|"+v}
+ if(pfBot()===b){h.className=r.ok?"pbn":"pbn bad";h.textContent=r.ok?"봇 설정 파일에 저장했어요":r.error}return r.ok}
+$("sWait").addEventListener("change",waitSave);
+/* 봇 설명서: 저장 안 한 글은""",
+)
+rep(
+    " const r=await api.start_check({bot:",
+    ' if(!await waitSave()){M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}\n const r=await api.start_check({bot:',
+)
+
+rep(
+    '`<option value="${s}">${s}초${s===WAIT0?" (기본)":""}</option>`',
+    '`<option value="${s}">${dur(s)}${s===WAIT0?" (240초, 기본)":""}</option>`',
+)
+# 결과 맨 위: 제목은 봇 이름, 한 줄에는 때 · 답 개수 · 걸린 시간만. 재현할 때 쓰는 값(폴더 · 파일 · 모델 · p- · g-)은 "자세히"에
+rep(
+    '<p id="rDone">–</p><p id="rSetup"></p></div>',
+    '<p id="rDone">–</p><details id="rMore"><summary>자세히</summary><dl id="rSetup"></dl></details></div>',
+)
+rep(
+    '$("rT").textContent="결과 · "+r.name;',
+    '$("rT").textContent=r.bots.join(", ")||r.name;',
+)
+rep_re(
+    r' \$\("rDone"\)\.textContent=`\$\{r\.file\}.*?`;\n',
+    """ $("rDone").innerHTML=[r.modified,"답 "+s.n+"개",r.times&&"걸린 시간 "+dur(r.times.totalSeconds)].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")+(st.mixed?'<span class="bad">채점 설정이 섞임</span>':"");
+""",
+)
+rep_re(
+    r' \$\("rSetup"\)\.innerHTML=\[.*?\.join\(" · "\);\n',
+    """ $("rSetup").innerHTML=[["검사 폴더",r.name],["결과 파일",r.file],["걸린 시간",r.times&&`봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)}`],["채점기",judgeName(r.markerVersion)],["모델",st.model],["effort",st.reasoning_effort],["프롬프트",st.prompt],["숫자 대조",st.grep]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+""",
+)
+rep("#v-results.none #rSetup{display:none}", "#v-results.none #rMore{display:none}")
+rep(
+    "#rSetup b{font-weight:500;color:var(--ink)}#rSetup .mono{font-size:12px}",
+    "#v-results .ph1{align-items:flex-start}#rDone span+span{margin-left:22px}#rDone .bad{color:var(--red)}#rMore{margin-top:8px;font-size:12px}#rMore summary{cursor:pointer;color:var(--mute);width:max-content}#rMore summary:hover{color:var(--ink)}#rMore summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}"
+    "#rSetup{margin:12px 0 2px;display:grid;gap:7px}#rSetup>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}#rSetup dt{color:var(--dim)}#rSetup dd{margin:0;overflow-wrap:anywhere}",
+)
+
+# 시험지: 번호 칸은 그 시험지의 가장 긴 번호에 맞춰 넓힌다. 아주 긴 번호는 칸 안에서 줄을 바꾼다 (실시간도)
+rep(
+    "<tr><th>ID</th><th>질문</th>",
+    '<tr><th style="width:${idW(vis)}px">ID</th><th>질문</th>',
+)
+rep(
+    "const qid=i=>",
+    'const idW=rs=>Math.min(190,Math.max(76,26+8.2*Math.max(0,...rs.map(r=>[...String(r.id)].reduce((n,c)=>n+(c>"\\u10ff"?1.7:1),0)))));\nconst qid=i=>',
+)
+rep(
+    ".tbl tbody tr{cursor:default}.qtab td:first-child{white-space:nowrap}",
+    ".tbl tbody tr{cursor:default}.fi .id{overflow-wrap:anywhere}",
+)
+
+# 비교의 질문마다 보기: 번호 줄 대신 왼쪽 질문 목록(나빠진 것부터), 오른쪽 이전 · 이후 답. 거르기 · 찾기 · 위아래 키. 5개든 1,000개든 같다
+rep_re(
+    r'<div class="phd" id="qgH".*?<div class="side2" id="qd"></div>',
+    """<div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2></div>
+      <div class="qsp" id="qsp"><div class="ql"><div class="chips" id="qnF"></div><input id="qs" type="search" autocomplete="off" placeholder="질문이나 번호로 찾기" aria-label="질문이나 번호로 찾기">
+        <div class="qll" id="qg" role="listbox" tabindex="0" aria-label="질문 목록"></div></div>
+      <div class="side2" id="qd"></div></div>""",
+)
+rep(
+    "번호를 누르면 이전 답과 이후 답이 나란히 나와요.",
+    "질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.",
+)
+rep_re(
+    r"\.qgrid\{grid-template-columns:repeat\(auto-fill.*?\.qgrid button:focus-visible\{[^}]*\}",
+    """.qsp{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}.qsp.no{grid-template-columns:minmax(0,1fr)}.qsp.no>.ql{display:none}.qsp .side2{margin-top:0}
+.ql{display:grid;gap:10px;min-width:0;position:sticky;top:12px}.ql .chip:disabled{opacity:.45;cursor:not-allowed}.ql input{box-sizing:border-box;width:100%;height:36px;padding:0 14px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13.5px var(--ff)}.ql input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.qll{max-height:min(520px,calc(100vh - 220px));min-height:44px;overflow-y:auto;border:1px solid var(--hair);border-radius:6px}.qll:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qll>p{margin:0;padding:14px;font-size:13px;color:var(--mute)}
+.rbar{position:absolute;left:0;top:0;width:2px;background:var(--good);pointer-events:none;transition:transform .18s ease-out,height .18s ease-out}.qll{position:relative}@media(prefers-reduced-motion:reduce){.rbar{transition:none}}
+.qi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;height:38px;padding:0 12px;cursor:pointer;font-size:13px;color:var(--mute);content-visibility:auto;contain-intrinsic-height:38px}.qi+.qi{border-top:1px solid var(--hair)}.qi:hover{color:var(--ink)}.qi[aria-selected=true]{background:var(--bg2);color:var(--ink)}
+.qi>span:first-child{font:12px "JetBrains Mono",var(--ff),monospace;min-width:var(--qw,2ch);text-align:right}.qi>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qi em{font-style:normal;font-size:12px;white-space:nowrap}.qi em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.qi em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.qi em.sb{color:var(--red)}
+@media(max-width:1000px){.qsp{grid-template-columns:minmax(0,1fr)}.ql{position:static}.qll{max-height:240px}}""",
+)
+rep("let CQ=0;", 'let CQ=0,CF="all",CK=[],CP=[],CV=[];')
+rep(
+    "if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;",
+    'if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];const o=t=>`<option>${esc(t)}</option>`;',
+)
+rep(
+    ' $("qgH").hidden=!same;\n if(!same){',
+    ' $("qgH").hidden=!same;$("qsp").classList.toggle("no",!same);\n if(!same){CK=[];',
+)
+rep_re(
+    r" if\(CQ>=same\)CQ=0;\n.*?(?=\$\(\"qd\"\)\.addEventListener\(\"click\")",
+    """ CP=pairs.map(([x,y],i)=>({i,x,y,g:cmpKind(x,y),t:String(y.question||x.question||y.id)})).sort((p,q)=>CG.indexOf(p.g[0])-CG.indexOf(q.g[0])||p.i-q.i);
+ if(CK[0]!==a||CK[1]!==b){CK=[a,b];CF="all";$("qs").value="";CQ=CP[0].i}qlDraw()}
+/* 질문 목록 차례: 나빠짐 → 그대로 오답 → 좋아짐 → 그대로 부분 · 판정 실패 → 그대로 정답 */
+const CG=["w","sb","b","","g"];
+function cmpKind(x,y){const d=rank(y.verdict)-rank(x.verdict);return d<0?["w","나빠짐"]:d>0?["b","좋아짐"]:BAD.has(y.verdict)?["sb","그대로 오답"]:GOOD.has(y.verdict)?["g","그대로 정답"]:["",y.verdict==="partial"?"그대로 부분":"판정 실패"]}
+const QB=document.createElement("i");QB.className="rbar";QB.setAttribute("aria-hidden","true");
+const barTo=(b,e)=>{b.hidden=!e;if(e){b.style.height=e.offsetHeight+"px";b.style.transform=`translateY(${e.offsetTop}px)`}};
+function qlDraw(){const s=$("qs").value.trim().toLowerCase(),n=k=>CP.filter(p=>k==="all"||p.g[0]===k).length;
+ $("qnF").innerHTML=[["all","전체"],["w","나빠짐"],["b","좋아짐"],["sb","그대로 오답"]].map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${CF===k}" ${n(k)?"":"disabled"}>${l}<em>${n(k)}</em></button>`).join("");
+ CV=CP.filter(p=>(CF==="all"||p.g[0]===CF)&&(!s||String(p.i+1)===s||String(p.y.id).toLowerCase().includes(s)||p.t.toLowerCase().includes(s)));
+ const at=CV.findIndex(p=>String(p.i+1)===s);if(at>0)CV.unshift(...CV.splice(at,1));
+ if(CV.length&&(at>=0||!CV.some(p=>p.i===CQ)))CQ=CV[0].i;
+ $("qg").style.setProperty("--qw",String(CP.length).length+"ch");
+ $("qg").innerHTML=CV.map(p=>`<div class="qi" role="option" id="qi${p.i}" data-i="${p.i}" title="${esc(String(p.y.id))}"><span>${p.i+1}</span><span>${esc(p.t)}</span><em class="${p.g[0]}">${p.g[1]}</em></div>`).join("")||"<p>맞는 질문이 없어요</p>";$("qg").append(QB);qlSel()}
+function qlSel(){const L=$("qg"),o=L.querySelector("[aria-selected=true]"),e=CV.length?$("qi"+CQ):null;if(o)o.removeAttribute("aria-selected");if(!e){L.removeAttribute("aria-activedescendant");$("qd").hidden=true;barTo(QB,null);return}
+ e.setAttribute("aria-selected","true");barTo(QB,e);L.setAttribute("aria-activedescendant",e.id);const r=e.getBoundingClientRect(),b=L.getBoundingClientRect();if(r.top<b.top||r.bottom>b.bottom)e.scrollIntoView({block:"nearest"});
+ const {x,y}=CP.find(p=>p.i===CQ),a=DATA.runs[+$("cA").value],z=DATA.runs[+$("cB").value];$("qd").hidden=false;
+ $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(z.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
+""",
+)
+rep_re(
+    r"\$\(\"qg\"\)\.addEventListener\(\"click\"[^\n]*",
+    """$("qg").addEventListener("click",e=>{const b=e.target.closest(".qi");if(!b)return;CQ=+b.dataset.i;qlSel()});
+$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CF=b.dataset.k;qlDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
+$("qs").addEventListener("input",qlDraw);
+const qlKey=e=>{const at=CV.findIndex(p=>p.i===CQ),d={ArrowDown:1,ArrowUp:-1,PageDown:10,PageUp:-10}[e.key],n=d?at+d:e.key==="Home"&&e.target.id==="qg"?0:e.key==="End"&&e.target.id==="qg"?CV.length-1:null;
+ if(n==null||!CV.length||e.isComposing)return;e.preventDefault();CQ=CV[Math.max(0,Math.min(n,CV.length-1))].i;qlSel()};
+$("qg").addEventListener("keydown",qlKey);$("qs").addEventListener("keydown",qlKey);""",
+)
+# 검사 목록: 줄 어디를 눌러도 결과가 열린다. 이름을 끌어서 복사하는 중이면 열지 않는다
+rep(
+    'if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()',
+    'const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)',
+)
+rep(
+    '$("runs").addEventListener("click"',
+    '/* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */\nlet RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);\n$("runs").addEventListener("click"',
+)
+rep(
+    ' if(key==="results")results();',
+    ' if(key==="checks")runBar();if(key==="results")results();',
+)
+rep(
+    '<table class="tbl"><thead><tr><th>검사</th>',
+    '<div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th>',
+)
+rep('<tbody id="runs"></tbody></table>', '<tbody id="runs"></tbody></table></div>')
+rep(
+    ".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--good);padding-left:10px}",
+    ".rel{position:relative}",
+)
+# 재현율 · 정밀도: 풀어 쓴 말 없이 이름만. 뜻은 마우스를 올리면 나온다
+rep(
+    "<span>최근 검사 · 놓치지 않은 비율 (재현율)</span>",
+    '<span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span>',
+)
+rep(
+    "<span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span>",
+    '<span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span>',
+)
+rep(
+    ".tbl tbody tr{cursor:default}",
+    ".tbl tbody tr{cursor:default}#runs tr[data-k]{cursor:pointer}#runs tr[data-k]:hover .go{color:var(--ink);border-bottom-color:var(--ink)}",
+)
+rep(
+    "<span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>",
+    '<span title="사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율 · ${esc(L.recall_of)}</span>',
+)
+rep(
+    "<span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>",
+    '<span title="MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도 · ${esc(L.precision_of)}</span>',
+)
+rep(".ql .chip:disabled{", ".ql .chip{padding:4px 8px}.ql .chip:disabled{")
+# 메뉴: 접히면 로고만 남고, 마우스를 올리거나 키보드로 가면 펴기 버튼으로 바뀐다. 좁은 창에서 펴면 본문 위에 겹쳐 뜨고, 고르면 접힌다
+rep_re(
+    r' const set=m=>\{B\.classList\.toggle\("folded",m\);[^\n]*',
+    """ /* own: 넓은 창에서 사람이 접어 둔 상태(저장함). over: 좁은 창에서 잠깐 펴 둔 상태 */
+ const N=matchMedia("(max-width:1000px)");let own=false,over=false;
+ const show=()=>{const m=N.matches?!over:own,l=m?"메뉴 펴기":"메뉴 접기";B.classList.toggle("folded",m);B.classList.toggle("over",N.matches&&over);F.setAttribute("aria-expanded",String(!m));F.setAttribute("aria-label",l);F.title=m?"":l+" (Ctrl+B)"};
+ const set=m=>{if(N.matches)over=!m;else{own=m;try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}}show()},shut=()=>{if(over){over=false;show()}};
+ N.addEventListener("change",()=>{over=false;show()});document.querySelector(".menu").addEventListener("click",e=>{if(e.target.closest("a"))shut()});B.addEventListener("click",e=>{if(e.target===B)shut()});
+ addEventListener("keydown",e=>{if(e.key==="Escape"&&over&&$("opt").hidden){shut();F.focus()}});""",
+)
+rep_re(
+    r'let m0="";try\{m0=localStorage\.getItem\("marker\.mini"\)\|\|""\}catch\(e\)\{\}set\(!!m0\);',
+    'try{own=!!localStorage.getItem("marker.mini")}catch(e){}show();',
+)
+rep_re(
+    r"@media\(max-width:1000px\)\{\.body\{grid-template-columns:64px minmax\(0,1fr\)\}.*?justify-items:center\}",
+    "@media(max-width:1000px){",
+)
+rep(
+    ".folded .fold{margin:0}",
+    """.folded .fold{margin:0;position:relative}
+.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}.folded .fold svg,.folded .fold:is(:hover,:focus-visible)::before{display:none}.folded .fold:is(:hover,:focus-visible) svg{display:block}
+.folded .fold::after{content:attr(aria-label) "  Ctrl+B";white-space:pre;position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.folded .fold:is(:hover,:focus-visible)::after{display:block}
+@media(max-width:1000px){.body,.body.folded{grid-template-columns:56px minmax(0,1fr);position:relative}.body>.main{grid-column:2}.body.over .side{position:absolute;inset:0 auto 0 0;width:236px;box-sizing:border-box;z-index:50;box-shadow:0 0 24px rgba(0,0,0,.25);animation:sideIn .15s ease-out}.body.over::after{content:"";position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.28)}}
+@keyframes sideIn{from{transform:translateX(-24px);opacity:.4}}@media(prefers-reduced-motion:reduce){.body.over .side{animation:none}}""",
+)
+# 새 검사: 제목 크기를 하나로, 위쪽 선은 하나만, 봇 파일 이름은 한 줄을 다 쓰고, 시작 버튼이 흐리면 이유를 옆에 보인다
+rep('<label>봇 파일<select id="sBot">', '<label class="wide">봇 파일<select id="sBot">')
+rep(
+    '</div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>',
+    '</div><div class="goB"><small id="sWhy" role="status"></small><button class="btn" type="submit" id="sGo" aria-describedby="sWhy" disabled>검사 시작하고 실시간 보기 →</button></div></div>',
+)
+rep(
+    "#v-setup{padding-bottom:16px}",
+    "#v-setup{padding-bottom:16px}#v-setup .ph1{border-bottom:0;padding-bottom:0}.form legend{padding:0;align-items:baseline;gap:12px}.form legend>span:first-child,.pfh b{font-size:15px;font-weight:700;color:var(--ink)}.form legend .mono{overflow-wrap:anywhere}.goB{display:flex;align-items:center;justify-content:flex-end;gap:8px 14px;flex-wrap:wrap;flex:none;max-width:60%}.goB small{font-size:13px;color:var(--ink)}.goB small:empty{display:none}",
+)
+rep(
+    ' go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+    ' $("sBot").title=b?$("sBot").selectedOptions[0].textContent:"";\n $("sWhy").textContent=RUNNING?"":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 설정 파일이 없어요":!q?"질문 파일을 골라 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+)
+
+# 비교: 버튼 크기를 다른 화면과 맞춘다. 설명 물음표는 제목 옆으로, 저장은 결과의 내보내기와 같은 버튼으로
+rep(
+    '<div class="ph1"><div><h1>비교</h1></div>',
+    '<div class="ph1"><div class="cmpT"><h1>비교</h1><!--tq--></div>',
+)
+rep(
+    '<button class="btn" type="button" id="cSave"',
+    '<button class="tbtn" type="button" id="cSave"',
+)
+_tq = re.search(
+    r'      <div class="tqr">(<span class="tq">.*?</span></span></span>)</div>\n',
+    t,
+    re.S,
+)
+rep(_tq[0], "")
+rep("<!--tq-->", _tq[1])
+rep(
+    ".tqr{position:relative;z-index:30;height:0}.tq{position:absolute;right:0;top:8px}",
+    "#v-compare .ph1{align-items:center}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}",
+)
+rep(
+    ".tq>.tip{position:absolute;top:100%;right:0;",
+    ".tq>.tip{position:absolute;top:100%;left:0;",
+)
+rep("gap:16px;align-items:end;max-width:860px}", "gap:16px;align-items:end}")
+rep(
+    ".pick select{width:100%;height:38px;",
+    ".pick select{width:100%;height:36px;font:13.5px var(--ff);",
+)
+rep("font-size:16px;line-height:38px;", "font-size:16px;line-height:36px;")
+rep(
+    ".cmpT{display:flex",
+    "#cSave{box-sizing:border-box;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px}#cSave:disabled{opacity:.45;cursor:not-allowed}.cmpT{display:flex",
+)
+
+# 내보내기 · 저장: 글자 없는 작은 아이콘 버튼. 이름은 마우스를 올리거나 키보드로 가면 아래에 뜬다
+_up = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>'
+rep(
+    '<button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (준비 중)</button>',
+    '<button class="icb" type="button" aria-disabled="true" aria-label="파일로 내보내기 · 준비 중">'
+    + _up
+    + "</button>",
+)
+rep_re(
+    r'<button class="tbtn" type="button" id="cSave"([^>]*)>파일로 저장</button>',
+    '<button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave">'
+    + _up
+    + "</button>",
+)
+rep_re(
+    r"#cSave\{box-sizing[^}]*\}#cSave:disabled\{[^}]*\}",
+    ".icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}",
+)
+
+# 위치: 어느 화면이든 제목 · 설명 · 첫 구분선 · 본문이 같은 자리에서 시작하고, 오른쪽 버튼은 제목 줄 가운데에 온다
+rep(
+    "#v-results .ph1{padding:18px 0 14px}#v-results .ph1 p{font-size:13.5px;margin-top:6px}#v-results .ph1{align-items:flex-start}",
+    "#v-results .ph1{padding-bottom:14px}",
+)
+rep("#v-compare .ph1{align-items:center}", "")
+rep("#v-results .grid2{margin-top:16px}", "#v-results .grid2{margin-top:18px}")
+rep(
+    "\n</style>",
+    """
+/* 위치 맞추기 */
+.ph1{align-items:flex-start;flex-wrap:nowrap}.ph1>div:first-child{flex:1;min-width:0}.ph1 .acts{flex:none;align-self:flex-end;margin-bottom:-10px}#v-results .ph1 .acts{margin-bottom:-4px}#cSave{margin-right:-9px}
+.form{margin-top:21px}.nums:not(.six){grid-template-columns:repeat(5,minmax(0,1fr))}.nums:not(.six)>div{padding-top:18px;padding-bottom:16px}.qsgrid{margin-top:4px}
+/* 목록의 첫 글자는 모두 왼쪽 선에서 10px */
+.qtab :is(th,td):first-child{padding-left:10px}.dlist button{padding-inline:10px}.dlist li.m{padding-inline:10px}
+/* 두 칸은 상자 테두리가 아니라 글자 첫 줄을 맞춘다 */
+.qtab td,.qtab td.exp{vertical-align:baseline}.qtab td:last-child{vertical-align:middle}
+@container(min-width:1080px){#v-questions .qsets{margin-top:12px}}
+.qsp .side2{grid-template-rows:auto auto auto 1fr}.qsp .side2>div:not(.cmpE){display:grid;grid-row:1/-1;grid-template-rows:subgrid}
+/* 비교: 점수는 한 줄로 줄이고, 질문마다 보기가 창 아래 끝까지 채운다. 목록과 답은 각자 안에서 스크롤된다 */
+#v-compare:not([hidden]){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:18px}#v-compare>*{flex:none}
+.cmpN{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin:14px 0 0;padding:10px 0;border:solid var(--hair);border-width:1px 0;list-style:none;font-size:12px;color:var(--mute)}.cmpN:empty{display:none}.cmpN li{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.cmpN b{font-size:15px;font-weight:500;color:var(--ink)}.cmpN li:first-child{font-size:13.5px}.cmpN li:first-child b{font-size:21px;letter-spacing:-.02em}.cmpN .up{color:var(--good)}.cmpN .dn{color:var(--red)}
+#qgH{margin:20px 0 0}#qgH h2{margin:0;font-size:15px;line-height:1.4}
+#v-compare>.qsp:not(.no){flex:1 0 240px;min-height:0;margin-top:8px;align-items:stretch;grid-template-rows:minmax(0,1fr)}.qsp .side2{overflow:auto}
+.qsp .ql{position:static;margin-top:9px;display:flex;flex-direction:column}.qsp .ql>*{flex:none}.qsp .ql>.qll{flex:1 1 0;max-height:none}
+@media(max-width:1000px){.qsp:not(.no){grid-template-columns:250px minmax(0,1fr)}.qsp .side2{grid-template:none/minmax(0,1fr);align-content:start}.qsp .side2>div:not(.cmpE){display:block;grid-row:auto}.qsp .side2>div+div{border-left:0;border-top:1px solid var(--hair)}}
+</style>""",
+)
+rep("${idW(vis)}px", "${idW(vis)+6}px")
+rep_re(r"\.delta\{width.*?\.delta td\.r,\.delta th\.r\{[^}]*\}\n", "")
+rep(
+    '<table class="delta" id="dt"></table>',
+    '<ul class="cmpN" id="dt" aria-label="점수 비교: 이전, 이후, 변화"></ul>',
+)
+rep(' id="qgH" style="margin-top:34px"', ' id="qgH"')
+rep_re(
+    r'\(sameQ\?"":`<span>겹치는 질문 \$\{same\}개만 비교해요</span>`\)',
+    "`<span>${sameQ?`질문 ${same}개`:`겹치는 질문 ${same}개만 비교해요`}</span>`",
+)
+rep_re(
+    r'\$\("dt"\)\.innerHTML=`<thead>.*?</tbody>`;',
+    """$("dt").innerHTML=rows.filter((r,i)=>!i||r[1]||r[2]).map(([l,x,y,dir,u])=>{const d=y-x;return`<li>${l} <b>${x}${u} → ${y}${u}</b> <span class="${d*dir>0?"up":d?"dn":""}">${d>0?"+":""}${d?d+(u&&"%p"):"그대로"}</span></li>`}).join("");""",
+)
+rep(
+    '$("qd").innerHTML=`<div><div class="lb">',
+    '$("qd").scrollTop=0;$("qd").innerHTML=`<div><div class="lb">',
+)
+
+# 문서: 고른 검사에 쓰인 문서부터, 문제 있는 문서가 위로. 결과의 "정답 쪽"에서 바로 열리고, PDF를 화면에서 넣는다
+rep(
+    '<div class="ph1"><div><h1 id="dcT"></h1><p id="dcP"></p></div></div><p class="dcmsg" id="dcNone" hidden>문서가 없어요. 이 폴더의 data/ 아래에 PDF를 넣고 창을 다시 열어 주세요.</p>',
+    '<div class="ph1"><div><h1 id="dcT"></h1><p id="dcP"></p></div><div class="acts"><button class="btn" type="button" id="dcAdd">문서 추가</button></div></div><p class="dcadd" id="dcAddM" role="status"></p><div class="dcv" id="dcV"><div class="chips" id="dcView"></div><label id="dcRunL">검사 <select id="dcRun"></select></label></div><p class="dcmsg" id="dcNone" hidden>아직 문서가 없어요. 오른쪽 위 "문서 추가"로 PDF를 넣어 주세요.</p>',
+)
+rep(
+    '<p class="m" id="dcMore"></p>',
+    '<p class="m" id="dcMore"></p><p class="m" id="dcNo"></p>',
+)
+rep(
+    "</style>",
+    """.dcv{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}#dcRunL{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-width:0}#dcRun{max-width:340px;height:30px;padding:0 8px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13px var(--ff)}
+.dcadd{margin:12px 0 0;font-size:13.5px}.dcadd:empty{display:none}.dcadd .bad{color:var(--red)}#dcAdd:disabled{opacity:.45;cursor:not-allowed}#dcNo{margin:4px 0 0}#dcMini{margin-top:14px}#dcNo:empty,#dcMore:empty{display:none}
+#dcList.long{max-height:60vh;overflow:auto}#v-docs .dnew{margin-left:8px;font-size:11.5px;color:var(--good)}#v-docs .dlist .ocr{margin-left:0}.dcwho{margin:0 0 14px;padding:10px 12px;border:1px solid var(--hair);border-radius:6px;font-size:13.5px;line-height:1.5}
+</style>""",
+)
+rep(
+    r"""where=[it.goldSource,(it.goldPages||[]).length?it.goldPages.join(", ")+"쪽":""].filter(Boolean).join(" · "),src=it.sources||[];""",
+    r"""gp=it.goldPages||[],gb=(n,t)=>`<button type="button" class="go gp"${n==null?"":` data-g="${esc(n)}"`} aria-label="${esc(t)} · 문서 화면에서 열기">${esc(t)}</button>`,where=it.goldSource?esc(it.goldSource)+" · "+(gp.length?gp.map(n=>gb(n,n+"쪽")).join(" "):gb(null,"문서 열기")):(gp.length?esc(gp.join(", "))+"쪽 · ":"")+(it.type==="trap"?"":"시험지에 근거 문서 이름이 없어요."),src=it.sources||[];""",
+)
+rep(
+    '<span class="fl">정답 쪽</span>${esc(where)}</p>',
+    '<span class="fl">정답 쪽</span>${where}</p>',
+)
+rep(
+    '$(p.rows).addEventListener("click",e=>{const el=e.target.closest(".ri");',
+    '$(p.rows).addEventListener("click",e=>{const g=e.target.closest(".gp");if(g){window.openDoc(IT[+g.closest(".ri").dataset.i].goldSource,g.dataset.g?+g.dataset.g:null);return}const el=e.target.closest(".ri");',
+)
+rep_re(
+    r' /\* 문서: DATA\.documents = data/ 아래 PDF 이름.*? \$\("dcq"\)\.addEventListener\("input",e=>\{dq=e\.target\.value;drawDocs\(\)\}\);\}\n',
+    r""" /* 문서: DATA.documents = data/ 아래 PDF 이름. 쪽 글은 창이 read_document로, 지금 보이는 문서만 하나씩 읽는다 */
+ const DOCS=()=>(DATA&&DATA.documents)||[],DR={},DSHOW=20,DNEW=new Set();let dsel=null,dpick=false,dpg=null,dwant=null,dmiss="",dq="",dname="",dbusy=false,dview="run",drun=null;
+ const DN=new Map(),dnorm=s=>{s=String(s||"");let v=DN.get(s);if(v===undefined){v=s.normalize("NFC").split(/[\\/]/).pop().replace(/\.pdf$/i,"").replace(/\s+/g," ").trim().toLowerCase();DN.set(s,v)}return v};
+ const dhit=(d,src)=>{const a=dnorm(d.name),b=dnorm(src);return!!b&&(a===b||a.startsWith(b+" "))};
+ /* 이 문서를 근거로 쓴 질문. k를 주면 그 검사만, 없으면 최근 결과 먼저 · 아직 안 돌린 시험지는 그다음. 같은 질문은 한 번만 */
+ function duse(d,k){const out=[],seen=new Set(),add=(id,q,o)=>{const x=id+"\n"+q;if(seen.has(x))return;seen.add(x);out.push({id,q,...o})};
+  DATA.runs.forEach((r,n)=>(k==null||k===n)&&r.items.forEach((it,i)=>{const own=dhit(d,it.goldSource),gold=own?(it.goldPages||[]).map(Number):[],bot=(it.sources||[]).filter(s=>dhit(d,s.source)).map(s=>Number(s.page));
+   if(own||bot.length)add(String(it.id),it.question||"",{own,gold,bot,run:n,i,verdict:it.verdict,name:r.name})}));
+  if(k==null)QS().forEach((s,n)=>s.rows.forEach(r=>{if(dhit(d,r.source))add(r.id,r.text||"",{own:true,gold:(r.pages||[]).map(Number),bot:[],set:n,name:s.name})}));return out}
+ /* 문서마다 근거 질문 수. 결과나 시험지가 바뀔 때만 다시 센다 (문서가 수천 개라 그릴 때마다 세면 멈춘다) */
+ let UC={};const dcount=()=>{const r=DATA.runs,q=DATA.questionSets,l=DATA.documents;if(UC.r===r&&UC.n===r.length&&UC.q===q&&UC.l===l)return UC.m;
+  const src=new Set();r.forEach(x=>x.items.forEach(it=>{src.add(it.goldSource);(it.sources||[]).forEach(s=>src.add(s.source))}));QS().forEach(s=>s.rows.forEach(x=>src.add(x.source)));
+  const list=[...src],m=new Map(DOCS().map(d=>[d.path,list.some(s=>dhit(d,s))?duse(d).length:0]));UC={r,n:r.length,q,l,m};return m};
+ /* 고른 검사에 쓰인 문서: 정답 근거 + 봇이 참고한 문서. PC에 없는 것도 이름으로 넣고, 방금 추가한 것은 늘 보인다 */
+ let RC={};const inRun=()=>dview==="run"&&DATA.runs.length>0,rdocs=()=>{const r=DATA.runs[RUN],l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.n===DNEW.size)return RC;
+  const src=new Set();let none=0;r.items.forEach(it=>{if(it.goldSource)src.add(it.goldSource);else if(it.type!=="trap")none++;(it.sources||[]).forEach(s=>s.source&&src.add(s.source))});
+  const S=[...src].sort((a,b)=>b.length-a.length),list=DOCS().filter(d=>DNEW.has(d.path)||S.some(s=>dhit(d,s)));
+  S.forEach(s=>{if(!list.some(d=>dhit(d,s)))list.push({name:String(s).split(/[\\/]/).pop().replace(/\.pdf$/i,""),path:"?"+s,miss:true})});
+  RC={r,l,n:DNEW.size,none,list:list.map(d=>({d,use:duse(d,RUN)}))};return RC};
+ const hard=d=>{const r=DR[d.path];return r&&r.pages?r.pages.filter(p=>p.ocr):[]},pic=p=>p.why.length===1&&p.why[0]==="그림이 많은 쪽",on=(use,p)=>use.filter(x=>x.gold.includes(p)||x.bot.includes(p));
+ /* 문제 있는 문서가 위로: 방금 추가 → PC에 없거나 못 연 문서 → 못 읽는 쪽에 질문이 걸린 문서 → 못 읽는 쪽이 있는 문서 */
+ const drank=x=>{const h=hard(x.d);x.bad=h.filter(p=>!pic(p)).length;x.pic=h.length-x.bad;x.rel=x.use.filter(q=>h.some(p=>q.gold.includes(p.page)||q.bot.includes(p.page))).length;x.u=x.use.length;
+  x.k=DNEW.has(x.d.path)?5:x.d.miss?(x.use.some(q=>q.own)?4:1):(DR[x.d.path]||{}).error?4:x.rel?3:h.length?2:0;return x};
+ const dvis=()=>{const q=dnorm(dname),ok=d=>!q||dnorm(d.name).includes(q);let l;if(inRun())l=rdocs().list.filter(x=>ok(x.d)).map(x=>({...x}));
+  else{const c=dcount();l=DOCS().filter(ok).map(d=>({d,u:DNEW.has(d.path)?1e9:c.get(d.path)||0})).sort((a,b)=>b.u-a.u).slice(0,DSHOW).map(({d})=>({d,use:duse(d)}))}
+  return l.map(drank).sort((a,b)=>b.k-a.k||b.rel-a.rel||b.bad-a.bad||b.u-a.u)};
+ $("dcT").textContent="문서";$("dcP").textContent="정답의 근거가 되는 문서를 제대로 읽을 수 있는지 봐요. 못 읽는 쪽에서 나온 질문은 봇이 틀려도 문서 탓일 수 있어요.";
+ $("dcq").placeholder="이 문서에서 글자 찾기";$("dcq").setAttribute("aria-label","이 문서에서 글자 찾기");$("dcn").addEventListener("input",e=>{dname=e.target.value;drawDocs()});
+ const plist=a=>a.slice(0,5).map(p=>p.page).join(", ")+"쪽"+(a.length>5?" 외 "+(a.length-5)+"쪽":"");
+ const dst=x=>{const r=DR[x.d.path];if(x.d.miss)return'<span class="st fail">이 PC에 없어요</span>';if(!r)return'<span class="st">읽기 전</span>';if(r.error)return`<span class="st fail">읽기 실패</span> <span class="m">${esc(r.error)}</span>`;
+  const h=hard(x.d),t=[];if(x.bad)t.push(x.bad===r.pages.length?"모든 쪽을 못 읽어요":`못 읽는 쪽 ${x.bad}개`);if(x.pic)t.push(`그림이 많은 쪽 ${x.pic}개`);
+  return h.length?`<span class="ocr" title="${esc(plist(h))}">${t.join(" · ")}</span> <span class="m">관련 질문 ${x.rel}개</span>`:'<span class="st okk">모두 읽었어요</span>'};
+ async function dload(){const api=window.pywebview&&window.pywebview.api;if(dbusy||!api)return;dbusy=true;
+  try{for(;;){if($("v-docs").hidden)break;const sel=DOCS().find(d=>d.path===dsel),n=sel&&!DR[dsel]?sel:(dvis().find(x=>!x.d.miss&&!DR[x.d.path])||{}).d;if(!n)break;
+   try{DR[n.path]=await api.read_document(n.path)}catch(e){DR[n.path]={error:"읽지 못했어요"}}drawDocs(true)}}finally{dbusy=false}}
+ window.addEventListener("pywebviewready",()=>{$("dcAdd").disabled=false;if(!$("v-docs").hidden)drawDocs()});$("dcAdd").disabled=!window.pywebview;
+ const wrong=v=>v!=null&&["bad","part"].includes(bucket(v));
+ const uses=(us,p)=>us.length?`<div class="dcuse">${us.map(x=>`<div><p><span class="mono">${esc(x.id)}</span> ${esc(x.q)}</p><div>${x.run!=null?ctag(x.verdict):'<span class="m">아직 안 돌림</span>'}<span class="m">${(p==null?x.own:x.gold.includes(p))?"정답 근거"+(p==null&&x.gold.length?" "+x.gold.join(", ")+"쪽":""):"봇이 참고한 쪽"} · ${esc(x.name)}</span><button type="button" class="go" ${x.run!=null?`data-r="${x.run}" data-i="${x.i}">결과에서 보기`:`data-s="${x.set}">시험지에서 보기`} →</button></div></div>`).join("")}</div>`:'<p class="m">없어요.</p>';
+ /* 바뀐 칸만 다시 그린다: 문서를 읽는 동안에도 골라 둔 글자가 풀리지 않게 */
+ const put=(id,h)=>{const e=$(id);if(e.__h!==h){e.innerHTML=h;e.__h=h}};
+ window.drawDocs=again=>{const all=DOCS(),runs=DATA.runs,run=inRun();if(run&&drun!==runs[RUN]){drun=runs[RUN];if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}
+  const vis=dvis(),has=all.length>0||vis.length>0||run;$("dcV").hidden=!runs.length;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;
+  if(runs.length){$("dcView").innerHTML=[["run","이 검사에 쓰인 문서",rdocs().list.filter(x=>x.d.miss||x.use.length).length],["all","전체 문서",all.length]].map(([k,l,n])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${dview===k}">${l}<em>${n}</em></button>`).join("");
+   $("dcRunL").hidden=!run;$("dcRun").innerHTML=runs.map((r,k)=>`<option value="${k}"${k===RUN?" selected":""}>${esc(r.name)}</option>`).join("")}
+  const wait=vis.filter(x=>!x.d.miss&&!DR[x.d.path]).length;
+  /* 사람이 고르기 전에는 다 읽은 뒤 맨 위(가장 문제인) 문서를 연다 */
+  let cur=vis.find(x=>x.d.path===dsel);if(!cur||(!dpick&&!wait)){const c=vis[0];if(c&&c.d.path!==dsel){dsel=c.d.path;dpg=null}cur=c}
+  const sum=k=>vis.reduce((a,x)=>a+x[k],0),rel=new Set(vis.flatMap(x=>{const h=hard(x.d);return x.use.filter(q=>h.some(p=>q.gold.includes(p.page)||q.bot.includes(p.page))).map(q=>q.id+"\n"+q.q)})).size;
+  const gone=vis.filter(x=>x.d.miss).length,none=gone===vis.length;
+  $("dcMini").innerHTML=[[vis.length,(run?"문서":"보이는 문서")+(gone?` · PC에 없음 ${gone}개`:"")],[none?"–":sum("bad"),"못 읽는 쪽"],[none?"–":sum("pic"),"그림이 많은 쪽"],[none?"–":rel,"관련 질문"]].map(([b,l])=>`<div><b>${b}</b><span>${l}</span></div>`).join("");
+  $("dcn").hidden=(run?rdocs().list.length:all.length)<=DSHOW;
+  $("dcMore").textContent=[!run&&all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 질문이 근거로 쓴 문서가 먼저 나와요.`:"",wait&&window.pywebview?`${vis.length}개 중 ${vis.length-wait}개를 확인했어요. 나머지를 읽는 중이에요.`:""].filter(Boolean).join(" ");
+  $("dcNo").textContent=run&&rdocs().none?`질문 ${rdocs().none}개는 시험지에 근거 문서 이름이 없어서 여기서 확인할 수 없어요.`:"";
+  $("dcList").classList.toggle("long",vis.length>DSHOW);put("dcList",vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}</span><span class="m">${r&&r.pages?r.pages.length+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`);
+  $("dcName").textContent=cur?cur.d.name:"";document.querySelector("#v-docs .dcgrid").hidden=!cur;if(!cur){if(!again)dload();return}
+  const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=!r||!r.pages;
+  if(!r||r.error){put("chunks",`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`);
+   const show=d.miss||r;$("chunkD").hidden=!show;if(show)put("chunkD",`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`);if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
+  let go=false;if(dwant!=null){const w=dwant;dwant=null;go=true;dmiss=w>0&&!r.pages.some(p=>p.page===w)?`이 문서는 ${r.pages.length}쪽까지라서 ${w}쪽이 없어요. 시험지의 쪽 번호를 확인해 주세요.`:"";if(w>0)dpg=w}
+  if(!r.pages.some(p=>p.page===dpg)){const h=hard(d);dpg=(h.find(p=>on(cur.use,p.page).length)||r.pages.find(p=>on(cur.use,p.page).length)||h[0]||r.pages[0]||{}).page}
+  const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,tag=p=>p.ocr?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";
+  put("chunks",ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>');$("chunks").scrollTop=top;
+  const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(cur.use,p.page),bad=us.some(x=>x.run!=null&&x.gold.includes(p.page)&&wrong(x.verdict));
+  put("chunkD",`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>
+   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`)}
+  if(go)setTimeout(()=>{const c=$("chunks").querySelector("[aria-pressed=true]"),b=$("chunks");if(c)b.scrollTop+=c.getBoundingClientRect().top-b.getBoundingClientRect().top;see()});
+  if(!again)dload()};
+ const dgo=(p,pick)=>{dsel=p;dpick=pick;dpg=null;dmiss="";dq=$("dcq").value="";$("chunks").scrollTop=0};
+ /* 결과의 "정답 쪽"에서: 지금 검사의 그 문서 · 그 쪽. page가 null이면 문서만 연다 */
+ window.openDoc=(src,page)=>{dview="run";dname=$("dcn").value="";const l=rdocs().list,x=l.find(x=>dnorm(x.d.name)===dnorm(src))||l.find(x=>dhit(x.d,src));if(x)dgo(x.d.path,true);drun=DATA.runs[RUN];dwant=page==null?0:page;location.hash="docs"};
+ $("dcView").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b||b.dataset.k===dview)return;dview=b.dataset.k;dname=$("dcn").value="";dgo(null,false);$("dcList").scrollTop=0;drawDocs()});
+ $("dcRun").addEventListener("change",e=>{loadRun(+e.target.value);dname=$("dcn").value="";dgo(null,false);drawDocs()});
+ $("dcAdd").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api,b=$("dcAdd"),m=$("dcAddM");if(!api||b.disabled)return;b.disabled=true;try{const r=await api.add_documents();if(!r)return;
+  DATA.documents=r.documents;r.added.forEach(p=>{delete DR[p];DNEW.add(p)});m.innerHTML=[r.added.length?`${r.added.length}개를 넣었어요. 목록 맨 위에 있어요.`:"",r.same.length?`${esc(r.same.map(x=>x.name).join(", "))}: 이미 있는 문서예요.`:""].filter(Boolean).map(x=>`<span>${x}</span>`).concat(r.errors.map(x=>`<span class="bad">${esc(x.name)}: ${esc(x.error)}</span>`)).join("<br>");
+  const f=r.added[0]||(r.same[0]||{}).path;if(f){if(!r.added.length&&inRun()&&!rdocs().list.some(x=>x.d.path===f))dview="all",dname=$("dcn").value=DOCS().find(d=>d.path===f).name;else dname=$("dcn").value="";dgo(f,true)}drawDocs()}
+  catch(e){m.innerHTML='<span class="bad">문서를 넣지 못했어요. 다시 해 주세요.</span>'}finally{b.disabled=false}});
+ $("dcList").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dgo(b.dataset.p,true);drawDocs()}});
+ $("chunks").addEventListener("click",e=>{const b=e.target.closest(".chunk");if(b){dpg=+b.dataset.c;dmiss="";drawDocs()}});
+ $("chunkD").addEventListener("click",e=>{const b=e.target.closest(".go");if(!b)return;if(b.dataset.s){cs=+b.dataset.s;qf="all";location.hash="questions"}else{if(+b.dataset.r!==RUN)loadRun(+b.dataset.r);R.filter="all";R.jump=+b.dataset.i;R.page=Math.floor(R.jump/10);location.hash="results"}});
+ $("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()});}
+""",
+)
+
+# 비교: 다른 화면처럼 짧은 설명 한 줄. 자세한 설명은 ?를 눌러서 본다
+rep('<div class="ph1"><div class="cmpT">', '<div class="ph1"><div><div class="cmpT">')
+rep_re(
+    r"조심해 주세요\.</span></span></span></div>",
+    "조심해 주세요.</span></span></span></div><p>두 검사를 나란히 놓고 달라진 답을 봐요.</p></div>",
+)
+rep(
+    'aria-label="이 화면 설명" aria-describedby="tCmp"',
+    'aria-label="이 화면 설명" aria-expanded="false" aria-controls="tCmp"',
+)
+rep('<span class="tip" role="tooltip" id="tCmp">', '<span class="tip" id="tCmp">')
+rep(
+    ".tq:hover>.tip,.tq:focus-within>.tip{display:block}.tq.off>.tip{display:none}",
+    ".tq.on>.tip{display:block}.tq.on>button{background:var(--ink);border-color:var(--ink);color:var(--bg)}",
+)
+rep(
+    ".tq>button{all:unset;box-sizing:border-box;cursor:help;",
+    ".tq>button{all:unset;box-sizing:border-box;cursor:pointer;",
+)
+rep(
+    "word-break:keep-all;display:none;pointer-events:none}",
+    "word-break:keep-all;display:none}",
+)
+rep_re(
+    r'/\* 네모 "\?" 설명은 Esc로.*?classList\.remove\("off"\)\)\)\);',
+    """/* 네모 "?" 설명: 누르면 열리고, 다시 누르거나 바깥을 누르거나 Esc면 닫힌다 */
+{const tq=(q,on)=>{q.classList.toggle("on",on);q.querySelector("button").setAttribute("aria-expanded",on)},shut=x=>document.querySelectorAll(".tq.on").forEach(q=>q!==x&&tq(q,false));
+document.addEventListener("click",e=>{const q=e.target.closest(".tq");shut(q);if(q&&e.target.closest("button"))tq(q,!q.classList.contains("on"))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});addEventListener("hashchange",()=>shut())}""",
+)
+
+# 옵션: 줄마다 이름과 설명은 왼쪽, 값은 오른쪽 끝. 켜고 끄는 것은 스위치. 바꾸면 바로 적용 · 저장된다 (확인 · 취소 없음)
+rep(
+    "</style>",
+    """#opt .orow{grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}#opt .orow>.ol{min-width:0}#opt .ol label{font-size:13.5px;color:var(--ink)}#opt .ol small{display:block;margin-top:3px;color:var(--mute);font-size:12.5px;line-height:1.5;word-break:keep-all}
+#opt .ctl{display:flex;justify-content:flex-end;max-width:340px;font-size:13px;color:var(--mute);text-align:right;overflow-wrap:anywhere}#opt .ctl:empty{display:none}#opt .orow select{width:auto;min-width:190px;max-width:260px;text-align:left}#opt .ctl kbd{font:12px "JetBrains Mono",var(--ff),monospace;border:1px solid var(--hair2);border-radius:4px;padding:1px 6px;background:var(--bg2);color:var(--ink);white-space:nowrap}
+#opt .soon{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:var(--bg3);color:var(--mute);font-size:11.5px;line-height:1.5;white-space:nowrap}#opt .ogrp{margin-top:24px;font-size:13.5px;font-weight:600;color:var(--ink)}#opt .ogrp:first-child{margin-top:14px}#opt .ogrp::after{display:none}
+.sw{position:relative;display:block;width:36px;height:20px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sw i{display:block;height:100%;border-radius:10px;background:var(--dim);pointer-events:none;transition:background .15s}.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked+i{background:var(--good)}.sw input:checked+i::after{transform:translateX(16px)}.sw input:focus-visible+i{outline:2px solid var(--lime);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.35}@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+#onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
+@media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
+</style>""",
+)
+rep_re(
+    r" const chk=\(k,l\)=>.*?\n const num=.*?\n const txt=.*?\n",
+    """ const swi=(k,l)=>`<span class="sw"><input type="checkbox" role="switch" ${k?`data-k="${k}"`:"disabled"} aria-label="${l}"><i></i></span>`;
+""",
+)
+rep(
+    ',soon=val(T({en:"Coming soon",ko:"준비 중"}));',
+    ',SOON=`<span class="soon">${T({en:"Coming soon",ko:"준비 중"})}</span>`;\n /* 한 줄: [이름, 오른쪽 값이나 조작, 설명, 준비 중인가] */',
+)
+rep(
+    'chk("compact",{en:"Compact rows in lists and tables",ko:"목록과 표를 촘촘하게 보기"}),null]',
+    'swi("compact","촘촘하게 보기"),{en:"Compact rows in lists and tables",ko:"목록과 표의 줄 간격을 좁혀요."}]',
+)
+rep('{en:"Density",ko:"밀도"}', '{en:"Compact view",ko:"촘촘하게 보기"}')
+rep(
+    '[{en:"Connection test",ko:"연결 테스트"},soon,null]',
+    '[{en:"Connection test",ko:"연결 테스트"},"",{en:"Checks that the key works.",ko:"키가 제대로 되는지 눌러서 확인해요."},true]',
+)
+rep(
+    'soon,{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."}]',
+    '"",{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."},true]',
+)
+rep(
+    'soon,{en:"A small judge model. It will look before the LLM from m6.",ko:"작은 채점 모델이에요. m6부터 LLM보다 먼저 볼 예정이에요."}]',
+    '"",{en:"A small judge model that will look before the LLM.",ko:"작은 채점 모델이에요. 나중에 LLM보다 먼저 답을 볼 거예요."},true]',
+)
+rep(
+    'val(T({en:"Set in each bot file (timeout_sec)",ko:"봇 파일마다 따로 (timeout_sec)"})),null]',
+    'val(T({en:"Per bot",ko:"봇마다 따로"})),{en:"Change it in New check.",ko:"새 검사 화면에서 봇마다 바꿔요."}]',
+)
+rep(
+    'soon,{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."}]',
+    '"",{en:"Questions are asked one at a time for now.",ko:"지금은 질문을 하나씩 차례로 물어요."},true]',
+)
+rep(
+    'val(T({en:"Up to 3 tries, or max_attempts in the bot file",ko:"3번까지, 봇 파일의 max_attempts로 바꿈"})),null]',
+    'val(T({en:"Up to 3 tries",ko:"3번까지"})),{en:"Change max_attempts in the bot file.",ko:"봇 파일의 max_attempts로 바꿔요."}]',
+)
+rep(
+    'soon,{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."}]',
+    '"",{en:"There is no automatic stop yet.",ko:"아직은 비용이 커져도 저절로 멈추지 않아요."},true]',
+)
+rep(
+    'val(T({en:"Marked in Documents",ko:"문서 화면에 OCR 필요로 표시"})),{en:"OCR itself is not built in yet.",ko:"OCR 자체는 아직 없어요."}]',
+    '"",{en:"Marked in Documents. OCR itself is not built in yet.",ko:"문서 화면에 \\"못 읽음\\"으로 표시해요. 그림에서 글자를 읽는 기능은 아직 없어요."}]',
+)
+rep_re(
+    r'`<span>\$\{T\((\{en:"Documents and results stay.*?\})\)\}</span>`,null\]',
+    '"",{en:"Documents and results stay on this machine. Questions go to the bot you test. With AI judging, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, AI로 채점하면 채점할 글이 OpenAI로도 가요."}]',
+)
+rep(
+    '[{en:"De-identify",ko:"개인정보 가리기"},soon,',
+    '[{en:"De-identify",ko:"개인정보 가리기"},swi(null,"개인정보 가리기 · 준비 중"),',
+)
+rep(
+    '개인정보가 든 문서나 질문은 쓰지 마세요."}]',
+    '개인정보가 든 문서나 질문은 쓰지 마세요."},true]',
+)
+rep(
+    'val(T({en:"Question and answer text is kept in the runs folder",ko:"질문과 답 원문이 결과 폴더에 남아요"})),null]',
+    '"",{en:"Question and answer text is kept in the runs folder.",ko:"질문과 답 원문이 결과 폴더에 남아요."}]',
+)
+rep(
+    '{en:"When a check ends",ko:"검사가 끝나면"},soon,{en:"System notification and sound.",ko:"시스템 알림과 소리예요."}]',
+    '{en:"When a check ends",ko:"검사가 끝나면 알리기"},swi(null,"검사가 끝나면 알리기 · 준비 중"),{en:"System notification and sound.",ko:"시스템 알림과 소리로 알려 줘요."},true]',
+)
+rep('[null,[[{en:"Shortcuts",ko:"단축키"},`<table class="keys">${[[', "[null,[...[[")
+rep_re(
+    r'"Tab"\]\]\.map\(r=>`<tr>.*?</table>`,null\]\]\]\]\}',
+    '"Tab"]].map(r=>[r[0],`<kbd>${r[1]}</kbd>`,null]),[{en:"Pause or resume",ko:"일시정지 · 계속"},"",null,true],[{en:"Re-judge",ko:"다시 채점"},"",null,true]]]]}',
+)
+rep(
+    '[{en:"Updates",ko:"업데이트"},soon,null]',
+    '[{en:"Updates",ko:"업데이트"},"",null,true]',
+)
+rep(
+    ' const opt=$("opt"),body=$("obody"),nav=$("onav");',
+    """ const opt=$("opt"),body=$("obody"),nav=$("onav");
+ const NI={appearance:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',models:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',run:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',data:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>',privacy:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',notify:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"/>',keymap:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>',about:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'};
+ const nic=k=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NI[k]}</svg>`;""",
+)
+rep(
+    'aria-selected="${s.id===page}">${hl(',
+    'aria-selected="${s.id===page}">${nic(s.id)}${hl(',
+)
+rep(
+    '`<div class="orow"><label>${hl(T(r[0]),q.trim())}</label><div class="ctl">${r[1]}${r[2]?(typeof r[2]==="string"?r[2]:`<small>${T(r[2])}</small>`):""}</div></div>`',
+    '`<div class="orow"><div class="ol"><label>${hl(T(r[0]),q.trim())}</label>${r[3]?SOON:""}${r[2]?`<small>${T(r[2])}</small>`:""}</div><div class="ctl">${r[1]}</div></div>`',
+)
+rep(
+    'else if(el.type==="checkbox")el.checked=!!v;else el.value=v});\n  $("optApply").disabled=!dirty()}',
+    'else{if(el.type==="checkbox")el.checked=!!v;else el.value=v;if(!el.hasAttribute("aria-label"))el.setAttribute("aria-label",el.closest(".orow").querySelector("label").textContent)}})}',
+)
+rep(" const dirty=()=>JSON.stringify(cur)!==JSON.stringify(saved);\n", "")
+rep(
+    'applyLook(cur);$("optApply").disabled=!dirty();if(k==="lang")draw()};',
+    'applyLook(cur);if(!first)commit();if(k==="lang")draw()};',
+)
+rep(
+    '$("optX").hidden=f;$("optCancel").hidden=f;$("optOK").textContent=T(f?UI.start:UI.ok);',
+    '$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;',
+)
+rep(
+    'if(api)api.save_look(saved);return false};\n $("optT")',
+    'if(api)api.save_look(saved)};\n $("optT")',
+)
+rep(
+    ' $("optCancel").textContent=T(UI.cancel);$("optApply").textContent=T(UI.apply);$("optReset").textContent=T(UI.reset);\n',
+    ' $("optOK").textContent=T(UI.start);$("optReset").textContent=T(UI.reset);\n',
+)
+rep(
+    '$("optCancel").addEventListener("click",close);\n $("optApply").addEventListener("click",()=>{if(!commit())draw()});\n $("optOK").addEventListener("click",()=>{if(!commit())opt.hidden=true});',
+    '\n $("optOK").addEventListener("click",()=>{commit();opt.hidden=true});',
+)
+rep(
+    '<button type="button" class="tbtn" id="optCancel"></button><button type="button" class="tbtn" id="optApply" disabled></button>',
+    "",
+)
+rep('ok:{en:"OK",ko:"확인"},', "")
+rep('cancel:{en:"Cancel",ko:"취소"},apply:{en:"Apply",ko:"적용"},', "")
+
+# 글자 선택: 글은 끌어서 고르고 복사한다 (창은 dashboard의 text_select). 버튼 · 메뉴는 끌어도 안 골라진다.
+# 줄 전체가 눌리는 목록에서는, 끌어서 글자를 골랐으면 누른 것으로 치지 않는다 (키보드로 누른 click은 detail이 0)
+rep(
+    "</style>",
+    """button,.btn,.tbtn,.chip,.pg,.side,.sw,summary,.status,.tbl th,.qtab th{-webkit-user-select:none;user-select:none}.rq,.qi,.chunk,.dlist button,#qrows button{-webkit-user-select:text;user-select:text}
+</style>""",
+)
+rep(
+    "function route(){",
+    "const dragged=e=>e.detail>0&&!!String(getSelection());\nfunction route(){",
+)
+rep(
+    'if(!el||(String(getSelection())&&!e.target.closest(".rq")))return;',
+    "if(!el||dragged(e))return;",
+)
+rep(
+    'if(r&&!String(getSelection()))r.classList.toggle("open")',
+    'if(r&&!dragged(e))r.classList.toggle("open")',
+)
+rep(
+    'if(!tr||!e.target.closest(".go")&&String(getSelection()))return;',
+    'if(!tr||dragged(e)&&!e.target.closest(".go"))return;',
+)
+rep("if(!tr||String(getSelection()))return;", "if(!tr||dragged(e))return;")
+rep(
+    'const b=e.target.closest(".qi");if(!b)return;',
+    'const b=e.target.closest(".qi");if(!b||dragged(e))return;',
+)
+rep(
+    'const b=e.target.closest("[data-p]");if(b&&b.dataset.p!==dsel){dgo',
+    'const b=e.target.closest("[data-p]");if(b&&!dragged(e)&&b.dataset.p!==dsel){dgo',
+)
+rep(
+    'const b=e.target.closest(".chunk");if(b){dpg=',
+    'const b=e.target.closest(".chunk");if(b&&!dragged(e)){dpg=',
+)
+
+# 왼쪽 메뉴: 로고와 첫 메뉴 사이를 띄워 묶음을 조금 내리고, 메뉴끼리는 조금 더 붙인다. 접어도 아이콘 높이는 같다
+rep(".app .menu{margin-top:0}", ".app .menu{margin-top:12px}.app .menu a{height:34px}")
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
