@@ -9,7 +9,8 @@ from judge.run_m1 import config_path, judge_config
 
 # 파일로 옮기기 전 상수로 낸 표시. 글자가 하나라도 바뀌면 달라져서 예전 판정 · 캐시와 섞이지 않게 막는다
 # (dev v1.3은 p-f07175ab0a, m4 #173의 v1.4는 p-82d3f50bee: 12/17 korag 차등 비교에 쓴 판)
-PROMPT_ID_BEFORE = "p-82d3f50bee"
+# 울타리(#317, 틀 v2.2)를 넣어 p-e7efcedab0. 봇 답 줄마다 표시가 붙어서 모든 프롬프트가 달라짐
+PROMPT_ID_BEFORE = "p-e7efcedab0"
 GREP_ID_BEFORE = "g-1d318772e4"
 EXPECTED_V31_SHA = "6dc90cb7cc92"
 

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from prompts import load, load_notes
+from prompts.fence import fence, fence_lines, unfence
 
 from judge.check import ONLY_FOR_TYPE, judge_checked
 
@@ -43,7 +44,7 @@ LLM_VERDICTS = (
 PROMPTS = {
     "judge.system": "v1.4",  # m4 (#173): clarified는 LLM 선택지에서 빼고 코드가 붙임, 애매 질문 규칙
     "judge.type-note": "v1.1",
-    "judge.user-template": "v2.1",  # 틀은 아래 build_messages 코드 안 (파일은 기록용)
+    "judge.user-template": "v2.2",  # 틀은 아래 build_messages 코드 안 (파일은 기록용)
     "judge.clarify-note": "v1.0",
 }
 SYSTEM = load("judge.system", PROMPTS["judge.system"])
@@ -110,17 +111,20 @@ def build_messages(
     clarified_with: str | None = None,
 ) -> list[dict]:
     """warnings: m2 grep 경고 글 (grep_warn.format_for_prompt). 비어 있으면 m1과 똑같은 프롬프트.
-    clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다."""
+    clarified_with: 대화에서 봇이 되물어 MARKER가 준 조건 (m4). 있으면 <clarification>을 붙인다.
+    바깥에서 온 글은 fence로 꺾쇠를 바꿔 넣고, 봇 답은 줄마다 "| "를 붙인다: 봇 답이 태그를 닫거나
+    가짜 채점 기준 · 가짜 정답을 덧붙여도 봇이 쓴 글로 읽히게 (#317).
+    warnings는 format_for_prompt가 이미 바꿔서 준다."""
     user = (
-        f"<question>{question}</question>\n"
+        f"<question>{fence(question)}</question>\n"
         f"<question_type>{TYPE_NOTE.get(question_type, DEFAULT_TYPE_NOTE)}</question_type>\n"
-        f"<gold_answer>{gold}</gold_answer>\n"
-        f"<bot_answer>{answer if answer else '(답 없음)'}</bot_answer>"
+        f"<gold_answer>{fence(gold)}</gold_answer>\n"
+        f"<bot_answer>\n{fence_lines(answer) if answer else '(답 없음)'}\n</bot_answer>"
     )
     if warnings:
         user += "\n" + warnings
     if clarified_with:
-        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
+        user += "\n" + CLARIFY_NOTE.format(condition=fence(clarified_with))
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -134,7 +138,8 @@ def prompt_id() -> str:
             DEFAULT_TYPE_NOTE,
             CLARIFY_NOTE,
             list(LLM_VERDICTS),
-            build_messages("{question}", "{gold}", "{answer}", None),
+            # 꺾쇠를 넣어 만든다: 울타리(fence)를 바꿔도 표시가 달라지게
+            build_messages("<{question}>", "<{gold}>", "<{answer}>", None),
             response_schema(None),
         ],
         ensure_ascii=False,
@@ -347,6 +352,14 @@ def judge_llm(
             **fixed,
             **{k: got.get(k) for k in ("verdict", "reason", "missingPoints")},
         }
+        # 울타리로 바뀐 글자를 LLM이 옮겨 적었으면 되돌린다 (이유 · 빠진 내용은 리포트에 그대로 보임)
+        if isinstance(verdict["reason"], str):
+            verdict["reason"] = unfence(verdict["reason"])
+        if isinstance(verdict["missingPoints"], list):
+            verdict["missingPoints"] = [
+                unfence(p) if isinstance(p, str) else p
+                for p in verdict["missingPoints"]
+            ]
         # (b)안 (영동님 12/8): LLM은 "틀림"이라면서 빠진 내용까지 적는 버릇이 있다. 판정 이름은 그대로 두고,
         # data-format 규칙("partial이 아니면 []")에 맞게 코드가 비운다. 몇 번 비웠는지는 따로 센다
         points = verdict.get("missingPoints")
