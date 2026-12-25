@@ -1442,13 +1442,10 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  window.pywebview={api:{save_profile:async(f,p)=>{sent.push(p);return{ok:true,profile:p}},save_timeout:async(f,s)=>{o.wait.push(s);return{ok:true}},start_check:async()=>({ok:false,error:"-"})}};o.wait=[];
  DATA.setup.bots=[{name:"b",version:"v",path:"b.json",full:"b.json",label:"b",headers:[],example:false,profile:{topic:"약관",must:"쪽 적기\\n짧게"}}];
  $("sBot").innerHTML='<option value="0">b</option>';pfFill();setupFill();
- const [a,b]=document.querySelectorAll("#pf textarea");o.boxes=document.querySelectorAll("#pf textarea,#pf input").length;
- o.shown=[a.value,b.value];o.clean=$("pfSave").disabled;
- const save=async(x,y)=>{set(a,x);set(b,y);const n=$("pbN1").textContent;await pfSave();return[sent[sent.length-1],n]};
- o.labeled=await save("**주제:** 보험\\n대상: 가입 고객","해야 할 것\\n- 쪽 적기\\n- 짧게\\n하면 안 되는 것: 지어내기");
- o.plain=await save("보험 상담 봇이에요\\n대상 고객은 어르신","친절하게");
- o.onebox=await save("주제: 가\\n대상: 나\\n해야 할 것: 다\\n하면 안 되는 것: 라","해야 할 것: 마");
- set(a,"가".repeat(1001));o.long=[a.value.length,$("pbN1").textContent,$("pbN1").className];
+ const f=k=>document.querySelector(`#pf [data-pf=${k}]`),d=document.querySelector("#pf details");
+ o.boxes=["topic","audience","must","must_not"].map(k=>[f(k).tagName,d.contains(f(k))]);o.shown=[f("topic").value,f("must").value];o.open=[d.open];o.clean=$("pfSave").disabled;
+ set(f("audience"),"가입 고객");set(f("must_not"),"지어내기");await pfSave();o.saved=sent[0];
+ DATA.setup.bots[0].profile={topic:"약관"};pfFill();o.open.push(d.open);
  const w=$("sWait"),B=DATA.setup.bots[0],ws=()=>[w.value,[...w.options].map(x=>x.textContent)];o.w0=ws();await startCheck();
  B.timeoutSec=90;setupFill();o.w90=ws();w.value="600";w.dispatchEvent(new Event("change"));await 0;setupFill();o.w600=w.value;
  B.example=true;B.timeoutSec=null;setupFill();o.wex=[w.value,w.disabled];B.example=false;
@@ -1467,7 +1464,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
 
 
 @pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
-def test_새_검사_붙여_넣은_설명서는_안_잃고_질문_개수는_직접_적는다(tmp_path):
+def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다(tmp_path):
     import html as h
 
     f = tmp_path / "p.html"
@@ -1491,30 +1488,21 @@ def test_새_검사_붙여_넣은_설명서는_안_잃고_질문_개수는_직�
     m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
     assert m, r.stderr.decode("utf-8", "replace")[-800:]
     o = json.loads(h.unescape(m.group(1)))
-    # 저장된 글은 두 칸에 이름을 붙여 보이고, 손대지 않으면 저장할 것이 없다
-    assert o["boxes"] == 2 and o["clean"] is True
-    assert o["shown"] == ["주제: 약관", "해야 할 것:\n쪽 적기\n짧게"]
-    assert o["labeled"][0] == {
-        "topic": "보험",
+    # 주제와 대상은 따로 보이고, 선택 사항은 접어 둔다. 적어 둔 것이 있으면 펼친다
+    assert o["boxes"] == [
+        ["INPUT", False],
+        ["INPUT", False],
+        ["TEXTAREA", True],
+        ["TEXTAREA", True],
+    ]
+    assert o["shown"] == ["약관", "쪽 적기\n짧게"] and o["clean"] is True
+    assert o["open"] == [True, False]
+    assert o["saved"] == {
+        "topic": "약관",
         "audience": "가입 고객",
-        "must": "- 쪽 적기\n- 짧게",
+        "must": "쪽 적기\n짧게",
         "must_not": "지어내기",
     }
-    # 이름이 없는 글은 첫 항목으로 모두 가고, 그렇게 된다고 칸 아래에 보인다
-    assert o["plain"][0] == {
-        "topic": "보험 상담 봇이에요\n대상 고객은 어르신",
-        "must": "친절하게",
-    }
-    assert "주제: 보험 상담" in o["plain"][1]
-    # 한 칸에 다 붙여 넣어도 제자리로 가고, 겹치면 이어 붙인다
-    assert o["onebox"][0] == {
-        "topic": "가",
-        "audience": "나",
-        "must": "다\n마",
-        "must_not": "라",
-    }
-    # 긴 글은 말없이 자르지 않고 알려 준다
-    assert o["long"][0] == 1001 and "1001자" in o["long"][1] and "bad" in o["long"][2]
     # 비교: 질문이 적으면 번호를 다 보이고, 많으면 보는 질문 둘레 10개만 한 줄로
     nav, r = o["nav"], lambda x, y: list(range(x, y + 1))
     assert nav["few"][:4] == [r(1, 5), 1, "", True]

@@ -1895,45 +1895,7 @@ rep(
     "#v-checks .tbl th{white-space:nowrap}",
     "#v-checks .tbl th{white-space:nowrap}#v-checks .tbl :is(th,td):first-child{padding-left:10px}",
 )
-# 봇 설명서: 네 칸 → 붙여 넣기 좋은 두 칸. 저장하는 항목 네 개(topic · audience · must · must_not)는 그대로고,
-# "대상:" 같은 이름이 붙은 줄부터 그 항목으로 나눈다. 이름이 없는 글은 칸의 첫 항목으로 가고, 어떻게 나뉘는지 칸 아래에 보인다
-rep_re(
-    r'           <label>주제<input data-pf="topic".*?</div></details></div>\n',
-    """           <label>주제와 대상<textarea rows="4" data-pb="topic" aria-describedby="pbN1" placeholder="주제: 실손의료보험 약관 상담&#10;대상: 보험 용어를 잘 모르는 가입 고객"></textarea><small class="pbn" id="pbN1"></small></label>
-           <label>선택 사항<textarea rows="4" data-pb="must" aria-describedby="pbN2" placeholder="해야 할 것: 답할 때 약관 몇 쪽인지 같이 알려 주기&#10;하면 안 되는 것: 약관에 없는 보장을 된다고 말하지 않기"></textarea><small class="pbn" id="pbN2"></small></label></div>
-""",
-)
-rep_re(
-    r"const PFD=\{\},PFE=.*?function pfBtn\(\)",
-    r"""const PFD={},PFE=()=>[...document.querySelectorAll("#pf [data-pb]")],pfBot=()=>DATA.setup.bots[+$("sBot").value];
-const PFK=[["topic","주제"],["audience","대상"],["must","해야 할 것"],["must_not","하면 안 되는 것"]],PFM=1000;
-const PFR=/^[\s>#*•·\-\d.)\[]*(주제|대상|해야\s*할\s*것|하면\s*안\s*되는\s*것|하지\s*말아야\s*할\s*것)[\s*\]]*(?:[:：][\s*]*(.*))?$/;
-/* 한 칸의 글을 항목으로 나눈다. 버리는 글은 없다: 이름이 없으면 first로, 같은 이름이 또 나오면 이어 붙인다 */
-function pfSplit(text,first){const o={};let k=first;const put=s=>{(o[k]=o[k]||[]).push(s)};
- String(text).split(/\r?\n/).forEach(l=>{const m=PFR.exec(l);if(!m)return put(l);const n=m[1].replace(/\s/g,"");k=n==="주제"?"topic":n==="대상"?"audience":n==="해야할것"?"must":"must_not";if(m[2])put(m[2])});
- return Object.fromEntries(Object.entries(o).map(([a,b])=>[a,b.join("\n").trim()]).filter(x=>x[1]))}
-const pfJoin=(p,keys)=>PFK.filter(([k])=>keys.includes(k)&&p[k]).map(([k,n])=>n+":"+(p[k].includes("\n")?"\n":" ")+p[k]).join("\n");
-const pfText=p=>({topic:pfJoin(p,["topic","audience"]),must:pfJoin(p,["must","must_not"])});
-function pfParse(t){const a=pfSplit(t.topic||"","topic"),b=pfSplit(t.must||"","must");return Object.fromEntries(PFK.map(([k])=>[k,[a[k],b[k]].filter(Boolean).join("\n")]).filter(x=>x[1]))}
-function pfNote(){PFE().forEach(e=>{const o=pfSplit(e.value,e.dataset.pb),ks=PFK.filter(([k])=>o[k]),el=$(e.getAttribute("aria-describedby")),cut=s=>{s=s.replace(/\s+/g," ");return s.length>24?s.slice(0,24)+"…":s};
-  const all=pfParse(Object.fromEntries(PFE().map(x=>[x.dataset.pb,x.value]))),over=ks.filter(([k])=>all[k].length>PFM);
-  el.classList.toggle("bad",!!over.length);
-  el.textContent=over.length?over.map(([k,n])=>`${n} ${all[k].length}자`).join(" · ")+" · 한 항목에 "+PFM+"자까지 저장할 수 있어요":ks.length?"이렇게 나눠 저장해요 → "+ks.map(([k,n])=>n+": "+cut(o[k])).join(" / "):""})}
-const pfDirty=b=>{if(!b||!PFD[b.full])return false;const p=pfParse(PFD[b.full]);return PFK.some(([k])=>(p[k]||"")!==(b.profile[k]||""))};
-function pfBtn()""",
-)
-rep_re(
-    r"function pfFill\(\)\{.*?pfBtn\(\)\}\n",
-    """function pfFill(){const b=pfBot(),v=b?PFD[b.full]||pfText(b.profile):{},m=$("pfMsg");PFE().forEach(e=>{e.value=v[e.dataset.pb]||"";e.readOnly=!b||b.example});
- m.className="";m.textContent=b&&b.example?"예시 봇은 고칠 수 없어요":"";pfNote();pfBtn()}
-""",
-)
-rep("save_profile(b.full,sent);", "save_profile(b.full,pfParse(sent));")
-rep_re(
-    r'PFE\(\)\.forEach\(e=>\{e\.addEventListener\("input".*?pfSave\(\)\}\}\)\}\);\n',
-    """PFE().forEach(e=>e.addEventListener("input",()=>{const b=pfBot();if(!b)return;PFD[b.full]=Object.fromEntries(PFE().map(x=>[x.dataset.pb,x.value]));$("pfMsg").textContent="";pfNote();pfBtn()}));
-""",
-)
+# 칸 아래 작은 안내 글 (응답 대기 · 질문 개수)
 rep(
     "\n#v-setup .submit{position:sticky",
     "\n.pbn{line-height:1.5;overflow-wrap:anywhere}.form .pbn.bad{color:var(--red)}.pbn:empty{display:none}\n#v-setup .submit{position:sticky",
@@ -2086,6 +2048,45 @@ rep(
 rep(
     ' go.title=!api?"marker ui 창에서만 돌아요":RUNNING?"검사가 돌고 있어요":!q?"질문 파일을 적어 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
     ' $("sBot").title=b?$("sBot").selectedOptions[0].textContent:"";\n $("sWhy").textContent=RUNNING?"":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 설정 파일이 없어요":!q?"질문 파일을 골라 주세요":L.bad?"질문 개수를 고쳐 주세요":""}',
+)
+
+# 비교: 버튼 크기를 다른 화면과 맞춘다. 설명 물음표는 제목 옆으로, 저장은 결과의 내보내기와 같은 버튼으로
+rep(
+    '<div class="ph1"><div><h1>비교</h1></div>',
+    '<div class="ph1"><div class="cmpT"><h1>비교</h1><!--tq--></div>',
+)
+rep(
+    '<button class="btn" type="button" id="cSave"',
+    '<button class="tbtn" type="button" id="cSave"',
+)
+_tq = re.search(
+    r'      <div class="tqr">(<span class="tq">.*?</span></span></span>)</div>\n',
+    t,
+    re.S,
+)
+rep(_tq[0], "")
+rep("<!--tq-->", _tq[1])
+rep(
+    ".tqr{position:relative;z-index:30;height:0}.tq{position:absolute;right:0;top:8px}",
+    "#v-compare .ph1{align-items:center}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}",
+)
+rep(
+    ".tq>.tip{position:absolute;top:100%;right:0;",
+    ".tq>.tip{position:absolute;top:100%;left:0;",
+)
+rep("gap:16px;align-items:end;max-width:860px}", "gap:16px;align-items:end}")
+rep(
+    ".pick select{width:100%;height:38px;",
+    ".pick select{width:100%;height:36px;font:13.5px var(--ff);",
+)
+rep("font-size:16px;line-height:38px;", "font-size:16px;line-height:36px;")
+rep(
+    ".qnP input{width:62px;height:32px;padding:0 8px;margin-left:6px;text-align:center;font-size:15px;",
+    ".qnP input{box-sizing:border-box;width:56px;height:28.5px;padding:0 8px;margin-left:6px;text-align:center;font-size:13px;",
+)
+rep(
+    ".qrow .tbtn{flex:none;white-space:nowrap}",
+    ".qrow .tbtn{flex:none;white-space:nowrap;box-sizing:border-box;height:28.5px;padding:0 10px;display:inline-flex;align-items:center;font-size:12.5px}#cSave{box-sizing:border-box;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px}#cSave:disabled{opacity:.45;cursor:not-allowed}",
 )
 
 out.write_text(t, encoding="utf-8")
