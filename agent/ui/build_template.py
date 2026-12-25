@@ -2558,5 +2558,37 @@ rep(
 # 왼쪽 메뉴: 로고와 첫 메뉴 사이를 띄워 묶음을 조금 내리고, 메뉴끼리는 조금 더 붙인다. 접어도 아이콘 높이는 같다
 rep(".app .menu{margin-top:0}", ".app .menu{margin-top:12px}.app .menu a{height:34px}")
 
+# 눌렀을 때 테두리는 한 색 (밝은 테마는 버튼 초록, 어두운 테마는 형광). 칸은 두께도 같다
+# 펼친 목록은 base-select로 직접 칠한다 (Chrome · Edge 135부터). 모르는 브라우저는 원래 목록이 뜬다
+rep(
+    "</style>",
+    """:focus-visible{outline-color:var(--lime)!important}button:focus-visible{outline-style:solid!important;outline-width:2px}:is(input:not([type=checkbox],[type=radio]),select,textarea):focus-visible{border-color:var(--lime)!important;outline:1.5px solid var(--lime)!important;outline-offset:-1px!important}
+@supports (appearance:base-select){:root select,:root ::picker(select){appearance:base-select}:root select{align-items:center;white-space:nowrap;overflow:hidden;min-block-size:0}:root select:is(:focus,:open){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}select::picker-icon{display:none}::picker(select){box-sizing:border-box;margin:4px 0;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:min(320px,60vh);overflow:auto}
+select option{min-height:0;padding:7px 10px;border-radius:5px;font:13.5px/1.4 var(--ff);white-space:normal;overflow-wrap:anywhere}select option::checkmark{display:none}select option:is(:hover,:focus-visible){background:var(--bg3)}select option:focus-visible{outline-offset:-2px!important}select option:checked{background:var(--lime);color:#111}:root[data-theme=light] select option:checked{color:#fff}select option:disabled{color:var(--dim)}}
+</style>""",
+)
+
+# 닫힌 목록에서 위아래 키: 윈도의 원래 select처럼 펼치지 않고 값을 바로 바꾼다 (맥은 원래 펼친다). Alt를 누르면 펼친다
+rep(
+    "const dragged=",
+    """if(CSS.supports("appearance:base-select")&&!/Mac/.test(navigator.platform))document.addEventListener("keydown",e=>{const s=e.target;let d={ArrowDown:1,ArrowUp:-1,End:2,Home:-2}[e.key];if(!d||s.tagName!=="SELECT"||e.altKey||e.ctrlKey||e.metaKey||s.matches(":open"))return;e.preventDefault();let i=d===2?s.options.length-1:d===-2?0:s.selectedIndex+d;d=Math.abs(d)===2?-d/2:d;while(s.options[i]&&(s.options[i].disabled||s.options[i].parentElement.disabled))i+=d;if(!s.options[i]||i===s.selectedIndex)return;s.selectedIndex=i;for(const n of["input","change"])s.dispatchEvent(new Event(n,{bubbles:true}))},true);
+const dragged=""",
+)
+
+# 옵션 검색칸: 돋보기를 안내 글자에서 빼서 왼쪽에 고정한다 (커서와 겹치지 않고, 글자를 써도 남는다)
+rep('placeholder="⌕ "+T(UI.search)', "placeholder=T(UI.search)")
+rep(
+    "</style>",
+    """.dlg .otree input{padding-left:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:10px center;background-size:14px}
+</style>""",
+)
+
+# 검색칸의 지우기 ✕는 브라우저 기본 파랑 대신 회색
+rep(
+    "</style>",
+    """input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;width:14px;height:14px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

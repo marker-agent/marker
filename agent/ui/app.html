@@ -533,6 +533,11 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 #onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
 @media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
 button,.btn,.tbtn,.chip,.pg,.side,.sw,summary,.status,.tbl th,.qtab th{-webkit-user-select:none;user-select:none}.rq,.qi,.chunk,.dlist button,#qrows button{-webkit-user-select:text;user-select:text}
+:focus-visible{outline-color:var(--lime)!important}button:focus-visible{outline-style:solid!important;outline-width:2px}:is(input:not([type=checkbox],[type=radio]),select,textarea):focus-visible{border-color:var(--lime)!important;outline:1.5px solid var(--lime)!important;outline-offset:-1px!important}
+@supports (appearance:base-select){:root select,:root ::picker(select){appearance:base-select}:root select{align-items:center;white-space:nowrap;overflow:hidden;min-block-size:0}:root select:is(:focus,:open){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}select::picker-icon{display:none}::picker(select){box-sizing:border-box;margin:4px 0;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:min(320px,60vh);overflow:auto}
+select option{min-height:0;padding:7px 10px;border-radius:5px;font:13.5px/1.4 var(--ff);white-space:normal;overflow-wrap:anywhere}select option::checkmark{display:none}select option:is(:hover,:focus-visible){background:var(--bg3)}select option:focus-visible{outline-offset:-2px!important}select option:checked{background:var(--lime);color:#111}:root[data-theme=light] select option:checked{color:#fff}select option:disabled{color:var(--dim)}}
+.dlg .otree input{padding-left:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:10px center;background-size:14px}
+input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;width:14px;height:14px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat}
 </style>
 </head>
 <body>
@@ -943,6 +948,7 @@ $("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});
 
 /* ---- router ---- */
 const V={checks:"검사 목록",setup:"새 검사",live:"실시간",results:"결과",compare:"비교",questions:"시험지",docs:"문서",ask:"직접 묻기"};
+if(CSS.supports("appearance:base-select")&&!/Mac/.test(navigator.platform))document.addEventListener("keydown",e=>{const s=e.target;let d={ArrowDown:1,ArrowUp:-1,End:2,Home:-2}[e.key];if(!d||s.tagName!=="SELECT"||e.altKey||e.ctrlKey||e.metaKey||s.matches(":open"))return;e.preventDefault();let i=d===2?s.options.length-1:d===-2?0:s.selectedIndex+d;d=Math.abs(d)===2?-d/2:d;while(s.options[i]&&(s.options[i].disabled||s.options[i].parentElement.disabled))i+=d;if(!s.options[i]||i===s.selectedIndex)return;s.selectedIndex=i;for(const n of["input","change"])s.dispatchEvent(new Event(n,{bubbles:true}))},true);
 const dragged=e=>e.detail>0&&!!String(getSelection());
 function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"checks";
  Object.keys(V).forEach(k=>$("v-"+k).hidden=k!==key||TODO.has(k));$("v-todo").hidden=!TODO.has(key);if(TODO.has(key))$("todoT").textContent=V[key];
@@ -1035,7 +1041,7 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";$("optS").hidden=!f;$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;opt.hidden=false;draw();$("oq").focus()};
  const close=()=>{applyLook(saved);opt.hidden=true};
  const commit=()=>{saved={...cur};applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
- $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder="⌕ "+T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
+ $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder=T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
  $("optX").setAttribute("aria-label",T(UI.close));$("oHelp").setAttribute("aria-label",T(UI.help));$("oHelp").title=T(UI.help);
  $("optOK").textContent=T(UI.start);$("optReset").textContent=T(UI.reset);
  /* 글자 크기: 누르면 바로 바뀌고 저장된다. 0은 기본(16) */
