@@ -1863,5 +1863,20 @@ rep(
 #v-checks .tbl .r{white-space:nowrap}#v-checks .tbl th{white-space:nowrap}""",
 )
 
+# 새 검사: 시작 버튼 줄은 스크롤과 상관없이 창 아래에 늘 보인다. 시작 못 한 까닭(sMsg)도 버튼 옆에 있어야 안 가려진다
+rep(
+    '<div class="cmd" id="sCmd"></div></div>',
+    '<div class="cmd" id="sCmd"></div><p class="smsg" id="sMsg" role="status"></p></div>',
+)
+rep(
+    '        <p class="smsg" id="sMsg" role="status"></p><pre class="slog"',
+    '        <pre class="slog"',
+)
+rep(
+    "\n.app #v-todo{padding-left:32px}",
+    "\n#v-setup .submit{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0}#v-setup .submit>div{min-width:0}#v-setup .cmd{overflow-wrap:anywhere}#v-setup .submit .btn{flex:none}#v-setup .submit .smsg:not(:empty){margin-top:6px}#v-setup .submit .smsg:not(.bad){color:var(--ink)}#v-setup{padding-bottom:16px}"
+    "\n.app #v-todo{padding-left:32px}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

@@ -448,6 +448,7 @@ pre .k{color:var(--good)}
 #v-results .btn,#v-results .tbtn,#v-results .types .ty,#v-results .types .tv b{font-size:13.5px}#v-results .cm td,#v-results .rp b{font-size:21px}#v-results .cm td small{font-size:12px}#v-results .rs .cq,#v-results .rs .warn{font-size:10.5px}
 #v-checks .tbl .r{white-space:nowrap}#v-checks .tbl th{white-space:nowrap}
 .app .wrap{max-width:none;margin:0;padding-left:32px;padding-right:32px}.form{max-width:none}
+#v-setup .submit{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0}#v-setup .submit>div{min-width:0}#v-setup .cmd{overflow-wrap:anywhere}#v-setup .submit .btn{flex:none}#v-setup .submit .smsg:not(:empty){margin-top:6px}#v-setup .submit .smsg:not(.bad){color:var(--ink)}#v-setup{padding-bottom:16px}
 .app #v-todo{padding-left:32px}.app .todo{margin-left:0;margin-right:0}
 .fi p{max-width:110ch}.ph1 p{max-width:90ch}
 @media(min-width:1440px){.form{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;align-items:start;grid-template-rows:auto 1fr}.form fieldset:nth-of-type(1){grid-row:1/3}.form>.submit,.form>.smsg,.form>.slog{grid-column:1/-1}}
@@ -571,8 +572,8 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
           <p class="note wide">문서 근거로 채점하는 기능은 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>
         </fieldset>
-        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
-        <p class="smsg" id="sMsg" role="status"></p><pre class="slog" id="sLog"></pre>
+        <div class="submit"><div><p id="sNote"></p><div class="cmd" id="sCmd"></div><p class="smsg" id="sMsg" role="status"></p></div><button class="btn" type="submit" id="sGo" disabled>검사 시작하고 실시간 보기 →</button></div>
+        <pre class="slog" id="sLog"></pre>
       </form>
     </section>
 
