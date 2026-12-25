@@ -1993,48 +1993,99 @@ rep(
     ".tbl tbody tr{cursor:default}.fi .id{overflow-wrap:anywhere}",
 )
 
-# 비교의 질문마다 보기: 질문이 20개를 넘으면 번호를 보는 질문 둘레 10개만 한 줄로. 이전·다음, 번호로 가기, 틀린 것만
-rep(
-    '      <div class="qgrid" id="qg"></div>',
-    """      <div class="qnav" id="qnT" hidden><div class="chips" id="qnF"></div><span class="qnP"><span id="qnM" role="status"></span><label>번호 <input id="qnI" inputmode="numeric" autocomplete="off" aria-label="갈 질문 번호"></label><span id="qnN"></span></span></div>
-      <div class="qrow"><button type="button" class="tbtn" id="qnA" hidden>← 이전</button><div class="qgrid" id="qg"></div><button type="button" class="tbtn" id="qnB" hidden>다음 →</button></div>""",
+# 비교의 질문마다 보기: 번호 줄 대신 왼쪽 질문 목록(나빠진 것부터), 오른쪽 이전 · 이후 답. 거르기 · 찾기 · 위아래 키. 5개든 1,000개든 같다
+rep_re(
+    r'<div class="phd" id="qgH".*?<div class="side2" id="qd"></div>',
+    """<div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2></div>
+      <div class="qsp" id="qsp"><div class="ql"><div class="chips" id="qnF"></div><input id="qs" type="search" autocomplete="off" placeholder="질문이나 번호로 찾기" aria-label="질문이나 번호로 찾기">
+        <div class="qll" id="qg" role="listbox" tabindex="0" aria-label="질문 목록"></div></div>
+      <div class="side2" id="qd"></div></div>""",
 )
-rep(
-    ".qgrid button:focus-visible{outline:2px",
-    ".qnav{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:14px}.qnP{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.qnP input{width:62px;height:32px;padding:0 8px;margin-left:6px;text-align:center;font-size:15px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink)}.qnP input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qnav .chip:disabled,.qrow .tbtn:disabled{opacity:.45;cursor:not-allowed}#qnM.bad{color:var(--red)}\n.qrow{display:flex;align-items:center;gap:12px;margin-top:10px}.qrow .qgrid{flex:1;margin-top:0}.qrow .tbtn{flex:none;white-space:nowrap}.qgrid.one{grid-template-columns:repeat(10,minmax(0,1fr))}\n.qgrid button:focus-visible{outline:2px",
+rep("번호를 누르면 이전 답과 이후 답이 나란히 나와요.", "질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.")
+rep_re(
+    r"\.qgrid\{grid-template-columns:repeat\(auto-fill.*?\.qgrid button:focus-visible\{[^}]*\}",
+    """.qsp{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}.qsp.no{grid-template-columns:minmax(0,1fr)}.qsp.no>.ql{display:none}.qsp .side2{margin-top:0}
+.ql{display:grid;gap:10px;min-width:0;position:sticky;top:12px}.ql .chip:disabled{opacity:.45;cursor:not-allowed}.ql input{box-sizing:border-box;width:100%;height:36px;padding:0 14px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13.5px var(--ff)}.ql input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.qll{max-height:min(520px,calc(100vh - 220px));min-height:44px;overflow-y:auto;border:1px solid var(--hair);border-radius:6px}.qll:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qll>p{margin:0;padding:14px;font-size:13px;color:var(--mute)}
+.rbar{position:absolute;left:0;top:0;width:2px;background:var(--good);pointer-events:none;transition:transform .18s ease-out,height .18s ease-out}.qll{position:relative}@media(prefers-reduced-motion:reduce){.rbar{transition:none}}
+.qi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;height:38px;padding:0 12px;cursor:pointer;font-size:13px;color:var(--mute);content-visibility:auto;contain-intrinsic-height:38px}.qi+.qi{border-top:1px solid var(--hair)}.qi:hover{color:var(--ink)}.qi[aria-selected=true]{background:var(--bg2);color:var(--ink)}
+.qi>span:first-child{font:12px "JetBrains Mono",var(--ff),monospace;min-width:var(--qw,2ch);text-align:right}.qi>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qi em{font-style:normal;font-size:12px;white-space:nowrap}.qi em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.qi em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.qi em.sb{color:var(--red)}
+@media(max-width:1000px){.qsp{grid-template-columns:minmax(0,1fr)}.ql{position:static}.qll{max-height:240px}}""",
 )
-rep("let CQ=0;", "let CQ=0,CW=false,qgo=()=>{};\nconst QALL=20,QWIN=10;")
+rep("let CQ=0;", 'let CQ=0,CF="all",CK=[],CP=[],CV=[];')
 rep(
-    "if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;",
-    'if(runs.length<2){for(const i of["qnT","qnA","qnB"])$(i).hidden=true;const o=t=>`<option>${esc(t)}</option>`;',
+    'if(runs.length<2){const o=t=>`<option>${esc(t)}</option>`;',
+    'if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];const o=t=>`<option>${esc(t)}</option>`;',
 )
+rep(' $("qgH").hidden=!same;\n if(!same){', ' $("qgH").hidden=!same;$("qsp").classList.toggle("no",!same);\n if(!same){CK=[];')
+rep_re(
+    r" if\(CQ>=same\)CQ=0;\n.*?(?=\$\(\"qd\"\)\.addEventListener\(\"click\")",
+    """ CP=pairs.map(([x,y],i)=>({i,x,y,g:cmpKind(x,y),t:String(y.question||x.question||y.id)})).sort((p,q)=>CG.indexOf(p.g[0])-CG.indexOf(q.g[0])||p.i-q.i);
+ if(CK[0]!==a||CK[1]!==b){CK=[a,b];CF="all";$("qs").value="";CQ=CP[0].i}qlDraw()}
+/* 질문 목록 차례: 나빠짐 → 그대로 오답 → 좋아짐 → 그대로 부분 · 판정 실패 → 그대로 정답 */
+const CG=["w","sb","b","","g"];
+function cmpKind(x,y){const d=rank(y.verdict)-rank(x.verdict);return d<0?["w","나빠짐"]:d>0?["b","좋아짐"]:BAD.has(y.verdict)?["sb","그대로 오답"]:GOOD.has(y.verdict)?["g","그대로 정답"]:["",y.verdict==="partial"?"그대로 부분":"판정 실패"]}
+const QB=document.createElement("i");QB.className="rbar";QB.setAttribute("aria-hidden","true");
+const barTo=(b,e)=>{b.hidden=!e;if(e){b.style.height=e.offsetHeight+"px";b.style.transform=`translateY(${e.offsetTop}px)`}};
+function qlDraw(){const s=$("qs").value.trim().toLowerCase(),n=k=>CP.filter(p=>k==="all"||p.g[0]===k).length;
+ $("qnF").innerHTML=[["all","전체"],["w","나빠짐"],["b","좋아짐"],["sb","그대로 오답"]].map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${CF===k}" ${n(k)?"":"disabled"}>${l}<em>${n(k)}</em></button>`).join("");
+ CV=CP.filter(p=>(CF==="all"||p.g[0]===CF)&&(!s||String(p.i+1)===s||String(p.y.id).toLowerCase().includes(s)||p.t.toLowerCase().includes(s)));
+ const at=CV.findIndex(p=>String(p.i+1)===s);if(at>0)CV.unshift(...CV.splice(at,1));
+ if(CV.length&&(at>=0||!CV.some(p=>p.i===CQ)))CQ=CV[0].i;
+ $("qg").style.setProperty("--qw",String(CP.length).length+"ch");
+ $("qg").innerHTML=CV.map(p=>`<div class="qi" role="option" id="qi${p.i}" data-i="${p.i}" title="${esc(String(p.y.id))}"><span>${p.i+1}</span><span>${esc(p.t)}</span><em class="${p.g[0]}">${p.g[1]}</em></div>`).join("")||"<p>맞는 질문이 없어요</p>";$("qg").append(QB);qlSel()}
+function qlSel(){const L=$("qg"),o=L.querySelector("[aria-selected=true]"),e=CV.length?$("qi"+CQ):null;if(o)o.removeAttribute("aria-selected");if(!e){L.removeAttribute("aria-activedescendant");$("qd").hidden=true;barTo(QB,null);return}
+ e.setAttribute("aria-selected","true");barTo(QB,e);L.setAttribute("aria-activedescendant",e.id);const r=e.getBoundingClientRect(),b=L.getBoundingClientRect();if(r.top<b.top||r.bottom>b.bottom)e.scrollIntoView({block:"nearest"});
+ const {x,y}=CP.find(p=>p.i===CQ),a=DATA.runs[+$("cA").value],z=DATA.runs[+$("cB").value];$("qd").hidden=false;
+ $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(z.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
+""",
+)
+rep_re(
+    r"\$\(\"qg\"\)\.addEventListener\(\"click\"[^\n]*",
+    """$("qg").addEventListener("click",e=>{const b=e.target.closest(".qi");if(!b)return;CQ=+b.dataset.i;qlSel()});
+$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CF=b.dataset.k;qlDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
+$("qs").addEventListener("input",qlDraw);
+const qlKey=e=>{const at=CV.findIndex(p=>p.i===CQ),d={ArrowDown:1,ArrowUp:-1,PageDown:10,PageUp:-10}[e.key],n=d?at+d:e.key==="Home"&&e.target.id==="qg"?0:e.key==="End"&&e.target.id==="qg"?CV.length-1:null;
+ if(n==null||!CV.length||e.isComposing)return;e.preventDefault();CQ=CV[Math.max(0,Math.min(n,CV.length-1))].i;qlSel()};
+$("qg").addEventListener("keydown",qlKey);$("qs").addEventListener("keydown",qlKey);""",
+)
+# 검사 목록: 줄 어디를 눌러도 결과가 열린다. 이름을 끌어서 복사하는 중이면 열지 않는다
 rep(
-    ' $("qgH").hidden=!same;\n',
-    ' $("qgH").hidden=!same;const many=same>QALL;for(const i of["qnT","qnA","qnB"])$(i).hidden=!many;$("qg").classList.toggle("one",many);\n',
+    'if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()',
+    'const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};if(k===RUN||rm)return go();barTo($("runBar"),tr);RGO=setTimeout(go,190)',
 )
+rep('$("runs").addEventListener("click"', '/* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */\nlet RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);\n$("runs").addEventListener("click"')
+rep(' if(key==="results")results();', ' if(key==="checks")runBar();if(key==="results")results();')
+rep('<table class="tbl"><thead><tr><th>검사</th>', '<div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th>')
+rep('<tbody id="runs"></tbody></table>', '<tbody id="runs"></tbody></table></div>')
+rep(".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--good);padding-left:10px}", ".rel{position:relative}")
+# 재현율 · 정밀도: 풀어 쓴 말 없이 이름만. 뜻은 마우스를 올리면 나온다
+rep('<span>최근 검사 · 놓치지 않은 비율 (재현율)</span>', '<span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span>')
+rep('<span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span>', '<span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span>')
+rep(".tbl tbody tr{cursor:default}", ".tbl tbody tr{cursor:default}#runs tr[data-k]{cursor:pointer}#runs tr[data-k]:hover .go{color:var(--ink);border-bottom-color:var(--ink)}")
+rep("<span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>", '<span title="사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율 · ${esc(L.recall_of)}</span>')
+rep("<span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>", '<span title="MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도 · ${esc(L.precision_of)}</span>')
+rep(".ql .chip:disabled{", ".ql .chip{padding:4px 8px}.ql .chip:disabled{")
+# 메뉴: 접히면 로고만 남고, 마우스를 올리거나 키보드로 가면 펴기 버튼으로 바뀐다. 좁은 창에서 펴면 본문 위에 겹쳐 뜨고, 고르면 접힌다
+rep_re(
+    r' const set=m=>\{B\.classList\.toggle\("folded",m\);[^\n]*',
+    """ /* own: 넓은 창에서 사람이 접어 둔 상태(저장함). over: 좁은 창에서 잠깐 펴 둔 상태 */
+ const N=matchMedia("(max-width:1000px)");let own=false,over=false;
+ const show=()=>{const m=N.matches?!over:own,l=m?"메뉴 펴기":"메뉴 접기";B.classList.toggle("folded",m);B.classList.toggle("over",N.matches&&over);F.setAttribute("aria-expanded",String(!m));F.setAttribute("aria-label",l);F.title=m?"":l+" (Ctrl+B)"};
+ const set=m=>{if(N.matches)over=!m;else{own=m;try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}}show()},shut=()=>{if(over){over=false;show()}};
+ N.addEventListener("change",()=>{over=false;show()});document.querySelector(".menu").addEventListener("click",e=>{if(e.target.closest("a"))shut()});B.addEventListener("click",e=>{if(e.target===B)shut()});
+ addEventListener("keydown",e=>{if(e.key==="Escape"&&over&&$("opt").hidden){shut();F.focus()}});""",
+)
+rep_re(r'let m0="";try\{m0=localStorage\.getItem\("marker\.mini"\)\|\|""\}catch\(e\)\{\}set\(!!m0\);', 'try{own=!!localStorage.getItem("marker.mini")}catch(e){}show();')
+rep_re(r"@media\(max-width:1000px\)\{\.body\{grid-template-columns:64px minmax\(0,1fr\)\}.*?justify-items:center\}", "@media(max-width:1000px){")
 rep(
-    ' $("qg").innerHTML=pairs.map(([x,y],i)=>{const dv',
-    """ const wr=pairs.flatMap(([,y],i)=>BAD.has(y.verdict)?[i]:[]);if(!many||!wr.length)CW=false;
- const vis=CW?wr:pairs.map((_,i)=>i);if(!vis.includes(CQ))CQ=vis.find(i=>i>CQ)??vis[0];
- const at=vis.indexOf(CQ),from=many?Math.max(0,Math.min(at-4,vis.length-QWIN)):0,cut=many?vis.slice(from,from+QWIN):vis;
- if(many){$("qnF").innerHTML=[["전체",same,false],["틀린 것만",wr.length,true]].map(([l,n,w])=>`<button class="chip" type="button" data-w="${w?1:""}" aria-pressed="${CW===w}" ${n?"":"disabled"}${w?' title="이후 결과에서 오답인 질문만 봐요"':""}>${l}<em>${n}</em></button>`).join("");
-  $("qnI").value=CQ+1;$("qnN").textContent="/ "+same;$("qnM").className="";$("qnM").textContent=CW?`틀린 것 ${vis.length}개 중 ${at+1}번째`:"";
-  $("qnA").disabled=at<1;$("qnB").disabled=at>=vis.length-1}
- qgo=d=>{const n=vis[at+d];if(n!=null){CQ=n;compareDraw()}};
- $("qg").innerHTML=cut.map(i=>{const[x,y]=pairs[i],dv""",
+    ".folded .fold{margin:0}",
+    """.folded .fold{margin:0;position:relative}
+.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}.folded .fold svg,.folded .fold:is(:hover,:focus-visible)::before{display:none}.folded .fold:is(:hover,:focus-visible) svg{display:block}
+.folded .fold::after{content:attr(aria-label) "  Ctrl+B";white-space:pre;position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.folded .fold:is(:hover,:focus-visible)::after{display:block}
+@media(max-width:1000px){.body,.body.folded{grid-template-columns:56px minmax(0,1fr);position:relative}.body>.main{grid-column:2}.body.over .side{position:absolute;inset:0 auto 0 0;width:236px;box-sizing:border-box;z-index:50;box-shadow:0 0 24px rgba(0,0,0,.25);animation:sideIn .15s ease-out}.body.over::after{content:"";position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.28)}}
+@keyframes sideIn{from{transform:translateX(-24px);opacity:.4}}@media(prefers-reduced-motion:reduce){.body.over .side{animation:none}}""",
 )
-rep(
-    "CQ=+b.dataset.i;compareDraw()});\n/* ---- setup",
-    """CQ=+b.dataset.i;compareDraw();$("qg").querySelector("[aria-pressed=true]")?.focus()});
-$("qnA").addEventListener("click",()=>qgo(-1));$("qnB").addEventListener("click",()=>qgo(1));
-$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CW=!!b.dataset.w;compareDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
-/* 번호를 적고 엔터를 누르면 간다. 틀린 것만 보던 중에 다른 번호를 적으면 전체로 돌아간다 */
-$("qnI").addEventListener("change",()=>{const t=$("qnI").value.trim(),max=+$("qnN").textContent.slice(2),n=/^\\d+$/.test(t)?+t:0;
- if(n<1||n>max){compareDraw();$("qnM").className="bad";$("qnM").textContent=`1부터 ${max} 사이 번호를 적어 주세요`;return}
- CQ=n-1;if(!BAD.has(cmpJoin(DATA.runs[+$("cA").value],DATA.runs[+$("cB").value])[CQ][1].verdict))CW=false;compareDraw()});
-/* ---- setup""",
-)
-
 # 새 검사: 제목 크기를 하나로, 위쪽 선은 하나만, 봇 파일 이름은 한 줄을 다 쓰고, 시작 버튼이 흐리면 이유를 옆에 보인다
 rep('<label>봇 파일<select id="sBot">', '<label class="wide">봇 파일<select id="sBot">')
 rep(
@@ -2081,12 +2132,17 @@ rep(
 )
 rep("font-size:16px;line-height:38px;", "font-size:16px;line-height:36px;")
 rep(
-    ".qnP input{width:62px;height:32px;padding:0 8px;margin-left:6px;text-align:center;font-size:15px;",
-    ".qnP input{box-sizing:border-box;width:56px;height:28.5px;padding:0 8px;margin-left:6px;text-align:center;font-size:13px;",
+    ".cmpT{display:flex",
+    "#cSave{box-sizing:border-box;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px}#cSave:disabled{opacity:.45;cursor:not-allowed}.cmpT{display:flex",
 )
-rep(
-    ".qrow .tbtn{flex:none;white-space:nowrap}",
-    ".qrow .tbtn{flex:none;white-space:nowrap;box-sizing:border-box;height:28.5px;padding:0 10px;display:inline-flex;align-items:center;font-size:12.5px}#cSave{box-sizing:border-box;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px}#cSave:disabled{opacity:.45;cursor:not-allowed}",
+
+# 내보내기 · 저장: 글자 없는 작은 아이콘 버튼. 이름은 마우스를 올리거나 키보드로 가면 아래에 뜬다
+_up = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>'
+rep('<button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (준비 중)</button>', '<button class="icb" type="button" aria-disabled="true" aria-label="파일로 내보내기 · 준비 중">' + _up + "</button>")
+rep_re(r'<button class="tbtn" type="button" id="cSave"([^>]*)>파일로 저장</button>', '<button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave">' + _up + "</button>")
+rep_re(
+    r"#cSave\{box-sizing[^}]*\}#cSave:disabled\{[^}]*\}",
+    ".icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}",
 )
 
 out.write_text(t, encoding="utf-8")

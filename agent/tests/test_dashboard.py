@@ -719,7 +719,6 @@ def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
     assert "qsUse" not in body and "이 시험지로 새 검사" not in html
     for label in re.findall(r'<a class="btn"[^>]*href="#\w+"[^>]*>(.*?)</a>', html):
         assert label.endswith("→"), label
-    assert 'if(!e.target.closest(".go"))return' in html  # 검사 목록은 줄 전체가 아니라
 
 
 # ── 질문 파일 고르기 (12/18): csv도 읽고, 파일 찾기로 고른 파일은 짧은 경로로 ──
@@ -1434,7 +1433,7 @@ def test_오답_0개는_회색이고_비교에_화살표가_없다():
     t = TEMPLATE.read_text(encoding="utf-8")
     assert "↗" not in t and "↘" not in t
     assert 'toggle("zero",!s.wrong)' in t and 'toggle("zero",!c.bad)' in t
-    assert "파일로 내보내기 (준비 중)" in t
+    assert 'aria-label="파일로 내보내기 · 준비 중"' in t
 
 
 SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTimeout(async()=>{
@@ -1453,13 +1452,19 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  for(const v of ["","5","5개","40","99","0","열 개","-3","2.5"]){set($("sLim"),v);o.lim[v]=[($("sCmd").textContent.match(/--limit (\\d+)/)||[])[1]||"",$("sGo").disabled,$("sLimH").textContent]}
  DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
  location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
+ DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];document.querySelectorAll("#runs tr")[1].cells[0].click();const rb=()=>{const b=$("runBar"),r=document.querySelectorAll("#runs tr")[1];return[b.style.transform===`translateY(${r.offsetTop}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
+ o.menu=await new Promise(done=>{const f=document.createElement("iframe");f.style.width="800px";f.style.height="600px";f.onload=async()=>{const d=f.contentDocument;d.addEventListener("click",e=>e.preventDefault(),true);const F=d.getElementById("fold"),B=d.querySelector(".body"),M=d.querySelector(".main"),A=()=>B.classList.contains("folded"),X=()=>Math.round(M.getBoundingClientRect().left),n=[A(),X()];
+  F.click();n.push(A(),X(),d.querySelector(".side").offsetWidth);d.querySelector('.menu a[data-v="docs"]').click();n.push(A());F.click();B.click();n.push(A());
+  f.style.width="1300px";f.offsetWidth;await new Promise(r=>setTimeout(r,300));B.style.transition="none";const w=[A()];F.click();w.push(A(),F.getAttribute("aria-label"));w.push(X());F.click();done([n,w]);f.remove()};f.srcdoc=PAGE;document.body.append(f)});
  const run=(name,n,bad)=>({name,file:"",modified:"",markerVersion:"m0",botVersions:[name],items:Array.from({length:n},(_,i)=>({id:"T-"+(i+1),type:"short",question:"질문 "+(i+1),answer:"답",reason:"",verdict:bad.includes(i+1)?"contradiction":"grounded"}))});
  const cmp=(n,bad)=>{DATA.runs=[run("이후",n,bad),run("이전",n,[])];$("cA").dataset.n="";compareView()};
- const nav=()=>[[...document.querySelectorAll("#qg button")].map(x=>+x.textContent),+document.querySelector("#qg [aria-pressed=true]").textContent,$("qnM").textContent,$("qnT").hidden,$("qnA").disabled,$("qnB").disabled];
- const go=v=>{$("qnI").value=v;$("qnI").dispatchEvent(new Event("change"))},pick=k=>document.querySelectorAll("#qnF button")[k].click();
- location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=nav();cmp(100,[3,40,41,97]);o.nav.first=nav();go("37");o.nav.jump=nav();o.nav.lines=new Set([...document.querySelectorAll("#qg button")].map(x=>x.offsetTop)).size;
- $("qnB").click();o.nav.next=nav();go("100");o.nav.last=nav();go("101");o.nav.bad=nav();go("37");pick(1);o.nav.wrong=nav();$("qnB").click();o.nav.wrong2=nav();go("5");o.nav.out=nav();
- cmp(100,[]);o.nav.none=document.querySelectorAll("#qnF button")[1].disabled;
+ const ls=()=>[[...document.querySelectorAll("#qg .qi span:first-child")].map(x=>+x.textContent),+document.querySelector("#qg [aria-selected] span")?.textContent,$("qd").textContent.includes("질문 "+(CQ+1))];
+ const find=v=>set($("qs"),v),pick=k=>document.querySelector(`#qnF [data-k=${k}]`).click(),key=k=>$("qg").dispatchEvent(new KeyboardEvent("keydown",{key:k,cancelable:true}));
+ location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
+ cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
+ const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
+ key("ArrowDown");o.nav.down=top()[1];key("End");const L=$("qg").getBoundingClientRect(),E=document.querySelector("#qg [aria-selected]").getBoundingClientRect();o.nav.end=[top()[1],E.bottom<=L.bottom+1&&E.top>=L.top-1];
+ document.querySelectorAll("#qg .qi")[4].click();o.nav.click=top()[1];pick("w");o.nav.worse=ls();pick("all");find("질문 99");o.nav.text=ls();find("7");o.nav.num=top();find("없는 말");o.nav.none=[$("qg").textContent,$("qd").hidden];find("");o.nav.back=[document.querySelectorAll("#qg .qi").length,$("qd").hidden];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
@@ -1469,7 +1474,16 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
 
     f = tmp_path / "p.html"
     page = render(_clarify_run(tmp_path))
-    f.write_text(page.replace("</body>", SETUP_JS + "</body>"), encoding="utf-8")
+    f.write_text(
+        page.replace(
+            "</body>",
+            SETUP_JS.replace(
+                "=PAGE;", "=" + json.dumps(page).replace("<", "\\u003c") + ";"
+            )
+            + "</body>",
+        ),
+        encoding="utf-8",
+    )
     r = subprocess.run(
         [
             _chrome(),
@@ -1503,17 +1517,24 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "must": "쪽 적기\n짧게",
         "must_not": "지어내기",
     }
-    # 비교: 질문이 적으면 번호를 다 보이고, 많으면 보는 질문 둘레 10개만 한 줄로
-    nav, r = o["nav"], lambda x, y: list(range(x, y + 1))
-    assert nav["few"][:4] == [r(1, 5), 1, "", True]
-    assert nav["first"] == [r(1, 10), 1, "", False, True, False]
-    assert nav["jump"][:2] == [r(33, 42), 37] and nav["lines"] == 1
-    assert nav["next"][1] == 38
-    assert nav["last"] == [r(91, 100), 100, "", False, False, True]
-    assert nav["bad"][1:3] == [100, "1부터 100 사이 번호를 적어 주세요"]
-    assert nav["wrong"][:3] == [[3, 40, 41, 97], 40, "틀린 것 4개 중 2번째"]
-    assert nav["wrong2"][1] == 41 and nav["out"][:3] == [r(1, 10), 5, ""]
-    assert nav["none"] is True
+    # 비교: 질문 목록은 나빠진 것부터. 개수와 상관없이 같은 모양이고, 거르기 · 찾기 · 화살표 키가 된다
+    nav = o["nav"]
+    assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]
+    assert nav["first"] == [[3, 997, 40, 7, 1], 3, True]
+    assert nav["n"] == [1000, 2, 1, 1]
+    assert nav["down"] == 997 and nav["end"] == [1000, True] and nav["click"] == 1
+    assert nav["worse"] == [[3, 997], 3, True]
+    assert nav["text"][0] == [997, 99, *range(990, 997), 998, 999]
+    assert nav["num"][0][0] == 7 and nav["num"][1:] == [7, True]
+    assert nav["none"] == ["맞는 질문이 없어요", True] and nav["back"] == [1000, False]
+    # 검사 목록: 줄 어디를 눌러도 그 결과가 열린다
+    assert o["row"] == ["#checks", "#results", 1]
+    # 메뉴: 좁은 창에서는 접혀 있고, 펴면 본문을 밀지 않고 겹쳐 뜬다. 메뉴나 바깥을 누르면 접힌다. 넓히면 원래대로
+    narrow, wide = o["menu"]
+    assert narrow == [True, 56, False, 56, 236, True, True]
+    assert wide == [False, True, "메뉴 펴기", 56]
+    # 초록 막대는 누른 줄로 가고, 목록에 돌아와도 그 줄에 있다
+    assert o["bar"] == [True, True] and o["bar2"] == [True, True]
     # 시험지: 긴 번호도 질문과 안 겹치고, 보통 길이는 한 줄
     assert [x[0] for x in o["over"]] == [True] * 3
     assert [x[1] for x in o["over"][:2]] == [1, 1]

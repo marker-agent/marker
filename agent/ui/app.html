@@ -92,7 +92,7 @@ html.embed .desk{padding:0}html.embed .taskbar{display:none}html.embed .win{widt
 .tbl td{padding:13px 10px 13px 0;border-bottom:1px solid var(--hair)}
 .tbl td.r,.tbl th.r{text-align:right}
 .tbl tbody tr{cursor:pointer}.tbl tbody tr:hover td{background:var(--bg2)}
-.tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--good);padding-left:10px}
+.rel{position:relative}
 .st{display:inline-flex;align-items:center;gap:7px;font-size:12.5px}
 .st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
 .st.run{color:var(--good)}.st.run::before{background:var(--good);animation:pulse 1.6s infinite}
@@ -361,7 +361,7 @@ pre .k{color:var(--good)}
 .usedby{display:grid;gap:6px;margin-top:6px}.usedby a{display:flex;justify-content:space-between;gap:10px;text-decoration:none;font-size:13px;padding:8px 10px;border:1px solid var(--hair);border-radius:6px}.usedby a:hover{border-color:var(--hair2);background:var(--bg)}
 @media(max-width:1000px){.qsgrid,.dcgrid{grid-template-columns:1fr}}
 [hidden]{display:none!important}
-@media(max-width:1000px){.body{grid-template-columns:64px minmax(0,1fr)}.brand span,.menu a span,.menu a em,.side .foot{display:none}.menu a{grid-template-columns:1fr;justify-items:center}
+@media(max-width:1000px){
  .grid2,.lower{grid-template-columns:1fr}.detail{position:static}.setup{grid-template-columns:repeat(3,1fr)}.nums{grid-template-columns:repeat(3,1fr)}.form fieldset{grid-template-columns:1fr}}
 @media(max-width:700px){.desk{padding:0 0 44px}.win{border-radius:0}.cap{display:none}.lh,.row{grid-template-columns:40px minmax(0,1fr) 100px}.lh>:nth-child(n+4),.row>:nth-child(n+4){display:none}}
 @media(prefers-reduced-motion:reduce){.live i,.row.new,.menu a .dot,.st.run::before{animation:none}.prog .bar i{transition:none}}
@@ -398,7 +398,11 @@ pre .k{color:var(--good)}
 .nums.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .fold{all:unset;box-sizing:border-box;margin-left:auto;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--dim);cursor:pointer}.fold:hover{color:var(--ink);background:rgba(255,255,255,.06)}.fold:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .body{transition:grid-template-columns .15s}@media(min-width:1001px){.body{grid-template-columns:236px minmax(0,1fr)}}.side{padding-top:6px}.body.folded{grid-template-columns:56px minmax(0,1fr)}.folded .side{padding:6px 6px 14px}
-.fold{margin-right:-2px}.menu a em{min-width:20px;text-align:center}.folded .brand{padding:6px 0 12px 8.5px}.folded .brand i,.folded .brand span{display:none}.folded .fold{margin:0}
+.fold{margin-right:-2px}.menu a em{min-width:20px;text-align:center}.folded .brand{padding:6px 0 12px 8.5px}.folded .brand i,.folded .brand span{display:none}.folded .fold{margin:0;position:relative}
+.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}.folded .fold svg,.folded .fold:is(:hover,:focus-visible)::before{display:none}.folded .fold:is(:hover,:focus-visible) svg{display:block}
+.folded .fold::after{content:attr(aria-label) "  Ctrl+B";white-space:pre;position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.folded .fold:is(:hover,:focus-visible)::after{display:block}
+@media(max-width:1000px){.body,.body.folded{grid-template-columns:56px minmax(0,1fr);position:relative}.body>.main{grid-column:2}.body.over .side{position:absolute;inset:0 auto 0 0;width:236px;box-sizing:border-box;z-index:50;box-shadow:0 0 24px rgba(0,0,0,.25);animation:sideIn .15s ease-out}.body.over::after{content:"";position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.28)}}
+@keyframes sideIn{from{transform:translateX(-24px);opacity:.4}}@media(prefers-reduced-motion:reduce){.body.over .side{animation:none}}
 .menu a::before{display:none}.mi{display:block;width:17px;height:17px}
 .folded .menu a{padding:0 0 0 14px}.folded .menu a span,.folded .menu a em,.folded .menu a .dot{display:none}
 .gear{margin:4px 0 0 -7.5px}.folded .side .foot{padding:12px 0 2px}.folded .side .foot>div{display:none}.folded .gear{margin:4px 0 0 4.5px}
@@ -419,7 +423,7 @@ pre .k{color:var(--good)}
 @media(prefers-reduced-motion:reduce){.fi.now .wait::before{animation:none}}
 .askopt{display:flex;align-items:center;gap:10px}.askbar select{appearance:none;-webkit-appearance:none;background:var(--bg);border:1px solid var(--hair);color:var(--ink);height:30px;padding:0 28px 0 10px;font-size:12px;border-radius:6px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:12px}
 .askbar select:focus-visible{outline:1px solid rgba(198,244,50,.5)}#askGo[disabled]{opacity:.45;cursor:not-allowed}.askres .blk+.blk{margin-top:14px}
-.tbl tbody tr{cursor:default}.fi .id{overflow-wrap:anywhere}.ph1 .acts .btn{white-space:nowrap}
+.tbl tbody tr{cursor:default}#runs tr[data-k]{cursor:pointer}#runs tr[data-k]:hover .go{color:var(--ink);border-bottom-color:var(--ink)}.fi .id{overflow-wrap:anywhere}.ph1 .acts .btn{white-space:nowrap}
 .go{all:unset;cursor:pointer;white-space:nowrap;color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:var(--hair2);text-underline-offset:4px}.go:hover{text-decoration-color:var(--good)}.go:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 .qgrid button.g,.key em.g::before{background:color-mix(in srgb,var(--ink) 11%,transparent)}.qgrid button.sb,.key em.sb::before{border-color:rgba(242,107,107,.55)}.qgrid button.g,.qgrid button.sb{color:var(--mute)}.phd .key{flex-wrap:wrap}.key em{white-space:nowrap}.key em::before{flex:none}
 .cmpH{margin:12px 0 0;font-size:13px;color:var(--mute)}.side2>.cmpE{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 20px}.cmpE p{margin:0;color:var(--mute);line-height:1.5}.cmpE .tbtn{color:var(--ink)}
@@ -473,17 +477,15 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
 /* 질문 번호 = 숫자에 형광펜 */
 :root{--mkr:rgba(229,48,76,.6);--mkg:rgba(15,159,87,.6)}:root[data-theme=light]{--mkr:rgba(240,183,177,.75);--mkg:rgba(179,220,194,.8)}
-.qgrid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px 4px}
-.qgrid button,.qgrid button:is(.b,.w,.g,.sb){position:relative;isolation:isolate;aspect-ratio:auto;height:38px;border:0;border-radius:0;background:none;font-size:15px;color:var(--dim)}
-.qgrid button:is(.b,.w){color:var(--ink)}.qgrid button.sb{color:var(--red)}
-.qgrid button:is(.b,.w)::before{content:"";position:absolute;z-index:-1;left:50%;top:22px;width:28px;height:6px;margin-left:-14px;transform:rotate(-3deg) skewX(-14deg);background:var(--mkr)}.qgrid button.b::before{background:var(--mkg)}
-.qgrid button:hover{color:var(--ink)}.qgrid button:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
-.qgrid button[aria-pressed=true]{outline:0;color:var(--ink);font-size:20px;font-weight:700}
-.qnav{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:14px}.qnP{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.qnP input{box-sizing:border-box;width:56px;height:28.5px;padding:0 8px;margin-left:6px;text-align:center;font-size:13px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink)}.qnP input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qnav .chip:disabled,.qrow .tbtn:disabled{opacity:.45;cursor:not-allowed}#qnM.bad{color:var(--red)}
-.qrow{display:flex;align-items:center;gap:12px;margin-top:10px}.qrow .qgrid{flex:1;margin-top:0}.qrow .tbtn{flex:none;white-space:nowrap;box-sizing:border-box;height:28.5px;padding:0 10px;display:inline-flex;align-items:center;font-size:12.5px}#cSave{box-sizing:border-box;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px}#cSave:disabled{opacity:.45;cursor:not-allowed}.qgrid.one{grid-template-columns:repeat(10,minmax(0,1fr))}
-.qgrid button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.qsp{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}.qsp.no{grid-template-columns:minmax(0,1fr)}.qsp.no>.ql{display:none}.qsp .side2{margin-top:0}
+.ql{display:grid;gap:10px;min-width:0;position:sticky;top:12px}.ql .chip{padding:4px 8px}.ql .chip:disabled{opacity:.45;cursor:not-allowed}.ql input{box-sizing:border-box;width:100%;height:36px;padding:0 14px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font:13.5px var(--ff)}.ql input:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.qll{max-height:min(520px,calc(100vh - 220px));min-height:44px;overflow-y:auto;border:1px solid var(--hair);border-radius:6px}.qll:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.qll>p{margin:0;padding:14px;font-size:13px;color:var(--mute)}
+.rbar{position:absolute;left:0;top:0;width:2px;background:var(--good);pointer-events:none;transition:transform .18s ease-out,height .18s ease-out}.qll{position:relative}@media(prefers-reduced-motion:reduce){.rbar{transition:none}}
+.qi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;height:38px;padding:0 12px;cursor:pointer;font-size:13px;color:var(--mute);content-visibility:auto;contain-intrinsic-height:38px}.qi+.qi{border-top:1px solid var(--hair)}.qi:hover{color:var(--ink)}.qi[aria-selected=true]{background:var(--bg2);color:var(--ink)}
+.qi>span:first-child{font:12px "JetBrains Mono",var(--ff),monospace;min-width:var(--qw,2ch);text-align:right}.qi>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qi em{font-style:normal;font-size:12px;white-space:nowrap}.qi em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.qi em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.qi em.sb{color:var(--red)}
+@media(max-width:1000px){.qsp{grid-template-columns:minmax(0,1fr)}.ql{position:static}.qll{max-height:240px}}
 .key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
-#v-compare .ph1{align-items:center}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}
+#v-compare .ph1{align-items:center}.icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}
 .tq>button{all:unset;box-sizing:border-box;cursor:help;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
 .tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tq>.tip{position:absolute;top:100%;left:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none;pointer-events:none}
@@ -541,8 +543,8 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
     <!-- 1 CHECKS -->
     <section class="wrap" id="v-checks">
       <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
-      <div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span>최근 검사 · 놓치지 않은 비율 (재현율)</span></div><div><b id="cPre">–</b><span>최근 검사 · 괜히 잡지 않은 비율 (정밀도)</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>
-      <table class="tbl"><thead><tr><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table>
+      <div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span></div><div><b id="cPre">–</b><span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>
+      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
       <p class="note">판정 파일 하나가 검사 하나예요.</p>
     </section>
 
@@ -598,7 +600,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 
     <!-- 4 RESULTS -->
     <section class="wrap" id="v-results" hidden>
-      <div class="ph1"><div><h1 id="rT">결과</h1><p id="rDone">–</p><details id="rMore"><summary>자세히</summary><dl id="rSetup"></dl></details></div><div class="acts"><button class="tbtn" type="button" disabled title="아직 연결 안 됨">파일로 내보내기 (준비 중)</button><a class="btn" href="#compare">다른 결과와 비교 →</a></div></div>
+      <div class="ph1"><div><h1 id="rT">결과</h1><p id="rDone">–</p><details id="rMore"><summary>자세히</summary><dl id="rSetup"></dl></details></div><div class="acts"><button class="icb" type="button" aria-disabled="true" aria-label="파일로 내보내기 · 준비 중"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button><a class="btn" href="#compare">다른 결과와 비교 →</a></div></div>
       <section class="nums six" aria-label="결과 요약">
         <div class="w"><span>오답</span><b id="rWrong">–</b></div>
         <div title="사람 라벨과 견줄 때는 틀림으로 세요"><span>부분</span><b id="rPart">–</b></div>
@@ -625,16 +627,16 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
     <section class="wrap" id="v-compare" hidden>
       <div class="ph1"><div class="cmpT"><h1>비교</h1><span class="tq"><button type="button" aria-label="이 화면 설명" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp">
        <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>
-       <span class="tl"><b>질문마다 보기</b>번호를 누르면 이전 답과 이후 답이 나란히 나와요.</span>
-       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div><div class="acts"><button class="tbtn" type="button" id="cSave" disabled aria-describedby="tSave">파일로 저장</button></div></div>
+       <span class="tl"><b>질문마다 보기</b>질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.</span>
+       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span></div><div class="acts"><button class="icb" type="button" id="cSave" aria-label="파일로 저장" disabled aria-describedby="tSave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button></div></div>
       <p class="cmpS" id="cSaveM" role="status"></p>
       <div class="pick"><label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label></div>
       <div class="fair" id="fair"></div>
       <table class="delta" id="dt"></table>
-      <div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2><div class="key"><em class="b">좋아짐</em><em class="w">나빠짐</em><em class="g">그대로 정답</em><em class="sb">그대로 오답</em><em>그대로 부분 · 판정 실패</em></div></div>
-      <div class="qnav" id="qnT" hidden><div class="chips" id="qnF"></div><span class="qnP"><span id="qnM" role="status"></span><label>번호 <input id="qnI" inputmode="numeric" autocomplete="off" aria-label="갈 질문 번호"></label><span id="qnN"></span></span></div>
-      <div class="qrow"><button type="button" class="tbtn" id="qnA" hidden>← 이전</button><div class="qgrid" id="qg"></div><button type="button" class="tbtn" id="qnB" hidden>다음 →</button></div>
-      <div class="side2" id="qd"></div>
+      <div class="phd" id="qgH" style="margin-top:34px"><h2>질문마다 보기</h2></div>
+      <div class="qsp" id="qsp"><div class="ql"><div class="chips" id="qnF"></div><input id="qs" type="search" autocomplete="off" placeholder="질문이나 번호로 찾기" aria-label="질문이나 번호로 찾기">
+        <div class="qll" id="qg" role="listbox" tabindex="0" aria-label="질문 목록"></div></div>
+      <div class="side2" id="qd"></div></div>
     </section>
     <!-- QUESTIONS -->
     <section class="wrap" id="v-questions" hidden>
@@ -815,7 +817,9 @@ function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);$("cCost").textContent=usdx(tot);
  if(!rs.length){$("runs").innerHTML='<tr><td colspan="8">아직 검사가 없어요. <a href="#setup">새 검사</a>에서 시작해요. 봇이 없으면 터미널에서 <span class="mono">marker demo</span>로 연습봇을 켜 볼 수 있어요.</td></tr>';return}
  $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
-$("runs").addEventListener("click",e=>{if(!e.target.closest(".go"))return;const tr=e.target.closest("tr[data-k]");loadRun(+tr.dataset.k);runsTable();location.hash="results";route()});
+/* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */
+let RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);
+$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr||!e.target.closest(".go")&&String(getSelection()))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};if(k===RUN||rm)return go();barTo($("runBar"),tr);RGO=setTimeout(go,190)});
 
 /* ---- results (실제 결과) ---- */
 const botText=r=>r.botVersions.map(v=>v.replace(/^(\S+) \1$/,"$1")).join(", ");
@@ -829,8 +833,8 @@ function card(){const r=DATA.runs[RUN],L=r.labels,el=$("rCard"),v=esc(judgeName(
  const ex=Object.entries(L.excluded||{}).map(([k,n])=>`${esc(k)} ${n}`).join(", ");
  el.innerHTML=head+`<table class="cm"><thead><tr><th></th><th>${v}: 틀림</th><th>${v}: 안 틀림</th></tr></thead>
  <tbody><tr><th>사람: 틀림 · 부분</th><td class="hit">${c.TP}<small>잡음</small></td><td class="miss">${c.FN}<small>놓침</small></td></tr><tr><th>사람: 맞음</th><td class="miss">${c.FP}<small>오탐</small></td><td class="hit">${c.TN}<small>통과</small></td></tr></tbody></table>
- <div class="rp"><div><b>${pctx(L.recall)}</b><span>놓치지 않았나요? 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율 (재현율 · ${esc(L.recall_of)})</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
- <div><b>${pctx(L.precision)}</b><span>괜히 잡지 않았나요? MARKER가 틀렸다고 한 답 중 진짜 틀린 비율 (정밀도 · ${esc(L.precision_of)})</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
+ <div class="rp"><div><b>${pctx(L.recall)}</b><span title="사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율 · ${esc(L.recall_of)}</span>${ok(L.recall,L.floor.recall)}<span class="runs2">${two?"검사별: "+two:""}</span></div>
+ <div><b>${pctx(L.precision)}</b><span title="MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도 · ${esc(L.precision_of)}</span>${ok(L.precision,L.floor.precision)}<span class="runs2">${twoP?"검사별: "+twoP:""}</span></div></div>
  <p class="note">사람이 직접 맞음, 틀림을 매긴 답 ${L.n}개로 계산해요. "부분"도 틀림으로 세요. 전부 틀림으로 찍으면 정밀도 ${pctx(L.all_wrong_precision)}.${ex?" 계산에서 뺀 줄: "+ex+".":""}</p>`}
 function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
  if(!DATA.runs.length){$("rDone").innerHTML='아직 검사 결과가 없어요. <a href="#setup">새 검사</a>에서 시작하면 여기에 나와요.';return}
@@ -849,12 +853,11 @@ function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
 /* ---- compare ---- */
 let qsel=4;
 /* ---- 비교 (#243): 이전 · 이후 결과를 문항 번호로 짝짓는다. 공정한 비교는 봇이나 채점 중 하나만 바뀐 것 ---- */
-let CQ=0,CW=false,qgo=()=>{};
-const QALL=20,QWIN=10;
+let CQ=0,CF="all",CK=[],CP=[],CV=[];
 const ctag=v=>v?vtag(v):'<span class="tag v-none"><b class="bk">판정 실패</b></span>';
 function compareView(){const runs=DATA&&DATA.runs||[],A=$("cA"),B=$("cB");
  A.disabled=B.disabled=runs.length<2;cmpSaveBtn();
- if(runs.length<2){for(const i of["qnT","qnA","qnB"])$(i).hidden=true;const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+judgeText(runs[0].markerVersion):"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
+ if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+judgeText(runs[0].markerVersion):"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";$("fair").innerHTML='<span class="bad">비교하려면 결과가 2개 이상 있어야 해요. 새 검사를 한 번 더 돌려 주세요.</span>';$("dt").innerHTML="";$("qg").innerHTML="";$("qd").innerHTML="";return}
  if(A.dataset.n!==String(runs.length)){A.dataset.n=runs.length;const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>`).join("");A.innerHTML=o;const p=cmpPairs()[0]||[1,0];A.value=p[0];cmpAfter(p[1]);CQ=0}
  compareDraw()}
 /* "이후" 목록: "이전"에 고른 결과는 빼고, 시험지가 같은 결과를 위에 둔다. keep을 쓸 수 있으면 그대로 둔다 */
@@ -880,33 +883,39 @@ function compareDraw(){cmpSaveBtn();const runs=DATA.runs,a=runs[+$("cA").value],
  const what=changed.length>1?'<span class="bad">봇과 채점기가 둘 다 바뀌어서, 점수가 왜 달라졌는지 알 수 없어요</span>'
   :!changed.length?"<span>봇과 채점기가 같아요</span>":`<span>${changed[0]}만 바뀜 · <b>${sameJ?`${esc(botText(a))} → ${esc(botText(b))}`:`${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}`}</b></span>`;
  $("fair").innerHTML=!same?'<span class="bad">시험지가 달라요</span>':what+(sameQ?"":`<span>겹치는 질문 ${same}개만 비교해요</span>`);
- $("qgH").hidden=!same;const many=same>QALL;for(const i of["qnT","qnA","qnB"])$(i).hidden=!many;$("qg").classList.toggle("one",many);
- if(!same){$("dt").innerHTML="";$("qg").innerHTML="";const ps=cmpPairs().slice(0,3),nm=r=>botText(r)+" · "+judgeText(r.markerVersion)+" · "+r.modified;
+ $("qgH").hidden=!same;$("qsp").classList.toggle("no",!same);
+ if(!same){CK=[];$("dt").innerHTML="";$("qg").innerHTML="";const ps=cmpPairs().slice(0,3),nm=r=>botText(r)+" · "+judgeText(r.markerVersion)+" · "+r.modified;
   $("qd").innerHTML=`<div class="cmpE"><p>고른 두 결과는 시험지가 달라서 비교할 문항이 없어요. ${ps.length?"시험지가 같은 짝을 골라 보세요.":"같은 질문 파일로 검사를 한 번 더 돌리면 비교할 수 있어요."}</p>${ps.map(p=>`<button type="button" class="tbtn" data-a="${p[0]}" data-b="${p[1]}">${esc(nm(DATA.runs[p[0]]))} → ${esc(nm(DATA.runs[p[1]]))} · ${p[2]}문항</button>`).join("")}</div>`;return}
  const pa=pairs.map(p=>p[0]),pb=pairs.map(p=>p[1]),cnt=(xs,f)=>xs.filter(f).length,pct=xs=>Math.round(100*cnt(xs,x=>GOOD.has(x.verdict))/xs.length);
  const types=[...new Set(pb.map(x=>x.type).filter(Boolean))];
  const rows=[["정답률",pct(pa),pct(pb),1,"%"],["오답",cnt(pa,x=>BAD.has(x.verdict)),cnt(pb,x=>BAD.has(x.verdict)),-1,""],["부분",cnt(pa,x=>x.verdict==="partial"),cnt(pb,x=>x.verdict==="partial"),-1,""],["판정 실패",cnt(pa,x=>!x.verdict),cnt(pb,x=>!x.verdict),-1,""],
   ...types.map(t=>[(TYK[t]||t)+" 중 오답",cnt(pa,x=>x.type===t&&BAD.has(x.verdict)),cnt(pb,x=>x.type===t&&BAD.has(x.verdict)),-1,""])];
  $("dt").innerHTML=`<thead><tr><th>겹치는 질문 ${same}개</th><th class="r">${esc(a.name)}</th><th class="r">${esc(b.name)}</th><th class="r">변화</th></tr></thead><tbody>${rows.map(([l,x,y,dir,u])=>{const d=y-x,good=d*dir>0;return`<tr><td>${l}</td><td class="r">${x}${u}</td><td class="r">${y}${u}</td><td class="r"><span class="${good?"up":d?"dn":""}">${d>0?"+":""}${d}${u}</span></td></tr>`}).join("")}</tbody>`;
- if(CQ>=same)CQ=0;
- const wr=pairs.flatMap(([,y],i)=>BAD.has(y.verdict)?[i]:[]);if(!many||!wr.length)CW=false;
- const vis=CW?wr:pairs.map((_,i)=>i);if(!vis.includes(CQ))CQ=vis.find(i=>i>CQ)??vis[0];
- const at=vis.indexOf(CQ),from=many?Math.max(0,Math.min(at-4,vis.length-QWIN)):0,cut=many?vis.slice(from,from+QWIN):vis;
- if(many){$("qnF").innerHTML=[["전체",same,false],["틀린 것만",wr.length,true]].map(([l,n,w])=>`<button class="chip" type="button" data-w="${w?1:""}" aria-pressed="${CW===w}" ${n?"":"disabled"}${w?' title="이후 결과에서 오답인 질문만 봐요"':""}>${l}<em>${n}</em></button>`).join("");
-  $("qnI").value=CQ+1;$("qnN").textContent="/ "+same;$("qnM").className="";$("qnM").textContent=CW?`틀린 것 ${vis.length}개 중 ${at+1}번째`:"";
-  $("qnA").disabled=at<1;$("qnB").disabled=at>=vis.length-1}
- qgo=d=>{const n=vis[at+d];if(n!=null){CQ=n;compareDraw()}};
- $("qg").innerHTML=cut.map(i=>{const[x,y]=pairs[i],dv=rank(y.verdict)-rank(x.verdict),[c,l]=dv>0?["b","좋아짐"]:dv<0?["w","나빠짐"]:GOOD.has(y.verdict)?["g","그대로 정답"]:BAD.has(y.verdict)?["sb","그대로 오답"]:["","그대로 부분 · 판정 실패"];return`<button type="button" class="${c}" data-i="${i}" aria-pressed="${i===CQ}" title="${esc(String(y.id))} · ${l}">${i+1}</button>`}).join("");
- const [x,y]=pairs[CQ];
- $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(b.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
+ CP=pairs.map(([x,y],i)=>({i,x,y,g:cmpKind(x,y),t:String(y.question||x.question||y.id)})).sort((p,q)=>CG.indexOf(p.g[0])-CG.indexOf(q.g[0])||p.i-q.i);
+ if(CK[0]!==a||CK[1]!==b){CK=[a,b];CF="all";$("qs").value="";CQ=CP[0].i}qlDraw()}
+/* 질문 목록 차례: 나빠짐 → 그대로 오답 → 좋아짐 → 그대로 부분 · 판정 실패 → 그대로 정답 */
+const CG=["w","sb","b","","g"];
+function cmpKind(x,y){const d=rank(y.verdict)-rank(x.verdict);return d<0?["w","나빠짐"]:d>0?["b","좋아짐"]:BAD.has(y.verdict)?["sb","그대로 오답"]:GOOD.has(y.verdict)?["g","그대로 정답"]:["",y.verdict==="partial"?"그대로 부분":"판정 실패"]}
+const QB=document.createElement("i");QB.className="rbar";QB.setAttribute("aria-hidden","true");
+const barTo=(b,e)=>{b.hidden=!e;if(e){b.style.height=e.offsetHeight+"px";b.style.transform=`translateY(${e.offsetTop}px)`}};
+function qlDraw(){const s=$("qs").value.trim().toLowerCase(),n=k=>CP.filter(p=>k==="all"||p.g[0]===k).length;
+ $("qnF").innerHTML=[["all","전체"],["w","나빠짐"],["b","좋아짐"],["sb","그대로 오답"]].map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${CF===k}" ${n(k)?"":"disabled"}>${l}<em>${n(k)}</em></button>`).join("");
+ CV=CP.filter(p=>(CF==="all"||p.g[0]===CF)&&(!s||String(p.i+1)===s||String(p.y.id).toLowerCase().includes(s)||p.t.toLowerCase().includes(s)));
+ const at=CV.findIndex(p=>String(p.i+1)===s);if(at>0)CV.unshift(...CV.splice(at,1));
+ if(CV.length&&(at>=0||!CV.some(p=>p.i===CQ)))CQ=CV[0].i;
+ $("qg").style.setProperty("--qw",String(CP.length).length+"ch");
+ $("qg").innerHTML=CV.map(p=>`<div class="qi" role="option" id="qi${p.i}" data-i="${p.i}" title="${esc(String(p.y.id))}"><span>${p.i+1}</span><span>${esc(p.t)}</span><em class="${p.g[0]}">${p.g[1]}</em></div>`).join("")||"<p>맞는 질문이 없어요</p>";$("qg").append(QB);qlSel()}
+function qlSel(){const L=$("qg"),o=L.querySelector("[aria-selected=true]"),e=CV.length?$("qi"+CQ):null;if(o)o.removeAttribute("aria-selected");if(!e){L.removeAttribute("aria-activedescendant");$("qd").hidden=true;barTo(QB,null);return}
+ e.setAttribute("aria-selected","true");barTo(QB,e);L.setAttribute("aria-activedescendant",e.id);const r=e.getBoundingClientRect(),b=L.getBoundingClientRect();if(r.top<b.top||r.bottom>b.bottom)e.scrollIntoView({block:"nearest"});
+ const {x,y}=CP.find(p=>p.i===CQ),a=DATA.runs[+$("cA").value],z=DATA.runs[+$("cB").value];$("qd").hidden=false;
+ $("qd").innerHTML=`<div><div class="lb"><span>${esc(String(y.id))} · 이전 · ${esc(a.name)}</span>${ctag(x.verdict)}</div><p>${esc(x.question||"")}</p><p>${esc(x.answer||"(답 없음)")}</p><p class="why">${esc(x.reason||"")}</p></div><div><div class="lb"><span>이후 · ${esc(z.name)}</span>${ctag(y.verdict)}</div><p>${esc(y.question||"")}</p><p>${esc(y.answer||"(답 없음)")}</p><p class="why">${esc(y.reason||"")}</p></div>`}
 $("qd").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;$("cA").value=b.dataset.a;cmpAfter(+b.dataset.b);CQ=0;compareDraw()});$("cA").addEventListener("change",()=>{cmpAfter(+$("cB").value);CQ=0;compareDraw()});$("cB").addEventListener("change",compareDraw);
-$("qg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;CQ=+b.dataset.i;compareDraw();$("qg").querySelector("[aria-pressed=true]")?.focus()});
-$("qnA").addEventListener("click",()=>qgo(-1));$("qnB").addEventListener("click",()=>qgo(1));
-$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CW=!!b.dataset.w;compareDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
-/* 번호를 적고 엔터를 누르면 간다. 틀린 것만 보던 중에 다른 번호를 적으면 전체로 돌아간다 */
-$("qnI").addEventListener("change",()=>{const t=$("qnI").value.trim(),max=+$("qnN").textContent.slice(2),n=/^\d+$/.test(t)?+t:0;
- if(n<1||n>max){compareDraw();$("qnM").className="bad";$("qnM").textContent=`1부터 ${max} 사이 번호를 적어 주세요`;return}
- CQ=n-1;if(!BAD.has(cmpJoin(DATA.runs[+$("cA").value],DATA.runs[+$("cB").value])[CQ][1].verdict))CW=false;compareDraw()});
+$("qg").addEventListener("click",e=>{const b=e.target.closest(".qi");if(!b)return;CQ=+b.dataset.i;qlSel()});
+$("qnF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;CF=b.dataset.k;qlDraw();$("qnF").querySelector("[aria-pressed=true]").focus()});
+$("qs").addEventListener("input",qlDraw);
+const qlKey=e=>{const at=CV.findIndex(p=>p.i===CQ),d={ArrowDown:1,ArrowUp:-1,PageDown:10,PageUp:-10}[e.key],n=d?at+d:e.key==="Home"&&e.target.id==="qg"?0:e.key==="End"&&e.target.id==="qg"?CV.length-1:null;
+ if(n==null||!CV.length||e.isComposing)return;e.preventDefault();CQ=CV[Math.max(0,Math.min(n,CV.length-1))].i;qlSel()};
+$("qg").addEventListener("keydown",qlKey);$("qs").addEventListener("keydown",qlKey);
 /* ---- setup ---- */
 $("setf").addEventListener("submit",e=>{e.preventDefault();startCheck()});
 
@@ -917,7 +926,7 @@ function route(){const v=(location.hash||"#checks").slice(1);const key=V[v]?v:"c
  document.querySelectorAll(".menu a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===key)||a.setAttribute("aria-current",a.dataset.v===key?"page":"false"));
  document.querySelectorAll(".menu a").forEach(a=>{if(a.dataset.v===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  $("wt").textContent="— "+V[key]+(key==="results"&&DATA.runs.length?" · "+DATA.runs[RUN].name:"");$("main").scrollTop=0;
- if(key==="results")results();if(key==="live")liveView();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS();if(key==="ask"&&window.askView)askView();if(key==="docs"&&window.drawDocs)drawDocs()}
+ if(key==="checks")runBar();if(key==="results")results();if(key==="live")liveView();if(key==="setup")setupView();if(key==="compare")compareView();if(key==="questions"&&window.drawQS)drawQS();if(key==="ask"&&window.askView)askView();if(key==="docs"&&window.drawDocs)drawDocs()}
 const TODO=new Set([]);
 addEventListener("hashchange",route);
 const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
@@ -1154,8 +1163,13 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
  ask:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'};
  document.querySelectorAll(".menu a").forEach(a=>{const g=MI[a.dataset.v];if(g)a.insertAdjacentHTML("afterbegin",'<svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+g+'</svg>')})}
 {const B=document.querySelector(".body"),F=$("fold");document.querySelectorAll(".menu a").forEach(a=>a.title=a.querySelector("span").textContent);
- const set=m=>{B.classList.toggle("folded",m);F.setAttribute("aria-expanded",String(!m));F.title=(m?"메뉴 펴기":"메뉴 접기")+" (Ctrl+B)";F.setAttribute("aria-label",m?"메뉴 펴기":"메뉴 접기");try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}};
- let m0="";try{m0=localStorage.getItem("marker.mini")||""}catch(e){}set(!!m0);
+ /* own: 넓은 창에서 사람이 접어 둔 상태(저장함). over: 좁은 창에서 잠깐 펴 둔 상태 */
+ const N=matchMedia("(max-width:1000px)");let own=false,over=false;
+ const show=()=>{const m=N.matches?!over:own,l=m?"메뉴 펴기":"메뉴 접기";B.classList.toggle("folded",m);B.classList.toggle("over",N.matches&&over);F.setAttribute("aria-expanded",String(!m));F.setAttribute("aria-label",l);F.title=m?"":l+" (Ctrl+B)"};
+ const set=m=>{if(N.matches)over=!m;else{own=m;try{localStorage.setItem("marker.mini",m?"1":"")}catch(e){}}show()},shut=()=>{if(over){over=false;show()}};
+ N.addEventListener("change",()=>{over=false;show()});document.querySelector(".menu").addEventListener("click",e=>{if(e.target.closest("a"))shut()});B.addEventListener("click",e=>{if(e.target===B)shut()});
+ addEventListener("keydown",e=>{if(e.key==="Escape"&&over&&$("opt").hidden){shut();F.focus()}});
+ try{own=!!localStorage.getItem("marker.mini")}catch(e){}show();
  F.addEventListener("click",()=>set(!B.classList.contains("folded")));
  addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="KeyB"&&$("opt").hidden){e.preventDefault();set(!B.classList.contains("folded"))}})}
 /* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
