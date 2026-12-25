@@ -1745,5 +1745,123 @@ rep(
     'h.addEventListener("pointerdown",e=>{e.preventDefault();if(e.button)return;if(nf){api.drag_edge(h.dataset.rz);return}h.setPointerCapture(e.pointerId);',
 )
 
+# ── #332 화면 다듬기 ──
+# 결과: 위쪽 빈칸을 줄이고, 설정 6칸 + 숫자 6칸 두 줄을 "설정 한 줄(글) + 숫자 한 줄"로. 질문 수 · LLM 키는 다른 자리에 이미 나와서 뺀다
+rep(
+    ".app .wrap{padding-top:clamp(24px,8vh,96px)}.app .brand{padding:6px 8px 12px}.app .menu{margin-top:max(0px,calc(clamp(24px,8vh,96px) - 25.5px))}",
+    ".app .wrap{padding-top:0}.app .brand{padding:6px 8px 12px}.app .menu{margin-top:0}",
+)
+rep_re(
+    r'      <dl class="setup" id="rSetup"></dl>\n      <section class="nums six".*?</section>\n',
+    """      <section class="nums six" aria-label="결과 요약">
+        <div class="w"><span>오답</span><b id="rWrong">–</b></div>
+        <div title="사람 라벨과 견줄 때는 틀림으로 세요"><span>부분</span><b id="rPart">–</b></div>
+        <div><span>AI가 채점</span><b id="rEsc">–</b></div>
+        <div><span>채점 실패</span><b id="rFail">–</b></div>
+        <div><span>답당 채점</span><b id="rSec">–</b></div>
+        <div><span>비용</span><b id="rCost">–</b></div>
+      </section>
+""",
+)
+rep('<p id="rDone">–</p></div>', '<p id="rDone">–</p><p id="rSetup"></p></div>')
+rep_re(
+    r' \$\("rSetup"\)\.innerHTML=`<div><dt>봇</dt>.*?</dd></div>`;\n',
+    """ $("rSetup").innerHTML=[`<b>${esc(r.bots.join(", "))}</b>`,judgeTag(r.markerVersion),esc(st.model||""),...[st.reasoning_effort&&"effort "+st.reasoning_effort,st.prompt,st.grep].filter(Boolean).map(x=>`<span class="mono">${esc(x)}</span>`),st.mixed&&'<span class="bad">설정이 섞임</span>'].filter(Boolean).join(" · ");
+""",
+)
+rep(
+    '$("rCost").textContent=usdx(s.costPerAnswerUsd);',
+    '$("rCost").innerHTML=usdx(s.costTotalUsd)+(s.costTotalUsd==null?"":`<s>답당 ${usdx(s.costPerAnswerUsd)}${s.costComplete?"":" · 일부 모름"}</s>`);',
+)
+# 오답이 0이면 회색, 1개부터 빨강 (결과 · 실시간)
+rep(
+    ".nums .w b{color:var(--red)}",
+    ".nums .w b{color:var(--red)}.nums .w.zero b{color:var(--mute)}",
+)
+rep(
+    '$("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";',
+    '$("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";$("rWrong").parentElement.classList.toggle("zero",!s.wrong);',
+)
+rep('<div class="w"><b id="nWrong">', '<div class="w zero"><b id="nWrong">')
+rep(
+    '$("nWrong").textContent=c.bad;',
+    '$("nWrong").textContent=c.bad;$("nWrong").parentElement.classList.toggle("zero",!c.bad);',
+)
+rep("파일로 내보내기 (JSON)", "파일로 내보내기 (준비 중)")
+# 비교: 오답이 준 것(-3)에 오르는 화살표가 붙어 헷갈린다. 좋아짐 · 나빠짐은 색으로만
+rep('${good?" ↗":d?" ↘":""}', "")
+# 검사 목록: 모두 같은 값인 "답 파일" 칸을 빼고, 숫자와 날짜는 한 줄로
+rep("<th>답 파일</th>", "")
+rep('<td class="mono">${esc(DATA.answersFile||"–")}</td>', "")
+rep('<td colspan="9">아직 검사가', '<td colspan="8">아직 검사가')
+# 새 검사: 봇 설정 파일 경로는 대소문자 그대로
+rep(
+    "color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;display:flex;justify-content:space-between}\n.form label",
+    "color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between}\n.form label",
+)
+# 색: 흐린 글씨(--dim)는 세 테마 모두 대비 4.5:1 이상. 어두운 테마는 칸을 배경보다 한 단계씩 밝게
+rep(
+    "--bg:#121312;--bg2:#171917;--bg3:#1d1f1c;--ink:#ecece8;--mute:#9a9a95;--dim:#6b6b68;--hair:#2a2c29;--hair2:#353833;",
+    "--bg:#121312;--bg2:#1b1d1b;--bg3:#252825;--ink:#ecece8;--mute:#a8a8a3;--dim:#8f8f8a;--hair:#2f322e;--hair2:#40443e;--good:#5fc98f;",
+)
+rep("--side:#0f100f;", "--side:#0c0d0c;")
+rep(
+    "--bg3:#d9d8d1;--ink:#141414;--mute:#5d5d58;--dim:#85857f;",
+    "--bg3:#d9d8d1;--ink:#141414;--mute:#4b4b47;--dim:#5e5e59;--good:#1a6d44;",
+)
+rep(
+    ":root[data-theme=darkplus]{--bg:#1e1e1e;--bg2:#252526;--bg3:#2d2d2d;--side:#181818;--hair:#333;--hair2:#3c3c3c;",
+    ":root[data-theme=darkplus]{--bg:#1e1e1e;--bg2:#282829;--bg3:#333334;--side:#181818;--hair:#3a3a3b;--hair2:#4a4a4b;--mute:#b0b0ab;--dim:#9b9b97;",
+)
+rep(".chip em{font-style:normal;opacity:.6;", ".chip em{font-style:normal;opacity:.85;")
+# 형광 연두(--lime)는 버튼 · 지금 메뉴 · 로고 · 키보드 초점에만. "정답" · "설정됨" · 진행 표시는 다른 초록(--good)
+for old in (
+    ".menu a .dot{width:6px;height:6px;border-radius:50%;background:var(--lime)",
+    ".side .foot .ok{color:var(--lime)}",
+    ".live i{width:7px;height:7px;background:var(--lime)",
+    ".prog .bar i{display:block;height:100%;width:0;background:var(--lime)",
+    ".tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--lime)",
+    ".st.run{color:var(--lime)}.st.run::before{background:var(--lime)",
+    ".keyrow .ok{color:var(--lime)}",
+    "\n.ok{color:var(--lime)}",
+    ".v-good{color:var(--lime)}",
+    ".pinfo.following{color:var(--lime)}",
+    ".up{color:var(--lime)}.dn",
+    ".tres.ok{color:var(--lime)}",
+    "pre .k{color:var(--lime)}",
+    ".turn.m span{color:var(--lime)}",
+    "vertical-align:1px;color:var(--lime)}",
+    "border:1px solid var(--lime);color:var(--lime);margin-left:6px}",
+    ".chg ins{color:var(--lime);",
+    ".lvfol input{accent-color:var(--lime)",
+    "margin-right:7px;border-radius:50%;background:var(--lime)",
+    ".go:hover{text-decoration-color:var(--lime)}",
+    "flex:none;accent-color:var(--lime)",
+    ".dlist .st.okk::before{background:var(--lime)}",
+):
+    rep(old, old.replace("--lime", "--good"))
+for old in (
+    "0%{box-shadow:0 0 0 0 rgba(198,244,50,.5)}",
+    "70%{box-shadow:0 0 0 6px rgba(198,244,50,0)}",
+    "100%{box-shadow:0 0 0 0 rgba(198,244,50,0)}",
+    ".qgrid button.b{background:rgba(198,244,50,.16);border-color:rgba(198,244,50,.5)",
+    ".key em.b::before{background:rgba(198,244,50,.3)",
+    ".cm td.hit{background:rgba(198,244,50,.09)}",
+    ".qtab tr.added td{background:rgba(198,244,50,.06)}",
+):
+    rep(old, old.replace("198,244,50", "95,201,143"))
+rep(":root[data-theme=light] .up,:root[data-theme=light] .chg ins{color:#1F7A4D}\n", "")
+# 결과 화면의 글자 크기는 21 · 17.5 · 15 · 13.5 · 12 · 10.5 여섯 가지만
+rep(
+    "#v-results.none>:not(.ph1),#v-results.none .acts{display:none}",
+    """#v-results.none>:not(.ph1),#v-results.none .acts,#v-results.none #rSetup{display:none}
+#v-results .ph1{padding:18px 0 14px}#v-results .ph1 p{font-size:13.5px;margin-top:6px}#rSetup b{font-weight:500;color:var(--ink)}#rSetup .mono,#v-results .jno{font-size:12px}
+#v-results .nums.six{display:flex;flex-wrap:wrap;gap:4px 26px;padding:10px 0}#v-results .nums.six>div{display:flex;align-items:baseline;gap:7px;padding:0;border:0;white-space:nowrap}
+#v-results .nums.six span{margin:0;font-size:12px}#v-results .nums.six b{font-size:15px;font-weight:500;letter-spacing:0}#v-results .nums.six b s{font-size:12px;font-weight:400;margin-left:3px}
+#v-results .grid2{margin-top:16px}#v-results .chip,#v-results .mkkey,#v-results .note,#v-results .pg,#v-results .tag .bk,#v-results .cm,#v-results .rp span,#v-results .rp .runs2,#v-results .types .tv s{font-size:12px}
+#v-results .btn,#v-results .tbtn,#v-results .types .ty,#v-results .types .tv b{font-size:13.5px}#v-results .cm td,#v-results .rp b{font-size:21px}#v-results .cm td small{font-size:12px}#v-results .rs .cq,#v-results .rs .warn{font-size:10.5px}
+#v-checks .tbl .r{white-space:nowrap}#v-checks .tbl th{white-space:nowrap}""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

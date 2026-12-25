@@ -1365,3 +1365,47 @@ def test_윈도_창_기능은_남기고_제목_줄_자리만_없앤다():
         assert user32.GetWindowLongW(hwnd, -16) & normal == normal
     finally:
         user32.DestroyWindow(hwnd)
+
+
+# ── 화면 다듬기 (#332) ──
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(h):
+        v = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    x, y = sorted((lum(a), lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def test_흐린_글씨도_세_테마의_배경에서_읽힌다():
+    """--dim · --mute · --good은 창 · 옆 메뉴 · 칸 배경 위에서 대비 4.5:1 이상"""
+    from ui.dashboard import TEMPLATE
+
+    css = TEMPLATE.read_text(encoding="utf-8")
+    base = {}
+    for sel in (
+        ":root{color-scheme:dark;",
+        ":root[data-theme=light]{color-scheme:light;",
+        ":root[data-theme=darkplus]{--bg",
+    ):
+        i = css.index(sel)
+        own = dict(
+            re.findall(r"--([a-z0-9]+):(#[0-9a-f]{6})\b", css[i : css.index("}", i)])
+        )
+        base = base or own
+        c = {**base, **own}
+        for text in ("dim", "mute", "good"):
+            for back in ("bg", "bg2", "side"):
+                assert _contrast(c[text], c[back]) >= 4.5, (sel, text, back)
+
+
+def test_오답_0개는_회색이고_비교에_화살표가_없다():
+    from ui.dashboard import TEMPLATE
+
+    t = TEMPLATE.read_text(encoding="utf-8")
+    assert "↗" not in t and "↘" not in t
+    assert 'toggle("zero",!s.wrong)' in t and 'toggle("zero",!c.bad)' in t
+    assert "파일로 내보내기 (준비 중)" in t
