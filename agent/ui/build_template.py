@@ -2590,19 +2590,16 @@ rep(
 </style>""",
 )
 
-# 왼쪽 메뉴 맨 위: 네모 + 글자 대신 K가 체크인 글자. 메뉴를 접으면 창 제목줄과 같은 형광펜 그림만 보인다
+# 왼쪽 메뉴 맨 위: 네모 + 글자 대신 K가 체크인 글자. 메뉴를 접으면 체크만 보인다
 # 체크 색은 테마를 따라간다 (밝으면 초록, 어두우면 형광)
-rep(
-    ".title .ic{background:url(",
-    ".title .ic,.folded .fold::before{background:url(",
-)
 rep(
     "\n.brand i{width:12px;height:12px;background:var(--lime)}",
     "",
 )
 rep(
     '.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}',
-    '.folded .fold::before{content:"";width:20px;height:20px}',
+    '.folded .fold::before{content:"";width:18px;height:20px;background:var(--lime);'
+    "clip-path:polygon(0 33.3%,24.2% 57.8%,65.9% 0,100% 0,27.8% 100%,0 71.9%)}",
 )
 rep(
     '<div class="brand"><i></i><span>MARKER</span>',
