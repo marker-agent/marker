@@ -2613,5 +2613,22 @@ rep(
 </style>""",
 )
 
+# 검사 목록: 끝난 검사의 점은 초록 (회색이면 꺼진 것처럼 보임, 12/26)
+rep(
+    '<td><span class="st">완료</span></td>',
+    '<td><span class="st ok">완료</span></td>',
+)
+# 시험지가 비었을 때 안내 글이 마지막 칸(› 화살표) 모양을 물려받아 크게 오른쪽으로 밀리던 것
+rep(
+    '<tr><td style="color:var(--mute)">질문 파일이 없어요.',
+    '<tr><td class="none" colspan="5">질문 파일이 없어요.',
+)
+rep(
+    "</style>",
+    """.st.ok::before{background:var(--good)}
+.qtab td.none{width:auto;padding:22px 10px;font-size:13.5px;line-height:1.6;text-align:left;color:var(--mute)}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
