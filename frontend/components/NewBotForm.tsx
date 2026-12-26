@@ -13,7 +13,6 @@ import {
 } from "@/lib/api";
 import { errorText } from "@/lib/errorText";
 import BriefFields from "./BriefFields";
-import SoonButton from "./SoonButton";
 import ui from "./ui.module.css";
 import styles from "./NewBotForm.module.css";
 
@@ -198,10 +197,9 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
 
       <section aria-labelledby="s3" className={styles.step}>
         <h2 id="s3">
-          <span>03</span>문서
+          <span>03</span>문서 <small className={ui.soon}>준비 중</small>
         </h2>
-        <p>봇이 답할 때 보는 문서를 넣어 주세요. 이 문서로 질문을 만들고 채점해요.</p>
-        <SoonButton message="문서 올리기는 준비 중이에요.">PDF 파일 고르기</SoonButton>
+        <p>문서 올리기는 준비 중이에요. 지금은 넘어가도 돼요.</p>
       </section>
 
       <section aria-labelledby="s4" className={styles.step}>

@@ -19,11 +19,6 @@ const GROUPS = [
         href: "/documents",
         icon: "M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 13h5",
       },
-      {
-        label: "봇 설명서",
-        href: "/brief",
-        icon: "M4 3h12v14H4zM7 7h6M7 10h6M7 13h3",
-      },
     ],
   },
   {

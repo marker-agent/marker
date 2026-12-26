@@ -106,6 +106,19 @@
   white-space: nowrap;
 }
 
+/* 아직 안 되는 기능 옆에 붙는 배지 */
+.soon {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--color-chip);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요 */
 .sum {
   composes: card;

@@ -115,9 +115,12 @@
   color: var(--dev-soft);
 }
 .hl {
-  padding: 0 4px;
-  background: linear-gradient(transparent 58%, var(--color-point) 58%);
-  color: #fff;
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px 5px;
+  line-height: 1;
+  background: var(--color-point);
+  color: var(--color-ink);
 }
 .buttons {
   margin-top: 16px;

@@ -1,4 +1,5 @@
 // 봇 설명서 (주소 /brief). 설명서는 봇을 등록할 때 같이 저장되고, 등록한 뒤에 고치는 API가 아직 없어서 여기 저장은 준비 중이에요.
+// 저장이 될 때까지 왼쪽 메뉴에서는 빼 뒀어요 (SideMenu.tsx).
 import BriefFields from "@/components/BriefFields";
 import SoonButton from "@/components/SoonButton";
 import ui from "@/components/ui.module.css";
