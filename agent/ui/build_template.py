@@ -2620,13 +2620,16 @@ rep(
 )
 # 시험지가 비었을 때 안내 글이 마지막 칸(› 화살표) 모양을 물려받아 크게 오른쪽으로 밀리던 것
 rep(
-    '<tr><td style="color:var(--mute)">질문 파일이 없어요.',
-    '<tr><td class="none" colspan="5">질문 파일이 없어요.',
+    '<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>',
+    '<tr><td class="none" colspan="5"><b>아직 시험지가 없어요</b>'
+    "질문 파일(JSONL)을 data/ 폴더에 넣으면 여기에 보여요. 한 줄에 id · text · gold_answer를 적어요.</td></tr>",
 )
 rep(
     "</style>",
     """.st.ok::before{background:var(--good)}
-.qtab td.none{width:auto;padding:22px 10px;font-size:13.5px;line-height:1.6;text-align:left;color:var(--mute)}
+.qsgrid:has(.none){display:block}.qsgrid:has(.none) :is(.qsets,.phd){display:none}
+.qtab td.none{width:auto;padding:28px 0;border:0;text-align:left;font-size:14px;line-height:1.6;color:var(--mute)}
+.qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 </style>""",
 )
 

@@ -539,7 +539,9 @@ select option{min-height:0;padding:7px 10px;border-radius:5px;font:13.5px/1.4 va
 input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;width:14px;height:14px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat}
 .brand span svg{display:block;height:13px;width:auto}
 .st.ok::before{background:var(--good)}
-.qtab td.none{width:auto;padding:22px 10px;font-size:13.5px;line-height:1.6;text-align:left;color:var(--mute)}
+.qsgrid:has(.none){display:block}.qsgrid:has(.none) :is(.qsets,.phd){display:none}
+.qtab td.none{width:auto;padding:28px 0;border:0;text-align:left;font-size:14px;line-height:1.6;color:var(--mute)}
+.qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1101,7 +1103,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
  $("qsT").textContent="시험지";$("qsP").textContent="MARKER가 봇에게 묻는 질문 파일이에요. data/ 아래 질문 파일(JSONL)을 읽어요. 질문마다 정답과 근거 쪽이 있어요.";
  const QS=()=>(DATA&&DATA.questionSets)||[];
  window.drawQS=()=>{const S=QS();
-  if(!S.length){$("qsUse").hidden=true;$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td class="none" colspan="5">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>';return}
+  if(!S.length){$("qsUse").hidden=true;$("qsets").innerHTML="";$("qchips").innerHTML="";$("qsMeta").textContent="";$("qhead").innerHTML="";$("qrows").innerHTML='<tr><td class="none" colspan="5"><b>아직 시험지가 없어요</b>질문 파일(JSONL)을 data/ 폴더에 넣으면 여기에 보여요. 한 줄에 id · text · gold_answer를 적어요.</td></tr>';return}
   if(cs>=S.length)cs=0;const set=S[cs],rows=set.rows;
   $("qsets").innerHTML=S.map((x,k)=>`<button type="button" data-s="${k}" aria-pressed="${k===cs}"><b>${esc(x.name)}</b><span>${x.n}문항${x.truncated?" · 앞 "+x.rows.length+"개만 보여요":""} · ${esc(x.dir)}</span></button>`).join("");
   const F=[["all","전체"],...[...new Set(rows.map(r=>r.type).filter(Boolean))].map(t=>[t,TYK[t]||t])];
