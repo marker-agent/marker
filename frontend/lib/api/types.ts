@@ -225,7 +225,13 @@ export type NewBot = {
   profile: BotProfile;
 };
 
-export type Bot = { botId: number; name: string; version: string };
+export type Bot = {
+  botId: number;
+  name: string;
+  version: string;
+  /** 합의 전. 마지막 검사 뒤에 문서가 바뀌었는지. 지금 서버는 안 줘요 */
+  documentsChanged?: boolean;
+};
 
 // ── 시험지 올리기  POST /api/projects/{projectId}/question-sets ──
 

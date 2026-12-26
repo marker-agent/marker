@@ -56,6 +56,7 @@ export default async function ComparePage({ searchParams }) {
   ]);
   const better = compare.changedTurns.filter((t) => t.result === "better").length;
   const worse = compare.changedTurns.filter((t) => t.result === "worse").length;
+  const sameBot = base.botId === target.botId; // 버전 이름은 그대로 두고 다시 검사했을 때
   const gap = (compare.target.correctRate ?? 0) - (compare.base.correctRate ?? 0);
   const options = runs
     .filter((run) => run.questionSetId === target.questionSetId)
@@ -70,7 +71,9 @@ export default async function ComparePage({ searchParams }) {
         <div>
           <h1 className={ui.title}>비교</h1>
           <p className={ui.meta}>
-            {target.botName}의 두 버전에 같은 질문 {target.total}개를 물어봤어요
+            {sameBot
+              ? `${target.botName} ${target.botVersion}에게 같은 질문 ${target.total}개를 두 번 물어봤어요`
+              : `${target.botName}의 두 버전에 같은 질문 ${target.total}개를 물어봤어요`}
           </p>
         </div>
         <Link href={`/reports/${target.judgeRunId}`} className={ui.btn}>
@@ -83,10 +86,16 @@ export default async function ComparePage({ searchParams }) {
       <section aria-label="한눈에 보기" className={styles.big}>
         <p>
           {gap > 0
-            ? "이번 버전이 더 잘 답해요."
+            ? sameBot
+              ? "이번 검사에서 더 잘 답했어요."
+              : "이번 버전이 더 잘 답해요."
             : gap < 0
-              ? "이번 버전이 더 못 답해요."
-              : "두 버전이 비슷해요."}
+              ? sameBot
+                ? "이번 검사에서 더 못 답했어요."
+                : "이번 버전이 더 못 답해요."
+              : sameBot
+                ? "지난 검사와 비슷해요."
+                : "두 버전이 비슷해요."}
         </p>
         <span>
           {better}개가 좋아졌고, {worse}개가 나빠졌어요.

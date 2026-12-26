@@ -1,6 +1,8 @@
 // B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
+// "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
 // 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
 import { shortDate } from "@/lib/date";
 import { TYPE_NAMES } from "@/lib/labels";
@@ -24,7 +26,8 @@ function tickStyle(turn: RunTurn): string | undefined {
   return turn.grade === "correct" ? styles.correct : styles.none;
 }
 
-export default async function RunPage({ params }) {
+export default async function RunPage({ params, searchParams }) {
+  const base = Number((await searchParams).base);
   const runId = Number((await params).runId);
   const [run, turns, runs] = await Promise.all([
     orNotFound(getRun(runId)),
@@ -32,6 +35,8 @@ export default async function RunPage({ params }) {
     getJudgeRuns(),
   ]);
   const info = runs.find((r) => r.runId === runId);
+  if (base && run.status === "done") redirect(`/compare?base=${base}&target=${run.judgeRunId}`);
+
   const active = run.status === "queued" || run.status === "running";
   const finished = turns.filter(isFinished);
   const current = turns.find((turn) => turn.state === "judging");
@@ -48,6 +53,7 @@ export default async function RunPage({ params }) {
           <p className={ui.meta}>
             {info && `${info.botName} ${info.botVersion} · `}
             {shortDate(run.startedAt)} 시작
+            {base > 0 && active && " · 끝나면 지난 결과와 비교해 드려요"}
           </p>
         </div>
         {run.status === "done" && (

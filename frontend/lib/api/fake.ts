@@ -25,6 +25,7 @@ import type {
 } from "./types";
 import reportJson from "@/fixtures/report.json";
 import baseChanges from "@/fixtures/base-changes.json";
+import rerunChanges from "@/fixtures/rerun-changes.json";
 import conversations from "@/fixtures/conversations.json";
 import draftJson from "@/fixtures/question-draft.json";
 
@@ -38,32 +39,30 @@ function fail(code: string, message: string): never {
   throw error;
 }
 
-// ── 지난 버전 리포트 (judgeRunId 5). 이번 버전에서 몇 답만 바꿔 만들어요 ──
+// ── 다른 검사의 리포트. 이번 버전(7)에서 몇 답만 바꿔 만들어요 ──
 
 const RANK: Record<Grade, number> = { correct: 2, partial: 1, wrong: 0, missed: 0 };
 const ORDER = ["wrong", "missed", "partial", "correct", null]; // 서버가 주는 순서: 틀린 것부터
 const count = (turns: ReportTurn[], grade: Grade) => turns.filter((t) => t.grade === grade).length;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function makeBase(): Report {
-  const turns = report.turns
-    .map((turn) => {
-      const change = baseChanges[turn.questionId];
-      return change ? { ...turn, highlights: [], missingPoints: [], ...change } : turn;
-    })
-    .sort((a, b) => ORDER.indexOf(a.grade) - ORDER.indexOf(b.grade)) as ReportTurn[];
+type Head = Pick<Report, "judgeRunId" | "runId" | "bot" | "questionSet">;
+
+/** 문항으로 요약 숫자를 다시 세어 리포트를 만들어요 */
+function makeReport(head: Head, turns: ReportTurn[]): Report {
   const [correct, partial, wrong, missed] = (
     ["correct", "partial", "wrong", "missed"] as const
   ).map((grade) => count(turns, grade));
   const judged = correct + partial + wrong + missed;
+  const types = [...new Set(turns.map((t) => t.type))];
   return {
     ...report,
-    judgeRunId: 5,
-    runId: 2,
-    bot: { ...report.bot, botId: 1, version: "v0-demo" },
+    ...head,
     summary: {
       ...report.summary,
+      total: turns.length,
       judged,
+      judgeFailed: turns.length - judged,
       correct,
       partial,
       wrong,
@@ -72,23 +71,115 @@ function makeBase(): Report {
       score: round((correct + partial / 2) / judged),
       wrongRate: round((wrong + missed) / judged),
     },
-    byType: report.byType.map((row) => {
-      const same = turns.filter((t) => t.type === row.type);
+    byType: types.map((type) => {
+      const same = turns.filter((t) => t.type === type);
       return {
-        ...row,
+        type,
+        total: same.length,
         correct: count(same, "correct"),
         partial: count(same, "partial"),
         wrong: count(same, "wrong"),
         missed: count(same, "missed"),
       };
     }),
-    turns,
+    turns: [...turns].sort((a, b) => ORDER.indexOf(a.grade) - ORDER.indexOf(b.grade)),
   };
 }
 
+const withChanges = (changes: object): ReportTurn[] =>
+  report.turns.map((turn) => {
+    const change = changes[turn.questionId];
+    return change ? { ...turn, highlights: [], missingPoints: [], ...change } : turn;
+  });
+
+const makeBase = () =>
+  makeReport(
+    {
+      judgeRunId: 5,
+      runId: 2,
+      bot: { ...report.bot, botId: 1, version: "v0-demo" },
+      questionSet: report.questionSet,
+    },
+    withChanges(baseChanges),
+  );
+
+// ── 화면에서 새로 시작한 검사 ──
+// 저장하는 곳이 없어서 번호에 시작 시각 · 봇 · 시험지를 담아요. 한 문항에 0.4초씩 채점되는 척해요.
+
+const LIVE_FROM = Date.parse("2026-12-01T00:00:00+09:00");
+const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검사
+const TURN_MS = 400;
+const GENERATED_SET = 2; // 문서로 만든 질문
+
+const newLiveId = (botId: number, questionSetId: number) =>
+  Math.floor((Date.now() - LIVE_FROM) / 1000) * 100 + botId * 10 + questionSetId;
+
+const liveStart = (id: number) => LIVE_FROM + Math.floor(id / 100) * 1000;
+const liveDone = (id: number) => Math.floor((Date.now() - liveStart(id)) / TURN_MS);
+
+/** 문서로 만든 질문의 결과. 두 개는 모른다고 한 것으로 해요 */
+function generatedTurns(): ReportTurn[] {
+  const { questions } = draftJson as Pick<QuestionDraft, "questions">;
+  return questions.map((q, i) => {
+    const inDocs = q.goldAnswer !== null;
+    const missed = inDocs && i % 13 === 6;
+    const [quote] = q.quotes;
+    return {
+      turnId: 200 + i,
+      questionId: q.questionId,
+      attempt: 1,
+      type:
+        ({ "조건 적용": "condition", "전제 교정": "false_premise", "문서에 없음": "trap" }[
+          q.skill
+        ] as ReportTurn["type"]) ?? "short",
+      question: q.text,
+      answer: inDocs && !missed ? q.goldAnswer : "그건 이용 안내에서 찾지 못했어요.",
+      grade: missed ? "missed" : "correct",
+      verdict: missed ? "missed" : inDocs ? "grounded" : "unknown_ok",
+      reason: missed ? "문서에 있는데 모른다고 답함" : "문서와 같음",
+      highlights: [],
+      expectedAnswer: q.goldAnswer,
+      evidence: quote
+        ? {
+            chunkId: q.questionId,
+            documentId: 1,
+            filename: quote.source,
+            page: quote.page,
+            text: quote.text,
+          }
+        : null,
+      missingPoints: [],
+      clarifyCount: 0,
+      cautions: [],
+    };
+  });
+}
+
+function liveReport(id: number): Report {
+  const botId = Math.floor(id / 10) % 10;
+  const generated = id % 10 === GENERATED_SET;
+  return makeReport(
+    {
+      judgeRunId: id,
+      runId: id,
+      bot: { ...report.bot, botId, version: `v${botId - 1}-demo` },
+      questionSet: generated
+        ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
+        : report.questionSet,
+    },
+    generated ? generatedTurns() : withChanges(rerunChanges),
+  );
+}
+
+/** 진행 화면을 연 검사만 검사 기록에 넣어요. 개발 서버를 껐다 켜면 비워져요 */
+const store = globalThis as { fakeLiveRuns?: Set<number> };
+const liveRuns = (store.fakeLiveRuns ??= new Set());
+
 const REPORTS: Record<number, Report> = { 7: report, 5: makeBase() };
-const findReport = (id: number) =>
-  REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
+const findReport = (id: number) => {
+  if (id >= LIVE_MIN && liveDone(id) >= liveReport(id).summary.total) return liveReport(id);
+  return REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
+};
 
 export async function getReport(judgeRunId: number): Promise<Report> {
   await wait(300);
@@ -114,6 +205,7 @@ const STARTED = {
   7: "2026-12-15T14:00:00+09:00",
   9: "2026-12-16T10:20:00+09:00",
 };
+const startedAt = (id: number): string => STARTED[id] ?? new Date(liveStart(id)).toISOString();
 
 const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): JudgeRun => ({
   judgeRunId,
@@ -129,12 +221,14 @@ const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): Judg
   correctRate: summary.correctRate,
   wrong: summary.wrong,
   missed: summary.missed,
-  startedAt: STARTED[judgeRunId],
+  startedAt: startedAt(judgeRunId),
 });
 
 /** 돌고 있는 검사 (runId 4): 앞 12개는 채점이 끝났고 13번째를 채점하는 중 */
 const DONE = 12;
-const inOrder = [...report.turns].sort((a, b) => a.questionId.localeCompare(b.questionId));
+const byId = (turns: ReportTurn[]) =>
+  [...turns].sort((a, b) => a.questionId.localeCompare(b.questionId));
+const inOrder = byId(report.turns);
 
 function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
   const { questionId, attempt, type, question, turnId, grade, verdict, evidence, clarifyCount } =
@@ -161,6 +255,13 @@ function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
   };
 }
 
+function liveRun(id: number): JudgeRun {
+  const run = doneRun(liveReport(id));
+  const done = liveDone(id);
+  if (done >= run.total) return run;
+  return { ...run, status: "running", judged: done, correctRate: null, wrong: 0, missed: 0 };
+}
+
 export async function getJudgeRuns(): Promise<JudgeRun[]> {
   await wait(300);
   const running: JudgeRun = {
@@ -176,11 +277,12 @@ export async function getJudgeRuns(): Promise<JudgeRun[]> {
     missed: 0,
     startedAt: STARTED[9],
   };
-  return [running, doneRun(REPORTS[7]), doneRun(REPORTS[5])];
+  return [...[...liveRuns].map(liveRun), running, doneRun(REPORTS[7]), doneRun(REPORTS[5])];
 }
 
 export async function getRun(runId: number): Promise<Run> {
   await wait(300);
+  if (runId >= LIVE_MIN) liveRuns.add(runId);
   const run =
     (await getJudgeRuns()).find((r) => r.runId === runId) ??
     fail("run_not_found", "검사를 찾지 못했어요");
@@ -201,11 +303,11 @@ export async function getRun(runId: number): Promise<Run> {
 export async function getRunTurns(runId: number): Promise<RunTurn[]> {
   await wait(300);
   if (runId === 4) return inOrder.map((turn, i) => toRunTurn(turn, i, DONE));
+  if (runId >= LIVE_MIN)
+    return byId(liveReport(runId).turns).map((turn, i) => toRunTurn(turn, i, liveDone(runId)));
   const done = Object.values(REPORTS).find((r) => r.runId === runId);
   if (!done) fail("run_not_found", "검사를 찾지 못했어요");
-  return [...done.turns]
-    .sort((a, b) => a.questionId.localeCompare(b.questionId))
-    .map((turn, i, all) => toRunTurn(turn, i, all.length));
+  return byId(done.turns).map((turn, i, all) => toRunTurn(turn, i, all.length));
 }
 
 // ── 비교 ──
@@ -213,7 +315,7 @@ export async function getRunTurns(runId: number): Promise<RunTurn[]> {
 const toSide = (r: Report) => ({
   judgeRunId: r.judgeRunId,
   botVersion: r.bot.version,
-  startedAt: STARTED[r.judgeRunId],
+  startedAt: startedAt(r.judgeRunId),
   judged: r.summary.judged,
   correctRate: r.summary.correctRate,
 });
@@ -283,7 +385,18 @@ export async function askBot(
 
 export async function getBots(): Promise<Bot[]> {
   const runs = await getJudgeRuns();
-  return runs.map((run) => ({ botId: run.botId, name: run.botName, version: run.botVersion }));
+  const bots = new Map(
+    runs.map((run) => [
+      run.botId,
+      {
+        botId: run.botId,
+        name: run.botName,
+        version: run.botVersion,
+        documentsChanged: run.botId === 1, // 예시: 봇 1은 검사한 뒤에 문서가 바뀌었어요
+      },
+    ]),
+  );
+  return [...bots.values()];
 }
 
 export async function createBot({ name, version }: NewBot): Promise<Bot> {
@@ -296,9 +409,10 @@ export async function uploadQuestionSet(name: string): Promise<QuestionSet> {
   return { questionSetId: 1, name, total: report.summary.total, withAnswer: report.summary.total };
 }
 
-export async function startRun(): Promise<StartedRun> {
+export async function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
   await wait(300);
-  return { runId: 4, judgeRunId: 9, status: "running" };
+  const id = newLiveId(botId, questionSetId);
+  return { runId: id, judgeRunId: id, status: "running" };
 }
 
 // ── 질문 확인 (합의 전) ──
@@ -350,5 +464,10 @@ export async function saveQuestionReview(
 ): Promise<QuestionSet> {
   await wait(300);
   const withAnswer = questions.filter((q) => q.goldAnswer !== null).length;
-  return { questionSetId: 2, name: "문서로 만든 질문", total: questions.length, withAnswer };
+  return {
+    questionSetId: GENERATED_SET,
+    name: "문서로 만든 질문",
+    total: questions.length,
+    withAnswer,
+  };
 }

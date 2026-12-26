@@ -1,0 +1,5 @@
+/* 봇 한 줄 바로 아래에 붙는 다시 검사 줄 */
+.rerun td {
+  padding-top: 0;
+  border-top: 0;
+}
