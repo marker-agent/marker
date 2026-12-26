@@ -2703,6 +2703,7 @@ rep(
 .ask{width:min(420px,calc(100% - 48px));box-sizing:border-box;padding:24px;border:1px solid var(--hair2);border-radius:6px;background:var(--bg);color:var(--ink);box-shadow:0 16px 48px rgba(0,0,0,.35)}.ask::backdrop{background:rgba(0,0,0,.45)}.ask h2{margin:0;font-size:17px;font-weight:600}.ask ul{margin:14px 0;padding:0;list-style:none;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.ask p{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}.ask .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}#rNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#rYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #rYes{color:#111}
 #rMsg{font-size:13px;color:var(--mute)}
 #runsT .r:not(:last-child){text-align:left}
+#runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}
 </style>""",
 )
 
