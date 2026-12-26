@@ -45,9 +45,6 @@
 .devLink > span {
   margin-right: 8px;
 }
-.point {
-  color: var(--color-point);
-}
 .header {
   position: sticky;
   top: 0;
@@ -60,15 +57,7 @@
 }
 .logo {
   font-size: 1.875rem;
-  font-weight: 600;
-  letter-spacing: -1.2px;
   text-decoration: none;
-}
-.logo b {
-  margin-left: 2px;
-  padding: 0 2px;
-  background: var(--color-point);
-  font-weight: 600;
 }
 .pane {
   max-width: 1360px;

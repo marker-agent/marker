@@ -22,6 +22,7 @@ const fonts = [geist, geistMono, notoKr, nanumPen].map((f) => f.variable).join("
 export const metadata = {
   title: "MARKER",
   description: "챗봇 검증 에이전트",
+  icons: "/img/marker-icon.png",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

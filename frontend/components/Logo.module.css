@@ -1,0 +1,29 @@
+/* 글자 높이 0.71em = 같은 크기로 쓴 영어 대문자 높이 */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.word {
+  display: block;
+  height: 0.71em;
+  width: auto;
+  min-width: 0;
+}
+
+.check {
+  fill: var(--logo-check);
+}
+
+.onDark .check {
+  fill: var(--color-point);
+}

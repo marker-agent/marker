@@ -2,6 +2,7 @@
 // 왼쪽 메뉴. 지금 주소를 알아야 해서(usePathname) 브라우저에서 그려요.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Logo from "./Logo";
 import styles from "./SideMenu.module.css";
 
 // icon은 20×20 칸에 선으로 그리는 그림이에요 (svg path)
@@ -91,7 +92,7 @@ export default function SideMenu() {
     <aside className={styles.side}>
       <div className={styles.inner}>
         <Link href="/" className={styles.logo}>
-          MARKER<b>.</b>
+          <Logo />
         </Link>
 
         <nav aria-label="주 메뉴" className={styles.nav}>

@@ -134,7 +134,7 @@ export function drawIntro(t, R) {
   });
 }
 
-// 마커 펜: 그림 속 줄을 칠함 → 잠깐 쉼 → 제목으로 날아가 '형광펜'을 칠함 → 로고 점으로 들어감
+// 마커 펜: 그림 속 줄을 칠함 → 잠깐 쉼 → 제목으로 날아가 '형광펜'을 칠함 → 로고의 체크로 들어감
 function drawPen(t, ctm, R) {
   const pen = R.pen.current;
   const fold = R.fold.current;
@@ -149,10 +149,10 @@ function drawPen(t, ctm, R) {
     return [P.x - fr.left, P.y - fr.top];
   };
   const mr = R.hmark.current.getBoundingClientRect();
-  const dr = R.dot.current.getBoundingClientRect();
+  const cr = R.check.current.getBoundingClientRect();
   const m0 = [mr.left - fr.left + 4, mr.top - fr.top + mr.height * 0.8];
   const m1 = [mr.right - fr.left - 4, m0[1]];
-  const dot = [dr.left - fr.left + dr.width / 2, dr.top - fr.top + dr.height * 0.7];
+  const check = [cr.left - fr.left + cr.width * 0.4, cr.top - fr.top + cr.height * 0.8];
   const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   const rest = sp(830, 336);
   let pos;
@@ -168,7 +168,7 @@ function drawPen(t, ctm, R) {
   else if (t < C0 + 1500) pos = lerp(m0, m1, ease2(seg(t, C0 + 900, C0 + 1500)));
   else {
     const u = ease2(seg(t, C0 + 1500, DUR));
-    pos = lerp(m1, dot, u);
+    pos = lerp(m1, check, u);
     sc = 1 - 0.85 * u;
     op = 1 - seg(t, DUR - 250, DUR);
   }
