@@ -1,4 +1,4 @@
-// 데이터를 기다리는 동안 보이는 화면: 곧 나올 화면 모양의 빈 자리 + 제목에 그어지는 형광펜
+// 데이터를 기다리는 동안 보이는 화면: 곧 나올 화면 모양의 회색 자리
 import styles from "./loading.module.css";
 
 export default function Loading() {
