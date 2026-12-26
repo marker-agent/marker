@@ -19,7 +19,15 @@
 
 .logo {
   font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -1px;
   text-decoration: none;
+}
+
+.logo b {
+  margin-left: 2px;
+  padding: 0 2px;
+  background: var(--color-point);
 }
 
 .nav {

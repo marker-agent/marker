@@ -1,7 +1,6 @@
 // 자세히 보기 (주소 /guide). 탭 네 개: #how-it-works · #usage · #trust · #pricing
 import Link from "next/link";
 import Guide from "@/components/guide/Guide";
-import Logo from "@/components/Logo";
 import styles from "@/components/guide/Guide.module.css";
 
 export const metadata = { title: "자세히 보기 · MARKER" };
@@ -21,7 +20,7 @@ export default function GuidePage() {
       <footer className={styles.footer}>
         <div>
           <span>
-            <Logo onDark /> · Proof, not opinion.
+            MARKER<span className={styles.point}>.</span> · Proof, not opinion.
           </span>
           <span>© 2026 MARKER · Team MARKER</span>
         </div>

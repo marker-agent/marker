@@ -1,7 +1,6 @@
 // 로그인 (주소 /login). 웹 사용자만 써요. 개발자 모드는 로그인이 없어요.
 import Link from "next/link";
 import LoginButtons from "@/components/LoginButtons";
-import Logo from "@/components/Logo";
 import styles from "./page.module.css";
 
 export const metadata = { title: "로그인 · MARKER" };
@@ -11,7 +10,7 @@ export default function LoginPage() {
     <div className={styles.page}>
       <main className={styles.left}>
         <Link href="/" className={styles.logo}>
-          <Logo />
+          MARKER<b>.</b>
         </Link>
         <div className={styles.middle}>
           <h1>

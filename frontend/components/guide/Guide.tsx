@@ -2,7 +2,6 @@
 // 자세히 보기의 탭. 주소의 # 뒤 이름으로 어느 탭인지 정해서, 링크로 바로 그 탭을 열 수 있어요.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Logo from "../Logo";
 import SiteNav from "../SiteNav";
 import styles from "./Guide.module.css";
 import { HowItWorks, Usage, Trust, Pricing } from "./panes";
@@ -33,7 +32,7 @@ export default function Guide() {
       <header className={styles.header}>
         <div className={styles.bar}>
           <Link href="/" className={styles.logo}>
-            <Logo />
+            MARKER<b>.</b>
           </Link>
           <SiteNav current={current} />
         </div>

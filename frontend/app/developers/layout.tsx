@@ -1,6 +1,5 @@
 // 개발자 페이지들의 틀 (소개 · 사용 가이드): 어두운 바탕 + 위 메뉴 + 바닥글
 import Link from "next/link";
-import Logo from "@/components/Logo";
 import styles from "@/components/dev/dev.module.css";
 
 export default function DevelopersLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +9,7 @@ export default function DevelopersLayout({ children }: { children: React.ReactNo
         <div>
           <span className={styles.logo}>
             <Link href="/">
-              <Logo onDark />
+              MARKER<span className={styles.point}>.</span>
             </Link>
             <Link href="/developers" className={styles.logoSub}>
               developers
@@ -27,7 +26,7 @@ export default function DevelopersLayout({ children }: { children: React.ReactNo
       <footer className={styles.footer}>
         <div>
           <span>
-            <Logo onDark /> · Proof, not opinion.
+            MARKER<span className={styles.point}>.</span> · Proof, not opinion.
           </span>
           <span>명령 뒤에 보이는 출력은 예시예요.</span>
         </div>

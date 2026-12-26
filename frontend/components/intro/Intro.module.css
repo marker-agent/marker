@@ -164,6 +164,12 @@
   letter-spacing: -1.2px;
 }
 
+.logoDot {
+  background: var(--color-point);
+  padding: 0 2px;
+  margin-left: 2px;
+}
+
 /* 둥근 버튼: 끝에 동그라미가 붙어요 */
 .pill {
   display: inline-flex;

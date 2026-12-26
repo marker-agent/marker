@@ -152,7 +152,7 @@ function drawPen(t, ctm, R) {
   const dr = R.dot.current.getBoundingClientRect();
   const m0 = [mr.left - fr.left + 4, mr.top - fr.top + mr.height * 0.8];
   const m1 = [mr.right - fr.left - 4, m0[1]];
-  const dot = [dr.left - fr.left + dr.width / 2, dr.top - fr.top + dr.height / 2];
+  const dot = [dr.left - fr.left + dr.width / 2, dr.top - fr.top + dr.height * 0.7];
   const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   const rest = sp(830, 336);
   let pos;

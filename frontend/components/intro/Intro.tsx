@@ -4,7 +4,6 @@
 // 움직임 계산은 animation.ts에, 아래쪽 칸들은 IntroSections.tsx에 따로 뒀어요.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import Logo from "../Logo";
 import SiteNav from "../SiteNav";
 import styles from "./Intro.module.css";
 import { IntroDrawing, MarkerPen } from "./IntroDrawing";
@@ -169,7 +168,10 @@ export default function Intro() {
         <header ref={R.head} className={styles.head}>
           <div className={styles.headInner}>
             <span className={styles.logo}>
-              <Logo dotRef={R.dot} />
+              MARKER
+              <span ref={R.dot} className={styles.logoDot}>
+                .
+              </span>
             </span>
             <SiteNav />
           </div>
