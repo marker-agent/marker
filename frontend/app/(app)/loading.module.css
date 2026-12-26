@@ -1,0 +1,97 @@
+/* 금방 끝나면 번쩍이지 않게 0.15초 뒤에 나타나요 */
+.loading {
+  animation: appear 0.2s 0.15s both;
+}
+
+/* 화면 읽기 프로그램에만 들리는 글 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.title {
+  width: 148px;
+  height: 40px;
+  border-radius: var(--radius-chip);
+  background: var(--color-line);
+}
+
+.lead {
+  width: 260px;
+  max-width: 70%;
+  height: 14px;
+  margin: 14px 0 22px;
+  border-radius: var(--radius-chip);
+  background: var(--color-line);
+}
+
+.summary,
+.table {
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}
+
+.summary {
+  display: flex;
+  gap: 28px;
+  margin-bottom: 18px;
+  padding: 22px;
+}
+
+.summary i,
+.table i {
+  height: 14px;
+  border-radius: var(--radius-chip);
+  background: var(--color-chip);
+}
+
+.summary i {
+  width: 64px;
+}
+
+.table > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 17px 22px;
+}
+
+.table > div + div {
+  border-top: 1px solid var(--color-line);
+}
+
+.table i:first-child {
+  width: 46%;
+}
+
+.table > div:nth-child(2) i:first-child {
+  width: 62%;
+}
+
+.table > div:nth-child(3) i:first-child {
+  width: 38%;
+}
+
+.table > div:nth-child(4) i:first-child {
+  width: 54%;
+}
+
+.table i:last-child {
+  width: 72px;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+  }
+}

@@ -1,0 +1,12 @@
+/* 글자 높이 0.71em = 같은 크기로 쓴 영어 대문자 높이 */
+.logo {
+  display: inline-block;
+  width: auto;
+  height: 0.71em;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+
+.point {
+  fill: var(--color-point);
+}
