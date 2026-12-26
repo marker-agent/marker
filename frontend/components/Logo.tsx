@@ -1,6 +1,6 @@
-// MARKER 로고: 형광펜 그림 + K의 위쪽 획이 체크 표시인 글자.
+// MARKER 로고: 형광펜 그림 + K의 위쪽 획이 체크 표시인 글자 + 형광펜을 칠한 점.
 // 크기는 둘러싼 글자 크기(font-size)를 따라가고, 글자색은 그 자리의 color를 써요.
-// 어두운 바탕에서는 onDark로 체크를 형광색으로 바꿔요. 글자만 필요하면 wordOnly.
+// 어두운 바탕에서는 onDark로 체크를 형광색으로 바꾸고, 점은 형광 칸 없이 형광 네모만 둬요. 글자만 필요하면 wordOnly.
 import type { Ref } from "react";
 import styles from "./Logo.module.css";
 
@@ -11,18 +11,27 @@ const CHECK = "M2448 168 2556 292 2742 0H2894L2572 505L2448 363V168Z";
 type Props = {
   onDark?: boolean;
   wordOnly?: boolean;
-  checkRef?: Ref<SVGPathElement>; // 소개페이지에서 펜이 날아가 앉는 자리
+  dotRef?: Ref<SVGRectElement>; // 소개페이지에서 펜이 날아가 앉는 자리
 };
 
-export default function Logo({ onDark, wordOnly, checkRef }: Props) {
+export default function Logo({ onDark, wordOnly, dotRef }: Props) {
   return (
     <span className={onDark ? `${styles.logo} ${styles.onDark}` : styles.logo}>
       {!wordOnly && (
         <img src="/img/marker-icon.png" alt="" width={160} height={160} className={styles.icon} />
       )}
-      <svg role="img" aria-label="MARKER" viewBox="0 0 4119 710" className={styles.word}>
+      <svg role="img" aria-label="MARKER" viewBox="0 -190 4410 1090" className={styles.word}>
         <path d={LETTERS} fill="currentColor" />
-        <path ref={checkRef} d={CHECK} className={styles.check} />
+        <path d={CHECK} className={styles.check} />
+        {!onDark && <rect x="4160" y="-190" width="250" height="1090" className={styles.dotMark} />}
+        <rect
+          ref={dotRef}
+          x={onDark ? 4144 : 4208}
+          y="556"
+          width="154"
+          height="154"
+          className={styles.dot}
+        />
       </svg>
     </span>
   );

@@ -55,7 +55,7 @@ const REF_NAMES = [
   "lead",
   "hfigs",
   "pen",
-  "check",
+  "dot",
   "sec",
   "steps",
   "q",
@@ -169,7 +169,7 @@ export default function Intro() {
         <header ref={R.head} className={styles.head}>
           <div className={styles.headInner}>
             <span className={styles.logo}>
-              <Logo checkRef={R.check} />
+              <Logo dotRef={R.dot} />
             </span>
             <SiteNav />
           </div>
