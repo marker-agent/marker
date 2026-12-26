@@ -99,3 +99,58 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 두 가지 중에 고르기. 고른 쪽은 검은 테두리 */
+.choices {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.choices legend {
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.choice {
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+
+.choice:has(:disabled) {
+  background: var(--color-soft);
+  cursor: default;
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--color-ink);
+}
+
+.choice span {
+  font-size: 0.9375rem;
+}
+
+.choice b {
+  display: block;
+  font-size: 1rem;
+}
+
+.choice small {
+  margin: var(--space-1) 0 0;
+}

@@ -243,3 +243,55 @@ export type StartedRun = { runId: number; judgeRunId: number; status: RunStatus 
 // ── 직접 물어보기 · 연결 확인  POST /api/bots/{botId}/test (서버 PR 올라감) ──
 
 export type BotAnswer = { question: string; answer: string; sources: BotSource[] };
+
+// ── 질문 확인 (합의 전: 서버 API도, 아래 칸 이름도 아직 팀과 정하지 않았어요) ──
+
+/** 합의 전. 문서로 만든 질문의 종류. 화면 이름은 lib/labels.ts의 SKILL_NAMES */
+export type Skill =
+  "직접 확인" | "조건 적용" | "예외 판단" | "근거 연결" | "전제 교정" | "문서에 없음";
+
+/** 합의 전. 정답이 나온 문장. 두 쪽을 이어야 하면 두 개예요 */
+export type Quote = { source: string; page: number; text: string };
+
+/** 합의 전. 문서로 만든 질문 하나 */
+export type DraftQuestion = {
+  questionId: string;
+  skill: Skill;
+  text: string;
+  goldAnswer: string | null; // null = 문서에 없는 내용이라 모른다고 해야 맞음
+  quotes: Quote[];
+  flags: string[]; // MARKER가 자신 없는 이유. 없으면 []
+};
+
+/** 합의 전. 질문을 만드는 일 하나. running이면 questions가 비어 있어요 */
+export type QuestionDraft = {
+  draftId: number;
+  botId: number;
+  status: RunStatus;
+  questions: DraftQuestion[];
+  spares: DraftQuestion[]; // "다른 질문으로"를 누르면 쓰는 예비 질문
+};
+
+/** 합의 전. 고친 질문 하나를 다시 검사한 결과 */
+export type Recheck = {
+  matches: boolean; // 정답이 문서와 맞는지
+  documentAnswer: string | null; // 문서대로라면 이 답
+};
+
+/** 합의 전. 사용자가 고치거나 바꾼 기록 한 줄 */
+export type ReviewEvent = {
+  at: string;
+  questionId: string;
+  action: "edit" | "swap" | "drop";
+  before: { text: string; goldAnswer: string | null };
+  after: { questionId: string; text: string; goldAnswer: string | null } | null; // drop이면 null
+  documentAnswer: string | null; // 정답이 문서와 달랐을 때 문서의 답
+  keptOwnAnswer: boolean; // 문서와 달라도 내 정답을 그대로 뒀는지
+};
+
+/** 합의 전. 질문 확인을 마치고 서버에 보내는 것 */
+export type QuestionReview = {
+  questions: DraftQuestion[]; // 검사에 쓸 질문 (뺀 질문은 없음)
+  checkedIds: string[]; // 사용자가 직접 확인한 질문. 나머지는 안 봤지만 괜찮은 것으로 봐요
+  history: ReviewEvent[];
+};

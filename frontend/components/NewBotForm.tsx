@@ -1,11 +1,13 @@
 "use client";
-// 봇 등록 폼: 설명서 → 연결 → 문서 → 시험지 → 검사 시작.
+// 봇 등록 폼: 설명서 → 연결 → 문서 → 시험지 → 질문 확인(문서로 만들 때) 또는 검사 시작.
 // 서버의 연결 확인은 등록된 봇에만 할 수 있어서, "연결 확인"을 누르면 봇을 먼저 등록해요.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   askBot,
+  canMakeQuestions,
   createBot,
+  makeQuestions,
   startRun,
   uploadQuestionSet,
   type BotAnswer,
@@ -49,8 +51,19 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
   const [startError, setStartError] = useState("");
   const [exam, setExam] = useState(exams.length > 0 ? String(exams[0].questionSetId) : UPLOAD);
 
+  // 문서로 질문 만들기(make) 또는 내 시험지(own)
+  const [source, setSource] = useState<"make" | "own">(canMakeQuestions ? "make" : "own");
+  const making = source === "make";
+
   // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록 · 검사 시작은 서버에 남는 일이라 취소하지 않아요)
   useEffect(() => () => testing.current?.abort(), []);
+
+  function pickSource(next: "make" | "own") {
+    setSource(next);
+    // 앞에서 "적어 주세요"라고 막아 둔 칸이 남아 있으면, 선택으로 바뀌어도 못 넘어가서 풀어 줘요
+    for (const name of ["topic", "audience"])
+      (form.current.elements.namedItem(name) as HTMLInputElement).setCustomValidity("");
+  }
 
   async function register(): Promise<number> {
     const bot = readBot(form.current);
@@ -99,6 +112,12 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
     setBusy("start");
     setStartError("");
     try {
+      if (making) {
+        const botId = await register();
+        const { draftId } = await makeQuestions(botId);
+        router.push(`/bots/${botId}/questions/${draftId}`);
+        return;
+      }
       const questionSetId = await pickExam();
       const { runId } = await startRun(await register(), questionSetId);
       router.push(`/runs/${runId}`);
@@ -114,8 +133,12 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
         <h2 id="s1">
           <span>01</span>봇 설명서
         </h2>
-        <p>어떤 봇인지 알려 주세요. 다 선택이라 비워 두고 넘어가도 돼요.</p>
-        <BriefFields />
+        <p>
+          {making
+            ? "주제와 대상을 보고 질문을 만들어요. 나머지는 비워 둬도 돼요."
+            : "어떤 봇인지 알려 주세요. 다 선택이라 비워 두고 넘어가도 돼요."}
+        </p>
+        <BriefFields needTopic={making} />
       </section>
 
       <section aria-labelledby="s2" className={styles.step}>
@@ -199,30 +222,66 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
         <h2 id="s3">
           <span>03</span>문서 <small className={ui.soon}>준비 중</small>
         </h2>
-        <p>문서 올리기는 준비 중이에요. 지금은 넘어가도 돼요.</p>
+        <p>
+          문서 올리기는 준비 중이에요.{" "}
+          {canMakeQuestions ? "지금은 예시 문서로 질문을 만들어요." : "지금은 넘어가도 돼요."}
+        </p>
       </section>
 
       <section aria-labelledby="s4" className={styles.step}>
         <h2 id="s4">
           <span>04</span>시험지
         </h2>
-        <p>문서로 질문을 만드는 기능은 준비 중이라, 지금은 만들어 둔 시험지로 검사해요.</p>
-        <label className={ui.field}>
-          어떤 시험지로 검사할까요?
-          <select
-            className={ui.input}
-            value={exam}
-            onChange={(event) => setExam(event.target.value)}
-          >
-            {exams.map(({ questionSetId, name }) => (
-              <option key={questionSetId} value={questionSetId}>
-                {name}
-              </option>
-            ))}
-            <option value={UPLOAD}>새 시험지 파일 올리기</option>
-          </select>
-        </label>
-        {exam === UPLOAD && (
+        <fieldset className={styles.choices}>
+          <legend>어떤 질문으로 검사할까요?</legend>
+          <label className={styles.choice}>
+            <input
+              type="radio"
+              name="source"
+              checked={making}
+              onChange={() => pickSource("make")}
+              disabled={!canMakeQuestions}
+            />
+            <span>
+              <b>문서로 질문 만들기</b>
+              {canMakeQuestions ? (
+                "MARKER가 질문 30개를 만들어요"
+              ) : (
+                <small className={ui.soon}>준비 중</small>
+              )}
+            </span>
+          </label>
+          <label className={styles.choice}>
+            <input
+              type="radio"
+              name="source"
+              checked={!making}
+              onChange={() => pickSource("own")}
+            />
+            <span>
+              <b>내 시험지로 검사</b>
+              만들어 둔 질문을 그대로 써요
+            </span>
+          </label>
+        </fieldset>
+        {!making && (
+          <label className={ui.field}>
+            어떤 시험지로 검사할까요?
+            <select
+              className={ui.input}
+              value={exam}
+              onChange={(event) => setExam(event.target.value)}
+            >
+              {exams.map(({ questionSetId, name }) => (
+                <option key={questionSetId} value={questionSetId}>
+                  {name}
+                </option>
+              ))}
+              <option value={UPLOAD}>새 시험지 파일 올리기</option>
+            </select>
+          </label>
+        )}
+        {!making && exam === UPLOAD && (
           <div className={styles.half}>
             <label className={ui.field}>
               <span>
@@ -242,7 +301,7 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
 
       <div className={styles.foot}>
         <button type="submit" className={ui.btnDark} disabled={busy !== null}>
-          {busy === "start" ? "시작하는 중…" : "검사 시작 →"}
+          {busy === "start" ? "시작하는 중…" : making ? "질문 만들기 →" : "검사 시작 →"}
         </button>
         <p role="status" className={ui.note}>
           {startError}

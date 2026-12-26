@@ -1,0 +1,86 @@
+.lead {
+  margin: 0;
+}
+
+.kind h2 {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.cards > li {
+  display: grid;
+}
+
+.more {
+  margin-bottom: var(--space-3);
+  padding: 10px 10px 10px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--marker-partial);
+}
+
+.all {
+  align-self: center;
+  margin: var(--space-2) 0;
+}
+
+/* 아래에 늘 보이는 줄: 얼마나 봤는지 + 검사 시작 */
+.bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 1;
+  padding: var(--space-3) var(--space-3) var(--space-3) 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.bar p {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
+}
+
+.bar span {
+  color: var(--color-ink-soft);
+}
+
+.bar button {
+  color: var(--color-ink);
+}
+
+.bar button:focus-visible {
+  outline-color: var(--color-point);
+  outline-offset: 3px;
+}
+
+/* 휴대폰에서는 줄이 두꺼워져 질문을 가리지 않게 한 줄만 */
+@media (max-width: 480px) {
+  .bar {
+    padding-left: var(--space-4);
+  }
+
+  .bar .hint {
+    display: none;
+  }
+}

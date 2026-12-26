@@ -7,11 +7,15 @@ import type {
   Compare,
   ConversationTurn,
   DocumentRow,
+  DraftQuestion,
   Grade,
   JudgeRun,
   NewBot,
   Question,
+  QuestionDraft,
+  QuestionReview,
   QuestionSet,
+  Recheck,
   Report,
   ReportTurn,
   Run,
@@ -22,6 +26,7 @@ import type {
 import reportJson from "@/fixtures/report.json";
 import baseChanges from "@/fixtures/base-changes.json";
 import conversations from "@/fixtures/conversations.json";
+import draftJson from "@/fixtures/question-draft.json";
 
 const report = reportJson as Report;
 
@@ -294,4 +299,56 @@ export async function uploadQuestionSet(name: string): Promise<QuestionSet> {
 export async function startRun(): Promise<StartedRun> {
   await wait(300);
   return { runId: 4, judgeRunId: 9, status: "running" };
+}
+
+// ── 질문 확인 (합의 전) ──
+
+export const canMakeQuestions = true;
+
+/** 질문을 만드는 척하는 시간. draftId가 누른 시각이라, 저장하지 않아도 다 됐는지 알 수 있어요 */
+const MAKING_MS = 3000;
+
+export async function makeQuestions(_botId: number): Promise<{ draftId: number }> {
+  await wait(300);
+  return { draftId: Date.now() };
+}
+
+export async function getQuestionDraft(botId: number, draftId: number): Promise<QuestionDraft> {
+  await wait(300);
+  const { questions, spares } = draftJson as Pick<QuestionDraft, "questions" | "spares">;
+  const making = Date.now() - draftId < MAKING_MS;
+  return {
+    draftId,
+    botId,
+    status: making ? "running" : "done",
+    questions: making ? [] : questions,
+    spares: making ? [] : spares,
+  };
+}
+
+const numbers = (text: string | null) => (text?.replace(/,/g, "").match(/\d+/g) ?? []).join();
+
+/** 진짜 검사 대신, 정답 속 숫자가 문서의 답과 같은지만 봐요 */
+export async function recheckQuestion(
+  _draftId: number,
+  question: DraftQuestion,
+  signal?: AbortSignal,
+): Promise<Recheck> {
+  await wait(900);
+  signal?.throwIfAborted();
+  const { questionId, goldAnswer } = question;
+  const original = [...draftJson.questions, ...draftJson.spares].find(
+    (q) => q.questionId === questionId,
+  );
+  const documentAnswer = draftJson.documentAnswers[questionId] ?? original?.goldAnswer ?? null;
+  return { matches: numbers(goldAnswer) === numbers(documentAnswer), documentAnswer };
+}
+
+export async function saveQuestionReview(
+  _draftId: number,
+  { questions }: QuestionReview,
+): Promise<QuestionSet> {
+  await wait(300);
+  const withAnswer = questions.filter((q) => q.goldAnswer !== null).length;
+  return { questionSetId: 2, name: "문서로 만든 질문", total: questions.length, withAnswer };
 }
