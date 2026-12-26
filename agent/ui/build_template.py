@@ -2590,5 +2590,31 @@ rep(
 </style>""",
 )
 
+# 왼쪽 메뉴 맨 위: 네모 + 글자 대신 새 로고 (형광펜 그림 + K가 체크인 글자). 그림은 창 제목줄과 같은 것을 쓴다
+# 글자 모양은 웹의 frontend/components/Logo.tsx와 같다. 체크 색은 테마를 따라간다 (밝으면 초록, 어두우면 형광)
+rep(
+    ".title .ic{background:url(",
+    ".title .ic,.brand i,.folded .fold::before{background:url(",
+)
+rep(
+    ".brand i{width:12px;height:12px;background:var(--lime)}",
+    ".brand i{width:22px;height:22px}",
+)
+rep(
+    '.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}',
+    '.folded .fold::before{content:"";width:20px;height:20px}',
+)
+rep(
+    '<div class="brand"><i></i><span>MARKER</span>',
+    '<div class="brand"><i aria-hidden="true"></i><span><svg role="img" aria-label="MARKER" viewBox="0 0 4119 710">'
+    '<path fill="currentColor" d="M0 710V0H203L384 517L564 0H767V710H615V250L448 708H318L152 250V710H0ZM838 710 1094 0H1274L1530 710H1372L1320 559H1047L995 710H838ZM1090 434H1278L1184 160L1090 434ZM1601 710V0H1912Q1990 0 2047 26Q2104 52 2136 100Q2167 147 2167 212Q2167 277 2132 322Q2098 367 2042 384Q2147 399 2156 506L2174 710H2019L2006 530Q2003 489 1980 470Q1958 450 1904 450H1753V710H1601ZM1753 323H1895Q1950 323 1980 298Q2011 272 2011 225Q2011 177 1980 152Q1949 128 1890 128H1753V323ZM2270 0H2420V710H2270V0ZM2584 539 2670 404 2874 710H2698L2584 539ZM2946 710V0H3440V128H3098V291H3428V417H3098V582H3448V710H2946ZM3546 710V0H3857Q3935 0 3992 26Q4049 52 4080 100Q4112 147 4112 212Q4112 277 4078 322Q4043 367 3987 384Q4092 399 4101 506L4119 710H3964L3951 530Q3948 489 3926 470Q3903 450 3849 450H3698V710H3546ZM3698 323H3840Q3895 323 3926 298Q3956 272 3956 225Q3956 177 3925 152Q3894 128 3835 128H3698V323Z"/>'
+    '<path fill="var(--lime)" d="M2448 168 2556 292 2742 0H2894L2572 505L2448 363V168Z"/></svg></span>',
+)
+rep(
+    "</style>",
+    """.brand svg{display:block;height:13px;width:auto}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
