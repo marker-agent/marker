@@ -2691,6 +2691,7 @@ rep(
 .rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 .rdel button[hidden],#rDel:not([hidden])+#rUndo{display:none}#rDel{color:var(--red)}#rUndo{color:var(--ink)}
 #rMsg{font-size:13px;color:var(--mute)}
+#runsT .r:not(:last-child){text-align:left}
 </style>""",
 )
 
