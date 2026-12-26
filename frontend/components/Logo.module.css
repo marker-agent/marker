@@ -1,16 +1,8 @@
 /* 글자 높이 0.71em = 같은 크기로 쓴 영어 대문자 높이. 형광 칸이 위아래로 더 나와 그림 전체는 1.09em */
 .logo {
   display: inline-flex;
-  align-items: center;
-  gap: 0.34em;
   max-width: 100%;
   vertical-align: middle;
-}
-
-.icon {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
 }
 
 .word {
@@ -21,7 +13,7 @@
 }
 
 .check {
-  fill: var(--logo-check);
+  fill: var(--color-point);
 }
 
 .dotMark {
@@ -32,7 +24,6 @@
   fill: var(--logo-dot);
 }
 
-.onDark .check,
 .onDark .dot {
   fill: var(--color-point);
 }

@@ -367,7 +367,7 @@ export function Footer() {
         </div>
       </div>
       <div aria-hidden="true" className={styles.bigWord}>
-        <Logo onDark wordOnly />
+        <Logo onDark />
       </div>
       <div className={styles.footBottom}>
         <span className={`${styles.mono} ${styles.soft}`}>© 2026 MARKER</span>

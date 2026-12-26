@@ -27,7 +27,7 @@ export default function DevelopersLayout({ children }: { children: React.ReactNo
       <footer className={styles.footer}>
         <div>
           <span>
-            <Logo onDark wordOnly /> · Proof, not opinion.
+            <Logo onDark /> · Proof, not opinion.
           </span>
           <span>명령 뒤에 보이는 출력은 예시예요.</span>
         </div>

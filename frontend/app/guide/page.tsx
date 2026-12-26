@@ -21,7 +21,7 @@ export default function GuidePage() {
       <footer className={styles.footer}>
         <div>
           <span>
-            <Logo onDark wordOnly /> · Proof, not opinion.
+            <Logo onDark /> · Proof, not opinion.
           </span>
           <span>© 2026 MARKER · Team MARKER</span>
         </div>
