@@ -167,12 +167,13 @@ export default function Intro() {
         {/* 메뉴 */}
         <header ref={R.head} className={styles.head}>
           <div className={styles.headInner}>
-            <span className={styles.logo}>
+            {/* 이미 소개 페이지라 주소가 그대로여서, 맨 위로 올리는 건 직접 해요 */}
+            <Link href="/" className={styles.logo} onClick={() => window.scrollTo(0, 0)}>
               MARKER
               <span ref={R.dot} className={styles.logoDot}>
                 .
               </span>
-            </span>
+            </Link>
             <SiteNav />
           </div>
         </header>
