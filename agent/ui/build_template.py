@@ -2632,13 +2632,22 @@ rep(
 .qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 </style>""",
 )
-# 검사 목록: 골라서 지우기 · 되돌리기 (12/26). 폴더는 지우지 않고 data/runs/.trash로 옮긴다 (dashboard.trash_run)
+# 검사 목록: 골라서 지우기 (12/26). 폴더는 지우지 않고 data/runs/.trash로 옮긴다 (dashboard.trash_run)
 # 단추는 표 머리줄 끝에 띄워 둔다 (나왔다 사라져도 표가 안 밀리게)
 rep(
     '<th class="r">파일 시각</th><th></th>',
     '<th class="r">파일 시각</th><th class="rdel">'
-    '<button type="button" id="rDel" hidden></button>'
-    '<button type="button" id="rUndo" hidden>되돌리기</button></th>',
+    '<button type="button" id="rDel" hidden></button></th>',
+)
+# 지우기 전에 한 번 더 묻는 창
+rep(
+    '  <div class="scrim" id="qwin" hidden>',
+    """  <dialog class="ask" id="rAsk" aria-labelledby="rAskT" aria-describedby="rAskP">
+    <h2 id="rAskT"></h2><ul class="mono" id="rAskL"></ul>
+    <p id="rAskP">목록에서 빠지고, 파일은 data/runs/.trash 폴더로 옮겨 둬요.</p>
+    <div class="acts"><button type="button" class="btn" id="rNo" autofocus>취소</button><button type="button" class="btn" id="rYes">삭제</button></div>
+  </dialog>
+  <div class="scrim" id="qwin" hidden>""",
 )
 # 체크 칸이 앞에 생겨서 채점기 칸은 네 번째
 rep(
@@ -2669,27 +2678,29 @@ rep(
 )
 rep(
     '$("runs").addEventListener("click",e=>{const tr=',
-    """/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 마지막 한 번은 되돌릴 수 있다 */
+    """/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 지우기 전에 한 번 더 묻는다 */
 const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
 function rSel(){const can=!!(window.pywebview&&window.pywebview.api)&&DATA.runs.length>0,n=can?rPick().length:0,a=$("rAll");$("runsT").classList.toggle("ckon",can);a.checked=n>0&&n===DATA.runs.length;a.indeterminate=n>0&&!a.checked;$("rDel").hidden=!n;$("rDel").textContent=n+"개 삭제"}
-function rSwap(r,msg,undo){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
- $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");$("rUndo").hidden=!undo;rSel();runBar();if(undo)$("rUndo").focus()}
+function rSwap(r,msg){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
+ $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");rSel();runBar()}
 let rBusy=false;const rCall=async f=>{if(rBusy)return;rBusy=true;try{await f(window.pywebview.api)}catch(e){$("rMsg").textContent="하지 못했어요. 창을 다시 열어 주세요."}finally{rBusy=false}};
 $("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);
-$("rDel").addEventListener("click",()=>rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 지웠어요.",r.n>0)}));
-$("rUndo").addEventListener("click",()=>rCall(async api=>{const r=await api.restore_runs();rSwap(r,r.n+"개를 되돌렸어요.",!!r.error)}));
+$("rDel").addEventListener("click",()=>{const n=rPick().map(i=>DATA.runs[i].name);if(rBusy||!n.length)return;$("rAskT").textContent=`검사 ${n.length}개를 정말 삭제할까요?`;$("rAskL").replaceChildren(...n.slice(0,5).concat(n.length>5?[`외 ${n.length-5}개`]:[]).map(x=>Object.assign(document.createElement("li"),{textContent:x})));$("rAsk").showModal()});
+$("rNo").addEventListener("click",()=>$("rAsk").close());
+$("rYes").addEventListener("click",()=>{$("rAsk").close();rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 삭제했어요.")})});
 addEventListener("pywebviewready",()=>{if(DATA)rSel()});
 $("runs").addEventListener("click",e=>{if(e.target.closest(".ckc")){if(e.target.tagName!=="INPUT")e.target.querySelector("input").click();return}const tr=""",
 )
 rep(
     'loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
-    'loadRun(0);runsTable();rSel();$("rUndo").hidden=true;$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
+    'loadRun(0);runsTable();rSel();$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
 )
 rep(
     "</style>",
     """.tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
 .rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
-.rdel button[hidden],#rDel:not([hidden])+#rUndo{display:none}#rDel{color:var(--red)}#rUndo{color:var(--ink)}
+.rdel button[hidden]{display:none}#rDel{color:var(--red)}
+.ask{width:min(420px,calc(100% - 48px));box-sizing:border-box;padding:24px;border:1px solid var(--hair2);border-radius:6px;background:var(--bg);color:var(--ink);box-shadow:0 16px 48px rgba(0,0,0,.35)}.ask::backdrop{background:rgba(0,0,0,.45)}.ask h2{margin:0;font-size:17px;font-weight:600}.ask ul{margin:14px 0;padding:0;list-style:none;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.ask p{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}.ask .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}#rNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#rYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #rYes{color:#111}
 #rMsg{font-size:13px;color:var(--mute)}
 #runsT .r:not(:last-child){text-align:left}
 </style>""",

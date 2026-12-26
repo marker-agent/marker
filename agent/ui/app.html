@@ -544,7 +544,8 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 .qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 .tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
 .rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
-.rdel button[hidden],#rDel:not([hidden])+#rUndo{display:none}#rDel{color:var(--red)}#rUndo{color:var(--ink)}
+.rdel button[hidden]{display:none}#rDel{color:var(--red)}
+.ask{width:min(420px,calc(100% - 48px));box-sizing:border-box;padding:24px;border:1px solid var(--hair2);border-radius:6px;background:var(--bg);color:var(--ink);box-shadow:0 16px 48px rgba(0,0,0,.35)}.ask::backdrop{background:rgba(0,0,0,.45)}.ask h2{margin:0;font-size:17px;font-weight:600}.ask ul{margin:14px 0;padding:0;list-style:none;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.ask p{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}.ask .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}#rNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#rYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #rYes{color:#111}
 #rMsg{font-size:13px;color:var(--mute)}
 #runsT .r:not(:last-child){text-align:left}
 </style>
@@ -580,7 +581,7 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     <section class="wrap" id="v-checks">
       <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><span id="rMsg" role="status"></span><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
       <div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span></div><div><b id="cPre">–</b><span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>
-      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl" id="runsT"><thead><tr><th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th class="rdel"><button type="button" id="rDel" hidden></button><button type="button" id="rUndo" hidden>되돌리기</button></th></tr></thead><tbody id="runs"></tbody></table></div>
+      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl" id="runsT"><thead><tr><th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th class="rdel"><button type="button" id="rDel" hidden></button></th></tr></thead><tbody id="runs"></tbody></table></div>
       <p class="note">판정 파일 하나가 검사 하나예요. 지운 검사는 data/runs/.trash 폴더로 옮겨 둬요.</p>
     </section>
 
@@ -700,6 +701,11 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     </div>
   </div>
   <div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span><span id="sbV"></span></div>
+  <dialog class="ask" id="rAsk" aria-labelledby="rAskT" aria-describedby="rAskP">
+    <h2 id="rAskT"></h2><ul class="mono" id="rAskL"></ul>
+    <p id="rAskP">목록에서 빠지고, 파일은 data/runs/.trash 폴더로 옮겨 둬요.</p>
+    <div class="acts"><button type="button" class="btn" id="rNo" autofocus>취소</button><button type="button" class="btn" id="rYes">삭제</button></div>
+  </dialog>
   <div class="scrim" id="qwin" hidden>
    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="qwinQ" tabindex="-1">
     <div class="qwh"><span id="qwinT"></span><button type="button" class="x" id="qwinX" aria-label="닫기">✕</button></div>
@@ -855,15 +861,16 @@ function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${esc(r.name)} 고르기"></td><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st ok">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
 /* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */
 let RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);
-/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 마지막 한 번은 되돌릴 수 있다 */
+/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 지우기 전에 한 번 더 묻는다 */
 const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
 function rSel(){const can=!!(window.pywebview&&window.pywebview.api)&&DATA.runs.length>0,n=can?rPick().length:0,a=$("rAll");$("runsT").classList.toggle("ckon",can);a.checked=n>0&&n===DATA.runs.length;a.indeterminate=n>0&&!a.checked;$("rDel").hidden=!n;$("rDel").textContent=n+"개 삭제"}
-function rSwap(r,msg,undo){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
- $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");$("rUndo").hidden=!undo;rSel();runBar();if(undo)$("rUndo").focus()}
+function rSwap(r,msg){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
+ $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");rSel();runBar()}
 let rBusy=false;const rCall=async f=>{if(rBusy)return;rBusy=true;try{await f(window.pywebview.api)}catch(e){$("rMsg").textContent="하지 못했어요. 창을 다시 열어 주세요."}finally{rBusy=false}};
 $("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);
-$("rDel").addEventListener("click",()=>rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 지웠어요.",r.n>0)}));
-$("rUndo").addEventListener("click",()=>rCall(async api=>{const r=await api.restore_runs();rSwap(r,r.n+"개를 되돌렸어요.",!!r.error)}));
+$("rDel").addEventListener("click",()=>{const n=rPick().map(i=>DATA.runs[i].name);if(rBusy||!n.length)return;$("rAskT").textContent=`검사 ${n.length}개를 정말 삭제할까요?`;$("rAskL").replaceChildren(...n.slice(0,5).concat(n.length>5?[`외 ${n.length-5}개`]:[]).map(x=>Object.assign(document.createElement("li"),{textContent:x})));$("rAsk").showModal()});
+$("rNo").addEventListener("click",()=>$("rAsk").close());
+$("rYes").addEventListener("click",()=>{$("rAsk").close();rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 삭제했어요.")})});
 addEventListener("pywebviewready",()=>{if(DATA)rSel()});
 $("runs").addEventListener("click",e=>{if(e.target.closest(".ckc")){if(e.target.tagName!=="INPUT")e.target.querySelector("input").click();return}const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)&&!e.target.closest(".go"))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)});
 
@@ -1315,7 +1322,7 @@ async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$
   RUNNING=false;setupFill();
   if(!st.hasResult){M.className="smsg bad";M.textContent="결과를 못 만들었어요. 아래 줄을 확인해 주세요";return}
   const d=await api.reload_with_last();Object.assign(DATA,{runs:d.runs,answersFile:d.answersFile,labelsFile:d.labelsFile});
-  loadRun(0);runsTable();rSel();$("rUndo").hidden=true;$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;
+  loadRun(0);runsTable();rSel();$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;
   M.textContent="끝났어요"+(st.code?" · 중간에 멈춰서 받은 답까지만 채점했어요":"")+"";liveDraw(st)};
  tick()}
 addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});

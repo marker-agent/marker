@@ -1136,7 +1136,6 @@ class WindowApi:
     _sources: dict | None = (
         None  # 지금 창이 읽은 판정 · 답 · 라벨 파일 (새 결과를 더해 다시 읽을 때)
     )
-    _deleted: tuple | None = None  # 방금 지운 것 (되돌리기 한 번)
 
     def start_check(self, opts):
         return self._runner.start(opts or {})
@@ -1245,27 +1244,10 @@ class WindowApi:
             except (ValueError, IndexError, KeyError, TypeError) as e:
                 error = str(e)
         if moved:
-            self._deleted = (moved, list(src["verdicts"]), list(answers))
             folders = {f.parent for f in gone}
             src["verdicts"] = [f for f in src["verdicts"] if f not in gone]
             src["answers"] = [f for f in answers if f.parent not in folders]
         return {"n": len(moved), "error": error, "data": self._data()}
-
-    def restore_runs(self):
-        """방금 지운 검사를 제자리로 되돌린다 (마지막 한 번)."""
-        moved, verdicts, answers = self._deleted or ([], None, None)
-        try:
-            for home, there in moved:
-                if there.exists():
-                    there.rename(home)
-        except OSError as e:
-            return {"n": 0, "error": f"되돌리지 못했어요: {e}", "data": None}
-        if moved:
-            # 지운 뒤에 새로 끝난 검사가 있으면 그것도 남긴다
-            src, self._deleted = self._sources, None
-            for key, old in (("verdicts", verdicts), ("answers", answers)):
-                src[key] = [f for f in src[key] if f not in old] + old
-        return {"n": len(moved), "error": None, "data": self._data()}
 
     def _data(self):
         src = self._sources

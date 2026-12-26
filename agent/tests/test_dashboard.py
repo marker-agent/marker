@@ -1703,7 +1703,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert "40문항만 있어서 전부" in lim["99"][2] and "숫자로" in lim["0"][2]
 
 
-# ── 검사 목록에서 지우기 · 되돌리기 (12/26): 폴더를 .trash로 옮길 뿐 지우지 않는다 ──
+# ── 검사 목록에서 지우기 (12/26): 폴더를 .trash로 옮길 뿐 지우지 않는다 ──
 def _runs_api(tmp_path, *names):
     import types
 
@@ -1733,7 +1733,7 @@ def _names(r):
     return [x["name"] for x in r["data"]["runs"]]
 
 
-def test_검사를_골라_지우면_옮겨지고_되돌리면_순서까지_돌아온다(tmp_path):
+def test_검사를_골라_지우면_옮겨지고_목록에서_빠진다(tmp_path):
     from marker_cli import find_runs
 
     api, runs = _runs_api(tmp_path, "a", "b", "c")
@@ -1741,10 +1741,6 @@ def test_검사를_골라_지우면_옮겨지고_되돌리면_순서까지_돌�
     assert (r["n"], r["error"], _names(r)) == (2, None, ["b"])
     assert (runs / ".trash" / "a" / "answers.jsonl").is_file()
     assert [d.name for d in find_runs(runs)] == ["b"]
-    r = api.restore_runs()
-    assert (r["n"], r["error"], _names(r)) == (2, None, ["a", "b", "c"])
-    assert len(find_runs(runs)) == 3
-    assert api.restore_runs()["n"] == 0
 
 
 def test_지운_곳에_같은_이름이_있으면_번호를_붙인다(tmp_path):
