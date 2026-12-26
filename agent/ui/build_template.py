@@ -2632,6 +2632,60 @@ rep(
 .qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 </style>""",
 )
+# 검사 목록: 골라서 지우기 · 되돌리기 (12/26). 폴더는 지우지 않고 data/runs/.trash로 옮긴다 (dashboard.trash_run)
+# 체크 칸이 앞에 생겨서 채점기 칸은 네 번째
+rep(
+    "#v-checks .tbl td:nth-child(3){white-space:nowrap}",
+    "#v-checks .tbl td:nth-child(4){white-space:nowrap}",
+)
+rep(
+    '<div class="acts"><a class="btn" href="#setup">새 검사 만들기 →</a></div>',
+    '<div class="acts"><span id="rMsg" role="status"></span>'
+    '<button class="lnk" type="button" id="rUndo" hidden>되돌리기</button>'
+    '<button class="btn" type="button" id="rDel" hidden></button>'
+    '<a class="btn" href="#setup">새 검사 만들기 →</a></div>',
+)
+rep(
+    '<table class="tbl"><thead><tr><th>검사</th><th>봇</th>',
+    '<table class="tbl" id="runsT"><thead><tr>'
+    '<th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th>',
+)
+rep(
+    "판정 파일 하나가 검사 하나예요.</p>",
+    "판정 파일 하나가 검사 하나예요. 지운 검사는 data/runs/.trash 폴더로 옮겨 둬요.</p>",
+)
+rep(
+    '<tr><td colspan="8">아직 검사가 없어요.', '<tr><td colspan="9">아직 검사가 없어요.'
+)
+rep(
+    'data-k="${k}"><td class="mono">${esc(r.name)}</td>',
+    'data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${esc(r.name)} 고르기"></td>'
+    '<td class="mono">${esc(r.name)}</td>',
+)
+rep(
+    '$("runs").addEventListener("click",e=>{const tr=',
+    """/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 마지막 한 번은 되돌릴 수 있다 */
+const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
+function rSel(){const can=!!(window.pywebview&&window.pywebview.api)&&DATA.runs.length>0,n=can?rPick().length:0,a=$("rAll");$("runsT").classList.toggle("ckon",can);a.checked=n>0&&n===DATA.runs.length;a.indeterminate=n>0&&!a.checked;$("rDel").hidden=!n;$("rDel").textContent=n+"개 삭제"}
+function rSwap(r,msg,undo){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
+ $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");$("rUndo").hidden=!undo;rSel();runBar();if(undo)$("rUndo").focus()}
+let rBusy=false;const rCall=async f=>{if(rBusy)return;rBusy=true;try{await f(window.pywebview.api)}catch(e){$("rMsg").textContent="하지 못했어요. 창을 다시 열어 주세요."}finally{rBusy=false}};
+$("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);
+$("rDel").addEventListener("click",()=>rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 지웠어요.",r.n>0)}));
+$("rUndo").addEventListener("click",()=>rCall(async api=>{const r=await api.restore_runs();rSwap(r,r.n+"개를 되돌렸어요.",!!r.error)}));
+addEventListener("pywebviewready",()=>{if(DATA)rSel()});
+$("runs").addEventListener("click",e=>{if(e.target.closest(".ckc")){if(e.target.tagName!=="INPUT")e.target.querySelector("input").click();return}const tr=""",
+)
+rep(
+    'loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
+    'loadRun(0);runsTable();rSel();$("rUndo").hidden=true;$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
+)
+rep(
+    "</style>",
+    """.tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
+#rDel[hidden],#rUndo[hidden]{display:none}#rDel{background:none;border:1px solid var(--hair2);color:var(--ink)}#rMsg{font-size:13px;color:var(--mute)}
+</style>""",
+)
 
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

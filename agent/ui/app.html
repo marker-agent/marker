@@ -480,7 +480,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 .qi>span:first-child{font:12px "JetBrains Mono",var(--ff),monospace;min-width:var(--qw,2ch);text-align:right}.qi>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qi em{font-style:normal;font-size:12px;white-space:nowrap}.qi em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.qi em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.qi em.sb{color:var(--red)}
 @media(max-width:1000px){.qsp{grid-template-columns:minmax(0,1fr)}.ql{position:static}.qll{max-height:240px}}
 .key em::before{display:none}.key em:is(.b,.w){color:var(--ink);padding:0 2px;background:linear-gradient(transparent 70%,var(--mkr) 70%)}.key em.b{background:linear-gradient(transparent 70%,var(--mkg) 70%)}.key em.sb{color:var(--red)}.key em:not(.b,.w,.g,.sb){text-decoration:underline dotted;text-underline-offset:4px}
-.icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(3){white-space:nowrap}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}
+.icb{all:unset;box-sizing:border-box;position:relative;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--ink);cursor:pointer}.icb:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.icb:focus-visible{outline:2px solid var(--lime);outline-offset:1px}.icb:is(:disabled,[aria-disabled=true]){cursor:not-allowed}.icb:is(:disabled,[aria-disabled=true]) svg{opacity:.45}.icb::after{content:attr(aria-label);white-space:nowrap;position:absolute;right:0;top:calc(100% + 6px);z-index:60;padding:5px 9px;border-radius:6px;background:var(--ink);color:var(--bg);font:500 12px/1.4 var(--ff);pointer-events:none;display:none}.icb:is(:hover,:focus-visible)::after{display:block}#v-checks .tbl td:nth-child(4){white-space:nowrap}.cmpT{display:flex;align-items:center;gap:10px}.tq{position:relative;z-index:30}
 .tq>button{all:unset;box-sizing:border-box;cursor:pointer;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}
 .tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tq>.tip{position:absolute;top:100%;left:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none}
@@ -542,6 +542,8 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 .qsgrid:has(.none){display:block}.qsgrid:has(.none) :is(.qsets,.phd){display:none}
 .qtab td.none{width:auto;padding:28px 0;border:0;text-align:left;font-size:14px;line-height:1.6;color:var(--mute)}
 .qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
+.tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
+#rDel[hidden],#rUndo[hidden]{display:none}#rDel{background:none;border:1px solid var(--hair2);color:var(--ink)}#rMsg{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -573,10 +575,10 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     <div class="main" id="main">
     <!-- 1 CHECKS -->
     <section class="wrap" id="v-checks">
-      <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
+      <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><span id="rMsg" role="status"></span><button class="lnk" type="button" id="rUndo" hidden>되돌리기</button><button class="btn" type="button" id="rDel" hidden></button><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
       <div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span></div><div><b id="cPre">–</b><span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>
-      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl"><thead><tr><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
-      <p class="note">판정 파일 하나가 검사 하나예요.</p>
+      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl" id="runsT"><thead><tr><th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+      <p class="note">판정 파일 하나가 검사 하나예요. 지운 검사는 data/runs/.trash 폴더로 옮겨 둬요.</p>
     </section>
 
     <!-- 2 SETUP -->
@@ -846,11 +848,21 @@ function loadRun(k){RUN=k;const r=DATA.runs[k];D.length=0;H.length=0;SRC.length=
 function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;
  $("cN").textContent=rs.length;$("cRec").textContent=L0&&L0.n?pctx(L0.recall):"–";$("cPre").textContent=L0&&L0.n?pctx(L0.precision):"–";
  const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);$("cCost").textContent=usdx(tot);
- if(!rs.length){$("runs").innerHTML='<tr><td colspan="8">아직 검사가 없어요. <a href="#setup">새 검사</a>에서 시작해요. 봇이 없으면 터미널에서 <span class="mono">marker demo</span>로 연습봇을 켜 볼 수 있어요.</td></tr>';return}
- $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st ok">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
+ if(!rs.length){$("runs").innerHTML='<tr><td colspan="9">아직 검사가 없어요. <a href="#setup">새 검사</a>에서 시작해요. 봇이 없으면 터미널에서 <span class="mono">marker demo</span>로 연습봇을 켜 볼 수 있어요.</td></tr>';return}
+ $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${esc(r.name)} 고르기"></td><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st ok">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}
 /* 초록 막대: 누른 줄로 옮겨 간 다음 결과를 연다 */
 let RGO=0;const runBar=()=>barTo($("runBar"),document.querySelector("#runs tr.cur"));addEventListener("resize",runBar);
-$("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)&&!e.target.closest(".go"))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)});
+/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 마지막 한 번은 되돌릴 수 있다 */
+const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
+function rSel(){const can=!!(window.pywebview&&window.pywebview.api)&&DATA.runs.length>0,n=can?rPick().length:0,a=$("rAll");$("runsT").classList.toggle("ckon",can);a.checked=n>0&&n===DATA.runs.length;a.indeterminate=n>0&&!a.checked;$("rDel").hidden=!n;$("rDel").textContent=n+"개 삭제"}
+function rSwap(r,msg,undo){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
+ $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");$("rUndo").hidden=!undo;rSel();runBar();if(undo)$("rUndo").focus()}
+let rBusy=false;const rCall=async f=>{if(rBusy)return;rBusy=true;try{await f(window.pywebview.api)}catch(e){$("rMsg").textContent="하지 못했어요. 창을 다시 열어 주세요."}finally{rBusy=false}};
+$("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);
+$("rDel").addEventListener("click",()=>rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 지웠어요.",r.n>0)}));
+$("rUndo").addEventListener("click",()=>rCall(async api=>{const r=await api.restore_runs();rSwap(r,r.n+"개를 되돌렸어요.",!!r.error)}));
+addEventListener("pywebviewready",()=>{if(DATA)rSel()});
+$("runs").addEventListener("click",e=>{if(e.target.closest(".ckc")){if(e.target.tagName!=="INPUT")e.target.querySelector("input").click();return}const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)&&!e.target.closest(".go"))return;clearTimeout(RGO);const k=+tr.dataset.k,go=()=>{loadRun(k);runsTable();location.hash="results";route()};barTo($("runBar"),tr);if(k===RUN||rm)return go();RGO=setTimeout(go,190)});
 
 /* ---- results (실제 결과) ---- */
 const botText=r=>r.botVersions.map(v=>v.replace(/^(\S+) \1$/,"$1")).join(", ");
@@ -1300,7 +1312,7 @@ async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$
   RUNNING=false;setupFill();
   if(!st.hasResult){M.className="smsg bad";M.textContent="결과를 못 만들었어요. 아래 줄을 확인해 주세요";return}
   const d=await api.reload_with_last();Object.assign(DATA,{runs:d.runs,answersFile:d.answersFile,labelsFile:d.labelsFile});
-  loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
+  loadRun(0);runsTable();rSel();$("rUndo").hidden=true;$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;
   M.textContent="끝났어요"+(st.code?" · 중간에 멈춰서 받은 답까지만 채점했어요":"")+"";liveDraw(st)};
  tick()}
 addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});

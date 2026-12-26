@@ -1104,6 +1104,29 @@ def picked_questions(path: Path, base: Path) -> dict:
     return {"ok": True, "path": shown, "n": len(rows)}
 
 
+# data/runs/.trash: 지운 검사를 옮겨 두는 곳. 목록은 이 폴더를 안 읽는다
+TRASH = ".trash"
+
+
+def trash_run(verdicts: Path) -> Path:
+    """검사 결과 폴더를 지우지 않고 옆의 .trash로 옮긴다.
+
+    marker run이 만든 runs/이름/ 폴더만 받는다 (다른 곳은 남의 파일이 섞여 있을 수 있다).
+    """
+    folder = verdicts.resolve().parent
+    if not in_run_folder(verdicts) or folder.parent.name != "runs":
+        raise ValueError(
+            f"{run_name(verdicts)}: data/runs 밖에서 연 결과라 여기서 지울 수 없어요"
+        )
+    trash = folder.parent / TRASH
+    trash.mkdir(exist_ok=True)
+    to, n = trash / folder.name, 2
+    while to.exists():
+        to, n = trash / f"{folder.name}-{n}", n + 1
+    folder.rename(to)
+    return to
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -1113,6 +1136,7 @@ class WindowApi:
     _sources: dict | None = (
         None  # 지금 창이 읽은 판정 · 답 · 라벨 파일 (새 결과를 더해 다시 읽을 때)
     )
+    _deleted: tuple | None = None  # 방금 지운 것 (되돌리기 한 번)
 
     def start_check(self, opts):
         return self._runner.start(opts or {})
@@ -1198,6 +1222,54 @@ class WindowApi:
         answers = [out / "answers.jsonl", *(src["answers"] or [])]
         src["verdicts"], src["answers"] = verdicts, answers
         return build(verdicts, answers, src["labels"])
+
+    def delete_runs(self, picks):
+        """검사 목록에서 고른 검사([{i, name}])를 .trash로 옮기고 화면 데이터를 다시 만든다."""
+        src = self._sources
+        answers = src["answers"] or []
+        gone, moved, error = [], [], None
+        for p in picks or []:
+            try:
+                f = src["verdicts"][int(p["i"])]
+                if run_name(f) != p["name"]:
+                    raise ValueError("목록이 바뀌었어요. 창을 다시 열어 주세요")
+                home = f.resolve().parent
+                if self._runner.out_dir == home and self._runner.status()["running"]:
+                    raise ValueError(f"{p['name']}: 아직 검사 중이라 지울 수 없어요")
+                moved.append((home, trash_run(f)))
+                gone.append(f)
+            except OSError:
+                error = (
+                    f"{p['name']}: 다른 프로그램이 파일을 쓰고 있어서 지우지 못했어요"
+                )
+            except (ValueError, IndexError, KeyError, TypeError) as e:
+                error = str(e)
+        if moved:
+            self._deleted = (moved, list(src["verdicts"]), list(answers))
+            folders = {f.parent for f in gone}
+            src["verdicts"] = [f for f in src["verdicts"] if f not in gone]
+            src["answers"] = [f for f in answers if f.parent not in folders]
+        return {"n": len(moved), "error": error, "data": self._data()}
+
+    def restore_runs(self):
+        """방금 지운 검사를 제자리로 되돌린다 (마지막 한 번)."""
+        moved, verdicts, answers = self._deleted or ([], None, None)
+        try:
+            for home, there in moved:
+                if there.exists():
+                    there.rename(home)
+        except OSError as e:
+            return {"n": 0, "error": f"되돌리지 못했어요: {e}", "data": None}
+        if moved:
+            # 지운 뒤에 새로 끝난 검사가 있으면 그것도 남긴다
+            src, self._deleted = self._sources, None
+            for key, old in (("verdicts", verdicts), ("answers", answers)):
+                src[key] = [f for f in src[key] if f not in old] + old
+        return {"n": len(moved), "error": None, "data": self._data()}
+
+    def _data(self):
+        src = self._sources
+        return build(src["verdicts"], src["answers"], src["labels"])
 
     def minimize(self):
         self._window.minimize()
