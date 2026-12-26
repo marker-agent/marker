@@ -2591,7 +2591,7 @@ rep(
 )
 
 # 왼쪽 메뉴 맨 위: 네모 + 글자 대신 K가 체크인 글자. 메뉴를 접으면 창 제목줄과 같은 형광펜 그림만 보인다
-# 글자 모양은 웹의 frontend/components/Logo.tsx와 같다 (웹은 끝에 점이 더 있다). 체크 색은 테마를 따라간다 (밝으면 초록, 어두우면 형광)
+# 체크 색은 테마를 따라간다 (밝으면 초록, 어두우면 형광)
 rep(
     ".title .ic{background:url(",
     ".title .ic,.folded .fold::before{background:url(",
