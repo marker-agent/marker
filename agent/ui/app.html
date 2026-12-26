@@ -543,7 +543,9 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 .qtab td.none{width:auto;padding:28px 0;border:0;text-align:left;font-size:14px;line-height:1.6;color:var(--mute)}
 .qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
 .tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
-#rDel[hidden],#rUndo[hidden]{display:none}#rDel{background:none;border:1px solid var(--hair2);color:var(--ink)}#rMsg{font-size:13px;color:var(--mute)}
+.rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.rdel button[hidden],#rDel:not([hidden])+#rUndo{display:none}#rDel{color:var(--red)}#rUndo{color:var(--ink)}
+#rMsg{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -575,9 +577,9 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     <div class="main" id="main">
     <!-- 1 CHECKS -->
     <section class="wrap" id="v-checks">
-      <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><span id="rMsg" role="status"></span><button class="lnk" type="button" id="rUndo" hidden>되돌리기</button><button class="btn" type="button" id="rDel" hidden></button><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
+      <div class="ph1"><div><h1>검사 목록</h1><p>지금까지 한 검사예요. 같은 질문으로 봇만 바꿔 가며 비교해요.</p></div><div class="acts"><span id="rMsg" role="status"></span><a class="btn" href="#setup">새 검사 만들기 →</a></div></div>
       <div class="mini"><div><b id="cN">–</b><span>읽은 검사</span></div><div><b id="cRec">–</b><span title="가장 최근 검사에서, 사람이 틀렸다고 한 답 중 MARKER도 잡은 비율">재현율</span></div><div><b id="cPre">–</b><span title="가장 최근 검사에서, MARKER가 틀렸다고 한 답 중 진짜 틀린 비율">정밀도</span></div><div><b class="mono" style="font-size:24px" id="cCost">–</b><span>비용 합계</span></div></div>
-      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl" id="runsT"><thead><tr><th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+      <div class="rel"><i class="rbar" id="runBar" aria-hidden="true"></i><table class="tbl" id="runsT"><thead><tr><th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th><th class="rdel"><button type="button" id="rDel" hidden></button><button type="button" id="rUndo" hidden>되돌리기</button></th></tr></thead><tbody id="runs"></tbody></table></div>
       <p class="note">판정 파일 하나가 검사 하나예요. 지운 검사는 data/runs/.trash 폴더로 옮겨 둬요.</p>
     </section>
 

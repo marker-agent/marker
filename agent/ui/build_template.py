@@ -2633,6 +2633,13 @@ rep(
 </style>""",
 )
 # 검사 목록: 골라서 지우기 · 되돌리기 (12/26). 폴더는 지우지 않고 data/runs/.trash로 옮긴다 (dashboard.trash_run)
+# 단추는 표 머리줄 끝에 띄워 둔다 (나왔다 사라져도 표가 안 밀리게)
+rep(
+    '<th class="r">파일 시각</th><th></th>',
+    '<th class="r">파일 시각</th><th class="rdel">'
+    '<button type="button" id="rDel" hidden></button>'
+    '<button type="button" id="rUndo" hidden>되돌리기</button></th>',
+)
 # 체크 칸이 앞에 생겨서 채점기 칸은 네 번째
 rep(
     "#v-checks .tbl td:nth-child(3){white-space:nowrap}",
@@ -2641,8 +2648,6 @@ rep(
 rep(
     '<div class="acts"><a class="btn" href="#setup">새 검사 만들기 →</a></div>',
     '<div class="acts"><span id="rMsg" role="status"></span>'
-    '<button class="lnk" type="button" id="rUndo" hidden>되돌리기</button>'
-    '<button class="btn" type="button" id="rDel" hidden></button>'
     '<a class="btn" href="#setup">새 검사 만들기 →</a></div>',
 )
 rep(
@@ -2683,7 +2688,9 @@ rep(
 rep(
     "</style>",
     """.tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
-#rDel[hidden],#rUndo[hidden]{display:none}#rDel{background:none;border:1px solid var(--hair2);color:var(--ink)}#rMsg{font-size:13px;color:var(--mute)}
+.rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.rdel button[hidden],#rDel:not([hidden])+#rUndo{display:none}#rDel{color:var(--red)}#rUndo{color:var(--ink)}
+#rMsg{font-size:13px;color:var(--mute)}
 </style>""",
 )
 
