@@ -3,11 +3,11 @@
 import type { Caution, QuestionType, ReportTurn, Skill, Verdict } from "@/lib/api";
 
 export const TYPE_NAMES: Record<QuestionType, string> = {
-  short: "짧은 질문",
-  condition: "조건 붙은 질문",
-  trap: "문서에 없는 질문",
+  short: "바로 찾기",
+  condition: "조건 따지기",
+  trap: "문서에 없는 것",
   ambiguous: "애매한 질문",
-  false_premise: "틀린 전제가 든 질문",
+  false_premise: "틀린 말 바로잡기",
 };
 
 /** 문서로 만든 질문의 종류 (합의 전). 질문 확인 화면은 이 순서대로 보여 줘요 */
