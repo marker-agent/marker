@@ -85,7 +85,7 @@
 
 .detail {
   min-width: 0;
-  padding: 26px 36px 12px;
+  padding: 18px 36px 12px;
   display: flex;
   flex-direction: column;
 }
@@ -94,8 +94,23 @@
   display: none;
 }
 
+/* 이름 줄: 버튼은 늘 첫 줄 오른쪽 끝 */
+.top {
+  margin-bottom: var(--space-2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.top > a {
+  flex: none;
+}
+
 .detail h2 {
-  margin: 0 0 var(--space-3);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 0; /* 버튼 글자와 같은 줄에 서게 */
   font-size: var(--text-lg);
   line-height: 1.35;
   letter-spacing: -0.02em;
@@ -149,15 +164,22 @@
   font-weight: 600;
 }
 
-.none {
-  color: var(--color-ink-muted);
+/* 정답률 줄: 오른쪽 끝에 그 점수의 리포트 */
+.info .rate {
+  max-width: none;
+  min-height: var(--control);
+  margin: -10px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.links {
-  padding-top: var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
+.rate > a {
+  margin-left: auto;
+}
+
+.none {
+  color: var(--color-ink-muted);
 }
 
 /* 좁은 화면: 목록과 고른 봇을 한 번에 하나씩 */

@@ -50,7 +50,21 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
       <button type="button" className={`${ui.go} ${styles.back}`} onClick={onBack}>
         ← 봇 목록
       </button>
-      <h2>{bot.name}</h2>
+      <header className={styles.top}>
+        <h2>{bot.name}</h2>
+        {!last && (
+          <PageLink
+            href={`/check?bot=${bot.botId}`}
+            className={ui.goMain}
+            aria-label={`${name} 검사하기`}
+          >
+            검사하기 →
+          </PageLink>
+        )}
+        {last?.status === "done" && (
+          <AgainLink botId={bot.botId} bot={name} changed={Boolean(bot.documentsChanged)} />
+        )}
+      </header>
 
       {/* 상자 크기는 늘 같아요. 내용이 더 길면 이 안에서만 내려요 */}
       <div className={styles.body} tabIndex={0} role="group" aria-label="봇 정보">
@@ -88,7 +102,7 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
           </div>
           <div>
             <dt>정답률</dt>
-            <dd>
+            <dd className={styles.rate}>
               {shown && shown.done.correctRate !== null ? (
                 <>
                   <b>{percent(shown.done.correctRate)}</b>
@@ -97,26 +111,11 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
               ) : (
                 <span className={styles.none}>아직 없어요</span>
               )}
+              {shown && <RunLink run={shown.done} />}
             </dd>
           </div>
         </dl>
         <RateChart points={points} />
-      </div>
-
-      <div className={styles.links}>
-        {shown && <RunLink run={shown.done} />}
-        {!last && (
-          <PageLink
-            href={`/check?bot=${bot.botId}`}
-            className={ui.goMain}
-            aria-label={`${name} 검사하기`}
-          >
-            검사하기 →
-          </PageLink>
-        )}
-        {last?.status === "done" && (
-          <AgainLink botId={bot.botId} bot={name} changed={Boolean(bot.documentsChanged)} />
-        )}
       </div>
     </section>
   );
