@@ -1,11 +1,11 @@
-// 검사 상태와 "진행 보기 / 리포트 보기" 버튼. 내 봇과 검사 기록이 같이 써요.
+// 검사 상태와 "진행 보기 / 리포트 보기" 버튼. 실시간 테스트, 검사 기록, 내 봇이 나눠 써요.
 import { PageLink } from "@/components/PageSwap";
 import type { JudgeRun, RunStatus } from "@/lib/api";
 import Working from "./Working";
 import ui from "./ui.module.css";
 
-export default function RunStatusLabel({ status, still }: { status: RunStatus; still?: boolean }) {
-  if (status === "running") return <Working still={still}>검사 중</Working>;
+export default function RunStatusLabel({ status }: { status: RunStatus }) {
+  if (status === "running") return <Working>검사 중</Working>;
   return { queued: "기다리는 중", done: "끝남", failed: "멈췄어요" }[status];
 }
 

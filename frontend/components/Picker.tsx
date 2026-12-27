@@ -13,6 +13,7 @@ type Props = {
   value: string | number | null;
   empty?: string; // 아무것도 안 골랐을 때 보이는 말
   onPick: (id: string | number) => void;
+  noFind?: boolean; // 옆에 찾기 칸이 따로 있을 때
   className?: string;
 };
 
@@ -22,6 +23,7 @@ export default function Picker({
   value,
   empty = "골라 주세요",
   onPick,
+  noFind,
   className,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -85,6 +87,7 @@ export default function Picker({
           what={what}
           options={options}
           value={value}
+          noFind={noFind}
           onPick={(id) => {
             close();
             if (id !== value) onPick(id);
@@ -101,6 +104,7 @@ function Options({
   options,
   value,
   onPick,
+  noFind,
 }: Omit<Props, "empty" | "className"> & { id: string }) {
   const list = useRef<HTMLUListElement>(null);
   const [text, setText] = useState("");
@@ -116,7 +120,7 @@ function Options({
 
   return (
     <div id={id} className={styles.open}>
-      {options.length > 8 && (
+      {options.length > 8 && !noFind && (
         <input
           type="search"
           className={ui.input}
