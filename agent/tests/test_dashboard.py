@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -1844,11 +1845,16 @@ def test_고른_봇은_번호가_밀려도_그_봇이다(tmp_path):
 BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  const o={},$=i=>document.getElementById(i),B=(name,version,full)=>({name,version,full,file:full,path:"bots/"+full,url:"http://"+full,headers:[],example:false,profile:{}}),sent=[];
  const txt=()=>[...$("sBot").options].map(x=>x.textContent),two=[B("나","v1","b.json"),B("다","v1","c.json")];
- window.pywebview={api:{add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
+ window.pywebview={api:{check_bot:f=>new Promise(ok=>o.reply=x=>{delete o.reply;ok(x)}),add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
  DATA.setup.bots=two;$("sBot").innerHTML="";$("askBot").innerHTML="";location.hash="ask";route();$("askBot").value="1";location.hash="setup";route();dispatchEvent(new Event("pywebviewready"));
  o.list=txt();o.conn=[$("conn").open,$("conn").contains($("sUrl")),$("conn").contains($("sWait")),$("conn").contains($("sHead")),$("conn").contains($("sBot"))];
  o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].map(e=>e.parentNode.childNodes[0].textContent.trim());
  $("bNew").click();o.open=$("bAdd").open;const F=$("bForm"),go=async u=>{F.elements.name.value="가";F.elements.url.value=u;F.requestSubmit();await new Promise(r=>setTimeout(r,20))};
+ const tick=()=>new Promise(r=>setTimeout(r,20)),see=()=>[$("bMsg").textContent,$("bDet").textContent,$("bTry").disabled,F.querySelector("details").open,document.activeElement.name||""];
+ $("bTry").click();o.wait=see().slice(0,3);o.reply({ok:false,error:"답을 못 읽었어요",field:"answer",detail:"{'reply'}"});await tick();o.miss=see();
+ F.elements.answer.value="reply";F.elements.answer.dispatchEvent(new Event("input",{bubbles:true}));o.typed=see().slice(0,3);
+ $("bTry").click();o.reply({ok:true,message:"연결됐어요",detail:"봇의 답: 네"});await tick();o.hit=[...see().slice(0,3),$("bMsg").className];
+ $("bTry").click();F.elements.url.dispatchEvent(new Event("input",{bubbles:true}));o.reply({ok:true,message:"늦은 답"});await tick();o.late=see().slice(0,3);
  await go("x");o.bad=[$("bAdd").open,$("bMsg").textContent,F.elements.name.value];await go("http://a");
  o.added=[$("bAdd").open,txt(),$("sBot").selectedOptions[0].textContent,$("sUrl").value,$("askBot").selectedOptions[0].textContent];o.sent=Object.keys(sent[1]).sort();
  await startCheck();DATA.setup.bots=[B("가","v1","a.json"),B("가","v1","d.json")];$("sBot").innerHTML=botOpts();o.twins=txt();
@@ -1885,9 +1891,69 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["conn"] == [False, True, True, True, False]  # 연결 정보는 접혀 있다
     assert o["req"] == ["검사할 봇", "시험지", "이름", "봇 주소"]
     assert o["open"] is True and o["bad"] == [True, "주소 오류", "가"]
+    # 연결 확인: 못 읽으면 고칠 칸을 펴서 커서를 놓고, 칸을 고치면 예전 결과와 늦게 온 결과는 버린다
+    assert o["wait"] == ["봇의 답을 기다리고 있어요", "", True]
+    assert o["miss"] == ["답을 못 읽었어요", "{'reply'}", False, True, "answer"]
+    assert o["typed"] == ["", "", False] and o["late"] == ["", "", False]
+    assert o["hit"] == ["연결됐어요", "봇의 답: 네", False, "smsg ok"]
     # 새 봇이 골라지고, 직접 묻기에서 고른 봇은 번호가 밀려도 그대로다
     names = ["가 · v1", "나 · v1", "다 · v1"]
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
     assert o["twins"] == ["가 · v1 (a.json)", "가 · v1 (d.json)"]
+
+
+def test_연결_확인은_무엇을_고치면_되는지_알려_준다():
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from ui.dashboard import check_bot
+
+    class Bot(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            got = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            code, body = 200, {"answer": "네"}
+            if self.path == "/reply":
+                body = {"reply": "300원"}
+            elif self.path == "/q" and "question" not in got:
+                code = 422
+            elif (
+                self.path == "/key" and self.headers.get("Authorization") != "Bearer k"
+            ):
+                code = 401
+            elif self.path == "/none":
+                code = 404
+            elif self.path == "/busy":
+                code = 503
+            raw = b"<html>" if self.path == "/web" else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Bot)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    root = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def go(path, **more):
+        return check_bot({"url": root + path, **more}, env={"MY_KEY": "k"})
+
+    try:
+        ok = go("/chat")  # 이름을 아직 안 적었어도 된다
+        assert ok["ok"] and ok["detail"] == "봇의 답: 네"
+        miss = go("/reply")
+        assert miss["field"] == "answer" and "300원" in miss["detail"]
+        assert go("/reply", answer="reply")["ok"]
+        assert go("/q")["field"] == "question" and go("/q", question="question")["ok"]
+        assert go("/key")["field"] == "key" and go("/key", key="MY_KEY")["ok"]
+        assert go("/key", key="NO_KEY")["field"] == "key"
+        assert go("/none")["field"] == go("/web")["field"] == "url"
+        assert "잠시 뒤" in go("/busy")["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert "연결할 수 없어요" in go("/chat")["error"]  # 꺼진 봇
+    assert not check_bot({"url": "localhost"})["ok"] and not check_bot(None)["ok"]

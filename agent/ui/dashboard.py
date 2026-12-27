@@ -505,6 +505,97 @@ def add_bot(form, bots_dir=None, base: Path | None = None) -> dict:
     return {"ok": True, "full": str(f), "bots": bot_options(bots_dir, base)}
 
 
+CHECK_QUESTION = "안녕하세요"
+CHECK_WAIT = 90  # 초. 느린 봇(답 하나에 70초쯤)도 기다린다
+
+
+def check_bot(form, *, env=None, asker=None) -> dict:
+    """봇 추가 창의 "연결 확인" (#346): 저장하지 않고 질문 하나만 보내 본다.
+
+    안 되면 무엇을 고치면 되는지(error)와 고칠 칸(field)을 준다. detail은 connect.http_bot이 키 · 주소를 가린 문구."""
+    from http.client import HTTPException
+
+    from connect.http_bot import (
+        BotBadResponseError,
+        BotConfigError,
+        BotError,
+        BotFatalError,
+        ask,
+    )
+
+    form = form if isinstance(form, dict) else {}
+    try:
+        # 이름과 버전은 연결과 상관없어서 아직 안 적었어도 확인할 수 있다
+        bot = _bot_config({**form, "name": "확인", "version": ""})
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    bot.update(timeout_sec=CHECK_WAIT, max_attempts=1)
+
+    def no(error, field=None, detail=None):
+        return {"ok": False, "error": error, "field": field, "detail": detail}
+
+    try:
+        r = (asker or ask)(bot, CHECK_QUESTION, env=env)
+    except BotConfigError:
+        return no(
+            "이 키 이름이 .env에 없어요. .env에 넣고 marker ui를 다시 열어 주세요",
+            "key",
+        )
+    except BotFatalError as e:
+        why = str(e)
+        if e.status in (401, 403):
+            return no(
+                "봇이 키를 받아 주지 않았어요. 키 이름과 .env의 값을 확인해 주세요",
+                "key",
+                why,
+            )
+        if e.status in (404, 405):
+            return no(
+                "이 주소에는 질문을 받는 곳이 없어요. 주소 끝부분(/chat 같은)을 확인해 주세요",
+                "url",
+                why,
+            )
+        if e.status in (400, 422):
+            return no(
+                "봇이 질문을 알아듣지 못했어요. 질문을 담을 칸 이름을 적어 주세요",
+                "question",
+                why,
+            )
+        return no("봇이 질문을 받지 않았어요. 주소를 확인해 주세요", "url", why)
+    except BotBadResponseError as e:
+        why = str(e)
+        if why.startswith("JSON이 아님"):
+            return no(
+                "답이 오긴 했는데 봇의 답이 아닌 것 같아요. 주소를 확인해 주세요",
+                "url",
+                why,
+            )
+        return no(
+            "연결은 됐는데 답을 못 읽었어요. 답이 담긴 칸 이름을 적어 주세요",
+            "answer",
+            why,
+        )
+    except (BotError, HTTPException, OSError, ValueError) as e:
+        why = str(e)
+        if "timed out" in why:
+            return no(f"봇이 {CHECK_WAIT}초 안에 답하지 않았어요")
+        if isinstance(e, BotError) and re.search(r"실패: \d{3} ", why):
+            return no("봇이 지금 답할 수 없대요. 잠시 뒤에 다시 해 주세요", None, why)
+        return no(
+            "봇에 연결할 수 없어요. 봇이 켜져 있는지, 주소가 맞는지 확인해 주세요",
+            "url",
+        )
+    answer = " ".join(r["answer"].split())
+    if not answer:
+        return no("연결은 됐는데 봇이 빈 답을 보냈어요", "answer")
+    short = answer[:80] + ("…" if len(answer) > 80 else "")
+    return {
+        "ok": True,
+        "message": f"연결됐어요 ({r['latency_ms'] / 1000:.1f}초)",
+        "detail": f"봇의 답: {short}",
+    }
+
+
 def _picked_bot(bots: list[dict], opts: dict) -> dict:
     """화면에서 고른 봇. 파일 경로(full)로 찾는다: 창을 연 뒤 봇 파일이 늘면 번호가 밀려 다른 봇에 묻게 된다."""
     if opts.get("full"):
@@ -1278,6 +1369,9 @@ class WindowApi:
     def add_bot(self, form):
         r = self._runner
         return add_bot(form, r.bots_dir, r.here.base)
+
+    def check_bot(self, form):
+        return check_bot(form)
 
     def save_timeout(self, full, seconds):
         r = self._runner

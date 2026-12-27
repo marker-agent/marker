@@ -551,7 +551,7 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 #runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}
 .req{font-style:normal;color:var(--red)}.botrow{display:flex;gap:8px}.botrow select{flex:1;min-width:0}.botrow .tbtn{flex:none;display:inline-flex;align-items:center}
 .conn summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content;max-width:100%}.conn summary small{color:var(--dim);font-size:11.5px}.conn summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}.conn>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:12px}.conn .note{margin:0;overflow-wrap:anywhere}
-.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red)}.badd .smsg:empty{display:none}#bNo{background:none;border:1px solid var(--hair2);color:var(--ink)}
+.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red);margin:0}.badd .smsg.ok{color:var(--good)}.badd .smsg.wait{color:var(--mute)}#bDet{margin:6px 0 0;font-size:12px;overflow-wrap:anywhere}#bDet:empty{display:none}#bTry{margin-right:auto}.badd .smsg:empty{display:none}#bNo{background:none;border:1px solid var(--hair2);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -713,12 +713,12 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
      <label><span>이름 <i class="req">*</i></span><input name="name" required maxlength="60" autocomplete="off" placeholder="예: 보험 상담 봇"></label>
      <label><span>봇 주소 <i class="req">*</i></span><input class="mono" name="url" required maxlength="500" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000/chat"></label>
      <label>버전<input name="version" maxlength="60" autocomplete="off" placeholder="비워 두면 v1"></label>
-     <details class="conn"><summary>더 보기 <small>키가 필요하거나 답 모양이 다른 봇</small></summary><div>
-      <label>질문을 보낼 칸<input class="mono" name="question" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 message"></label>
-      <label>답이 오는 칸<input class="mono" name="answer" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 answer"></label>
+     <details class="conn"><summary>더 보기 <small>키가 필요하거나, 봇의 답을 못 읽을 때만 여세요</small></summary><div>
+      <label>질문을 담을 칸 이름<input class="mono" name="question" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 message"><small>예: {"question": "얼마예요?"}로 받는 봇이면 question</small></label>
+      <label>답이 담긴 칸 이름<input class="mono" name="answer" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 answer"><small>예: {"reply": "300원"}으로 답하는 봇이면 reply</small></label>
       <label class="wide">키 이름<input class="mono" name="key" maxlength="100" autocomplete="off" spellcheck="false" placeholder="예: MY_BOT_KEY"><small>키 값은 적지 마세요. 값은 .env에 두고, 여기엔 그 이름만 적어요</small></label></div></details>
-     <p class="smsg bad" id="bMsg" role="alert"></p>
-     <div class="acts"><button type="button" class="btn" id="bNo">취소</button><button type="submit" class="btn" id="bOk">추가</button></div></form>
+     <div id="bRes" role="status"><p class="smsg bad" id="bMsg"></p><p class="mono" id="bDet"></p></div>
+     <div class="acts"><button type="button" class="tbtn" id="bTry" title="봇에게 짧은 질문 하나를 보내 봐요">연결 확인</button><button type="button" class="btn" id="bNo">취소</button><button type="submit" class="btn" id="bOk">추가</button></div></form>
   </dialog>
   <dialog class="ask" id="rAsk" aria-labelledby="rAskT" aria-describedby="rAskP">
     <h2 id="rAskT"></h2><ul class="mono" id="rAskL"></ul>
@@ -1296,12 +1296,19 @@ function botOpts(){const B=DATA.setup.bots,t=B.map(botTxt);return t.map((x,k)=>`
 /* 봇 추가: 새 봇을 고른 채로 두고, 직접 묻기에서 고른 봇은 그대로 둔다 */
 function botSet(bots,full){const a=$("askBot"),was=DATA.setup.bots[+a.value],at=f=>Math.max(0,bots.findIndex(b=>b.full===f));DATA.setup.bots=bots;
  $("sBot").innerHTML=botOpts();$("sBot").value=String(at(full));if(a.options.length){a.innerHTML=botOpts();a.value=String(at(was?was.full:full))}pfFill();setupFill()}
-{const D=$("bAdd"),F=$("bForm"),E=$("bMsg"),can=()=>{$("bNew").disabled=!(window.pywebview&&window.pywebview.api)};can();addEventListener("pywebviewready",can);
- $("bNew").addEventListener("click",()=>{F.reset();E.textContent="";F.querySelector("details").open=false;D.showModal();F.elements.name.focus()});$("bNo").addEventListener("click",()=>D.close());
- F.addEventListener("submit",async e=>{e.preventDefault();if($("bOk").disabled)return;$("bOk").disabled=true;E.textContent="";
-  try{const r=await window.pywebview.api.add_bot(Object.fromEntries(new FormData(F)));if(!r.ok){E.textContent=r.error;return}
-   D.close();botSet(r.bots,r.full);$("sBotM").textContent="봇을 추가했어요. 직접 묻기에서 한 번 물어보면 연결됐는지 알 수 있어요"}
-  catch(x){E.textContent="추가하지 못했어요. 창을 다시 열어 주세요"}finally{$("bOk").disabled=false}});
+{const D=$("bAdd"),F=$("bForm"),E=$("bMsg"),T=$("bTry"),can=()=>{$("bNew").disabled=!(window.pywebview&&window.pywebview.api)};can();addEventListener("pywebviewready",can);
+ /* 연결 확인: 저장하지 않고 질문 하나만 보내 본다. 기다리는 사이 칸을 고치거나 창을 닫으면 그 결과는 버린다 */
+ let turn=0;const say=(m,c,d)=>{E.className="smsg "+(c||"bad");E.textContent=m;$("bDet").textContent=d||""},fresh=()=>{turn++;say("");T.disabled=false;T.textContent="연결 확인"};
+ F.addEventListener("input",fresh);D.addEventListener("close",fresh);
+ T.addEventListener("click",async()=>{fresh();const me=turn;T.disabled=true;T.textContent="확인 중…";say("봇의 답을 기다리고 있어요","wait");let r;
+  try{r=await window.pywebview.api.check_bot(Object.fromEntries(new FormData(F)))}catch(x){r={ok:false,error:"확인하지 못했어요. 창을 다시 열어 주세요"}}
+  if(me!==turn)return;fresh();say(r.ok?r.message:r.error,r.ok?"ok":"bad",r.detail);
+  const el=r.field&&F.elements[r.field];if(el){const d=el.closest("details");if(d)d.open=true;el.focus()}E.scrollIntoView({block:"nearest"})});
+ $("bNew").addEventListener("click",()=>{F.reset();fresh();F.querySelector("details").open=false;D.showModal();F.elements.name.focus()});$("bNo").addEventListener("click",()=>D.close());
+ F.addEventListener("submit",async e=>{e.preventDefault();if($("bOk").disabled)return;$("bOk").disabled=true;fresh();
+  try{const r=await window.pywebview.api.add_bot(Object.fromEntries(new FormData(F)));if(!r.ok){say(r.error);return}
+   D.close();botSet(r.bots,r.full);$("sBotM").textContent="봇을 추가했어요"}
+  catch(x){say("추가하지 못했어요. 창을 다시 열어 주세요")}finally{$("bOk").disabled=false}});
  $("sBot").addEventListener("change",()=>{$("sBotM").textContent=""})}
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
  if(!bs.options.length){bs.innerHTML=botOpts();
