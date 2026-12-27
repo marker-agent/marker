@@ -821,6 +821,71 @@ def test_시험지_형식이_틀리면_몇_번째_줄이_왜인지_알려_준다
     assert not add_questions(f, tmp_path)["ok"]
 
 
+def test_직접_쓴_질문은_새_시험지로_저장하거나_뒤에_더한다(tmp_path):
+    from connect.run_ask import load_questions
+    from ui.dashboard import write_questions
+
+    d = tmp_path / "data"
+    d.mkdir()
+    (d / "안내.pdf").write_bytes(b"%PDF-")
+    row = {
+        "text": " 얼마예요? ",
+        "gold": "300원",
+        "source": "안내.pdf",
+        "pages": [3, 4],
+    }
+    r = write_questions("", "내 질문", [row, {"text": "둘", "gold": "2"}], tmp_path)
+    assert (r["ok"], r["path"]) == (True, "data/questions/내 질문.jsonl")
+    got = load_questions(tmp_path / r["path"])  # 검사가 읽는 그대로
+    assert [x["id"] for x in got] == ["q1", "q2"]
+    assert got[0] == {
+        "id": "q1",
+        "text": "얼마예요?",
+        "gold_answer": "300원",
+        "gold_source": "안내.pdf",
+        "gold_pages": [3, 4],
+        "sourceChunkId": None,
+    }
+    assert (r["sets"][0]["name"], r["sets"][0]["n"]) == ("내 질문", 2)
+    # 있는 시험지: 원래 줄은 그대로, 번호는 이어서, 고치기 전 파일은 따로 남는다
+    f = d / "원래.jsonl"
+    before = '{"id": "T-09",  "text": "하나"}\r\n{"id": "T-02", "text": "둘"}'.encode()
+    f.write_bytes(before)
+    r = write_questions("data/원래.jsonl", "", [{"text": "셋", "gold": "3"}], tmp_path)
+    assert r["ok"] and f.read_bytes().startswith(before + b"\n")
+    assert [x["id"] for x in load_questions(f)] == ["T-09", "T-02", "T-10"]
+    [keep] = (d / "questions" / ".backup").iterdir()
+    assert keep.read_bytes() == before and len(r["sets"]) == 2
+
+
+def test_직접_쓴_질문이_틀리면_아무_파일도_안_바뀐다(tmp_path):
+    from ui.dashboard import write_questions
+
+    d = tmp_path / "data"
+    d.mkdir()
+    f = _sheet(d / "원래.jsonl", {"id": "1", "text": "하나"})
+    (d / "표.csv").write_text("text\n가\n", encoding="utf-8")
+    ok, before = {"text": "질문", "gold": "답"}, sorted(d.rglob("*"))
+    raw = f.read_bytes()
+    for path, name, rows in [
+        ("", "", [ok]),
+        ("", "../밖", [ok]),
+        ("", "CON", [ok]),
+        ("", "원래", [ok]),
+        ("", "새것", []),
+        ("", "새것", [{"text": "질문", "gold": " "}]),
+        ("", "새것", [ok, ok]),
+        ("", "새것", [{**ok, "source": "없는 문서.pdf"}]),
+        ("", "새것", [{**ok, "pages": [3]}]),
+        ("data/원래.jsonl", "", [{"text": "하나", "gold": "1"}]),
+        ("data/표.csv", "", [ok]),
+        ("../밖.jsonl", "", [ok]),
+    ]:
+        r = write_questions(path, name, rows, tmp_path)
+        assert not r["ok"] and r["error"], (path, name, rows)
+    assert sorted(d.rglob("*")) == before and f.read_bytes() == raw
+
+
 def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
     import sys
     import types
@@ -2000,6 +2065,14 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
   await A({ok:false,clash:{name:"가",as:"가-2"}});o.qa.push([$("qxAsk").open,$("qxP").textContent.includes("가-2"),$("sQh").textContent]);
   api.add_questions=async x=>(o.again=x,{ok:true,path:"data/questions/가-2.jsonl",same:false,sets:[Q("가-2","data/questions/가-2.jsonl",5),...DATA.questionSets]});$("qxYes").click();await tick();o.qa.push([o.again,$("qxAsk").open,t(),$("sQh").textContent,$("sQh").classList.contains("bad"),$("sGo").disabled]);
   location.hash="questions";route();o.qa.push([$("qsMeta").textContent]);document.querySelectorAll("#qsets button")[2].click();DATA.questionSets=[...DATA.questionSets].reverse();drawQS();o.qa.push($("qsMeta").textContent);location.hash="setup";route();
+  {const D=$("mkD"),docs=DATA.documents,I=(i,v)=>{$(i).value=v;$(i).dispatchEvent(new Event("input",{bubbles:true}))},sub=async()=>{$("mkOk").click();await tick()},m=()=>$("mkM").textContent,sentQ=[];
+   api.write_questions=async(...a)=>(sentQ.push(JSON.parse(JSON.stringify(a))),{ok:true,path:"data/questions/새.jsonl",sets:[Q("새","data/questions/새.jsonl",2),...DATA.questionSets]});
+   DATA.documents=[{name:"안내",path:"data/x/안내.pdf",dir:"data/x"}];DATA.questionSets=[Q("가","data/a.jsonl",3),Q("표","data/t.csv",1)];location.hash="questions";route();$("qsMake").click();
+   o.mk=[[D.open,[...$("mkTo").options].map(x=>x.disabled),$("mkNL").hidden]];await sub();o.mk.push(m());I("mkN","새");await sub();o.mk.push(m());I("mkQ","질문1");await sub();o.mk.push(m());I("mkA","답1");I("mkP","3, 4쪽");$("mkMore").click();o.mk.push(m());I("mkS","안내");$("mkMore").click();
+   o.mk.push([$("mkL").children.length,$("mkQ").value,$("mkOk").textContent]);I("mkQ","<b>질문2".repeat(40));I("mkA","답2");o.mk.push($("mkOk").textContent,sentQ.length);D.close();$("qsMake").click();o.mk.push([$("mkL").children.length,$("mkA").value]);
+   $("mkMore").click();o.mk.push([D.scrollWidth<=D.clientWidth,$("mkL").querySelectorAll("b").length]);$("mkL").querySelector("[data-e='1']").click();o.mk.push([$("mkL").children.length,$("mkA").value]);await sub();
+   o.mkS=sentQ.map(a=>[a[0],a[1],a[2].map(r=>[r.gold,r.source,r.pages])]);o.mk.push([D.open,$("qsMeta").textContent,$("sQ").value,$("qsAddM").textContent]);
+   $("qsMake").click();$("mkTo").value="data/a.jsonl";$("mkTo").dispatchEvent(new Event("change"));o.mk.push([$("mkNL").hidden,$("mkL").children.length]);D.close();DATA.documents=docs;o.askGone=document.querySelector('.side a[data-v="ask"]').offsetParent===null;location.hash="setup";route()}
   DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
  {const f=[...document.querySelectorAll("#setf>fieldset")];o.order=f.map(e=>e.querySelector("legend span").textContent)}
  o.judges=[...$("sJudge").options].map(x=>x.textContent);
@@ -2089,6 +2162,29 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     # 시험지 화면도 방금 넣은 것을 보여 주고, 목록 순서가 바뀌어도 보던 시험지는 그대로다
     assert o["qa"][4:] == [["data/questions/가-2.jsonl"], "data/b.jsonl"]
     assert o["order"] == ["봇", "채점", "질문"]
+    # 질문 직접 쓰기: 빠진 칸을 알려 주고, 여러 개를 모아 한 번에 저장한다. 닫았다 열어도 적은 것이 남는다
+    assert o["mk"] == [
+        [True, [False, False, True], False],
+        "새 시험지 이름을 적어 주세요",
+        "질문을 적어 주세요",
+        "정답을 적어 주세요",
+        "쪽을 적으려면 근거 문서도 골라 주세요",
+        [1, "", "1개 저장"],
+        "2개 저장",
+        0,
+        [1, "답2"],
+        [True, 0],
+        [1, "답2"],
+        [
+            False,
+            "data/questions/새.jsonl",
+            "data/questions/새.jsonl",
+            "질문 2개를 저장했어요. 새 검사에 이 시험지가 골라져 있어요",
+        ],
+        [True, 0],
+    ]
+    assert o["mkS"] == [["", "새", [["답1", "안내.pdf", [3, 4]], ["답2", "", []]]]]
+    assert o["askGone"] is True  # 직접 묻기는 메뉴에서만 숨긴다
     assert o["qm"] == ["봇 설명서", "채점", "비교"]  # ?는 칸 이름이 아니라 제목 옆에만
     assert o["judges"] == [
         "규칙 채점 · 글자와 숫자만 비교, 무료",

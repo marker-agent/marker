@@ -1494,6 +1494,118 @@ def add_questions(path: Path, base: Path, rename: bool = False) -> dict:
     return {"ok": True, "path": shown, "same": same, "sets": question_sets(base)}
 
 
+def _next_ids(ids: list[str], n: int) -> list[str]:
+    """이어 붙일 문항 번호. 마지막 문항의 모양을 따른다: T-PUB-W1-09 → T-PUB-W1-10, 숫자로 안 끝나면 q1부터."""
+    m = re.fullmatch(r"(.*?)(\d+)", ids[-1]) if ids else None
+    head, width = (m[1], len(m[2])) if m else ("q", 1)
+    used = [re.fullmatch(re.escape(head) + r"(\d+)", i) for i in ids]
+    top = max((int(u[1]) for u in used if u), default=0)
+    return [f"{head}{top + k:0{width}d}" for k in range(1, n + 1)]
+
+
+def _written_rows(rows, base: Path) -> list[dict]:
+    """화면에서 적은 질문을 시험지 한 줄 모양으로 (docs/data-format.md "시험지 칸"). 틀리면 ValueError."""
+    docs = {Path(d["path"]).name for d in document_files(base)}
+    out, seen = [], set()
+    for i, r in enumerate(rows if isinstance(rows, list) else [], 1):
+        r = r if isinstance(r, dict) else {}
+        text, gold, source = (
+            str(r.get(k) or "").strip() for k in ("text", "gold", "source")
+        )
+        pages = r.get("pages") or []
+        if not text or not gold:
+            raise ValueError(f"{i}번째: 질문과 정답을 모두 적어 주세요")
+        if max(len(text), len(gold)) > 2000:
+            raise ValueError(f"{i}번째: 질문과 정답은 2,000자까지 적을 수 있어요")
+        if text in seen:
+            raise ValueError(f"{i}번째: 같은 질문이 두 번 있어요")
+        if source and source not in docs:
+            raise ValueError(f"{i}번째: 문서 목록에 없는 문서예요")
+        if not all(type(p) is int and 0 < p < 100000 for p in pages) or (
+            pages and not source
+        ):
+            raise ValueError(f"{i}번째: 근거 문서와 쪽을 확인해 주세요")
+        seen.add(text)
+        out.append(
+            {
+                "text": text,
+                "gold_answer": gold,
+                "gold_source": source or None,
+                "gold_pages": pages,
+                "sourceChunkId": None,
+            }
+        )
+    if not out:
+        raise ValueError("질문을 하나 이상 적어 주세요")
+    return out
+
+
+def write_questions(path: str, name: str, rows, base: Path) -> dict:
+    """ "질문 직접 쓰기": path가 있으면 그 시험지 뒤에 더하고, 없으면 data/questions/이름.jsonl을 새로 만든다.
+
+    봇도 LLM도 부르지 않는다. 있는 시험지는 원래 줄을 한 글자도 안 바꾸고 뒤에만 붙이며,
+    고치기 전 파일을 data/questions/.backup/에 남긴다."""
+    folder = base / "data" / "questions"
+    try:
+        new = _written_rows(rows, base)
+        files = _question_files(base)
+        if path:
+            f = next((f for f in files if f.relative_to(base).as_posix() == path), None)
+            if f is None or f.suffix.lower() != ".jsonl":
+                raise ValueError(
+                    "이 시험지에는 더할 수 없어요. 새 시험지로 저장해 주세요"
+                )
+            raw = f.read_bytes()
+            if _sheet_problems(f.name, raw) or raw.startswith(b"\xef\xbb\xbf"):
+                raise ValueError(
+                    "이 시험지에 형식이 틀린 줄이 있어요. 새 시험지로 저장해 주세요"
+                )
+            old = [json.loads(x) for x in raw.decode("utf-8").splitlines() if x.strip()]
+            texts = {str(r.get("text") or r.get("question")).strip() for r in old}
+            if twin := next((r["text"] for r in new if r["text"] in texts), None):
+                raise ValueError(f"이 시험지에 같은 질문이 있어요: {twin[:60]}")
+            ids = _next_ids([str(r["id"]) for r in old], len(new))
+        else:
+            name = unicodedata.normalize("NFC", str(name or "")).strip()
+            if not name or len(name) > 60:
+                raise ValueError("새 시험지 이름을 60자 안으로 적어 주세요")
+            if (
+                re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
+                or name[0] == "."
+                or (
+                    name[-1] == "."
+                    or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", name)
+                )
+            ):
+                raise ValueError("이름에 쓸 수 없는 글자가 있어요 (예: / : ? *)")
+            f, raw, ids = folder / f"{name}.jsonl", b"", _next_ids([], len(new))
+            used = {x.stem.casefold() for x in [*files, *folder.glob("*.*")]}
+            if f.stem.casefold() in used:
+                raise ValueError("같은 이름의 시험지가 있어요. 다른 이름을 적어 주세요")
+        lines = [
+            json.dumps({"id": i, **r}, ensure_ascii=False)
+            for i, r in zip(ids, new, strict=True)
+        ]
+        glue = b"\n" if raw and not raw.endswith(b"\n") else b""
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if raw:
+            keep = (
+                folder / ".backup" / f"{f.stem}-{datetime.now():%Y%m%d-%H%M%S-%f}.bak"
+            )
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            keep.write_bytes(raw)
+        tmp = f.with_name(f.name + ".tmp")  # 다 쓴 다음 바꿔서 반만 적힌 파일이 안 남게
+        tmp.write_bytes(raw + glue + ("\n".join(lines) + "\n").encode("utf-8"))
+        tmp.replace(f)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    except OSError as e:
+        return {"ok": False, "error": f"저장하지 못했어요 ({type(e).__name__})"}
+    shown = f.relative_to(base).as_posix()
+    mark_questions(shown, base)
+    return {"ok": True, "path": shown, "sets": question_sets(base)}
+
+
 # data/runs/.trash: 지운 검사를 옮겨 두는 곳. 목록은 이 폴더를 안 읽는다
 TRASH = ".trash"
 
@@ -1563,6 +1675,9 @@ class WindowApi:
         if self._sheet is None:
             return None
         return add_questions(self._sheet, self._runner.here.base, bool(rename))
+
+    def write_questions(self, path, name, rows):
+        return write_questions(path, name, rows, self._runner.here.base)
 
     def save_compare(self, data):
         """비교 화면의 "파일로 저장": 어디에 둘지 묻고 compare.html을 쓴다. 취소하면 None."""
