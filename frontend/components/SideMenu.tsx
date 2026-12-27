@@ -20,6 +20,11 @@ const GROUPS = [
         href: "/documents",
         icon: "M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 13h5",
       },
+      {
+        label: "시험지",
+        href: "/exam",
+        icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",
+      },
     ],
   },
   {
@@ -29,11 +34,6 @@ const GROUPS = [
         label: "새 검사",
         href: "/check",
         icon: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 6.5v7M6.5 10h7",
-      },
-      {
-        label: "시험지",
-        href: "/exam",
-        icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",
       },
       {
         label: "직접 물어보기",

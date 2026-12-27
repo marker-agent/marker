@@ -39,6 +39,7 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
   const [tried, setTried] = useState(false); // 봇은 등록됐는데 연결이 안 됐어요
   const [ask, setAsk] = useState({ question: false, answer: false }); // 물어볼 칸
   const fields = useRef<HTMLDivElement>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
 
   // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록은 서버에 남는 일이라 취소하지 않아요)
   useEffect(() => () => testing.current?.abort(), []);
@@ -134,17 +135,25 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
             required
           />
         </label>
-        <details className={styles.more}>
-          <summary>봇 설명서 (선택)</summary>
-          <div className={styles.inside}>
-            <p className={styles.why}>
-              <Tip about="봇 설명서">
-                적어 두면 이 봇에 더 맞는 질문을 만들어요. 비워 둬도 돼요.
-              </Tip>
-            </p>
+        <div className={styles.brief}>
+          {/* 펼침 단추와 "?"를 따로 둬서, "?"를 눌러도 칸이 접히거나 펴지지 않아요 */}
+          <div className={styles.briefTitle}>
+            <button
+              type="button"
+              className={styles.fold}
+              aria-expanded={briefOpen}
+              aria-controls="new-bot-brief"
+              onClick={() => setBriefOpen(!briefOpen)}
+            >
+              봇 설명서 (선택)
+            </button>
+            <Tip about="봇 설명서">적어 두면 이 봇에 더 맞는 질문을 만들어요. 비워 둬도 돼요.</Tip>
+          </div>
+          {/* 접어도 적은 내용은 남아 있어요 */}
+          <div id="new-bot-brief" className={styles.inside} hidden={!briefOpen}>
             <BriefFields />
           </div>
-        </details>
+        </div>
         <div ref={result} role="status" className={styles.result}>
           {error && <p>{error}</p>}
           {tried && <p className={ui.note}>고친 뒤에는 버전 이름도 바꿔서 다시 확인해 주세요.</p>}
