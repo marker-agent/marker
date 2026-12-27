@@ -19,6 +19,55 @@
   background: linear-gradient(transparent 45%, var(--color-point) 45%);
 }
 
+/* "검사하기"까지 한 줄에 들어가게 칸 사이를 조금 좁혀요 */
+.sum {
+  composes: sum from "./ui.module.css";
+}
+
+.sum > div:not(:first-child) {
+  padding: 0 17px;
+}
+
+/* 시험지 이름 줄 끝의 "검사하기 →". 글자는 작아도 누르는 자리는 44px이에요 */
+.check {
+  min-height: 44px;
+  margin: -8px 0 -8px auto;
+  padding: 0 22px 0 8px;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.check:focus-visible {
+  outline-offset: -4px; /* 카드 밖으로 잘리지 않게 */
+}
+
+.check:hover,
+.check:focus-visible {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.check:hover > span,
+.check:focus-visible > span {
+  box-shadow: 0 3px 0 var(--color-point);
+}
+
+/* 마우스가 없는 휴대폰에서는 처음부터 눌러도 되는 글자로 보이게 */
+@media (hover: none) {
+  .check {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .check > span {
+    box-shadow: 0 3px 0 var(--color-point);
+  }
+}
+
 .table {
   min-width: 620px;
 }

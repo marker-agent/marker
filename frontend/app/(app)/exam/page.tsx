@@ -2,7 +2,6 @@
 import { getJudgeRuns, getQuestions } from "@/lib/api";
 import { usedExams } from "@/lib/runs";
 import { orNotFound, orSoon } from "@/lib/orNotFound";
-import { PageLink } from "@/components/PageSwap";
 import ComingSoon from "@/components/ComingSoon";
 import QuestionList from "@/components/QuestionList";
 import ui from "@/components/ui.module.css";
@@ -24,11 +23,12 @@ export default async function ExamPage({ searchParams }) {
           <h1 className={ui.title}>시험지</h1>
           <p className={ui.meta}>봇에게 물어볼 질문과 정답이에요.</p>
         </div>
-        <PageLink href={examId ? `/check?set=${examId}` : "/check"} className={ui.btnPoint}>
-          이 시험지로 검사 →
-        </PageLink>
       </header>
-      <QuestionList name={name} questions={questions} />
+      <QuestionList
+        checkHref={examId ? `/check?set=${examId}` : "/check"}
+        name={name}
+        questions={questions}
+      />
     </>
   );
 }

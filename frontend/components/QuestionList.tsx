@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import type { Question, QuestionType } from "@/lib/api";
 import { useAddedQuestions } from "@/lib/addedQuestions";
 import { TYPE_NAMES } from "@/lib/labels";
+import { PageLink } from "./PageSwap";
 import ui from "./ui.module.css";
 import styles from "./QuestionList.module.css";
 
@@ -17,9 +18,11 @@ function goldLabel(q: Question): string {
 export default function QuestionList({
   name,
   questions,
+  checkHref,
 }: {
   name?: string;
   questions: Question[];
+  checkHref: string; // 이 시험지가 골라진 새 검사
 }) {
   const { added, add } = useAddedQuestions();
   const param = useSearchParams().get("type");
@@ -62,7 +65,7 @@ export default function QuestionList({
 
   return (
     <>
-      <div className={ui.sum}>
+      <div className={styles.sum}>
         {name && <div>{name}</div>}
         <div>
           질문 <b className={styles.total}>{rows.length}</b>
@@ -77,6 +80,9 @@ export default function QuestionList({
             <small>직접 추가</small> <b>{added.length}</b>
           </div>
         )}
+        <PageLink href={checkHref} className={styles.check}>
+          <span>검사하기 →</span>
+        </PageLink>
       </div>
 
       <section aria-label="질문 목록" className={ui.tableCard}>
