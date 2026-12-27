@@ -358,14 +358,17 @@ def _recheck(doc: str, text: str, recs: list[dict], chat_check) -> None:
         r.update(ok=not why, why=why)
 
 
-def value_conflict(intended: str, answer: str) -> str:
+def value_conflict(intended: str, answer: str, question: str = "") -> str:
     """다시 푼 답이 의도한 답과 같은 단위의 '다른 값'을 말했으면 그 짝 (예: '30일 → 14일'), 아니면 "".
     의도한 답의 값을 말하지 않은 것만으로는 다르다고 보지 않음 (12/24: 값이 빠져서 붙은 '답이 다름' 4번이 모두 헛표시 —
     Codex 30 Q-20 '50석 미만' · Q-28 '3회 이상'처럼 설명용 문서 값. 진짜 4개는 전부 예/아니요 차이)."""
     want, got = extract_values(intended or ""), extract_values(answer or "")
+    # 다시 푼 답이 질문 속 사실을 되풀이한 값도 빼고 봄 (12/27 R-36: '49층이어도 특급' vs 의도 '50층 미만이어도')
+    asked = extract_values(question or "")
+    got_new = [r for r in got if not any(same_value(r, a) for a in asked)]
     # 다시 푼 답이 이미 말한 의도 값은 빼고 (계산 중간값 '8개 중 6개'와 맞대지 않게), 빠진 의도 값만 봄
     lost = [w for w in want if not any(same_value(w, x) for x in got)]
-    for r in got:
+    for r in got_new:
         if not r.unit or any(same_value(r, w) for w in want):
             continue
         for w in lost:
@@ -388,7 +391,11 @@ def recheck3_verdict(q: dict, rc: dict) -> tuple[str, list[str]]:
             else ""
         )
     if why.startswith("다시 풀기와 다름: 의도한 답의 값이"):
-        c = value_conflict(q.get("answer", ""), rc.get("answer", ""))
+        c = value_conflict(
+            q.get("answer", ""),
+            rc.get("answer", ""),
+            "" if q.get("type") == "전제 교정" else q.get("question", ""),
+        )
         if c:
             why = f"다시 풀기와 다름: 값이 다름 ({c})"
         else:

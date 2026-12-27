@@ -617,3 +617,21 @@ def test_polarity_reads_answer_head_only():
     m09 = q(answer="네. 비상저감조치를 해야 합니다.")
     why, _ = recheck3_verdict(m09, rc(answer="아니요. 당일 요건도 있어야 합니다."))
     assert "예/아니요가 다름" in why
+
+
+def test_value_conflict_ignores_value_repeated_from_question():
+    """12/27 R-36: 다시 풀기가 질문 속 '49층'을 되풀이했을 뿐인데 의도 '50층 미만'과 다르다고 봄."""
+    from agentic.author3 import value_conflict
+
+    intended = (
+        "반기에 1회 이상입니다. 50층 미만이어도 높이 200미터 이상이면 특급입니다."
+    )
+    rc = "반기 1회 이상. 높이 200m 이상이라 49층이어도 특급"
+    assert value_conflict(intended, rc) != ""  # 질문을 모르면 다르다고 봄 (예전 동작)
+    assert (
+        value_conflict(intended, rc, "지상 49층 아파트인데 종합점검은 얼마마다?") == ""
+    )
+    # 질문에 없는 다른 값을 말하면 여전히 다름
+    assert (
+        value_conflict("30일 이내", "14일 이내", "기한이 며칠인가요?") == "30일 → 14일"
+    )
