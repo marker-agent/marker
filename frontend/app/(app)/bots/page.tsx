@@ -1,10 +1,9 @@
 // A. 내 봇 (주소 /bots). 봇마다 마지막 검사 한 줄, 등록만 하고 검사 안 한 봇은 맨 아래에 붙여요.
 import { getBots, getJudgeRuns } from "@/lib/api";
 import { shortDate } from "@/lib/date";
-import { latestDone, newestFirst, percent, usedExams } from "@/lib/runs";
-import FirstRun from "@/components/FirstRun";
+import { latestDone, newestFirst, percent } from "@/lib/runs";
 import NewBot from "@/components/NewBot";
-import Rerun from "@/components/Rerun";
+import { PageLink } from "@/components/PageSwap";
 import RunStatusLabel, { RunLink } from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
 
@@ -77,7 +76,13 @@ export default async function BotsPage() {
                   <td>
                     <div className={ui.rowActions}>
                       {rerunOf(run) && (
-                        <Rerun last={rerunOf(run)} documentsChanged={changed(run.botId)} />
+                        <PageLink
+                          href={`/check?bot=${run.botId}`}
+                          className={ui.btn}
+                          aria-label={`${run.botName} ${run.botVersion} 다시 검사`}
+                        >
+                          다시 검사
+                        </PageLink>
                       )}
                       <RunLink run={run} />
                     </div>
@@ -96,7 +101,13 @@ export default async function BotsPage() {
                   <td className={ui.nowrap}>아직 검사 안 함</td>
                   <td>
                     <div className={ui.rowActions}>
-                      <FirstRun bot={bot} exams={usedExams(runs)} />
+                      <PageLink
+                        href={`/check?bot=${bot.botId}`}
+                        className={ui.btn}
+                        aria-label={`${bot.name} ${bot.version} 검사하기`}
+                      >
+                        검사하기
+                      </PageLink>
                     </div>
                   </td>
                 </tr>

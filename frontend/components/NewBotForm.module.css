@@ -100,3 +100,10 @@
     flex: 1;
   }
 }
+
+.why {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

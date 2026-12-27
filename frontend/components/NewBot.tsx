@@ -1,5 +1,5 @@
 "use client";
-// 내 봇 화면의 "+ 봇 등록": 화면을 옮기지 않고 창에서 등록해요. 등록하면 목록을 새로 불러와요.
+// 내 봇과 새 검사의 "+ 봇 등록": 화면을 옮기지 않고 창에서 등록해요. 등록하면 목록을 새로 불러와요.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Bot } from "@/lib/api";
@@ -7,7 +7,12 @@ import Modal from "./Modal";
 import NewBotForm from "./NewBotForm";
 import ui from "./ui.module.css";
 
-export default function NewBot() {
+type Props = {
+  plain?: boolean; // 새 검사 안에서는 흰 버튼
+  onAdded?: (bot: Bot) => void;
+};
+
+export default function NewBot({ plain, onAdded }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [added, setAdded] = useState<Bot | null>(null);
@@ -20,7 +25,7 @@ export default function NewBot() {
       </p>
       <button
         type="button"
-        className={ui.btnDark}
+        className={plain ? ui.btn : ui.btnDark}
         onClick={() => {
           setAdded(null);
           dialog.current?.showModal();
@@ -42,6 +47,7 @@ export default function NewBot() {
           key={round}
           onDone={(bot) => {
             setAdded(bot);
+            onAdded?.(bot);
             setRound(round + 1);
             dialog.current?.close();
           }}

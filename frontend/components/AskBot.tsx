@@ -133,7 +133,7 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
                     </label>
                     <label className={ui.field}>
                       <span>
-                        기대 답 <small>선택 · 비워 두면 문서 근거로 채점해요</small>
+                        정답 <small>선택 · 비워 두면 문서 근거로 채점해요</small>
                       </span>
                       <textarea className={ui.input} name="expected" rows={2} />
                     </label>
@@ -195,7 +195,7 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
                 </li>
               ))}
             </ol>
-            <p className={ui.note}>아직 서버에 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
+            <p className={ui.note}>아직 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
           </>
         )}
         <PageLink href="/exam" className={ui.btn}>

@@ -112,6 +112,7 @@ const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검
 const TURN_MS = 400;
 const FIRST_NEW_BOT = 4; // 1~3은 정해진 예시 봇
 const GENERATED_SET = 2; // 문서로 만든 질문
+const UPLOADED_SET = 3; // 올린 시험지. 결과는 예시 질문으로 보여 줘요
 
 const newLiveId = (botId: number, questionSetId: number) =>
   Math.floor((Date.now() - LIVE_FROM) / 1000) * 100 + botId * 10 + questionSetId;
@@ -167,7 +168,9 @@ function liveReport(id: number): Report {
       bot: { ...report.bot, botId, version: `v${botId}` },
       questionSet: generated
         ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
-        : report.questionSet,
+        : id % 10 === UPLOADED_SET
+          ? { questionSetId: UPLOADED_SET, name: "올린 시험지" }
+          : report.questionSet,
     },
     generated ? generatedTurns() : withChanges(rerunChanges),
   );
@@ -363,16 +366,24 @@ export async function getDocuments(): Promise<DocumentRow[]> {
   ];
 }
 
-export async function getQuestions(): Promise<Question[]> {
+const toQuestion = (turn: ReportTurn): Question => ({
+  questionId: turn.questionId,
+  type: turn.type,
+  text: turn.question,
+  expectedAnswer: turn.expectedAnswer,
+  goldSource: turn.evidence?.filename ?? null,
+  goldPages: turn.evidence ? [turn.evidence.page] : null,
+});
+
+/** 브라우저에서 올린 시험지의 질문. 새로고침하면 사라져요 */
+let uploadedQuestions: Question[] = [];
+
+export async function getQuestions(questionSetId: number): Promise<Question[]> {
   await wait(300);
-  return inOrder.map((turn) => ({
-    questionId: turn.questionId,
-    type: turn.type,
-    text: turn.question,
-    expectedAnswer: turn.expectedAnswer,
-    goldSource: turn.evidence?.filename ?? null,
-    goldPages: turn.evidence ? [turn.evidence.page] : null,
-  }));
+  if (questionSetId === UPLOADED_SET) return uploadedQuestions;
+  return questionSetId === GENERATED_SET
+    ? byId(generatedTurns()).map(toQuestion)
+    : inOrder.map(toQuestion);
 }
 
 /** 두 글자씩 잘라 겹치는 수로 가장 비슷한 예시 질문을 찾아, 그 답을 돌려줘요 */
@@ -438,9 +449,38 @@ export async function createBot({ name, version }: NewBot): Promise<Bot> {
   return bot;
 }
 
-export async function uploadQuestionSet(name: string): Promise<QuestionSet> {
+/** 진짜 서버처럼, 틀린 줄이 있으면 몇 번째 줄인지 알려 줘요 */
+function readLine(line: string, i: number): Question {
+  let row: Record<string, unknown> | null = null;
+  try {
+    row = JSON.parse(line);
+  } catch {
+    // 아래에서 같이 알려 줘요
+  }
+  if (!row || typeof row !== "object")
+    fail("invalid_jsonl", `${i + 1}번째 줄을 읽지 못했어요. 한 줄에 질문을 하나씩 적어 주세요`);
+  if (typeof row.text !== "string" || !row.text.trim())
+    fail("invalid_question", `${i + 1}번째 줄에 질문이 없어요`);
+  return {
+    questionId: String(row.id ?? i + 1),
+    type: (row.type as Question["type"]) ?? "short",
+    text: row.text,
+    expectedAnswer: (row.gold_answer as string) || null,
+    goldSource: null,
+    goldPages: null,
+  };
+}
+
+export async function uploadQuestionSet(name: string, file: File): Promise<QuestionSet> {
   await wait(300);
-  return { questionSetId: 1, name, total: report.summary.total, withAnswer: report.summary.total };
+  const questions = (await file.text()).trimEnd().split(/\r?\n/).map(readLine);
+  uploadedQuestions = questions;
+  return {
+    questionSetId: UPLOADED_SET,
+    name,
+    total: questions.length,
+    withAnswer: questions.filter((q) => q.expectedAnswer).length,
+  };
 }
 
 export async function startRun(botId: number, questionSetId: number): Promise<StartedRun> {

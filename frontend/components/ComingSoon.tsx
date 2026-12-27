@@ -5,7 +5,7 @@ export default function ComingSoon({ title }: { title: string }) {
   return (
     <Notice
       title={`${title} 화면은 준비 중이에요`}
-      text="서버가 이 기능을 주기 시작하면 바로 보여요."
+      text="준비되면 여기에 보여요."
       memo="아직 쓰는 중"
       drawn={24}
     />

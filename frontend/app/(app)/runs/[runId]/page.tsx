@@ -2,13 +2,13 @@
 // "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
 // 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
 import { PageLink } from "@/components/PageSwap";
-import { redirect } from "next/navigation";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
 import { shortDate } from "@/lib/date";
 import { TYPE_NAMES } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
 import { percent } from "@/lib/runs";
 import AutoRefresh from "@/components/AutoRefresh";
+import GoTo from "@/components/GoTo";
 import GradeChip from "@/components/GradeChip";
 import RunStatusLabel from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
@@ -37,7 +37,6 @@ export default async function RunPage({ params, searchParams }) {
     getJudgeRuns(),
   ]);
   const info = runs.find((r) => r.runId === runId);
-  if (base && run.status === "done") redirect(`/compare?base=${base}&target=${run.judgeRunId}`);
 
   const active = run.status === "queued" || run.status === "running";
   const finished = turns.filter(isFinished);
@@ -49,6 +48,9 @@ export default async function RunPage({ params, searchParams }) {
   return (
     <>
       {active && <AutoRefresh seconds={5} />}
+      {base > 0 && run.status === "done" && (
+        <GoTo href={`/compare?base=${base}&target=${run.judgeRunId}`} />
+      )}
       <header className={ui.head}>
         <div>
           <h1 className={ui.title}>실시간 테스트</h1>
@@ -99,7 +101,6 @@ export default async function RunPage({ params, searchParams }) {
             <div>
               <small>
                 {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
-                {active && " · 끝나면 확정"}
               </small>
             </div>
           )}
@@ -136,7 +137,7 @@ export default async function RunPage({ params, searchParams }) {
                     <i />
                   </p>
                 </div>
-                <p className={styles.status}>봇 답을 받아 문서와 맞춰 보는 중이에요</p>
+                <p className={styles.status}>봇 답을 문서와 맞춰 보고 있어요</p>
               </>
             ) : (
               <p className={styles.status}>
@@ -167,7 +168,7 @@ export default async function RunPage({ params, searchParams }) {
               <tbody>
                 {turns.map((turn) => (
                   <tr key={`${turn.questionId}-${turn.attempt}`}>
-                    <td>
+                    <td className={styles.question} title={turn.question}>
                       {run.status === "done" && turn.turnId !== null ? (
                         <PageLink href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
                           {turn.question}
@@ -211,7 +212,7 @@ export default async function RunPage({ params, searchParams }) {
           })}
         </section>
         <section className={ui.pad}>
-          <h2>근거가 나온 문서</h2>
+          <h2>답이 적힌 문서</h2>
           {files.length === 0 ? (
             <p className={ui.note}>채점한 답이 나오면 여기에 문서가 보여요.</p>
           ) : (

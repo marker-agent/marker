@@ -12,7 +12,7 @@ const ALL_TYPES = Object.keys(TYPE_NAMES) as QuestionType[];
 
 function goldLabel(q: Question): string {
   if (q.goldSource) return `${q.goldSource} ${q.goldPages?.join(", ") ?? "?"}쪽`;
-  return q.type === "trap" ? "문서에 없음" : "쪽 정보 없음";
+  return q.type === "trap" ? "문서에 없음" : "몇 쪽인지 몰라요";
 }
 
 export default function QuestionList({
@@ -39,7 +39,10 @@ export default function QuestionList({
   const picked = types.find((type) => type === param) ?? null;
 
   function show(type: QuestionType | null) {
-    window.history.pushState(null, "", type ? `?type=${type}` : window.location.pathname);
+    const url = new URL(window.location.href);
+    if (type) url.searchParams.set("type", type);
+    else url.searchParams.delete("type");
+    window.history.pushState(null, "", url);
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -110,8 +113,8 @@ export default function QuestionList({
           <input
             className={ui.input}
             name="expected"
-            aria-label="기대 답 (선택)"
-            placeholder="기대 답 (선택)"
+            aria-label="정답 (선택)"
+            placeholder="정답 (선택)"
           />
           <button type="submit" className={ui.btnDark}>
             추가
@@ -119,7 +122,7 @@ export default function QuestionList({
         </form>
         {added.length > 0 && (
           <p className={styles.notice}>
-            직접 추가한 질문은 아직 서버에 저장되지 않아요. 이 탭을 닫으면 사라져요.
+            직접 추가한 질문은 아직 저장되지 않아요. 이 탭을 닫으면 사라져요.
           </p>
         )}
 
@@ -142,7 +145,7 @@ export default function QuestionList({
                     <td>
                       {row.text}
                       {row.mine && row.expectedAnswer && (
-                        <span className={ui.sub}>기대 답: {row.expectedAnswer}</span>
+                        <span className={ui.sub}>정답: {row.expectedAnswer}</span>
                       )}
                     </td>
                     <td className={ui.nowrap}>{row.type ? TYPE_NAMES[row.type] : "–"}</td>

@@ -91,7 +91,26 @@
   color: var(--color-ink-muted);
 }
 
+/* 꼭 채워야 하는 칸 */
+.need {
+  font-style: normal;
+  color: var(--color-ink-muted);
+}
+
+/* 권하는 쪽에 붙는 배지 */
+.best {
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--color-point);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
 /* 방금 끝난 일을 알리는 말 */
+.done:empty {
+  display: none;
+}
+
 .done {
   margin: 0;
   font-size: 0.9375rem;
@@ -220,7 +239,7 @@
   white-space: nowrap;
 }
 
-.rowActions > :is(a, button):last-of-type {
+.rowActions > a:last-of-type {
   min-width: 8.5rem;
 }
 

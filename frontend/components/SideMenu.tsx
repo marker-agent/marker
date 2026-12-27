@@ -26,6 +26,11 @@ const GROUPS = [
     name: "시험",
     items: [
       {
+        label: "새 검사",
+        href: "/check",
+        icon: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 6.5v7M6.5 10h7",
+      },
+      {
         label: "시험지",
         href: "/exam",
         icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",

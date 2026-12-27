@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { askBot, createBot, type Bot, type BotAnswer, type NewBot } from "@/lib/api";
 import { errorText } from "@/lib/errorText";
 import BriefFields from "./BriefFields";
+import Tip from "./Tip";
 import ui from "./ui.module.css";
 import styles from "./NewBotForm.module.css";
 
@@ -85,7 +86,9 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
       <div className={styles.fields}>
         <div className={styles.pair}>
           <label className={ui.field}>
-            이름
+            <span>
+              이름 <i className={ui.need}>*</i>
+            </span>
             <input
               className={ui.input}
               name="name"
@@ -95,7 +98,9 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
             />
           </label>
           <label className={ui.field}>
-            버전 이름
+            <span>
+              버전 이름 <i className={ui.need}>*</i>
+            </span>
             <input
               className={ui.input}
               name="version"
@@ -107,11 +112,8 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
         </div>
         <label className={ui.field}>
           <span>
-            봇 주소{" "}
-            <small>
-              질문을 보낼 주소예요. 모르면 봇을 만든 개발자에게 &ldquo;API 주소&rdquo;를 물어봐
-              주세요
-            </small>
+            봇 주소 <i className={ui.need}>*</i>{" "}
+            <small>모르면 봇을 만든 분에게 &ldquo;API 주소&rdquo;를 물어보세요</small>
           </span>
           <input
             className={ui.input}
@@ -125,11 +127,16 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
         <details className={styles.more}>
           <summary>봇 설명서 (선택)</summary>
           <div className={styles.inside}>
+            <p className={styles.why}>
+              <Tip about="봇 설명서">
+                적어 두면 이 봇에 더 맞는 질문을 만들어요. 비워 둬도 돼요.
+              </Tip>
+            </p>
             <BriefFields />
           </div>
         </details>
         <details className={styles.more}>
-          <summary>연결이 안 되면: 질문과 답이 오가는 칸 이름</summary>
+          <summary>연결이 안 되면 열어 보세요</summary>
           <div className={styles.half}>
             <label className={ui.field}>
               <span>
@@ -157,7 +164,7 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
       </div>
 
       <div className={styles.foot}>
-        <span className={ui.note}>연결 확인을 누르면 봇을 등록하고 인사말을 한 번 보내요.</span>
+        <span className={ui.note}>연결 확인을 눌러도 봇이 등록돼요.</span>
         <button type="button" className={ui.btn} onClick={test} disabled={busy !== null}>
           {busy === "test" ? "확인하는 중…" : "연결 확인"}
         </button>

@@ -23,8 +23,14 @@ export const previousOf = (runs: JudgeRun[], target: JudgeRun) =>
 export const percent = (rate: number | null) =>
   rate === null ? "–" : `${Math.round(rate * 100)}%`;
 
+export type Exam = { questionSetId: number; name: string; total: number };
+
 /** 검사에 쓴 적이 있는 시험지. 최근에 쓴 것부터, 같은 시험지는 한 번만 */
-export const usedExams = (runs: JudgeRun[]) =>
+export const usedExams = (runs: JudgeRun[]): Exam[] =>
   newestFirst(runs)
     .filter((run, i, all) => all.findIndex((r) => r.questionSetId === run.questionSetId) === i)
-    .map((run) => ({ questionSetId: run.questionSetId, name: run.questionSetName }));
+    .map((run) => ({
+      questionSetId: run.questionSetId,
+      name: run.questionSetName,
+      total: run.total,
+    }));

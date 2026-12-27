@@ -33,7 +33,7 @@ export default function BriefFields() {
         />
       </label>
       <details className={styles.more}>
-        <summary>더 보기: 지시문</summary>
+        <summary>더 보기: 봇에 넣은 지시문</summary>
         <label className={ui.field}>
           지시문
           <textarea
@@ -42,11 +42,10 @@ export default function BriefFields() {
             rows={7}
             maxLength={INSTRUCTIONS_MAX}
             aria-describedby="instructions-hint"
-            placeholder="봇에 넣은 프롬프트를 그대로 붙여 넣으세요 (예: 너는 도서관 안내원이야. 해요체로 답하고, 안내문에 없으면 모른다고 해.)"
+            placeholder="지시문(프롬프트)을 그대로 붙여 넣으세요 (예: 너는 도서관 안내원이야. 해요체로 답하고, 안내문에 없으면 모른다고 해.)"
           />
           <small id="instructions-hint">
-            4,000자까지 돼요. 비밀번호나 키는 지우고 넣어 주세요. 지시를 지키는지 보는 기능은 준비
-            중이에요.
+            4,000자까지 돼요. 비밀번호나 키는 지우고 넣어 주세요.
           </small>
         </label>
       </details>

@@ -1,21 +1,20 @@
-// 시험지 (주소 /exam): 마지막 검사에 쓴 시험지의 질문
-import { getBots, getJudgeRuns, getQuestions } from "@/lib/api";
-import { newestFirst } from "@/lib/runs";
-import { orSoon } from "@/lib/orNotFound";
+// 시험지 (주소 /exam): 시험지의 질문. ?set=이 없으면 마지막 검사에 쓴 시험지예요
+import { getJudgeRuns, getQuestions } from "@/lib/api";
+import { usedExams } from "@/lib/runs";
+import { orNotFound, orSoon } from "@/lib/orNotFound";
+import { PageLink } from "@/components/PageSwap";
 import ComingSoon from "@/components/ComingSoon";
 import QuestionList from "@/components/QuestionList";
-import StartRun from "@/components/StartRun";
 import ui from "@/components/ui.module.css";
 
 export const metadata = { title: "시험지 · MARKER" };
 
-export default async function ExamPage() {
-  const [runs, bots] = await Promise.all([getJudgeRuns(), getBots()]);
-  const [latest] = newestFirst(runs);
-  // 검사가 끝난 봇 가운데 마지막 것. 지금 검사 중인 봇을 또 시작하지 않게요
-  const ready = newestFirst(runs).find((run) => run.status === "done") ?? latest;
-  const firstBot = ready?.botId;
-  const questions = latest ? await orSoon(getQuestions(latest.questionSetId)) : [];
+export default async function ExamPage({ searchParams }) {
+  const [query, runs] = await Promise.all([searchParams, getJudgeRuns()]);
+  const latest = usedExams(runs)[0];
+  const examId = Number(query.set) || latest?.questionSetId;
+  const name = usedExams(runs).find((exam) => exam.questionSetId === examId)?.name;
+  const questions = examId ? await orSoon(orNotFound(getQuestions(examId))) : [];
   if (!questions) return <ComingSoon title="시험지" />;
 
   return (
@@ -23,16 +22,13 @@ export default async function ExamPage() {
       <header className={ui.head}>
         <div>
           <h1 className={ui.title}>시험지</h1>
-          <p className={ui.meta}>
-            버전이 바뀌어도 같은 시험지로 채점해야 비교가 돼요. 문서나 설명서를 바꿨을 때만 새로
-            만들어요.
-          </p>
+          <p className={ui.meta}>봇에게 물어볼 질문과 정답이에요.</p>
         </div>
-        {latest && (
-          <StartRun bots={bots} firstBotId={firstBot} questionSetId={latest.questionSetId} />
-        )}
+        <PageLink href={examId ? `/check?set=${examId}` : "/check"} className={ui.btnPoint}>
+          이 시험지로 검사 →
+        </PageLink>
       </header>
-      <QuestionList name={latest?.questionSetName} questions={questions} />
+      <QuestionList name={name} questions={questions} />
     </>
   );
 }

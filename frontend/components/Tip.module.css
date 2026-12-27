@@ -1,0 +1,30 @@
+/* 제목과 같은 줄에 두려면 부모가 flex-wrap: wrap 이어야 해요 */
+.button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  background: var(--color-paper);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button[aria-expanded="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.text:empty {
+  display: none;
+}
+
+.text {
+  flex: 1 0 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-btn);
+  background: var(--color-soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
