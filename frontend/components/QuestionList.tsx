@@ -81,7 +81,7 @@ export default function QuestionList({
           </div>
         )}
         <PageLink href={checkHref} className={styles.check}>
-          <span>검사하기 →</span>
+          검사하기 →
         </PageLink>
       </div>
 

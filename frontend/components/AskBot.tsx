@@ -198,7 +198,7 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
             <p className={ui.note}>아직 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
           </>
         )}
-        <PageLink href="/exam" className={ui.btn}>
+        <PageLink href="/exam" className={ui.go}>
           시험지 보기 →
         </PageLink>
       </aside>

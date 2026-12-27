@@ -69,6 +69,11 @@ export default async function BotsPage() {
                   <td data-label="오답">{run.status === "done" ? run.wrong + run.missed : "–"}</td>
                   <td>
                     <RunStatusLabel status={run.status} />
+                    {run.status === "running" && (
+                      <span className={ui.sub}>
+                        {run.judged} / {run.total} 채점
+                      </span>
+                    )}
                     {rerunOf(run) && changed(run.botId) && (
                       <span className={ui.sub}>문서 바뀜</span>
                     )}
@@ -78,10 +83,10 @@ export default async function BotsPage() {
                       {rerunOf(run) && (
                         <PageLink
                           href={`/check?bot=${run.botId}`}
-                          className={ui.btn}
+                          className={ui.go}
                           aria-label={`${run.botName} ${run.botVersion} 다시 검사`}
                         >
-                          다시 검사
+                          다시 검사 →
                         </PageLink>
                       )}
                       <RunLink run={run} />
@@ -103,10 +108,10 @@ export default async function BotsPage() {
                     <div className={ui.rowActions}>
                       <PageLink
                         href={`/check?bot=${bot.botId}`}
-                        className={ui.btn}
+                        className={ui.go}
                         aria-label={`${bot.name} ${bot.version} 검사하기`}
                       >
-                        검사하기
+                        검사하기 →
                       </PageLink>
                     </div>
                   </td>

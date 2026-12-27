@@ -25,7 +25,7 @@ export default function SendToDev({ memo }: { memo: string }) {
     <>
       <button
         type="button"
-        className={ui.btnDark}
+        className={ui.go}
         onClick={() => {
           setMessage("");
           dialog.current?.showModal();

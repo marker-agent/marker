@@ -142,7 +142,7 @@ export default function QuestionReview({ draft }: { draft: QuestionDraft }) {
             {error || "안 본 질문은 괜찮은 것으로 볼게요"}
           </span>
         </p>
-        <button type="button" className={ui.btnPoint} onClick={start} disabled={busy}>
+        <button type="button" className={ui.btn} onClick={start} disabled={busy}>
           {busy ? "시작하는 중…" : "검사 시작 →"}
         </button>
       </div>

@@ -27,11 +27,11 @@ export default async function ReportPage({ params }) {
             {report.bot.name} {report.bot.version} · 질문 {report.summary.total}개
           </p>
         </div>
-        <div className={ui.actions}>
-          <SendToDev memo={devMemo(report)} />
-          <PageLink href={`/compare?target=${report.judgeRunId}`} className={ui.btn}>
+        <div className={ui.links}>
+          <PageLink href={`/compare?target=${report.judgeRunId}`} className={ui.go}>
             다른 버전과 비교 →
           </PageLink>
+          <SendToDev memo={devMemo(report)} />
         </div>
       </header>
 

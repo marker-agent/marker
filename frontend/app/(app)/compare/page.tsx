@@ -78,9 +78,11 @@ export default async function ComparePage({ searchParams }) {
               : `${target.botName}의 두 버전에 같은 질문 ${target.total}개를 물어봤어요`}
           </p>
         </div>
-        <PageLink href={`/reports/${target.judgeRunId}`} className={ui.btn}>
-          채점 리포트 보기
-        </PageLink>
+        <div className={ui.links}>
+          <PageLink href={`/reports/${target.judgeRunId}`} className={ui.go}>
+            채점 리포트 보기 →
+          </PageLink>
+        </div>
       </header>
 
       <ComparePicker options={options} base={base.judgeRunId} target={target.judgeRunId} />

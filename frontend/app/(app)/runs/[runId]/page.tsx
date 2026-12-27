@@ -11,6 +11,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import GoTo from "@/components/GoTo";
 import GradeChip from "@/components/GradeChip";
 import RunStatusLabel from "@/components/RunStatus";
+import Working from "@/components/Working";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
@@ -61,9 +62,11 @@ export default async function RunPage({ params, searchParams }) {
           </p>
         </div>
         {run.status === "done" && (
-          <PageLink href={`/reports/${run.judgeRunId}`} className={ui.btnDark}>
-            리포트 보기 →
-          </PageLink>
+          <div className={ui.links}>
+            <PageLink href={`/reports/${run.judgeRunId}`} className={ui.go}>
+              리포트 보기 →
+            </PageLink>
+          </div>
         )}
       </header>
 
@@ -238,7 +241,7 @@ export default async function RunPage({ params, searchParams }) {
 
 function TurnState({ turn }: { turn: RunTurn }) {
   if (turn.state === "waiting") return <span className={ui.note}>대기</span>;
-  if (turn.state === "judging") return <span className={ui.now}>채점 중</span>;
+  if (turn.state === "judging") return <Working>채점 중</Working>;
   if (turn.state === "excluded") return <span className={ui.note}>점수에서 뺌</span>;
   return <GradeChip turn={turn} />;
 }

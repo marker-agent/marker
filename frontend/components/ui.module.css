@@ -63,10 +63,57 @@
   color: var(--color-paper);
 }
 
-/* 형광펜 색 버튼: 그 화면에서 가장 먼저 누를 것 하나에만 */
-.btnPoint {
-  composes: btn;
-  background: var(--color-point);
+/* 다른 화면으로 가는 글자. 일을 하는 버튼(등록 · 검사 시작)은 btnDark예요.
+   글자는 작아도 누르는 자리는 44px이고, 화살표 →는 화면이 바뀔 때만 붙여요 */
+.go {
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+  text-decoration: underline 3px transparent;
+  text-underline-offset: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.go:hover,
+.go:focus-visible {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration-color: var(--color-point);
+}
+
+.go:focus-visible {
+  outline-offset: -4px; /* 카드 밖으로 잘리지 않게 */
+}
+
+/* 마우스가 없는 휴대폰에서는 처음부터 눌러도 되는 글자로 보이게 */
+@media (hover: none) {
+  .go {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration-color: var(--color-point);
+  }
+}
+
+/* 한 줄에 여러 개일 때 주로 누르는 것 */
+.goMain {
+  composes: go;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* 제목 아래 설명 줄의 오른쪽 끝에 나란히 */
+.links {
+  margin-bottom: -11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
 }
 
 @media (max-width: 480px) {
@@ -122,19 +169,6 @@
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--color-ink-muted);
-}
-
-/* 검은 배지: 검사 중 · 채점 중 */
-.now {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: var(--radius-chip);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: 0.875rem;
-  line-height: 1.4;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* 아직 안 되는 기능 옆에 붙는 배지 */
@@ -231,16 +265,18 @@
   padding-right: 22px;
 }
 
-/* 표 한 줄 끝의 버튼들. 맨 끝 버튼 너비가 같아서 줄마다 같은 자리에 와요 */
+/* 표 한 줄 끝의 글자들. 맨 끝 글자 자리 너비가 같아서 줄마다 같은 자리에 와요 */
 .rowActions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-2);
+  gap: 22px;
+  margin: -8px 0;
   white-space: nowrap;
 }
 
 .rowActions > a:last-of-type {
-  min-width: 8.5rem;
+  min-width: 6.5rem;
+  justify-content: flex-end;
 }
 
 .nowrap {
@@ -368,7 +404,12 @@ select.input {
     flex: 1 0 100%;
   }
 
-  .stack .rowActions > * {
-    flex: 1;
+  .stack .rowActions {
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .stack .rowActions > a:last-of-type {
+    min-width: 0;
   }
 }
