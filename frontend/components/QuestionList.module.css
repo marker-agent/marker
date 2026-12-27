@@ -1,15 +1,25 @@
-.add {
-  padding: var(--space-3) 14px var(--space-3) 22px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
-  gap: 10px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-soft);
+/* 질문 추가 창의 "문서에 없는 질문이에요" */
+.trap {
+  min-height: 44px;
+  margin: -8px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.trap input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-ink);
 }
 
 .notice {
   margin: 0;
   padding: 10px 22px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-soft);
   font-size: 0.875rem;
 }
 
@@ -44,11 +54,4 @@
   font-family: var(--font-mono);
   color: var(--color-ink-muted);
   white-space: nowrap;
-}
-
-@media (max-width: 760px) {
-  .add {
-    grid-template-columns: minmax(0, 1fr);
-    padding-left: 14px;
-  }
 }

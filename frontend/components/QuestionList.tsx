@@ -1,9 +1,10 @@
 "use client";
-// 시험지 질문 표. 종류로 거르면 주소(?type=…)가 바뀌고, 직접 추가한 질문은 맨 아래에 붙어요.
+// 시험지 질문 표. 종류로 거르면 주소(?type=…)가 바뀌고, 직접 추가한 질문은 맨 위에 보여요.
 import { useSearchParams } from "next/navigation";
 import type { Question, QuestionType } from "@/lib/api";
 import { useAddedQuestions } from "@/lib/addedQuestions";
 import { TYPE_NAMES } from "@/lib/labels";
+import NewQuestion from "./NewQuestion";
 import { PageLink } from "./PageSwap";
 import ui from "./ui.module.css";
 import styles from "./QuestionList.module.css";
@@ -28,13 +29,11 @@ export default function QuestionList({
   const param = useSearchParams().get("type");
 
   const rows = [
+    // 직접 추가한 질문은 맨 위에, 방금 넣은 것부터
+    ...added
+      .map((q, i) => ({ ...q, expectedAnswer: q.expected, mine: true, id: `추가 ${i + 1}` }))
+      .reverse(),
     ...questions.map((q) => ({ ...q, source: goldLabel(q), mine: false, id: q.questionId })),
-    ...added.map((q, i) => ({
-      ...q,
-      expectedAnswer: q.expected,
-      mine: true,
-      id: `추가 ${i + 1}`,
-    })),
   ];
   const count = (type: QuestionType) => rows.filter((row) => row.type === type).length;
   const types = ALL_TYPES.filter((type) => count(type) > 0); // 이 시험지에 있는 종류만
@@ -45,22 +44,6 @@ export default function QuestionList({
     if (type) url.searchParams.set("type", type);
     else url.searchParams.delete("type");
     window.history.pushState(null, "", url);
-  }
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const text = String(data.get("text")).trim();
-    if (!text) return;
-    add({
-      text,
-      expected: String(data.get("expected")).trim(),
-      type: null,
-      source: "검사할 때 찾아요",
-    });
-    form.reset();
-    show(null);
   }
 
   return (
@@ -102,29 +85,17 @@ export default function QuestionList({
               </button>
             ))}
           </div>
+          <NewQuestion
+            onAdd={(question) => {
+              add(question);
+              if (picked) show(null); // 걸러 보던 중이어도 새 질문이 보이게
+            }}
+          />
         </div>
 
-        <form onSubmit={submit} className={styles.add}>
-          <input
-            className={ui.input}
-            name="text"
-            aria-label="새 질문"
-            placeholder="+ 질문 추가: 봇에게 물어볼 질문"
-            required
-          />
-          <input
-            className={ui.input}
-            name="expected"
-            aria-label="정답 (선택)"
-            placeholder="정답 (선택)"
-          />
-          <button type="submit" className={ui.btnDark}>
-            추가
-          </button>
-        </form>
         {added.length > 0 && (
           <p className={styles.notice}>
-            직접 추가한 질문은 아직 저장되지 않아요. 이 탭을 닫으면 사라져요.
+            직접 추가한 질문은 아직 저장되지 않아서 검사에는 안 들어가요. 이 탭을 닫으면 사라져요.
           </p>
         )}
 
