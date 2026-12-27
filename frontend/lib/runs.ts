@@ -11,11 +11,12 @@ export const newestFirst = (runs: JudgeRun[]) => [...runs].sort(byNewest);
 export const latestDone = (runs: JudgeRun[]) =>
   newestFirst(runs).find((run) => run.status === "done");
 
-/** 비교할 수 있는 지난 검사: 같은 시험지로 끝낸 다른 검사 중 target보다 먼저 한 가장 최근 것 */
+/** 비교할 수 있는 지난 검사: 같은 봇이 같은 시험지로 끝낸 다른 검사 중 target보다 먼저 한 가장 최근 것 */
 export const previousOf = (runs: JudgeRun[], target: JudgeRun) =>
   newestFirst(runs).find(
     (run) =>
       run.status === "done" &&
+      run.botName === target.botName &&
       run.questionSetId === target.questionSetId &&
       byNewest(run, target) > 0,
   );

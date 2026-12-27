@@ -322,7 +322,8 @@
   gap: 6px;
 }
 
-.filters button {
+.filters button,
+.filters a {
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-line);
@@ -332,10 +333,17 @@
   cursor: pointer;
 }
 
-.filters button[aria-pressed="true"] {
+.filters button[aria-pressed="true"],
+.filters a[aria-current] {
   border-color: var(--color-ink);
   background: var(--color-ink);
   color: var(--color-paper);
+}
+
+.filters a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 /* 입력 칸: 이름 · 설명 · 칸 */

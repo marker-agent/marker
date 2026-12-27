@@ -1,0 +1,16 @@
+/* 날짜 줄: 그날 한 검사들의 제목 */
+.day th {
+  padding: 18px 22px 8px;
+  background: none;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 760px) {
+  .day {
+    padding-bottom: 0 !important;
+  }
+
+  .day th {
+    padding: 0;
+  }
+}

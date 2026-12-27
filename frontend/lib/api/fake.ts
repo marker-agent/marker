@@ -104,13 +104,39 @@ const makeBase = () =>
     withChanges(baseChanges),
   );
 
+// 같은 버전을 여러 번 검사한 기록과 두 번째 봇. 위의 답 몇 개만 바꿔 만들어요
+const KAKAO = 9;
+const KAKAO_BOT = { ...report.bot, botId: KAKAO, name: "도서관 카톡봇", version: "v1" };
+const { q05: _fixedLater, ...firstTry } = baseChanges;
+const { q02, q10, q17, q22 } = baseChanges;
+
+const makeOlder = () => ({
+  1: makeReport(
+    { judgeRunId: 1, runId: 11, bot: KAKAO_BOT, questionSet: report.questionSet },
+    withChanges({ ...rerunChanges, q02, q10, q17, q22 }),
+  ),
+  2: makeReport(
+    {
+      judgeRunId: 2,
+      runId: 12,
+      bot: { ...report.bot, botId: 1, version: "v1" },
+      questionSet: report.questionSet,
+    },
+    withChanges(firstTry),
+  ),
+  6: makeReport(
+    { judgeRunId: 6, runId: 16, bot: KAKAO_BOT, questionSet: report.questionSet },
+    withChanges({ ...rerunChanges, q02, q10 }),
+  ),
+});
+
 // ── 화면에서 새로 시작한 검사 ──
 // 저장하는 곳이 없어서 번호에 시작 시각 · 봇 · 시험지를 담아요. 한 문항에 0.4초씩 채점되는 척해요.
 
 const LIVE_FROM = Date.parse("2026-12-01T00:00:00+09:00");
 const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검사
 const TURN_MS = 400;
-const FIRST_NEW_BOT = 4; // 1~3은 정해진 예시 봇
+const FIRST_NEW_BOT = 4; // 1~3과 9는 정해진 예시 봇
 const GENERATED_SET = 2; // 문서로 만든 질문
 const UPLOADED_SET = 3; // 올린 시험지. 결과는 예시 질문으로 보여 줘요
 
@@ -165,7 +191,7 @@ function liveReport(id: number): Report {
     {
       judgeRunId: id,
       runId: id,
-      bot: { ...report.bot, botId, version: `v${botId}` },
+      bot: botId === KAKAO ? KAKAO_BOT : { ...report.bot, botId, version: `v${botId}` },
       questionSet: generated
         ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
         : id % 10 === UPLOADED_SET
@@ -180,7 +206,7 @@ function liveReport(id: number): Report {
 const store = globalThis as { fakeLiveRuns?: Set<number> };
 const liveRuns = (store.fakeLiveRuns ??= new Set());
 
-const REPORTS: Record<number, Report> = { 7: report, 5: makeBase() };
+const REPORTS: Record<number, Report> = { 7: report, 5: makeBase(), ...makeOlder() };
 const findReport = (id: number) => {
   if (id >= LIVE_MIN && liveDone(id) >= liveReport(id).summary.total) return liveReport(id);
   return REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
@@ -212,6 +238,9 @@ export async function getTurn(judgeRunId: number, turnId: number): Promise<TurnD
 // ── 검사 기록 · 진행 ──
 
 const STARTED = {
+  2: "2026-12-11T10:30:00+09:00",
+  1: "2026-12-11T16:00:00+09:00",
+  6: "2026-12-12T17:20:00+09:00",
   5: "2026-12-12T14:00:00+09:00",
   7: "2026-12-15T14:00:00+09:00",
   9: "2026-12-16T10:20:00+09:00",
@@ -293,13 +322,12 @@ export async function getJudgeRuns(): Promise<JudgeRun[]> {
   const mine = [...liveRuns].filter((id) => {
     const botId = Math.floor(id / 10) % 10;
     const bot = added.find((b) => b.botId === botId);
-    return botId < FIRST_NEW_BOT || (bot && liveStart(id) >= bot.addedAt * 1000);
+    return botId < FIRST_NEW_BOT || botId === KAKAO || (bot && liveStart(id) >= bot.addedAt * 1000);
   });
   return [
     ...(await Promise.all(mine.map(liveRun))),
     running,
-    doneRun(REPORTS[7]),
-    doneRun(REPORTS[5]),
+    ...Object.values(REPORTS).map(doneRun),
   ];
 }
 
@@ -439,7 +467,7 @@ export async function getBots(): Promise<Bot[]> {
         botId: run.botId,
         name: run.botName,
         version: run.botVersion,
-        documentsChanged: run.botId === 1, // 예시: 봇 1은 검사한 뒤에 문서가 바뀌었어요
+        documentsChanged: run.botId === KAKAO, // 예시: 카톡봇은 검사한 뒤에 문서가 바뀌었어요
       },
     ]),
   );
@@ -454,9 +482,9 @@ export async function createBot(input: NewBot): Promise<Bot> {
   const [added, all] = await Promise.all([addedBots(), getBots()]);
   if (all.some((bot) => bot.name === name && bot.version === version))
     fail("bot_version_taken", "같은 이름과 버전의 봇이 이미 있어요");
-  // 검사 번호에 봇 번호를 한 자리로 담아서(newLiveId) 9번까지만 돼요
+  // 검사 번호에 봇 번호를 한 자리로 담고(newLiveId) 9번은 예시 봇이라 8번까지만 돼요
   const botId = FIRST_NEW_BOT + added.length;
-  if (botId > 9) fail("fake_full", "예시 화면에서는 봇을 6개까지만 등록할 수 있어요.");
+  if (botId >= KAKAO) fail("fake_full", "예시 화면에서는 봇을 5개까지만 등록할 수 있어요.");
   const bot = { botId, name, version };
   tried.set(botId, input);
   saveBots([...added, { ...bot, addedAt: Math.floor(Date.now() / 1000) }]);
