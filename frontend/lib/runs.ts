@@ -1,8 +1,11 @@
 // 검사 기록에서 화면이 필요한 검사 고르기
 import type { JudgeRun } from "@/lib/api";
 
-export const newestFirst = (runs: JudgeRun[]) =>
-  [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+/** 최근에 시작한 것부터. 한꺼번에 저장해서 시각이 같으면 번호가 큰 쪽이 나중이에요 */
+const byNewest = (a: JudgeRun, b: JudgeRun) =>
+  Date.parse(b.startedAt) - Date.parse(a.startedAt) || b.judgeRunId - a.judgeRunId;
+
+export const newestFirst = (runs: JudgeRun[]) => [...runs].sort(byNewest);
 
 /** 가장 최근에 끝난 검사. 없으면 undefined */
 export const latestDone = (runs: JudgeRun[]) =>
@@ -14,8 +17,7 @@ export const previousOf = (runs: JudgeRun[], target: JudgeRun) =>
     (run) =>
       run.status === "done" &&
       run.questionSetId === target.questionSetId &&
-      run.judgeRunId !== target.judgeRunId &&
-      Date.parse(run.startedAt) < Date.parse(target.startedAt),
+      byNewest(run, target) > 0,
   );
 
 export const percent = (rate: number | null) =>
