@@ -3,7 +3,10 @@
     uv sync --extra agent --extra embed
     claude mcp add marker -- uv run --directory <레포>/agent --extra agent --extra embed python -m agentic --runs runs mcp
 
-도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드)
+도구 (설계안 MARKER-MCP-design + Explore · Regression 두 모드 + 호스트 출제 12/27)
+    authoring_guide    출제 안내 (Astra 방법). 호스트 Agent가 질문을 만들고 MARKER는 검증 · 채점만
+    list_documents · read_pages · search_docs   출제용 문서 읽기
+    submit_questions   호스트 질문 검증 (코드 검사 + 독립 다시 풀기) → '사용'만 suite.json에
     inspect_documents  문서 묶음 확인: 문서 · 쪽 · 표 수, 읽지 못한 그림 · 스캔 쪽
     submit_page_text   호스트가 읽어 준 그림 쪽 글을 덧붙임 (글 · 표는 엔진이, 그림 쪽만 호스트가)
     suggest_personas   페르소나 후보 (사용자가 안 줬을 때, 호스트가 사용자 확인 후 start_explore에 넘김)
@@ -104,6 +107,45 @@ class Tools:
         """문서를 보고 이 봇에 물을 법한 사람(페르소나) 후보 n명을 제안합니다 (LLM 한 번, 몇 센트). per_doc=True면 문서(파일)마다 따로 (문서 하나에 LLM 한 번). 사용자에게 보여 주고 확인받은 목록을 start_explore(personas=...)로 넘기세요."""
         return self.rt.suggest_personas(docs, n, per_doc=per_doc)
 
+    def authoring_guide(self) -> dict:
+        """질문을 직접 만들 때 먼저 읽을 출제 안내. MARKER는 질문을 만들지 않고, 당신(호스트 Agent)이 낸 질문을
+        검증(코드 검사 + 정답을 가린 독립 다시 풀기)하고 봇을 채점합니다. 안내의 순서 · 제출 모양을 따르세요."""
+        from agentic.authoring import GUIDE
+
+        return {"guide": GUIDE}
+
+    def list_documents(self, docs: str) -> dict:
+        """문서 묶음의 문서 id와 쪽 수 (출제 전에 읽을 범위 정하기)."""
+        from agentic.authoring import list_documents
+
+        return {"documents": list_documents(self.rt.load_docs(docs))}
+
+    def read_pages(self, docs: str, doc_id: str, start: int, end: int) -> dict:
+        """문서 쪽 글 읽기 (한 번에 5쪽까지). 근거 인용은 여기서 본 글을 글자 그대로 잘라 쓰세요."""
+        from agentic.authoring import read_pages
+
+        return read_pages(self.rt.load_docs(docs), doc_id, start, end)
+
+    def search_docs(self, docs: str, query: str, k: int = 5) -> dict:
+        """문서 검색 (BM25 + 임베딩, 리랭커가 켜져 있으면 다시 정렬). 쪽마다 앞 600자."""
+        from agentic.authoring import search_docs
+
+        return {"hits": search_docs(self.rt.load_docs(docs), query, k)}
+
+    def submit_questions(
+        self,
+        docs: str,
+        questions: str,
+        suite: str = "",
+        title: str = "",
+        max_usd: float = 0.5,
+    ) -> dict:
+        """만든 질문(JSON 배열 글)을 MARKER가 검증: 코드 검사 → 정답을 가린 다시 풀기(MARKER 모델, 몇 센트).
+        문항마다 disposition(사용 · 사람 확인 · 제외)과 이유를 돌려주고, '사용'만 suite.json에 쌓습니다.
+        고쳐서 다시 낼 때는 돌려받은 suite 경로를 같이 넘기세요. 다 되면 start_regression(suite=경로)."""
+        qs = json.loads(questions) if isinstance(questions, str) else questions
+        return self.rt.host_vet(docs, qs, suite, title, max_usd)
+
     def start_regression(
         self, bot_config: str, docs: str, suite: str, max_usd: float = 1.0
     ) -> dict:
@@ -157,7 +199,9 @@ def serve(runtime: Runtime):
     app = Server(
         "marker",
         instructions=(
-            "MARKER는 챗봇 검증 에이전트입니다. 사용자와 검증 범위를 정한 뒤 start_explore(약점 탐색) 또는 "
+            "MARKER는 챗봇 검증 에이전트입니다. 질문을 직접 만들 수 있으면 authoring_guide를 읽고 "
+            "read_pages · search_docs로 문서를 본 뒤 submit_questions로 검증받아 start_regression으로 봇을 시험하세요. "
+            "사용자와 검증 범위를 정한 뒤 start_explore(약점 탐색) 또는 "
             "start_regression(고정 시험지)로 실행하고, get_status로 기다린 뒤 get_report · explain_failure로 근거를 보여 주세요. "
             "채점 기준은 MARKER가 고정합니다. 실행 중에 기준을 바꾸려면 새 시험지로 다시 실행하세요. "
             "get_report는 요약과 결과 파일 경로를 줍니다. 코드를 실행할 수 있으면 파일을 읽어 필요한 것만 거르세요 "
@@ -171,6 +215,11 @@ def serve(runtime: Runtime):
 
 
 TOOL_NAMES = (
+    "authoring_guide",
+    "list_documents",
+    "read_pages",
+    "search_docs",
+    "submit_questions",
     "inspect_documents",
     "submit_page_text",
     "suggest_personas",

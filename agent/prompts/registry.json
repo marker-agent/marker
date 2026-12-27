@@ -1056,5 +1056,21 @@
   "change": "예외 문항은 ask_about(원래 결론)이 적용되는지 묻고 답을 뒤집어 씀",
   "why": "v1.0은 '공공기관 규정 적용인데 제외되나요?'처럼 문서 문장을 그대로 물어 함정이 안 됨",
   "file": "agent.tablewrite.v1.1.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/27",
+  "result": "",
+  "loadedBy": "agent/agentic/authoring.py",
+  "source": "하윤 12/27 'mcp로 넘기고 marker가 검증 + 채점'",
+  "id": "agent.hostguide.v1.0",
+  "name": "agent.hostguide",
+  "version": "v1.0",
+  "where": "MCP authoring_guide: 호스트(사용자 Agent)가 질문을 만들 때 읽는 출제 안내 + submit_questions 제출 모양",
+  "parent": null,
+  "change": "처음. Astra 30/30 방법(qgen-abc agent_prompt)을 MCP 도구 이름에 맞춰 옮기고 되묻기 유형 · 한 질문 한 가지 · 두 쪽 보여 주는 예/아니요 추가",
+  "why": "12/27 원인 가르기: 출제 품질은 모델이 가름 → 출제는 사용자 Agent(강한 모델), MARKER는 검증 · 채점만",
+  "file": "agent.hostguide.v1.0.txt"
  }
 ]

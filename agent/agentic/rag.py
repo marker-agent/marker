@@ -42,13 +42,17 @@ def _norm_ref(r: str) -> str:
 class Library:
     """문서 쪽 목록 + 색인. 쪽은 evidence.reader.read_pdf 결과 모양 ({doc_id, source, page, text, ...})."""
 
-    def __init__(self, pages: list[dict], embedder=None, chat=None, synonyms=None):
+    def __init__(
+        self, pages: list[dict], embedder=None, chat=None, synonyms=None, reranker=None
+    ):
         self.pages = [dict(p) for p in pages if p.get("text", "").strip()]
         # 동의어 확장 (evidence.synonyms). 기본 꺼짐: 켜면 채점 근거가 바뀌므로 차등 비교 뒤에 (12/21)
         self.synonyms = synonyms
         self.embedder = embedder
         self.by_id = {chunk_id(p): p for p in self.pages}
         self.chat = chat  # Query Rewriting에만 씀. 없으면 rewrite는 빈 목록
+        # 리랭커 (agentic.rerank). 있으면 혼합 검색 top-20을 다시 정렬해 k개 (12/21 실험 75→97/144)
+        self.reranker = reranker
 
     @cached_property
     def index(self) -> EvidenceIndex:
@@ -87,7 +91,10 @@ class Library:
     def hybrid(self, query: str, k: int = 5) -> list[dict]:
         if not (query or "").strip():
             return []
-        return self.index.search(expand(query, self.synonyms), k)
+        q = expand(query, self.synonyms)
+        if self.reranker is None:
+            return self.index.search(q, k)
+        return self.reranker.rerank(query, self.index.search(q, max(20, k)), k)
 
     # ── Query Rewriting ──
     def rewrite(self, need: str) -> list[str]:

@@ -29,7 +29,7 @@ from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from agentic import dialogue, intent
+from agentic import dialogue, intent, jevgrade
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
 from agentic.personas import normalize, pick
@@ -78,6 +78,9 @@ class Runner:
             "L2"  # 탐색 질문 말투 (probes.LEVELS): 근거로 만든 뒤 사용자 말로 바꿈
         )
         self.stop_requested = False
+        self.jev = (
+            None  # agentic.jevgrade.JevGrader (Runtime이 붙임). 없으면 LLM 채점만
+        )
 
     # ── 공통: 하나 묻고 채점 ──
     def _share(self, st: RunState, item: Item):
@@ -102,9 +105,20 @@ class Runner:
                 and (orig.clarified or "") == (clarified or "")
             ):
                 return {**orig.verdict, "sameAnswerAs": orig.qid}
+        c = intent.card(item)
+        jv = None
+        if self.jev is not None and c is not None:
+            jv = self.jev.judge(item.question, c, item.answer or "", clarified)
+            if jv.get("confident") and not self.jev.shadow:
+                return jevgrade.apply(jv, None)
+        v = self._grade_llm(item, clarified, c)
+        if jv is None:
+            return {**v, "judge": "llm"}
+        return jevgrade.apply(jv, v)
+
+    def _grade_llm(self, item: Item, clarified: str | None, c: dict | None) -> dict:
         v = self.h.grade(item.question, item.answer, clarified)
         # ③ 채점 (agentic.intent): 출제 의도 카드가 있으면 의도한 답으로도 채점해 엮음
-        c = intent.card(item)
         if c is None:
             return {
                 **v,

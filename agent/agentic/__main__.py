@@ -8,6 +8,8 @@
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
+        [--rerank [모델]]   검색 후보 리랭크 (GPU 권장)
+        [--jev-grade [--jev-threshold 0.8] [--jev-no-shadow]]   채점 1단계 Jev
 
 agent 폴더에서 실행하거나(--directory agent), PYTHONPATH에 agent를 넣어 주세요.
 """
@@ -50,6 +52,24 @@ def main(argv=None):
         "--jev",
         action="store_true",
         help="Planner 빠른 결정에 Jev 쓰기 (JEV_API_KEY 필요)",
+    )
+    ap.add_argument(
+        "--rerank",
+        nargs="?",
+        const="BAAI/bge-reranker-v2-m3",
+        default="",
+        help="검색 후보를 리랭커로 다시 정렬 (모델 이름, 기본 BAAI/bge-reranker-v2-m3, GPU 권장)",
+    )
+    ap.add_argument(
+        "--jev-grade",
+        action="store_true",
+        help="채점 1단계에 Jev (확신 낮으면 LLM). JEV_API_KEY 필요",
+    )
+    ap.add_argument("--jev-threshold", type=float, default=0.8)
+    ap.add_argument(
+        "--jev-no-shadow",
+        action="store_true",
+        help="Jev가 확신하면 LLM 채점을 건너뜀 (기본은 LLM도 같이 돌려 비교 기록)",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("inspect")
@@ -138,7 +158,23 @@ def main(argv=None):
     sub.add_parser("mcp")
     a = ap.parse_args(argv)
 
-    rt = Runtime(a.runs, use_jev=a.jev, use_embed=not a.no_embed, device=a.device)
+    reranker = jev_grader = None
+    if a.rerank:
+        from agentic.rerank import CrossReranker
+
+        reranker = CrossReranker(a.rerank, device=a.device)
+    if a.jev_grade:
+        from agentic.jevgrade import JevGrader
+
+        jev_grader = JevGrader(threshold=a.jev_threshold, shadow=not a.jev_no_shadow)
+    rt = Runtime(
+        a.runs,
+        use_jev=a.jev,
+        use_embed=not a.no_embed,
+        device=a.device,
+        reranker=reranker,
+        jev_grader=jev_grader,
+    )
     if a.cmd == "mcp":
         return serve(rt)
     t = Tools(rt)

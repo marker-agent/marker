@@ -1,0 +1,92 @@
+"""Jev 채점 (1단계): 출제 의도 카드(검증된 기대 답 + 근거 인용)가 있는 질문을 Jev가 먼저 판정.
+
+    Jev 확신 >= 문턱(기본 0.8) → judge="jev", Jev 판정을 씀
+    아니면                     → judge="llm", 기존 LLM 채점(Harness + ③)을 씀 (escalated)
+
+shadow=True(기본)면 Jev가 확신해도 LLM 채점을 같이 돌려 둘이 얼마나 맞는지 기록한다.
+문턱 · 보기 설명은 사람 라벨과 비교한 뒤 정할 값이라 지금은 시험용 (docs/jev.md "아직 정하지 않은 것").
+기대 답이 없는 질문(사람이 준 시드 등)은 Jev를 건너뛰고 LLM만.
+"""
+
+from __future__ import annotations
+
+from agentic.intent import OK, WRONG
+
+THRESHOLD = 0.8
+INSTRUCTIONS = (
+    "챗봇 답을 기대 답과 비교해 판정. 말투 · 길이 · 네/아니요 표현은 보지 말고 "
+    "핵심 값 · 조건 · 결론이 같은지만 본다."
+)
+OPTIONS = {
+    "맞음": "봇 답의 핵심 값 · 조건 · 결론이 기대 답과 같다 (표현이 달라도 됨). "
+    "기대 답이 '문서에 없다'이고 봇도 모른다 · 없다고 하면 맞음",
+    "일부 빠짐": "틀린 말은 없지만 기대 답의 핵심 조건 · 값 일부가 빠졌다",
+    "틀림": "기대 답과 다른 값 · 결론을 말하거나, 문서에 없는 내용을 지어냈다",
+    "모름": "기대 답은 문서에 있는데 봇이 답을 못 하거나 모른다 · 없다고 했다",
+}
+VERDICT = {
+    "맞음": "grounded",
+    "일부 빠짐": "partial",
+    "틀림": "contradiction",
+    "모름": "missed",
+}
+
+
+def state_text(question: str, c: dict, answer: str, clarified: str | None) -> str:
+    lines = [
+        f"질문: {question}",
+        f"기대 답: {c.get('intended', '')}",
+        f"문서 근거: {c.get('quote', '') or '(없음)'}",
+    ]
+    if clarified:
+        lines.append(f"되묻기에 준 조건: {clarified}")
+    lines.append(f"봇 답: {answer or '(빈 답)'}")
+    return "\n".join(lines)
+
+
+class JevGrader:
+    def __init__(self, decider=None, threshold: float = THRESHOLD, shadow: bool = True):
+        if decider is None:
+            from agentic.jev import JevDecider
+
+            decider = JevDecider()
+        self.decider, self.threshold, self.shadow = decider, threshold, shadow
+
+    def judge(self, question: str, c: dict, answer: str, clarified: str | None) -> dict:
+        """→ {choice, confidence, verdict, decision, confident} 또는 실패 시 {error}."""
+        try:
+            choice, conf = self.decider.choose(
+                state_text(question, c, answer, clarified), OPTIONS, INSTRUCTIONS
+            )
+        except Exception as e:  # 네트워크 · 키 문제는 LLM으로 넘김
+            return {"error": f"{type(e).__name__}: {e}"[:200], "confident": False}
+        verdict = VERDICT.get(choice)
+        return {
+            "choice": choice,
+            "confidence": round(conf, 4),
+            "verdict": verdict,
+            "decision": OK if verdict == "grounded" else WRONG,
+            "confident": verdict is not None and conf >= self.threshold,
+        }
+
+
+def apply(jv: dict, llm_v: dict | None) -> dict:
+    """Jev 결과 + (있으면) LLM 판정 → 최종 판정. judge · escalated 칸을 채움."""
+    if jv.get("confident"):
+        out = {
+            "verdict": jv["verdict"],
+            "decision": jv["decision"],
+            "cause": f"Jev {jv['choice']} ({jv['confidence']:.2f})",
+            "judge": "jev",
+            "escalated": False,
+            "jev": jv,
+        }
+        if llm_v is not None:
+            out["llm"] = {
+                k: llm_v.get(k) for k in ("verdict", "decision", "cause", "intent")
+            }
+            out["jevAgree"] = (llm_v.get("decision") == OK) == (jv["decision"] == OK)
+        return out
+    if llm_v is None:
+        raise ValueError("Jev가 확신하지 못하면 LLM 판정이 필요해요")
+    return {**llm_v, "judge": "llm", "escalated": True, "jev": jv}

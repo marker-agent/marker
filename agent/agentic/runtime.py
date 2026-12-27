@@ -83,6 +83,8 @@ class Runtime:
         *,
         use_embed: bool = True,
         device: str | None = None,
+        reranker=None,
+        jev_grader=None,
     ):
         self.store = Store(runs_dir)
         self.chat_factory = chat_factory or (
@@ -101,6 +103,8 @@ class Runtime:
                 device=device, cache_dir=self.store.root / "_embeddings"
             )
         self.use_jev = use_jev
+        self.reranker = reranker  # agentic.rerank.CrossReranker (없으면 혼합 검색만)
+        self.jev_grader = jev_grader  # agentic.jevgrade.JevGrader (없으면 LLM 채점만)
         self.page_reader = page_reader or (
             lambda d: read_docs(d, cache_dir=Path(runs_dir) / "_docs")
         )
@@ -121,6 +125,7 @@ class Runtime:
             self.libraries[docs] = Library(
                 self.raw[docs],
                 embedder=self.embedder,
+                reranker=self.reranker,
                 chat=None,  # LLM은 실행을 시작할 때(build) 붙임: 문서 확인만 할 땐 키가 없어도 됨
             )
         return self.libraries[docs]
@@ -189,7 +194,7 @@ class Runtime:
             decider = JevDecider()
         planner = Planner(Metered(self.chat, meter, "planner"), decider=decider)
         classify = LLMClassifier(Metered(self.chat, meter, "clarify"))
-        return Runner(
+        runner = Runner(
             bot,
             lib,
             harness,
@@ -199,6 +204,8 @@ class Runtime:
             self.store,
             meter,
         )
+        runner.jev = self.jev_grader
+        return runner
 
     def start(
         self,
@@ -401,6 +408,40 @@ class Runtime:
             "cost": meter.snapshot(),
         }
         return {"graphs": graphs, "summary": summary}
+
+    def host_vet(
+        self,
+        docs: str,
+        questions: list[dict],
+        suite: str = "",
+        title: str = "",
+        max_usd: float = 0.5,
+        recheck_model: str | None = RECHECK_MODEL,
+    ) -> dict:
+        """호스트(사용자 Agent)가 낸 질문 검증 (agentic.authoring): 코드 검사 → 다시 풀기(MARKER 모델) → '사용'만 suite에 쌓음."""
+        from agentic import authoring
+
+        meter = Meter(max_usd=max_usd)
+        inner = (
+            self.model_chat(recheck_model, RECHECK_EFFORT) if recheck_model else None
+        )
+        recs = authoring.vet_questions(
+            self.load_docs(docs), questions, Metered(inner or self.chat, meter, "vet")
+        )
+        root = (self.store.root / "suites").resolve()
+        path = (
+            Path(suite).resolve() if suite else root / f"host-{new_run_id('ste')}.json"
+        )
+        if root not in path.parents or path.suffix != ".json":
+            raise ValueError(f"suite는 {root} 안의 .json만 돼요")
+        s = authoring.add_to_suite(path, title, authoring.to_questions(recs))
+        return {
+            "results": [authoring.brief(r) for r in recs],
+            "used": sum(r["disposition"] == "사용" for r in recs),
+            "suite": str(path),
+            "suiteSize": len(s["questions"]),
+            "usd": round(meter.snapshot().get("usd", 0.0), 4),
+        }
 
     def _author_docs(self, docs: str, mix: dict | None, max_usd: float, run) -> dict:
         """문서마다 run(doc, pages, types, chat) → 시험지 · 열쇠 · 요약. chat(부품 이름) = 비용을 부품별로 세는 LLM."""
