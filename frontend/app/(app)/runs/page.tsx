@@ -1,5 +1,5 @@
 // 검사 기록 (주소 /runs): 지금까지 한 검사를 최근 것부터
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { getJudgeRuns } from "@/lib/api";
 import { shortDate } from "@/lib/date";
 import { newestFirst, percent, previousOf } from "@/lib/runs";
@@ -69,13 +69,13 @@ export default async function RunsPage() {
                       <td>
                         <div className={ui.rowActions}>
                           {previous && (
-                            <Link
+                            <PageLink
                               href={`/compare?base=${previous.judgeRunId}&target=${run.judgeRunId}`}
                               className={ui.btn}
                               aria-label={`${run.botName} ${run.botVersion} 지난 버전과 비교`}
                             >
                               비교 →
-                            </Link>
+                            </PageLink>
                           )}
                           <RunLink run={run} />
                         </div>

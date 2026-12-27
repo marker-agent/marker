@@ -1,6 +1,6 @@
 // C. 채점 리포트 (주소 /reports/7)
 // 폴더 이름 [judgeRunId]가 주소의 7을 받아요. Next 16에서 params는 기다려야(await) 꺼낼 수 있어요.
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { getReport } from "@/lib/api";
 import { devMemo } from "@/lib/devMemo";
 import { orNotFound } from "@/lib/orNotFound";
@@ -29,9 +29,9 @@ export default async function ReportPage({ params }) {
         </div>
         <div className={ui.actions}>
           <SendToDev memo={devMemo(report)} />
-          <Link href={`/compare?target=${report.judgeRunId}`} className={ui.btn}>
+          <PageLink href={`/compare?target=${report.judgeRunId}`} className={ui.btn}>
             다른 버전과 비교 →
-          </Link>
+          </PageLink>
         </div>
       </header>
 

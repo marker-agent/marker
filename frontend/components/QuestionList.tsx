@@ -1,6 +1,6 @@
 "use client";
 // 시험지 질문 표. 종류로 거르면 주소(?type=…)가 바뀌고, 직접 추가한 질문은 맨 아래에 붙어요.
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { useSearchParams } from "next/navigation";
 import type { Question, QuestionType } from "@/lib/api";
 import { useAddedQuestions } from "@/lib/addedQuestions";
@@ -94,9 +94,9 @@ export default function QuestionList({
               </button>
             ))}
           </div>
-          <Link href="/ask" className={ui.btn}>
+          <PageLink href="/ask" className={ui.btn}>
             봇에게 직접 물어보기 →
-          </Link>
+          </PageLink>
         </div>
 
         <form onSubmit={submit} className={styles.add}>

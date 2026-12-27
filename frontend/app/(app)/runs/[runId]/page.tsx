@@ -1,7 +1,7 @@
 // B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
 // "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
 // 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { redirect } from "next/navigation";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
 import { shortDate } from "@/lib/date";
@@ -59,9 +59,9 @@ export default async function RunPage({ params, searchParams }) {
           </p>
         </div>
         {run.status === "done" && (
-          <Link href={`/reports/${run.judgeRunId}`} className={ui.btnDark}>
+          <PageLink href={`/reports/${run.judgeRunId}`} className={ui.btnDark}>
             리포트 보기 →
-          </Link>
+          </PageLink>
         )}
       </header>
 
@@ -169,9 +169,9 @@ export default async function RunPage({ params, searchParams }) {
                   <tr key={`${turn.questionId}-${turn.attempt}`}>
                     <td>
                       {run.status === "done" && turn.turnId !== null ? (
-                        <Link href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
+                        <PageLink href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
                           {turn.question}
-                        </Link>
+                        </PageLink>
                       ) : (
                         turn.question
                       )}

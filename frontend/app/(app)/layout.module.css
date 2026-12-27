@@ -1,3 +1,9 @@
+/* 짧은 화면과 긴 화면을 오갈 때 스크롤 막대가 생겼다 없어져도 내용이 옆으로 밀리지 않게 */
+:global(html):has(.desk) {
+  scrollbar-gutter: stable;
+  background: var(--color-desk);
+}
+
 .desk {
   min-height: 100vh;
   padding: var(--space-6);

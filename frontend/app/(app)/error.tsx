@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Notice from "@/components/Notice";
 import ui from "@/components/ui.module.css";
-import Loading from "./loading";
+import Skeleton from "@/components/Skeleton";
 
 const KEY = "marker-reloaded-at";
 
@@ -28,7 +28,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
     window.location.reload();
   }, [reloading]);
 
-  if (reloading) return <Loading />;
+  if (reloading) return <Skeleton />;
   return (
     <div role="alert" style={{ display: "contents" }}>
       <Notice

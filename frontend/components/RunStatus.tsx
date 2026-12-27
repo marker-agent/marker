@@ -1,5 +1,5 @@
 // 검사 상태와 "진행 보기 / 리포트 보기" 버튼. 내 봇과 검사 기록이 같이 써요.
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import type { JudgeRun, RunStatus } from "@/lib/api";
 import ui from "./ui.module.css";
 
@@ -14,8 +14,12 @@ export function RunLink({ run }: { run: JudgeRun }) {
       ? [`/reports/${run.judgeRunId}`, "리포트 보기 →"]
       : [`/runs/${run.runId}`, "진행 보기 →"];
   return (
-    <Link href={href} className={ui.btn} aria-label={`${run.botName} ${run.botVersion} ${label}`}>
+    <PageLink
+      href={href}
+      className={ui.btn}
+      aria-label={`${run.botName} ${run.botVersion} ${label}`}
+    >
       {label}
-    </Link>
+    </PageLink>
   );
 }

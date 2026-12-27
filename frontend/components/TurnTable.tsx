@@ -1,6 +1,6 @@
 "use client";
 // 문항별 결과 표. 거르기를 바꾸면 주소(?show=…)가 바뀌어서 뒤로가기와 링크 공유가 돼요.
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { useSearchParams } from "next/navigation";
 import type { ReportTurn } from "@/lib/api";
 import { FIXES, isFixKey, needsFix, sourceLabel, tagsOf } from "@/lib/labels";
@@ -89,12 +89,12 @@ export default function TurnTable({
                   {turn.turnId === null ? (
                     turn.question
                   ) : (
-                    <Link
+                    <PageLink
                       href={`/reports/${judgeRunId}/turns/${turn.turnId}`}
                       className={styles.link}
                     >
                       {turn.question}
-                    </Link>
+                    </PageLink>
                   )}
                 </td>
                 <td>

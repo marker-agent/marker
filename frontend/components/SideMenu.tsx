@@ -1,7 +1,7 @@
 "use client";
 // 왼쪽 메뉴. 지금 주소를 알아야 해서(usePathname) 브라우저에서 그려요.
 import { useEffect, useRef } from "react";
-import Link from "next/link";
+import { PageLink, useGoing } from "@/components/PageSwap";
 import { usePathname } from "next/navigation";
 import styles from "./SideMenu.module.css";
 
@@ -81,7 +81,8 @@ function Icon({ path }: { path: string }) {
 }
 
 export default function SideMenu() {
-  const pathname = usePathname();
+  const now = usePathname();
+  const pathname = useGoing() ?? now; // 누르자마자 그 메뉴로 표시해요
   const nav = useRef<HTMLElement>(null);
 
   // 좁은 화면에서는 메뉴가 옆으로 길어서, 지금 화면의 메뉴가 보이게 넘겨 둬요
@@ -93,16 +94,16 @@ export default function SideMenu() {
   return (
     <aside className={styles.side}>
       <div className={styles.inner}>
-        <Link href="/" className={styles.logo}>
+        <PageLink href="/" className={styles.logo}>
           MARKER<b>.</b>
-        </Link>
+        </PageLink>
 
         <nav ref={nav} aria-label="주 메뉴" className={styles.nav}>
           {GROUPS.map((group) => (
             <div key={group.name} className={styles.group}>
               <span className={styles.groupName}>{group.name}</span>
               {group.items.map((item) => (
-                <Link
+                <PageLink
                   key={item.label}
                   href={item.href}
                   className={styles.item}
@@ -110,22 +111,22 @@ export default function SideMenu() {
                 >
                   <Icon path={item.icon} />
                   {item.label}
-                </Link>
+                </PageLink>
               ))}
             </div>
           ))}
           <div className={styles.group}>
-            <Link href="/developers" className={styles.item}>
+            <PageLink href="/developers" className={styles.item}>
               <Icon path={DEV_ICON} />
               개발자 모드
-            </Link>
+            </PageLink>
           </div>
         </nav>
 
         {/* 로그인이 연결되면 여기에 이름 · 남은 무료 횟수 · 로그아웃을 보여 줘요 */}
         <div className={styles.account}>
           <span>한 달에 3번까지 무료예요</span>
-          <Link href="/login">로그인</Link>
+          <PageLink href="/login">로그인</PageLink>
         </div>
       </div>
     </aside>

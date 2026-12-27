@@ -1,6 +1,6 @@
 "use client";
 // 봇과 대화하는 칸 + 이번에 시험지에 추가한 질문
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { useEffect, useRef, useState } from "react";
 import { askBot, type BotSource, type QuestionType } from "@/lib/api";
 import { useAddedQuestions } from "@/lib/addedQuestions";
@@ -198,9 +198,9 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
             <p className={ui.note}>아직 서버에 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
           </>
         )}
-        <Link href="/exam" className={ui.btn}>
+        <PageLink href="/exam" className={ui.btn}>
           시험지 보기 →
-        </Link>
+        </PageLink>
       </aside>
     </div>
   );

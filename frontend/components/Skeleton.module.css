@@ -1,6 +1,5 @@
-/* 금방 끝나면 번쩍이지 않게 0.15초 뒤에 나타나요 */
 .loading {
-  animation: appear 0.2s 0.15s both;
+  animation: appear 0.2s;
 }
 
 /* 화면 읽기 프로그램에만 들리는 글 */
