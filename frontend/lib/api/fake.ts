@@ -392,6 +392,17 @@ const pairs = (text: string) => {
   return new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
 };
 
+/** 연결이 안 되는 모습을 볼 수 있는 예시 주소 (끝이 /off · /question · /answer) */
+const tried = new Map<number, NewBot>();
+function failLikeBot(botId: number) {
+  const bot = tried.get(botId);
+  if (bot?.endpoint.endsWith("/off")) fail("bot_unreachable", "봇 주소에 연결하지 못했어요");
+  if (bot?.endpoint.endsWith("/question") && !bot.request?.questionField)
+    fail("bot_error", "봇이 422 에러를 돌려줬어요");
+  if (bot?.endpoint.endsWith("/answer") && !bot.response?.answerPath)
+    fail("bot_bad_response", "봇 답에서 답 칸을 찾지 못했어요");
+}
+
 export async function askBot(
   botId: number,
   question = "안녕하세요",
@@ -399,6 +410,7 @@ export async function askBot(
 ): Promise<BotAnswer> {
   await wait(700);
   signal?.throwIfAborted();
+  failLikeBot(botId);
   if (question === "안녕하세요")
     return { question, answer: "안녕하세요! 도서관 이용을 도와드릴게요.", sources: [] };
   const asked = pairs(question);
@@ -436,7 +448,8 @@ export async function getBots(): Promise<Bot[]> {
   return [...bots.values()];
 }
 
-export async function createBot({ name, version }: NewBot): Promise<Bot> {
+export async function createBot(input: NewBot): Promise<Bot> {
+  const { name, version } = input;
   await wait(300);
   const [added, all] = await Promise.all([addedBots(), getBots()]);
   if (all.some((bot) => bot.name === name && bot.version === version))
@@ -445,6 +458,7 @@ export async function createBot({ name, version }: NewBot): Promise<Bot> {
   const botId = FIRST_NEW_BOT + added.length;
   if (botId > 9) fail("fake_full", "예시 화면에서는 봇을 6개까지만 등록할 수 있어요.");
   const bot = { botId, name, version };
+  tried.set(botId, input);
   saveBots([...added, { ...bot, addedAt: Math.floor(Date.now() / 1000) }]);
   return bot;
 }

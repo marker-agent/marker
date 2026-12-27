@@ -1,9 +1,10 @@
 "use client";
 // 봇 등록 칸: 꼭 필요한 이름 · 버전 · 주소만 먼저 보이고, 나머지는 펼쳐서 적어요.
+// 질문 · 답 칸 이름은 연결 확인에서 안 맞는 걸로 나왔을 때만 물어봐요.
 // 서버의 연결 확인은 등록된 봇에만 할 수 있어서, "연결 확인"을 누르면 봇을 먼저 등록해요.
 import { useEffect, useRef, useState } from "react";
 import { askBot, createBot, type Bot, type BotAnswer, type NewBot } from "@/lib/api";
-import { errorText } from "@/lib/errorText";
+import { errorText, wrongField } from "@/lib/errorText";
 import BriefFields from "./BriefFields";
 import Tip from "./Tip";
 import ui from "./ui.module.css";
@@ -35,13 +36,16 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
   const [busy, setBusy] = useState<"test" | "save" | null>(null);
   const [reply, setReply] = useState<BotAnswer | null>(null);
   const [error, setError] = useState("");
+  const [tried, setTried] = useState(false); // 봇은 등록됐는데 연결이 안 됐어요
+  const [ask, setAsk] = useState({ question: false, answer: false }); // 물어볼 칸
+  const fields = useRef<HTMLDivElement>(null);
 
   // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록은 서버에 남는 일이라 취소하지 않아요)
   useEffect(() => () => testing.current?.abort(), []);
 
   // 칸을 많이 펼쳤을 때도 결과가 바로 보이게 해요
   useEffect(() => {
-    if (reply || error) result.current?.scrollIntoView({ block: "nearest" });
+    if (reply || error) (fields.current ?? result.current)?.scrollIntoView({ block: "nearest" });
   }, [reply, error]);
 
   async function register(): Promise<Bot> {
@@ -57,14 +61,19 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
     setBusy("test");
     setReply(null);
     setError("");
+    setTried(false);
     const controller = new AbortController();
     testing.current = controller;
+    let botId: number | undefined;
     try {
-      const { botId } = await register();
+      ({ botId } = await register());
       setReply(await askBot(botId, undefined, controller.signal));
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(errorText(e));
+      setTried(botId !== undefined);
+      const field = wrongField(e);
+      if (field) setAsk((old) => ({ ...old, [field]: true }));
     }
     setBusy(null);
   }
@@ -73,6 +82,7 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
     event.preventDefault();
     setBusy("save");
     setError("");
+    setTried(false);
     try {
       onDone(await register());
     } catch (e) {
@@ -135,25 +145,9 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
             <BriefFields />
           </div>
         </details>
-        <details className={styles.more}>
-          <summary>연결이 안 되면 열어 보세요</summary>
-          <div className={styles.half}>
-            <label className={ui.field}>
-              <span>
-                질문을 보낼 칸 <small>비우면 message</small>
-              </span>
-              <input className={ui.input} name="questionField" placeholder="message" />
-            </label>
-            <label className={ui.field}>
-              <span>
-                답이 오는 칸 <small>비우면 answer</small>
-              </span>
-              <input className={ui.input} name="answerPath" placeholder="예: data.reply" />
-            </label>
-          </div>
-        </details>
         <div ref={result} role="status" className={styles.result}>
           {error && <p>{error}</p>}
+          {tried && <p className={ui.note}>고친 뒤에는 버전 이름도 바꿔서 다시 확인해 주세요.</p>}
           {reply && (
             <>
               <b>연결됐어요. 봇이 이렇게 답했어요.</b>
@@ -161,6 +155,26 @@ export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
             </>
           )}
         </div>
+        {(ask.question || ask.answer) && (
+          <div ref={fields} className={styles.ask}>
+            {ask.question && (
+              <label className={ui.field}>
+                <span>
+                  질문을 넣는 칸 이름 <small>봇을 만든 분에게 물어보세요</small>
+                </span>
+                <input className={ui.input} name="questionField" placeholder="예: question" />
+              </label>
+            )}
+            {ask.answer && (
+              <label className={ui.field}>
+                <span>
+                  답이 들어 있는 칸 이름 <small>봇을 만든 분에게 물어보세요</small>
+                </span>
+                <input className={ui.input} name="answerPath" placeholder="예: data.reply" />
+              </label>
+            )}
+          </div>
+        )}
       </div>
 
       <div className={styles.foot}>

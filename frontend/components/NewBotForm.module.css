@@ -18,10 +18,11 @@
   gap: var(--space-3);
 }
 
-.half {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+.ask {
+  scroll-margin-bottom: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .more summary {
@@ -87,8 +88,7 @@
     padding-right: var(--space-4);
   }
 
-  .pair,
-  .half {
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
 
