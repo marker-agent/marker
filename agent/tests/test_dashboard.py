@@ -1647,6 +1647,10 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   DATA.runs=[{...R0[0],items:[q("a","grounded","가.pdf",[2]),q("b","contradiction","나.pdf",[4]),q("c","contradiction","가.pdf",[3]),q("d","contradiction","없는 문서.pdf",[9]),q("e","grounded",null,[]),q("t","grounded",null,[],"trap"),q("f","contradiction","가.pdf",[99])]},{...R0[0],name:"딴 검사",items:[q("z","grounded","남.pdf",[1])]}];
   loadRun(0);location.hash="docs";route();document.querySelector("#dcView [data-k=run]").click();const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
   await wait(()=>!rows().some(x=>x.includes("읽기 전")));o.dRun={rows:rows(),read:[...read],none:$("dcNo").textContent,miss:$("chunks").textContent,sel:$("dcName").textContent};
+  {const C=$("chunks"),pick=()=>C.querySelector("[aria-pressed=true]"),q=$("dcq"),find=v=>{q.value=v;q.dispatchEvent(new Event("input"))},seen=()=>{const a=pick().getBoundingClientRect(),b=C.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1};let H;
+   const was=document.querySelector("#dcList [aria-pressed=true]").dataset.p,go=p=>document.querySelector(`#dcList [data-p="${p}"]`).click(),z=document.documentElement.style;go("data/가.pdf");H=[...document.querySelectorAll("#v-docs .dcgrid .dh")].map(e=>e.getBoundingClientRect());z.setProperty("--fz","1.4");C.style.maxHeight="110px";
+   find("쪽 글 4");o.dFind=[pick()?.dataset.c,$("chunkD").textContent.startsWith("4쪽")];C.scrollTop=0;find("");o.dFind.push(pick().dataset.c,seen(),H[0].height===H[1].height);C.style.maxHeight="";z.removeProperty("--fz");go(was);
+   o.dLine=[...$("dcMini").children].map(e=>getComputedStyle(e).paddingLeft)}
   const open=async(i,k)=>{location.hash="results";route();R.open.add(i);R.render();document.querySelector(`#rowsR [data-i="${i}"] .gp`).click();o[k+"0"]=document.querySelector(`#rowsR [data-i="${i}"]`).classList.contains("open");await wait(()=>!$("v-docs").hidden);await new Promise(r=>setTimeout(r,30));return[$("dcName").textContent,document.querySelector("#chunks [aria-pressed=true]")?.dataset.c,($("dcWho")||{}).textContent||"",$("chunkD").textContent]};
   o.dBad=await open(1,"dBad");o.dGood=await open(2,"dGood");o.dMiss=await open(3,"dMiss");o.dOver=await open(6,"dOver");
   $("chunkD").querySelector(".go")?.click();
@@ -1752,7 +1756,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     # 문서: 고른 검사에 쓰인 것만, 문제 있는 것이 위로. 딴 검사의 문서(남)는 안 읽는다
     assert o["dRun"]["rows"] == [
         "없는 문서|질문 1개|이 PC에 없어요",
-        "나|5쪽|질문 1개|못 읽는 쪽 1개 관련 질문 1개",
+        "나|5쪽|질문 1개|못 읽는 쪽 1개 이 쪽을 쓴 질문 1개",
         "가|4쪽|질문 3개|모두 읽었어요",
     ]
     assert sorted(o["dRun"]["read"]) == ["data/가.pdf", "data/나.pdf"]
@@ -1768,6 +1772,9 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dCancel"] == ""
     assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
+    # 쪽 찾기: 찾은 쪽이 오른쪽에도 뜨고, 찾기를 지워도, 글자를 키워도 고른 쪽이 목록에서 보인다. 두 머리 줄은 높이가 같다
+    assert o["dFind"] == ["4", True, "4", True, True]
+    assert o["dLine"] == ["12px"] * 4
     assert o["dOther"][0] == 1
     assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
     # 눌렀을 때 테두리: 밝은 테마는 버튼 초록, 어두운 테마 둘은 형광 한 가지

@@ -3397,5 +3397,41 @@ rep(
     "<span>모두 비워도 돼요. 봇에 넣은 프롬프트가 있으면 더 보기에 한 번에 붙여 넣으세요. 적어도 봇은 바뀌지 않아요.</span>",
 )
 
+# 문서: 숫자 칸의 선을 위아래에 붙이고, 찾기는 왼쪽 쪽 목록 상자의 머리 줄로
+rep(
+    "#dcMini{margin-top:14px}",
+    "#dcMini{margin-top:14px;border-top:1px solid var(--hair)}#dcMini>div{padding-left:12px}.dcl{border:1px solid var(--hair);border-radius:6px;background:var(--bg2);overflow:hidden;min-width:0}.dcl:has(#dcq[hidden]) .dh{display:none}.dcgrid .dh{box-sizing:border-box;height:57px;padding:0 18px;gap:12px}.dcl .dh{padding:0 12px}.dcl #dcq{margin:0;background:var(--bg)}.dcl .chunks{border-top:0}.dcl .chunk{padding-left:18px}.dcl .chunk:last-child{border-bottom:0}.dcl .chunk:hover{background:color-mix(in srgb,var(--bg3) 50%,transparent)}.dcl .chunk[aria-pressed=true]{background:var(--bg3);box-shadow:inset 3px 0 0 var(--good)}.dcl .chunk[aria-pressed=true] .id{color:var(--ink);font-weight:600}",
+)
+rep(
+    '<div class="dcgrid"><div><input type="search" id="dcq" class="dcsearch"><div class="chunks"',
+    '<div class="dcgrid"><div class="dcl"><div class="dh"><input type="search" id="dcq" class="dcsearch"></div><div class="chunks"',
+)
+rep(
+    '"관련 질문"]].map',
+    '"못 읽는 쪽 · 그림 쪽을 쓴 질문"]].map',
+)
+rep(
+    '<span class="m">관련 질문 ${x.rel}개</span>',
+    '<span class="m">이 쪽을 쓴 질문 ${x.rel}개</span>',
+)
+rep(
+    'ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,',
+    'ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,found=ql&&ps.length&&!ps.some(p=>p.page===dpg)&&(dpg=ps[0].page),',
+)
+rep(
+    '$("chunks").scrollTop=top;\n',
+    '$("chunks").scrollTop=top;{const k=[dsel,dpg,ql].join("|"),b=$("chunks"),c=b.querySelector("[aria-pressed=true]");if(c&&b.dataset.at!==k){b.dataset.at=k;const u=c.getBoundingClientRect(),v=b.getBoundingClientRect();if(u.top<v.top||u.bottom>v.bottom)b.scrollTop+=u.top-v.top}}\n',
+)
+
+# 글자 크기를 키우면 화면 좌표와 스크롤 값의 단위가 달라 고른 쪽을 지나쳤다. 목록 안의 자리로 잰다
+rep(
+    "const u=c.getBoundingClientRect(),v=b.getBoundingClientRect();if(u.top<v.top||u.bottom>v.bottom)b.scrollTop+=u.top-v.top}",
+    "const y=c.offsetTop-b.firstElementChild.offsetTop,h=c.offsetHeight;if(y<b.scrollTop||y+h>b.scrollTop+b.clientHeight)b.scrollTop=y-h}",
+)
+rep(
+    'if(go)setTimeout(()=>{const c=$("chunks").querySelector("[aria-pressed=true]"),b=$("chunks");if(c)b.scrollTop+=c.getBoundingClientRect().top-b.getBoundingClientRect().top;see()});',
+    "if(go)setTimeout(see);",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
