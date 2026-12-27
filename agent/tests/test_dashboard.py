@@ -1904,7 +1904,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   $("rBotK").click();o.list.push([...$("rBotP").querySelectorAll("[data-k]")].map(e=>e.innerText));$("rBotP").querySelectorAll("[data-k]")[2].click();o.list.push(txt(),rPick(),vis("rAdd"),T("rBotT"));
   RPK.clear();DATA.runs=[mk("a3","가","v2")];rDraw();o.list.push(vis("rBotW"),RL.bot,txt(),vis("cOk"),T("cOk"),$("cOkW").title);
   /* 사람 채점이 있으면 재현율 · 정밀도가 그 자리에 */
-  DATA.runs[0].labels={n:3,recall:.8,precision:.9};rDraw();o.list.push(vis("cOk"),vis("cRec"),vis("cPre"),T("cRec"),tr()[0].cells[6].textContent);window.pywebview=P0;rSel()}
+  DATA.runs[0].labels={n:3,recall:.8,precision:.9};rDraw();o.list.push(vis("cOk"),vis("cRec"),vis("cPre"),T("cRec"),tr()[0].cells[6].textContent,T("cCost"));DATA.runs[0].summary={costTotalUsd:.02};rDraw();o.list.push(T("cCost"));window.pywebview=P0;rSel()}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -2075,6 +2075,8 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         True,
         "80%",
         "80% · 90%",
+        "–",
+        "$0.0200",
     ]
     # 검사 목록: 줄 어디를 눌러도 그 결과가 열린다
     assert o["row"] == ["#checks", "#results", 1]

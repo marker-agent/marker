@@ -4262,5 +4262,10 @@ rep(
     '<mark class="mk ${c}">${c==="miss"?`<span class="nlt">${esc(n)}</span><span class="ndk">분홍</span>`:esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note',
 )
 
+rep(
+    "const tot=rs.reduce((a,r)=>a+(r.summary.costTotalUsd||0),0);",
+    '/* 금액을 아는 검사가 하나도 없으면 $0이 아니라 "–" */\n const cs=rs.map(r=>r.summary.costTotalUsd).filter(x=>x!=null),tot=cs.length?cs.reduce((a,x)=>a+x,0):null;',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
