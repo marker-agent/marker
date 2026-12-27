@@ -50,7 +50,7 @@
   gap: var(--space-3);
   border: 0;
   background: none;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   text-align: left;
   cursor: pointer;
 }
@@ -91,5 +91,5 @@
 
 .none {
   padding: 10px 8px;
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }

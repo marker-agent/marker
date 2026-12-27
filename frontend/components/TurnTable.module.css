@@ -14,13 +14,13 @@
   width: 100%;
   min-width: 760px;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .table th {
   padding: 10px 12px;
   background: var(--color-soft);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   text-align: left;
   white-space: nowrap;
 }
@@ -70,7 +70,7 @@
 .reason {
   display: block;
   margin-top: 2px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -79,7 +79,7 @@
 }
 
 .source {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 

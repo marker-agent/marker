@@ -11,7 +11,7 @@
 }
 
 .page h2 {
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
 }
 
 .picks {
@@ -21,7 +21,7 @@
 }
 
 .title {
-  min-height: 44px;
+  min-height: var(--control);
   display: flex;
   align-items: center;
   gap: 0 var(--space-2);
@@ -57,7 +57,7 @@
 
 .name span {
   flex: none;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -85,6 +85,7 @@
 .paper li::before {
   content: counter(q) ".";
   position: absolute;
+  top: 10px;
   left: 0;
   font-weight: 600;
 }
@@ -100,7 +101,7 @@
 }
 
 .paper li span {
-  font-size: 0.9375rem;
+  font-size: var(--text);
   font-weight: 400;
   color: var(--color-ink-muted);
 }

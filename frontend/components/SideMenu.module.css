@@ -18,7 +18,7 @@
 }
 
 .logo {
-  font-size: 1.625rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -1px;
   text-decoration: none;
@@ -37,7 +37,7 @@
   border: 1px solid var(--color-ink-muted);
   border-radius: var(--radius-chip);
   background: none;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
   cursor: pointer;
 }
@@ -75,7 +75,7 @@
 
 .groupName {
   padding: 0 14px var(--space-1);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -85,7 +85,7 @@
   gap: var(--space-3);
   padding: 9px 14px;
   border-radius: var(--radius);
-  font-size: 0.9375rem;
+  font-size: var(--text);
   white-space: nowrap;
   text-decoration: none;
 }
@@ -117,7 +117,7 @@
   gap: var(--space-2);
   border-radius: var(--radius);
   background: var(--color-paper);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .account a {

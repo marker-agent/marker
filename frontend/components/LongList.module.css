@@ -17,7 +17,7 @@
   align-items: center;
   border: 0;
   background: none;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   color: var(--color-ink-muted);
 }
 

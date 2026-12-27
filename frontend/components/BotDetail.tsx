@@ -3,6 +3,7 @@ import type { Bot, JudgeRun } from "@/lib/api";
 import { latestDone, newestFirst, percent } from "@/lib/runs";
 import AgainLink from "./AgainLink";
 import { PageLink } from "./PageSwap";
+import RateChart from "./RateChart";
 import RunStatusLabel, { RunLink } from "./RunStatus";
 import ui from "./ui.module.css";
 import styles from "./BotList.module.css";
@@ -20,6 +21,9 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
   });
   const { bot, last } = rows.at(-1); // 지금 버전
   const shown = rows.findLast((row) => row.done); // 채점이 끝난 가장 최근 버전
+  const points = rows.flatMap(({ bot: { botId, version }, done }) =>
+    done && done.correctRate !== null ? [{ id: botId, version, rate: done.correctRate }] : [],
+  );
   const working = last && last.status !== "done"; // 검사 중이거나 멈춤
   const name = `${bot.name} ${bot.version}`;
 
@@ -44,16 +48,7 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
         {shown && <small>{shown.bot.version} 정답률</small>}
       </div>
 
-      {rows.length > 1 && (
-        <ol aria-label="버전별 정답률" className={styles.versions}>
-          {rows.map((row) => (
-            <li key={row.bot.botId} title={row.bot.version}>
-              <small>{row.bot.version}</small>
-              <b>{row.done ? percent(row.done.correctRate) : "–"}</b>
-            </li>
-          ))}
-        </ol>
-      )}
+      <RateChart points={points} />
 
       <div className={styles.links}>
         {!last && (

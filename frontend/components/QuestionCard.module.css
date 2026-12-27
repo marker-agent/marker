@@ -18,7 +18,7 @@
 
 .card h3 {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: var(--text-md);
   line-height: 1.45;
 }
 
@@ -28,7 +28,7 @@
   border-radius: var(--radius-chip);
   background: var(--color-ink);
   color: var(--color-paper);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -43,7 +43,7 @@
 
 .answer small {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -52,7 +52,7 @@
   padding: 12px 14px;
   border-radius: var(--radius-btn);
   background: var(--color-soft);
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .quote blockquote {
@@ -61,7 +61,7 @@
 
 .quote figcaption {
   margin-top: var(--space-1);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -70,7 +70,7 @@
   padding: 10px 14px;
   border-radius: var(--radius-btn);
   background: var(--marker-partial);
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .card [role="status"]:empty {

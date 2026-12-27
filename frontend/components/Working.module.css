@@ -3,7 +3,7 @@
   display: inline-block;
   background: linear-gradient(var(--color-point), var(--color-point)) left bottom / 100% 3px
     no-repeat;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;

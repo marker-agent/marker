@@ -28,8 +28,16 @@
   --font-hand: var(--font-nanum-pen), var(--font-sans);
   --font-mono: var(--font-geist-mono), var(--font-noto-kr), ui-monospace, monospace;
 
-  /* 버튼 · 입력 칸 · 고르는 칸 · 거르기의 높이. 모두 같아요 */
-  --control: 40px;
+  /* 버튼 · 입력 칸 · 고르는 칸 · 거르기 · 표 한 줄의 높이. 모두 같아요 */
+  --control: 44px;
+
+  /* 로그인한 뒤 쓰는 화면의 글자 크기. 이 5단계만 써요 (+ 내 봇의 점수) */
+  --text-title: 2.125rem; /* 34 화면 제목 */
+  --text-lg: 1.375rem; /* 22 화면에서 제일 중요한 말, 요약 숫자 */
+  --text-md: 1.125rem; /* 18 묶음 제목 */
+  --text: 0.9375rem; /* 15 본문, 버튼, 표 */
+  --text-sm: 0.875rem; /* 14 덧붙이는 말, 표 머리, 배지 */
+  --text-score: 4.5rem; /* 72 내 봇의 정답률 */
 
   /* 간격 (4의 배수) */
   --space-1: 4px;
@@ -47,9 +55,8 @@
   --radius-pill: 999px; /* 둥근 버튼 · 거르기 버튼 */
 }
 
-/* 손가락으로 누르는 기기에서는 조금 크게 */
-@media (hover: none) {
+@media (max-width: 480px) {
   :root {
-    --control: 44px;
+    --text-title: 1.75rem;
   }
 }

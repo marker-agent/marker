@@ -1,6 +1,6 @@
 .question {
   margin: var(--space-3) 0 var(--space-2);
-  font-size: 1.75rem;
+  font-size: var(--text-lg);
   letter-spacing: -0.03em;
   line-height: 1.35;
   word-break: keep-all;
@@ -30,7 +30,7 @@
 
 .card h2 {
   margin: 0 0 var(--space-3);
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
 }
 
 .talk {
@@ -69,7 +69,7 @@
 
 .quote footer {
   margin-top: var(--space-1);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 

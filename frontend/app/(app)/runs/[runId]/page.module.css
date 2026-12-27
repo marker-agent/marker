@@ -26,7 +26,7 @@
 
 .grid h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
 }
 
 .chat {
@@ -120,7 +120,7 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-paper);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
   text-align: center;
 }
@@ -156,7 +156,7 @@
   grid-template-columns: 9em minmax(0, 1fr) 3.5em;
   align-items: center;
   gap: 10px;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .progress span:last-child {
@@ -190,7 +190,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .files li {

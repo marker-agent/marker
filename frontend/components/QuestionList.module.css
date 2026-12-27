@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 0.9375rem;
+  font-size: var(--text);
   cursor: pointer;
 }
 
@@ -20,15 +20,38 @@
   padding: 10px 22px;
   border-bottom: 1px solid var(--color-line);
   background: var(--color-soft);
-  font-size: 0.875rem;
-}
-
-.table {
-  min-width: 620px;
+  font-size: var(--text-sm);
 }
 
 .id {
   font-family: var(--font-mono);
   color: var(--color-ink-muted);
   white-space: nowrap;
+}
+
+.table th:last-child {
+  width: 26%;
+}
+
+/* 휴대폰: 번호 옆에 질문, 그 아래에 종류와 답이 적힌 곳 */
+@media (max-width: 600px) {
+  .table tbody tr {
+    padding-left: 70px;
+    position: relative;
+  }
+
+  .table .id {
+    position: absolute;
+    left: 18px;
+  }
+
+  .table td:nth-child(2) {
+    flex: 1 0 100%;
+  }
+
+  .table td:nth-child(n + 3) {
+    flex: none;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
 }

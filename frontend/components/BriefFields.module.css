@@ -1,6 +1,6 @@
 .more summary {
   min-height: 24px;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   cursor: pointer;
 }
 

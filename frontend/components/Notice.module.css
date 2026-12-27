@@ -52,7 +52,7 @@
   position: absolute;
   top: 36px;
   font-family: var(--font-hand);
-  font-size: 1.75rem;
+  font-size: var(--text-lg);
   line-height: 36px;
   white-space: nowrap;
 }
@@ -63,6 +63,6 @@
   }
 
   .art span {
-    font-size: 1.5rem;
+    font-size: var(--text-lg);
   }
 }

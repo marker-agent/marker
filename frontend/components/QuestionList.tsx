@@ -105,7 +105,7 @@ export default function QuestionList({
       )}
 
       <div className={ui.scroll}>
-        <table className={`${ui.table} ${styles.table}`}>
+        <table className={`${ui.table} ${ui.stack} ${styles.table}`}>
           <thead>
             <tr>
               <th scope="col">번호</th>

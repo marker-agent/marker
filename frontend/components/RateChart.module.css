@@ -1,0 +1,95 @@
+.chart {
+  --plot: 150px; /* 0%에서 100%까지의 높이 */
+  max-width: 720px;
+  margin: 20px 0 0;
+}
+
+.chart figcaption {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+/* 위는 100%일 때 숫자가 들어갈 자리, 아래는 버전 이름 자리 */
+.plot {
+  position: relative;
+  height: var(--plot);
+  margin: 34px 0 32px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.plot polyline {
+  fill: none;
+  stroke: var(--color-ink-muted);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.plot ol {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.plot small {
+  position: absolute;
+  inset: calc(100% + 6px) 2px auto;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+}
+
+.plot b {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  padding-bottom: 10px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+/* 점 */
+.plot b::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--color-ink-muted);
+}
+
+/* 지금 점수 */
+.plot li:last-child b {
+  font-weight: 700;
+}
+
+.plot li:last-child b::after {
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-ink);
+  background: var(--color-point);
+}
