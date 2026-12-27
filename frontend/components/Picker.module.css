@@ -1,0 +1,95 @@
+.box {
+  position: relative;
+  min-width: 0;
+}
+
+.button {
+  padding-right: 38px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.box .button {
+  background: var(--color-paper) url("/img/select-arrow.svg") right 13px center / 12px 8px no-repeat;
+}
+
+.open {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, min(320px, 82vw));
+  padding: var(--space-2);
+  border-radius: var(--radius-btn);
+  background: var(--color-paper);
+  box-shadow: 0 6px 24px rgb(20 20 20 / 22%);
+}
+
+.open ul {
+  position: relative;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.open input + ul {
+  margin-top: var(--space-1);
+}
+
+.open li button {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open li button:hover {
+  background: var(--color-soft);
+}
+
+.open li button:disabled {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.open li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.open mark {
+  padding: 1px 4px;
+  margin-left: -4px;
+  background: none;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.open [aria-current] mark {
+  background: var(--color-point);
+  font-weight: 700;
+}
+
+.open small {
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.none {
+  padding: 10px 8px;
+  font-size: 0.9375rem;
+}

@@ -42,7 +42,7 @@ export default function FixList({ turns }: { turns: ReportTurn[] }) {
             </div>
             <button
               type="button"
-              className={ui.btn}
+              className={ui.go}
               aria-label={`이 답 보기 ↓ ${group.name} ${group.count}개`}
               onClick={() => open(group.key)}
             >

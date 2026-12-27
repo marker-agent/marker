@@ -4,8 +4,8 @@ import type { JudgeRun, RunStatus } from "@/lib/api";
 import Working from "./Working";
 import ui from "./ui.module.css";
 
-export default function RunStatusLabel({ status }: { status: RunStatus }) {
-  if (status === "running") return <Working>검사 중</Working>;
+export default function RunStatusLabel({ status, still }: { status: RunStatus; still?: boolean }) {
+  if (status === "running") return <Working still={still}>검사 중</Working>;
   return { queued: "기다리는 중", done: "끝남", failed: "멈췄어요" }[status];
 }
 

@@ -5,43 +5,6 @@
   scroll-margin-top: var(--space-4);
 }
 
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: var(--space-3) 14px;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.filters button {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-paper);
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.filters button[aria-pressed="true"] {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-paper);
-}
-
-.hint {
-  font-size: 0.8125rem;
-  color: var(--color-ink-muted);
-}
-
 .scroll {
   position: relative;
   overflow-x: auto;

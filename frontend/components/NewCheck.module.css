@@ -1,10 +1,8 @@
-/* 왼쪽은 고르는 곳(바탕 위에 바로), 오른쪽은 시험지 종이. 흰 종이는 하나만 둬서 눈에 띄게 해요 */
+/* 위는 똑같은 너비의 두 칸, 아래는 두 칸을 합친 너비의 종이. 양 끝이 다 맞아요 */
 .page {
-  max-width: 1080px;
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 28px 44px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .page h2,
@@ -13,150 +11,29 @@
 }
 
 .page h2 {
-  font-size: 1.1875rem;
-  line-height: 44px; /* 옆의 글자 버튼과 같은 높이. 왼쪽과 종이의 첫 줄도 맞아요 */
+  font-size: 1.0625rem;
 }
 
-.pick {
-  padding-top: 18px; /* 종이 안쪽 여백과 같게 */
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
+.picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-4);
 }
 
 .title {
-  margin-bottom: var(--space-1);
+  min-height: 44px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-2);
 }
 
-.title > div:last-child,
-.right {
+.title > :last-of-type:not(h2) {
   margin-left: auto;
 }
 
-/* 고르는 단추(라디오)는 숨기고 글자에 표시해요. 키보드와 화면 읽기는 그대로 돼요 */
-.tabs input,
-.exams input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.tabs label,
-.exams label {
-  position: relative;
-  cursor: pointer;
-}
-
-.tabs label:has(:focus-visible),
-.exams label:has(:focus-visible) {
-  outline: 2px solid var(--color-ink);
-  outline-offset: -2px;
-  border-radius: var(--radius-btn);
-}
-
-.tabs label:has(:focus-visible) {
-  outline-offset: 4px; /* 글자에 붙지 않게 */
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
-}
-
-.tabs label {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.9375rem;
-  color: var(--color-ink-muted);
-}
-
-.tabs span {
-  padding-bottom: 2px;
-  border-bottom: 3px solid transparent;
-}
-
-.tabs label:hover,
-.tabs label:has(:checked) {
-  color: var(--color-ink);
-}
-
-.tabs label:has(:checked) span {
-  border-color: var(--color-point);
-  font-weight: 700;
-}
-
-.tabs label:has(:disabled) {
-  color: var(--color-ink-muted);
-  cursor: default;
-}
-
-/* 시험지가 많으면 이 안에서 넘겨 봐요 */
-.exams {
-  position: relative;
-  max-height: 260px;
-  margin-top: var(--space-2);
-  overflow-y: auto;
-  border-top: 1px solid var(--color-line);
-}
-
-.exams > p {
-  padding: 12px 0;
-}
-
-.exams label {
-  min-height: 50px;
-  padding: 8px 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.exams span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* 고른 시험지는 형광펜으로 칠해요 */
-.exams mark {
-  padding: 2px 6px;
-  margin-left: -6px;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-.exams label > span {
-  padding-left: 6px;
-}
-
-.exams label:hover mark {
-  background: var(--color-chip);
-}
-
-.exams label:has(:checked) mark {
-  background: var(--color-point);
-  font-weight: 700;
-}
-
-.exams small {
-  flex: none;
-  color: var(--color-ink-muted);
-}
-
 .paper {
-  min-height: 420px;
-  padding: 18px 30px 14px;
+  min-height: 380px;
+  padding: 14px 22px 8px;
   display: flex;
   flex-direction: column;
   background: var(--color-paper);
@@ -164,7 +41,8 @@
 }
 
 .name {
-  margin-bottom: 14px;
+  margin-bottom: 6px;
+  padding-bottom: 10px;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -192,8 +70,16 @@
 
 .paper li {
   position: relative;
-  padding: 9px 0 9px 30px;
+  padding: 10px 0 10px 30px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px var(--space-6);
+  border-top: 1px solid var(--color-line);
   counter-increment: q;
+}
+
+.paper li:first-child {
+  border-top: 0;
 }
 
 .paper li::before {
@@ -214,7 +100,6 @@
 }
 
 .paper li span {
-  margin-top: 2px;
   font-size: 0.9375rem;
   font-weight: 400;
   color: var(--color-ink-muted);
@@ -226,15 +111,8 @@
 }
 
 .blank li {
-  height: 62px;
+  height: 52px;
   color: var(--color-ink-muted);
-}
-
-.blank li::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 14px 30px;
-  border-bottom: 1px solid var(--color-line);
 }
 
 .all {
@@ -242,7 +120,6 @@
 }
 
 .foot {
-  grid-column: 1 / -1;
   padding-top: 18px;
   display: flex;
   flex-wrap: wrap;
@@ -258,13 +135,10 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .page {
+@media (max-width: 760px) {
+  .picks,
+  .paper li {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pick {
-    padding-top: 0;
   }
 
   .paper {
@@ -273,11 +147,6 @@
 }
 
 @media (max-width: 600px) {
-  .paper {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
-
   .foot button {
     flex: 1 0 100%;
   }

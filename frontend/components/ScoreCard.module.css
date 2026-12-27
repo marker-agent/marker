@@ -2,7 +2,7 @@
 .card {
   background: var(--color-paper);
   border-radius: var(--radius);
-  padding: 26px 28px;
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;

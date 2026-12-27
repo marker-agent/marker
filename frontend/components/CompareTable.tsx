@@ -6,7 +6,7 @@ import type { ChangedTurn, Report, ReportTurn } from "@/lib/api";
 import { sourceLabel } from "@/lib/labels";
 import Change from "./Change";
 import GradeChip from "./GradeChip";
-import { useFind, useMore } from "./LongList";
+import { setQuery, useFind, usePages } from "./LongList";
 import Highlighted from "./Highlighted";
 import ui from "./ui.module.css";
 import styles from "./CompareTable.module.css";
@@ -35,19 +35,15 @@ export default function CompareTable({ before, after, changed }: Props) {
       null,
     result: changed.find((c) => c.questionId === turn.questionId)?.result ?? "same",
   }));
-  const { find, has, text } = useFind("질문", all.length);
+  const { find, has } = useFind("질문", all.length);
   const rows = all.filter((row) => filter.test(row) && has(row.after.question));
-  const { visible, more } = useMore(rows, 30, `${filter.key} ${text}`);
+  const { visible, pager, top } = usePages(rows, 20);
 
-  function pickFilter(key: string) {
-    const params = new URLSearchParams(window.location.search);
-    params.set("show", key);
-    window.history.pushState(null, "", `?${params}`);
-  }
+  const pickFilter = (key: string) => setQuery({ show: key });
 
   return (
-    <section aria-label="문항별 비교" className={ui.tableCard}>
-      <div className={ui.tableTop}>
+    <section ref={top} aria-label="문항별 비교" className={ui.tableCard}>
+      <div className={ui.bar}>
         <div role="group" aria-label="변화로 거르기" className={ui.filters}>
           {FILTERS.map((f) => (
             <button
@@ -60,10 +56,10 @@ export default function CompareTable({ before, after, changed }: Props) {
             </button>
           ))}
         </div>
-        <span className={ui.note}>질문을 누르면 두 버전 답을 나란히 볼 수 있어요</span>
+        <div className={ui.barEnd}>
+          {find || <span className={ui.note}>질문을 누르면 두 버전 답을 나란히 볼 수 있어요</span>}
+        </div>
       </div>
-
-      {find && <div className={ui.tableTop}>{find}</div>}
 
       <div className={ui.scroll}>
         <table className={`${ui.table} ${styles.table}`}>
@@ -105,7 +101,7 @@ export default function CompareTable({ before, after, changed }: Props) {
         </table>
         {rows.length === 0 && <p className={ui.empty}>여기에 해당하는 질문이 없어요.</p>}
       </div>
-      {more}
+      {pager}
 
       {/* 바깥을 누르면 닫혀요. Esc와 포커스 되돌리기는 dialog가 알아서 해 줘요 */}
       <dialog

@@ -1,0 +1,200 @@
+/* 흰 종이 한 장을 세로줄 하나로 나눠요. 왼쪽은 고르기, 오른쪽은 고른 봇 */
+.split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}
+
+.list {
+  min-width: 0;
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-line);
+}
+
+.find {
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.find > input {
+  width: 100%;
+}
+
+.list ul {
+  flex: 1;
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+}
+
+.list li button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list li button:hover {
+  background: var(--color-soft);
+}
+
+.list li button:focus-visible {
+  outline-offset: -2px;
+}
+
+.list li span {
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border-bottom: 3px solid transparent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list li small {
+  flex: none;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+.list [aria-current] span {
+  border-color: var(--color-point);
+  font-weight: 700;
+}
+
+.detail {
+  min-width: 0;
+  padding: 32px 36px 22px;
+  display: flex;
+  flex-direction: column;
+}
+
+.back {
+  display: none;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.name h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* 점수가 없어도 높이가 같아서, 봇을 바꿔도 아래가 덜 움직여요 */
+.rate {
+  min-height: 104px;
+  margin-top: 18px;
+}
+
+.rate b {
+  display: block;
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.rate p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.rate small {
+  font-size: 0.9375rem;
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.versions {
+  margin: 26px 0 0;
+  padding: 16px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  border-top: 1px solid var(--color-line);
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.versions li {
+  max-width: 150px;
+}
+
+.versions small,
+.versions b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versions small {
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
+}
+
+.versions b {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.links {
+  margin-top: auto;
+  padding-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+/* 좁은 화면: 목록과 고른 봇을 한 번에 하나씩 */
+@media (max-width: 760px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    min-height: 0;
+    border-right: 0;
+  }
+
+  .list [aria-current] span {
+    border-color: transparent;
+    font-weight: 400;
+  }
+
+  .split[data-open="false"] .detail,
+  .split[data-open="true"] .list {
+    display: none;
+  }
+
+  .detail {
+    min-height: 380px;
+    padding: 10px 22px 14px;
+  }
+
+  .detail .back {
+    align-self: flex-start;
+    margin-bottom: 6px;
+    display: inline-flex;
+  }
+}

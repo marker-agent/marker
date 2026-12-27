@@ -23,36 +23,6 @@
   font-size: 0.875rem;
 }
 
-/* 형광펜 한 줄: 이 화면에서 먼저 볼 숫자 */
-.total {
-  padding: 0 var(--space-1);
-  background: linear-gradient(transparent 45%, var(--color-point) 45%);
-}
-
-/* "검사하기"까지 한 줄에 들어가게 칸 사이를 조금 좁혀요 */
-.sum {
-  composes: sum from "./ui.module.css";
-}
-
-.sum > div:not(:first-child) {
-  padding: 0 17px;
-}
-
-.exam {
-  flex: 0 1 250px;
-}
-
-.exam select {
-  margin: -8px 0;
-}
-
-/* 시험지 이름 줄 끝의 "검사하기 →" */
-.sum .check {
-  margin: -8px 0 -8px auto;
-  padding: 0 22px 0 8px;
-  align-self: center;
-}
-
 .table {
   min-width: 620px;
 }
@@ -61,14 +31,4 @@
   font-family: var(--font-mono);
   color: var(--color-ink-muted);
   white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .sum > .exam {
-    flex: 1 0 100%;
-  }
-
-  .exam select {
-    margin: 0;
-  }
 }

@@ -1,57 +1,3 @@
-/* 막대와 숫자를 흰 카드 하나에 담아요. 회색 "정답"이 종이 배경 위에서는 안 보여요 */
-.board {
-  border-radius: var(--radius);
-  background: var(--color-paper);
-}
-
-/* 질문마다 한 칸. 색은 아래 표의 배지와 같고, 검은 테두리 = 지금, 빈 칸 = 아직 */
-.ticks {
-  padding: 18px 22px 2px;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-}
-
-/* 질문이 많으면 여러 줄로. 한 줄에 다 넣으면 칸이 너무 얇아 안 보여요 */
-.many {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fill, minmax(9px, 1fr));
-}
-
-.ticks i {
-  height: 14px;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-.ticks .correct,
-.ticks .partial,
-.ticks .wrong {
-  box-shadow: none;
-}
-
-.ticks .correct,
-.dot.correct {
-  background: var(--marker-ok);
-}
-
-.ticks .partial,
-.dot.partial {
-  background: var(--marker-partial);
-}
-
-.ticks .wrong,
-.dot.wrong {
-  background: var(--marker-wrong);
-}
-
-/* 채점하지 못해서 점수에서 뺀 질문 */
-.ticks .none {
-  border: 1px dashed var(--color-ink-muted);
-  box-shadow: none;
-}
-
 .dot {
   display: inline-block;
   width: 10px;
@@ -60,9 +6,16 @@
   border-radius: 2px;
 }
 
-.ticks .current {
-  background: var(--color-paper);
-  box-shadow: inset 0 0 0 2px var(--color-ink);
+.dot.correct {
+  background: var(--marker-ok);
+}
+
+.dot.partial {
+  background: var(--marker-partial);
+}
+
+.dot.wrong {
+  background: var(--marker-wrong);
 }
 
 .grid {

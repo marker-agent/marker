@@ -49,7 +49,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-ink);
   border-radius: var(--radius-btn);
@@ -324,45 +324,52 @@
   gap: 6px;
 }
 
-.filters button,
-.filters a {
-  min-height: 36px;
-  padding: 0 var(--space-3);
+.filters button {
+  min-height: var(--control);
+  padding: 0 11px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-btn);
   background: var(--color-paper);
   font-size: 0.875rem;
   cursor: pointer;
 }
 
-.filters button[aria-pressed="true"],
-.filters a[aria-current] {
+.filters button[aria-pressed="true"] {
   border-color: var(--color-ink);
   background: var(--color-ink);
   color: var(--color-paper);
 }
 
-.filters a {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-/* 긴 목록에서 찾는 칸과 "더 보기" (LongList) */
-.find.find {
-  width: min(280px, 100%);
-}
-
-.more {
-  padding: 14px 22px;
+/* 표 위의 줄: 왼쪽은 고르기 · 거르기, 오른쪽 끝은 찾기 · 버튼. 왼쪽 시작은 표의 첫 글자와 같아요 */
+.bar {
+  padding: var(--space-3) 22px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--color-line);
-  font-size: 0.875rem;
-  color: var(--color-ink-muted);
+  gap: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.barEnd {
+  flex: 1 1 240px;
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.barEnd > button {
+  flex: none;
+}
+
+.pick {
+  width: min(300px, 100%);
+}
+
+.find.find {
+  width: 220px;
+  min-width: 0;
 }
 
 /* 입력 칸: 이름 · 설명 · 칸 */
@@ -381,14 +388,14 @@
 
 .input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 13px;
+  min-height: var(--control);
+  padding: 6px 13px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-btn);
   background: var(--color-paper);
   color: inherit;
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 400;
 }
 
@@ -460,5 +467,20 @@ select.input {
 
   .stack .rowActions > a:last-of-type {
     min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .barEnd {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .find.find {
+    flex: 1;
+  }
+
+  .pick {
+    width: 100%;
   }
 }

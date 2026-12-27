@@ -1,5 +1,5 @@
 // 문서 (주소 /documents): 봇이 보는 문서와, 글자를 읽었는지
-import { getDocuments, type RunStatus } from "@/lib/api";
+import { getDocuments } from "@/lib/api";
 import { orSoon } from "@/lib/orNotFound";
 import DocumentTable from "@/components/DocumentTable";
 import ComingSoon from "@/components/ComingSoon";
@@ -11,7 +11,6 @@ export const metadata = { title: "문서 · MARKER" };
 export default async function DocumentsPage() {
   const documents = await orSoon(getDocuments());
   if (!documents) return <ComingSoon title="문서" />;
-  const count = (status: RunStatus) => documents.filter((d) => d.status === status).length;
 
   return (
     <>
@@ -24,21 +23,6 @@ export default async function DocumentsPage() {
           + 문서 올리기
         </SoonButton>
       </header>
-
-      <div className={ui.sum}>
-        <div>
-          문서 <b>{documents.length}</b>
-        </div>
-        <div>
-          읽음 <b>{count("done")}</b>
-        </div>
-        <div>
-          읽는 중 <b>{count("queued") + count("running")}</b>
-        </div>
-        <div>
-          못 읽음 <b>{count("failed")}</b>
-        </div>
-      </div>
 
       <DocumentTable documents={documents} />
     </>

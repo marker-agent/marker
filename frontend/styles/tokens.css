@@ -28,6 +28,9 @@
   --font-hand: var(--font-nanum-pen), var(--font-sans);
   --font-mono: var(--font-geist-mono), var(--font-noto-kr), ui-monospace, monospace;
 
+  /* 버튼 · 입력 칸 · 고르는 칸 · 거르기의 높이. 모두 같아요 */
+  --control: 40px;
+
   /* 간격 (4의 배수) */
   --space-1: 4px;
   --space-2: 8px;
@@ -42,4 +45,11 @@
   --radius-btn: 8px; /* 버튼 · 입력 칸 */
   --radius-chip: 6px; /* 판정 배지 */
   --radius-pill: 999px; /* 둥근 버튼 · 거르기 버튼 */
+}
+
+/* 손가락으로 누르는 기기에서는 조금 크게 */
+@media (hover: none) {
+  :root {
+    --control: 44px;
+  }
 }

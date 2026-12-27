@@ -18,15 +18,6 @@ import styles from "./page.module.css";
 const isWrong = (turn: RunTurn) => turn.grade === "wrong" || turn.grade === "missed";
 const isFinished = (turn: RunTurn) => turn.state !== "waiting" && turn.state !== "judging";
 
-// 막대 한 칸의 색. 아래 표의 배지와 같은 색이에요
-function tickStyle(turn: RunTurn): string | undefined {
-  if (turn.state === "waiting") return undefined;
-  if (turn.state === "judging") return styles.current;
-  if (isWrong(turn)) return styles.wrong;
-  if (turn.grade === "partial") return styles.partial;
-  return turn.grade === "correct" ? styles.correct : styles.none;
-}
-
 export const metadata = { title: "실시간 테스트 · MARKER" };
 
 export default async function RunPage({ params, searchParams }) {
@@ -70,44 +61,32 @@ export default async function RunPage({ params, searchParams }) {
         )}
       </header>
 
-      <div className={styles.board}>
-        <div
-          className={`${styles.ticks} ${turns.length > 60 ? styles.many : ""}`}
-          role="img"
-          aria-label={`질문 ${run.total}개 중 ${run.judged}개 채점`}
-        >
-          {turns.map((turn) => (
-            <i key={`${turn.questionId}-${turn.attempt}`} className={tickStyle(turn)} />
-          ))}
+      <div className={ui.sum}>
+        <div>
+          <RunStatusLabel status={run.status} />
         </div>
-
-        <div className={ui.sum}>
-          <div>
-            <RunStatusLabel status={run.status} />
-          </div>
-          <div>
-            <b>{run.judged}</b> / {run.total} 채점
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.correct}`} />
-            정답 <b>{correct}</b>
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.partial}`} />
-            부분 <b>{count("partial")}</b>
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.wrong}`} />
-            오답 <b>{count("wrong") + count("missed")}</b>
-          </div>
-          {run.judged > 0 && (
-            <div>
-              <small>
-                {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
-              </small>
-            </div>
-          )}
+        <div>
+          <b>{run.judged}</b> / {run.total} 채점
         </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.correct}`} />
+          정답 <b>{correct}</b>
+        </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.partial}`} />
+          부분 <b>{count("partial")}</b>
+        </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.wrong}`} />
+          오답 <b>{count("wrong") + count("missed")}</b>
+        </div>
+        {run.judged > 0 && (
+          <div>
+            <small>
+              {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
+            </small>
+          </div>
+        )}
       </div>
 
       {active && run.judged === 0 && (

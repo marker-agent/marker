@@ -99,6 +99,11 @@
   }
 }
 
+.still,
+.still .dots i {
+  animation: none;
+}
+
 /* 움직임을 줄인 사람에게는 다 그은 줄과 점 세 개로 멈춰 있어요 */
 @media (prefers-reduced-motion: reduce) {
   .working,
