@@ -3119,5 +3119,71 @@ rep(
     "dur(run?Math.floor(st.elapsed):st.elapsed)",
 )
 
+# 실시간은 한 질문에 한 줄 · 최근 50개, 새 검사에는 고른 시험지 미리보기
+rep(
+    'function feedRow(x){const k=fkind(x),li=(l,c,t,parts)=>t?`<p class="${c}"><span class="fl">${l}</span>${mkText(parts,t)}</p>`:"";\n return`<span class="id">${esc(String(x.id))}</span><div><p>${esc(x.question||"")}</p>${li("봇 답","a",x.error?"(봇 오류) "+x.error:x.answer||"(빈 답)",x.error?null:x.answerMarks)}${k==="bad"||k==="part"?li("정답","g",x.gold||(x.type==="trap"?"문서에 없음. 없다고 답해야 함.":""),x.goldMarks):""}${li("이유","y",x.reason)}${x.dialogue?`<p class="tk">${talkN(x)} · 대화 보기 ▾</p>${talkHTML(x)}`:""}</div><div>${FKT[k]?`<span class="wait">${FKT[k]}</span>`:vtag(x.verdict)}${took(x)?`<span class="tm">${took(x)}</span>`:""}</div>`}\n',
+    '/* 한 질문에 한 줄. 틀린 답만 "봇 답 → 정답"을 짧게 붙인다. 이유 · 긴 답 · 시간은 결과 화면에서 */\nconst LMAX=50,LST={good:"정답",part:"부분",bad:"오답"},lcut=(parts,t)=>{const m=(parts||[]).filter(p=>p[1]);return m.length?m.map(p=>mkText([p],"")).join(" "):esc(t)};\nfunction feedRow(x){const k=fkind(x),d=k==="err"?esc(x.error||""):k==="bad"||k==="part"?`<span class="la">${lcut(x.answerMarks,x.answer||"(빈 답)")}</span><i aria-hidden="true">→</i><span class="lg">정답 ${x.gold?mkText(x.goldMarks,x.gold):x.type==="trap"?"문서에 없음":"–"}</span>`:"";\n return`<b class="ls">${LST[k]||FKT[k]}</b><span class="lq">${esc(x.question||String(x.id))}</span>${d?`<span class="ld">${d}</span>`:""}`}\n',
+)
+rep(
+    ' its.forEach((x,i)=>{const k=fkind(x),key=k+"|"+x.verdict;if(FEED.key[i]===key||(k==="wait"&&FEED.key[i]))return;FEED.key[i]=key;\n  let el=F.querySelector(`[data-i="${i}"]`);if(!el){el=document.createElement("div");el.dataset.i=i;F.append(el)}\n  el.className="fi "+k+(el.classList.contains("open")?" open":"");el.dataset.k=k;el.innerHTML=feedRow(x)});',
+    ' const rows=its.map((x,i)=>[x,i,fkind(x)]).filter(r=>FEED.filter==="all"||r[2]===FEED.filter),show=rows.slice(-LMAX),keep=new Set(show.map(r=>String(r[1])));\n F.querySelectorAll("[data-i]").forEach(el=>{if(!keep.has(el.dataset.i))el.remove()});\n let at=F.querySelector("[data-i]");show.forEach(([x,i,k])=>{const key=k+"|"+x.verdict;let el=at&&at.dataset.i===String(i)?at:null;\n  if(el)at=el.nextElementSibling;else{el=document.createElement("div");el.dataset.i=i;F.insertBefore(el,at)}\n  if(el.dataset.key===key)return;el.dataset.key=key;el.dataset.k=k;el.className="lr "+k;el.title=x.question||"";el.innerHTML=feedRow(x)});\n $("lvMore").hidden=rows.length<=LMAX;$("lvMore").textContent=`최근 ${LMAX}개만 보여요. 앞의 ${rows.length-LMAX}개는 검사가 끝나면 결과에서 볼 수 있어요.`;',
+)
+rep(
+    ' let vis=0;F.querySelectorAll("[data-i]").forEach(el=>{el.hidden=FEED.filter!=="all"&&el.dataset.k!==FEED.filter;if(!el.hidden)vis++});\n',
+    " const vis=show.length;\n",
+)
+rep(
+    "FEED.key=[];",
+    "",
+)
+rep(
+    'F.insertAdjacentHTML("beforeend",`<div class="fi now"><span class="id">${esc(String(now.id??""))}</span><div><p>${esc(now.question)}</p></div><div><span class="wait">봇에 묻는 중…${st.currentSeconds!=null?" "+dur(Math.floor(st.currentSeconds)):""}</span></div></div>`)',
+    'F.insertAdjacentHTML("beforeend",`<div class="lr now"><b class="ls">묻는 중…</b><span class="lq">${esc(now.question)}</span><span class="ld">${st.currentSeconds!=null?dur(Math.floor(st.currentSeconds)):""}</span></div>`)',
+)
+rep(
+    "여기에 질문 · 봇 답 · 판정이 한 줄씩 나와요.",
+    "여기에 질문과 판정이 한 줄씩 나와요.",
+)
+rep(
+    '$("feed").addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(r&&!dragged(e))r.classList.toggle("open")});\n',
+    "",
+)
+rep(
+    '      <div class="feed" id="feed"',
+    '      <p class="lvmore" id="lvMore" hidden></p>\n      <div class="feed" id="feed"',
+)
+rep(
+    '.fi{display:grid;grid-template-columns:88px minmax(0,1fr) 168px;gap:14px;padding:13px 10px;border-bottom:1px solid var(--hair);cursor:pointer}.fi:hover{background:var(--bg2)}\n.fi.bad{box-shadow:inset 2px 0 0 var(--red)}.fi.part{box-shadow:inset 2px 0 0 var(--amber)}\n.fi .id{font:12px/1.7 "JetBrains Mono",var(--ff),monospace;color:var(--mute)}.fi p{margin:0;line-height:1.55;overflow-wrap:anywhere}.fi p+p{margin-top:3px}\n.fi .fl{display:inline-block;width:44px;color:var(--dim);font-size:12px}.fi .a,.fi .g,.fi .y{color:var(--mute);font-size:13.5px}\n.fi:not(.open) .a,.fi:not(.open) .g{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.fi:not(.open) .y{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.fi .wait{font-size:12.5px;color:var(--mute)}.fi.now{cursor:default}.fi.now .wait::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--good);animation:pulse 1.6s infinite}\n@media(prefers-reduced-motion:reduce){.fi.now .wait::before{animation:none}}\n',
+    ".lr{display:flex;align-items:baseline;gap:16px;padding:11px 12px;border-bottom:1px solid var(--hair);font-size:15px;line-height:1.5;white-space:nowrap}.lr>span{min-width:0;overflow:hidden;text-overflow:ellipsis}\n.lr .ls{flex:none;min-width:64px;font-size:13px;font-weight:600;color:var(--mute)}.lr.good .ls{color:var(--good)}.lr.bad .ls,.lr.err .ls{color:var(--red)}.lr.part .ls{color:var(--amber)}.lr.bad,.lr.err{box-shadow:inset 2px 0 0 var(--red)}.lr.part{box-shadow:inset 2px 0 0 var(--amber)}\n.lr .lq{flex:1 1 0;color:var(--ink)}.lr .ld{flex:0 1 auto;max-width:52%;display:flex;gap:8px;font-size:13.5px;color:var(--mute)}.lr .ld>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.lr .ld>i{flex:none;font-style:normal}.lr.now .lq{color:var(--mute)}.lr.now .ls{color:var(--good)}\n.lvmore{margin:12px 0 0;font-size:12.5px;color:var(--mute)}\n",
+)
+rep(
+    '<small class="bad" id="sQh" role="status"></small></div>',
+    '<small class="bad" id="sQh" role="status"></small><div class="qpv" id="qPv" hidden></div></div>',
+)
+rep(
+    " const qs=(DATA.questionSets||[]).find(x=>x.path===q);\n",
+    " const qs=(DATA.questionSets||[]).find(x=>x.path===q);qPrev(q,qs);\n",
+)
+rep(
+    "function setupFill(){",
+    '/* 고른 시험지 미리보기: 앞의 3개 질문과 정답. data/ 밖에서 고른 파일은 고를 때 받은 줄로 보여 준다 */\nfunction qPrev(q,s){const E=$("qPv"),rows=((s&&s.rows)||PICKR[q]||[]).slice(0,3),key=rows.length?q+"|"+(s?s.n:PICKN[q]):"";if(E.dataset.key===key)return;E.dataset.key=key;E.hidden=!rows.length;\n E.innerHTML=!rows.length?"":`<div class="qpt"><b>질문 ${s?s.n:PICKN[q]}개</b>${s?\'<button type="button" class="lnk" id="qPvAll">시험지 전체 보기 →</button>\':""}</div><ol>${rows.map(r=>{const g=r.gold||(r.type==="trap"?"문서에 없음":"정답 없음");return`<li><span title="${esc(r.text||"")}">${esc(r.text||"")}</span><i aria-hidden="true">→</i><span title="${esc(g)}">${esc(g)}</span></li>`}).join("")}</ol>`}\nfunction setupFill(){',
+)
+rep(
+    "const PICKN={};",
+    'const PICKN={},PICKR={};$("qPv").addEventListener("click",e=>{if(e.target.closest("#qPvAll"))openQS($("sQ").value.trim())});',
+)
+rep(
+    "PICKN[r.path]=r.n;",
+    "PICKN[r.path]=r.n;PICKR[r.path]=r.rows;",
+)
+rep(
+    " window.drawQS=()=>{const S=QS();\n",
+    ' window.openQS=p=>{const k=QS().findIndex(x=>x.path===p);if(k>=0){cs=k;qf="all"}location.hash="questions"};\n window.drawQS=()=>{const S=QS();\n',
+)
+rep(
+    "selectedcontent small{display:none}",
+    ".form .qpv{margin-top:8px;padding:11px 14px 12px;border:1px solid var(--hair);border-radius:6px;font-size:13px}.qpt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}.qpt b{font-weight:600;color:var(--ink)}.qpt .lnk{font-size:12.5px}.qpv ol{margin:0;padding:0 0 0 18px;color:var(--mute)}.qpv li{line-height:1.75}.qpv li::marker{font-size:12px}.qpv li>*{display:inline-block;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qpv li>span:first-child{max-width:62%;color:var(--ink)}.qpv li>i{margin:0 8px;font-style:normal}.qpv li>span:last-child{max-width:calc(38% - 34px)}selectedcontent small{display:none}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

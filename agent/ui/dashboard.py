@@ -1379,7 +1379,8 @@ def picked_questions(path: Path, base: Path) -> dict:
         }
     inside = path.is_relative_to(base)
     shown = path.relative_to(base).as_posix() if inside else str(path)
-    return {"ok": True, "path": shown, "n": len(rows)}
+    head = [_question_row(r, {}) for r in rows[:3]]  # 새 검사의 미리보기
+    return {"ok": True, "path": shown, "n": len(rows), "rows": head}
 
 
 # data/runs/.trash: 지운 검사를 옮겨 두는 곳. 목록은 이 폴더를 안 읽는다

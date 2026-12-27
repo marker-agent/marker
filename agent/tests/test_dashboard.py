@@ -762,7 +762,9 @@ def test_csv_질문_파일도_시험지와_검사에_쓴다(tmp_path):
     [s] = question_sets(tmp_path)  # 라벨 csv는 질문 파일이 아니라 빠진다
     assert (s["path"], s["n"]) == ("data/q.csv", 1)
     assert (s["rows"][0]["id"], s["rows"][0]["pages"]) == ("q1", [3, 4])
-    assert picked_questions(f, tmp_path) == {"ok": True, "path": "data/q.csv", "n": 1}
+    got = picked_questions(f, tmp_path)
+    assert (got["ok"], got["path"], got["n"]) == (True, "data/q.csv", 1)
+    assert [(x["text"], x["gold"]) for x in got["rows"]] == [("기한은?", "30일")]
     bad = picked_questions(data / "labels.csv", tmp_path)
     assert not bad["ok"] and "text" in bad["error"]
 
@@ -1339,6 +1341,11 @@ def test_형광펜은_칠할_곳이_있을_때만_색_설명과_함께(tmp_path)
 MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
  const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:m("#mkR").map(x=>x[1]),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
  liveDraw({running:false,done:true,hasResult:true,lines:[],outDir:"x",asked:1,judged:1,meta:{total:1},items:DATA.runs[0].items.map(x=>({...x,judged:true}))});o.live=m("#feed");
+ {const F=document.getElementById("feed"),T=i=>document.getElementById(i).textContent,N=(n,extra)=>({running:true,lines:[],outDir:"y",meta:{total:200},current:{id:"z",question:"지금 묻는 질문"},items:Array.from({length:n},(_,i)=>({id:"q"+i,question:"질문 "+i+" 긴 글".repeat(60),answer:"긴 봇 답",gold:"정답 글",reason:"판정 이유",verdict:i%4?"grounded":"contradiction",judged:true})),...extra}),n=()=>F.querySelectorAll("[data-i]").length;
+  location.hash="live";route();liveDraw(N(3));const kept=F.querySelector("[data-i]");o.row=[n(),F.querySelector(".now").textContent,F.textContent.includes("판정 이유"),new Set([...F.querySelectorAll(".lr")].map(e=>Math.round(e.offsetHeight))).size];
+  liveDraw(N(4));o.row.push(F.querySelector("[data-i]")===kept,[...F.querySelectorAll("[data-i]")].map(e=>e.dataset.i).join());
+  liveDraw(N(120));o.many=[n(),F.querySelector("[data-i]").dataset.i,T("lvMore").includes("70개"),T("nDone"),T("nWrong")];
+  const chip=k=>document.querySelector(`#lvF [data-k=${k}]`).click();chip("bad");o.many.push(n(),document.getElementById("lvMore").hidden,F.querySelectorAll(".lr.good").length);chip("all");o.many.push(n(),F.querySelector("[data-i]").dataset.i)}
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
 
@@ -1369,6 +1376,10 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     o = json.loads(h.unescape(m.group(1)))
     assert o["a"] == [["mk extra", "1월 1일"]] and o["g"] == [["mk miss", "7월 1일"]]
     assert o["live"] == o["a"] + o["g"]
+    # 실시간: 한 질문에 한 줄, 이유 없음, 지금 묻는 질문은 맨 아래, 그대로인 줄은 다시 안 그림
+    assert o["row"] == [3, "묻는 중…지금 묻는 질문", False, 1, True, "0,1,2,3"]
+    # 120개여도 최근 50개만 그리고, 위 숫자는 전체를 센다
+    assert o["many"] == [50, "70", True, "120/200", "30", 30, True, 0, 50, "70"]
     assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
 
@@ -1893,6 +1904,9 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  DATA.setup.bots=[B("많음","v1","m.json"),...two];$("sBot").innerHTML=botOpts();DATA.setup.bots=Array.from({length:40},(_,i)=>B("봇"+i,"v1",i+".json"));$("sBot").innerHTML=botOpts();setupFill();b.click();key("End");o.many=[P.scrollHeight>P.clientHeight,P.offsetHeight<=321,P.scrollTop>0];key("Escape");o.many.push(P.hidden);
  DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
  o.qm=[...document.querySelectorAll(".qm")].map(b=>b.closest(".tipw").previousElementSibling.textContent);
+ {const P=$("qPv"),old=$("sQ").value,qs=DATA.questionSets,R=n=>Array.from({length:n},(_,i)=>({id:"q"+i,text:"질문"+i,gold:i?"답"+i:"",type:i?"short":"trap",pages:[],facts:[]}));DATA.questionSets=[{name:"가",path:"data/a.jsonl",dir:"data",n:9,rows:R(9)},{name:"나",path:"data/b.jsonl",dir:"data",n:2,rows:R(2)}];
+  const see=v=>{$("sQ").value=v;setupFill();return[P.hidden,P.querySelector("b")?.textContent,[...P.querySelectorAll("li")].map(e=>e.textContent)]};o.pv=[see(""),see("data/b.jsonl"),see("data/a.jsonl")];
+  P.querySelector("button").click();o.pv.push(location.hash,$("qsMeta").textContent);location.hash="setup";route();DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
  o.judges=[...$("sJudge").options].map(x=>x.textContent);
  {const b=$("pfTip").querySelector("button"),v=()=>getComputedStyle($("pfTipT")).display!=="none",esc=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})),wait=n=>new Promise(r=>setTimeout(r,n));document.activeElement.blur();o.tip=[v()];
   b.click();o.tip.push(v());b.click();o.tip.push(v());b.click();esc();o.tip.push(v());b.click();$("jgTip").querySelector("button").click();o.tip.push(v(),$("jgTip").classList.contains("on"));document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push($("jgTip").classList.contains("on"));
@@ -1946,6 +1960,13 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
+    first3 = ["질문0→문서에 없음", "질문1→답1", "질문2→답2"]
+    assert o["pv"][0][0] is True  # 안 고르면 미리보기도 없다
+    assert o["pv"][1:3] == [
+        [False, "질문 2개", first3[:2]],
+        [False, "질문 9개", first3],
+    ]
+    assert o["pv"][3] == "#questions"
     assert o["qm"] == ["봇 설명서", "채점", "비교"]  # ?는 칸 이름이 아니라 제목 옆에만
     assert o["judges"] == [
         "규칙 채점 · 글자와 숫자만 비교, 무료",
