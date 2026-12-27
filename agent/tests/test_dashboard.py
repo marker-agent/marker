@@ -1630,7 +1630,7 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     assert o["lng"] == [1, True, True, True, 1]
     # 120개여도 최근 50개만 그리고, 위 숫자는 전체를 센다
     assert o["many"] == [50, "70", True, "120/200", "30", 30, True, 0, 50, "70"]
-    assert o["key"] == [["분홍", "노랑"], ["빨강", "노랑"]] and o["hidden"] is False
+    assert o["key"] == [["빨강", "노랑"], ["빨강", "노랑"]] and o["hidden"] is False
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
 
 
@@ -2166,7 +2166,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["ring"] == {
         "light": ["solid rgb(31, 122, 77)"],
         "dark": ["solid rgb(198, 244, 50)"],
-        "darkplus": ["solid rgb(95, 201, 143)"],
+        "darkplus": ["solid rgb(232, 228, 217)"],
     }
     # 옵션 검색칸: 돋보기는 안내 글자가 아니라 배경 그림이라 커서와 겹치지 않는다
     assert o["find"] == [True, True, True]

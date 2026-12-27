@@ -4292,5 +4292,70 @@ rep(
     "var(--mkp) 70%",
 )
 
+# Dark+는 크림색, 초록은 상태 글씨와 로고에만. 정답 쪽 줄은 빨강
+rep(
+    ":root[data-theme=darkplus]{--lime:#5fc98f;--good:#5fc98f;--lrgb:95,201,143;--mky:#d6c267;--mkp:#dc7f9f;",
+    ":root[data-theme=darkplus]{--lime:#e8e4d9;--good:#5fc98f;--logo:#5fc98f;--bar:#e8e4d9;--knob:#1a1a1a;--lrgb:232,228,217;--mky:#d6c267;--mkp:#d25f5a;",
+)
+rep(
+    "--mky:#e6cf00;--mkp:#ff4f93;",
+    "--mky:#e6cf00;--mkp:#ff3b3b;--bar:var(--good);--logo:var(--lime);--knob:#fff;",
+)
+t = t.replace('<path fill="var(--lime)"', '<path fill="var(--logo)"')
+rep(
+    ".rbar{position:absolute;left:0;top:0;width:2px;background:var(--good)",
+    ".rbar{position:absolute;left:0;top:0;width:2px;background:var(--bar)",
+)
+t = t.replace(
+    "box-shadow:inset 3px 0 0 var(--good)", "box-shadow:inset 3px 0 0 var(--bar)"
+)
+t = t.replace("accent-color:var(--good)", "accent-color:var(--bar)")
+rep(
+    ".sw input:checked+i{background:var(--good)}",
+    ".sw input:checked+i{background:var(--bar)}.sw input:checked+i::after{background:var(--knob)}",
+)
+rep(
+    "정답 쪽은 분홍, 봇 답 쪽은 노랑",
+    "정답 쪽은 빨강, 봇 답 쪽은 노랑",
+)
+rep(
+    '${c==="miss"?`<span class="nlt">${esc(n)}</span><span class="ndk">분홍</span>`:esc(n)}',
+    "${esc(n)}",
+)
+rep(
+    ":root[data-theme=light] .ndk,:root:not([data-theme=light]) .nlt{display:none}",
+    "",
+)
+
+rep(
+    "--mkp:#ff3b3b;",
+    "--mkp:#ff3b3b;--mkg:#b2de1c;",
+)
+rep(
+    "--mkp:#d25f5a;",
+    "--mkp:#d25f5a;--mkg:#0f9f57;",
+)
+rep(
+    "#0f9f57 70%",
+    "var(--mkg) 70%",
+)
+rep(
+    ".req{font-style:normal;color:var(--red)}",
+    ".req{font-style:normal;font-weight:600;color:var(--red)}",
+)
+
+rep(
+    "--mkp:#ff3b3b;--mkg:#b2de1c;",
+    "--mkp:#ff3b3b;",
+)
+rep(
+    "--mkp:#d25f5a;--mkg:#0f9f57;",
+    "--mkp:#d25f5a;--mkg:rgba(15,159,87,.6);",
+)
+rep(
+    ":root{--mkr:rgba(229,48,76,.6);--mkg:rgba(15,159,87,.6)}",
+    ":root{--mkr:rgba(229,48,76,.6);--mkg:#b2de1c}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
