@@ -307,6 +307,8 @@ JUDGE_NOTES = {
     "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
     "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
 }
+# 고르는 목록에서 이름 옆에 붙는 한마디
+JUDGE_HINTS = {"m0": "글자와 숫자만 비교, 무료", "m2": "뜻까지 비교"}
 HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
@@ -716,6 +718,7 @@ def setup_options(bots_dir=None) -> dict:
                 "name": n,
                 "label": JUDGE_NAMES.get(n, n),
                 "note": JUDGE_NOTES.get(n, ""),
+                "hint": JUDGE_HINTS.get(n, ""),
                 "hidden": n in HIDDEN_JUDGES,
             }
             for n in JUDGES

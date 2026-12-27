@@ -1843,12 +1843,12 @@ def test_고른_봇은_번호가_밀려도_그_봇이다(tmp_path):
 
 
 BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
- const o={},$=i=>document.getElementById(i),B=(name,version,full)=>({name,version,full,file:full,path:"bots/"+full,url:"http://"+full,headers:[],example:false,profile:{}}),sent=[];
+ const o={},$=i=>document.getElementById(i),vis=e=>!!e.offsetParent&&getComputedStyle(e).visibility!=="hidden",B=(name,version,full)=>({name,version,full,file:full,path:"bots/"+full,url:"http://"+full,headers:[],example:false,profile:{}}),sent=[];
  const txt=()=>[...$("sBot").options].map(x=>x.textContent),two=[B("나","v1","b.json"),B("다","v1","c.json")];
  window.pywebview={api:{check_bot:f=>new Promise(ok=>o.reply=x=>{delete o.reply;ok(x)}),add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
  DATA.setup.bots=two;$("sBot").innerHTML="";$("askBot").innerHTML="";location.hash="ask";route();$("askBot").value="1";location.hash="setup";route();dispatchEvent(new Event("pywebviewready"));
  o.list=txt();o.conn=[$("conn").open,$("conn").contains($("sUrl")),$("conn").contains($("sWait")),$("conn").contains($("sHead")),$("conn").contains($("sBot"))];
- o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].filter(e=>e.offsetParent||e.closest("dialog")).map(e=>e.parentNode.childNodes[0].textContent.trim());
+ o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].filter(e=>vis(e)||e.closest("dialog")).map(e=>e.parentNode.childNodes[0].textContent.trim());
  $("bNew").click();o.open=$("bAdd").open;const F=$("bForm"),go=async u=>{F.elements.name.value="가";F.elements.url.value=u;F.requestSubmit();await new Promise(r=>setTimeout(r,20))};
  const tick=()=>new Promise(r=>setTimeout(r,20)),see=()=>[$("bMsg").textContent,$("bDet").textContent,$("bTry").disabled,F.querySelector("details").open,document.activeElement.name||""];
  $("bTry").click();o.wait=see().slice(0,3);o.reply({ok:false,error:"답을 못 읽었어요",field:"answer",detail:"{'reply'}"});await tick();o.miss=see();
@@ -1866,8 +1866,12 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  b.click();key("Home");key("Delete");o.del=[$("bxAsk").open,$("bxN").textContent];left=[];$("bxYes").click();await tick();o.none=[$("sBotT").textContent,b.disabled,$("sGo").disabled];
  DATA.setup.bots=[B("많음","v1","m.json"),...two];$("sBot").innerHTML=botOpts();DATA.setup.bots=Array.from({length:40},(_,i)=>B("봇"+i,"v1",i+".json"));$("sBot").innerHTML=botOpts();setupFill();b.click();key("End");o.many=[P.scrollHeight>P.clientHeight,P.offsetHeight<=321,P.scrollTop>0];key("Escape");o.many.push(P.hidden);
  DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
- {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},vis=e=>!!e.offsetParent;
-  $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQ")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";src("docs");await startCheck();
+ o.judges=[...$("sJudge").options].map(x=>x.textContent);
+ {const b=$("pfTip").querySelector("button"),v=()=>getComputedStyle($("pfTipT")).display!=="none",esc=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})),wait=n=>new Promise(r=>setTimeout(r,n));document.activeElement.blur();o.tip=[v()];
+  b.click();o.tip.push(v());b.click();o.tip.push(v());b.click();esc();o.tip.push(v());b.click();$("jgTip").querySelector("button").click();o.tip.push(v(),$("jgTip").classList.contains("on"));document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push($("jgTip").classList.contains("on"));
+  $("pfTip").dispatchEvent(new MouseEvent("mouseenter"));await wait(200);o.tip.push(v());$("pfTip").dispatchEvent(new MouseEvent("mouseleave"));await wait(250);o.tip.push(v())}
+ {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},at=()=>["sJudge","sGo","pf","pfTip"].map(i=>{const r=$(i).getBoundingClientRect();return[r.top,r.height]}).concat($("v-setup").scrollHeight,$("pfTipT").textContent).join();
+  $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQ")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";const p0=at();src("docs");await startCheck();o.still=[p0===at()];src("mine");$("sQ").value="";setupFill();const p1=at();src("docs");o.still.push(p1===at());$("sQ").value="q.jsonl";
   o.src.push([vis($("sQ")),vis($("qDocs")),$("sGo").disabled,$("qDocs").querySelector(".btn").disabled,o.start],$("qdL").querySelectorAll("input").length,document.querySelectorAll("#pf .dreq")[0].offsetParent!==null);
   $("qdL").querySelectorAll("input")[7].click();$("qdF").value="문서4";$("qdF").dispatchEvent(new Event("input"));o.src.push($("qdN").textContent,$("qdL").querySelectorAll("input").length);
   src("mine");o.src.push([vis($("sQ")),$("sQ").value,$("sGo").disabled,vis(document.querySelector("#pf .dreq"))])}
@@ -1915,6 +1919,14 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
+    assert o["judges"] == [
+        "규칙 채점 · 글자와 숫자만 비교, 무료",
+        "AI 채점 (기본) · 뜻까지 비교",
+        "문서 근거로 채점 (준비 중) · 문서를 다시 읽고 확인",
+    ]
+    # ? 도움말: 누르면 고정되고 다시 누르거나 Esc · 바깥으로 닫힌다. 하나만 열린다. 올리면 보이고 벗어나면 닫힌다
+    assert o["tip"] == [False, True, False, False, False, True, False, True, False]
+    assert o["still"] == [True, True]  # 질문 방식을 바꿔도 다른 칸의 자리와 글은 그대로
     # 문서로 질문 만들기: 고르는 화면만 있고 만들기 · 검사 시작은 안 눌린다. 내 시험지로 돌아오면 그대로다
     assert o["src"] == [
         [True, False, False],

@@ -2933,5 +2933,133 @@ rep(
     ".qsrc,.qdocs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}.qdocs[hidden],#setf.docs .qmine,#setf:not(.docs) .dreq{display:none}.form .qsrc .radio input{width:auto;height:auto;padding:0}.form .radio:has(input:focus-visible){outline:1.5px solid var(--lime);outline-offset:-1px}\n.qdl{max-height:190px;overflow:auto;border:1px solid var(--hair);border-radius:6px;padding:4px}.form .qdl label{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:5px;font-size:13px;color:var(--ink);cursor:pointer}.qdl label:hover{background:var(--bg2)}.form .qdl input{flex:none;width:15px;height:15px;padding:0;margin:0;accent-color:var(--good)}.qdl span{min-width:0;overflow-wrap:anywhere}.qdl p{margin:0;padding:6px 8px;font-size:12px;color:var(--mute)}\n.qdm{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding-top:24px}.qdm p{margin:0;font-size:13px;line-height:1.7;color:var(--ink)}\n</style>",
 )
 
+# 봇 설명서: 제목 옆 글을 ? 설명으로 옮긴다
+rep(
+    '<small id="pfH">비워도 돼요. MARKER만 보는 메모예요</small>',
+    '<div class="tipw" id="pfTip"><button type="button" class="qm" aria-label="봇 설명서가 뭐예요?" aria-describedby="pfTipT">?</button><div class="tip" role="tooltip" id="pfTipT">어떤 봇인지 적어 두면, 문서로 질문을 만들 때 이 봇에 더 맞는 질문이 나와요. (질문 만들기는 준비 중)<br><span id="pfH">비워도 돼요.</span> 적어도 봇은 바뀌지 않아요.</div></div>',
+)
+rep(
+    '$("pfH").textContent=d?"주제와 대상에 맞춰 질문을 만들어요":"비워도 돼요. MARKER만 보는 메모예요";',
+    '$("pfH").textContent=d?"주제와 대상은 꼭 적어 주세요.":"비워도 돼요.";',
+)
+rep(
+    "/* 질문을 어디서: 내 시험지(지금",
+    '/* ? 설명: 올리거나 누르거나 Tab으로 가면 보인다 (CSS). Esc로 닫고, 벗어났다 오면 다시 보인다 */\n{const w=$("pfTip"),b=w.querySelector("button"),off=x=>w.classList.toggle("off",x);b.addEventListener("click",()=>{off(false);b.focus()});for(const n of["mouseenter","focusin","focusout"])w.addEventListener(n,()=>off(false));b.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();off(true)}})}\n/* 질문을 어디서: 내 시험지(지금',
+)
+rep(
+    "</style>",
+    ".tipw{position:relative;display:inline-flex}.qm{all:unset;box-sizing:border-box;width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--hair2);border-radius:4px;font-size:12px;line-height:1;color:var(--mute);cursor:help}.qm:hover{color:var(--ink);border-color:var(--ink)}.qm:focus-visible{outline:2px solid var(--lime);outline-offset:2px}\n.tip{display:none;position:absolute;z-index:3;top:calc(100% + 6px);left:0;width:min(340px,60vw);box-sizing:border-box;padding:11px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;font-weight:400;line-height:1.65}.tipw:not(.off):is(:hover,:focus-within) .tip{display:block}.pfh .tip span{margin:0;font-size:inherit;color:inherit}\n</style>",
+)
+
+# 채점기 목록: 이름 옆에 무엇을 비교하는지
+rep(
+    '>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>',
+    '>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}${j.hint?" · "+esc(j.hint):""}</option>',
+)
+rep(
+    "'<option disabled>문서 근거로 채점 (준비 중)</option>'",
+    "'<option disabled>문서 근거로 채점 (준비 중) · 문서를 다시 읽고 확인</option>'",
+)
+
+# ? 도움말을 봇 설명서 · 채점기에 같은 모양으로. 질문 방식을 바꿔도 글과 자리가 그대로이게 두 화면을 겹쳐 둔다
+rep(
+    '<div class="tipw" id="pfTip"><button type="button" class="qm" aria-label="봇 설명서가 뭐예요?" aria-describedby="pfTipT">?</button><div class="tip" role="tooltip" id="pfTipT">어떤 봇인지 적어 두면, 문서로 질문을 만들 때 이 봇에 더 맞는 질문이 나와요. (질문 만들기는 준비 중)<br><span id="pfH">비워도 돼요.</span> 적어도 봇은 바뀌지 않아요.</div></div>',
+    '<span class="tipw" id="pfTip"><button type="button" class="qm" aria-label="봇 설명서 도움말" aria-expanded="false" aria-describedby="pfTipT">?</button><span class="tip" role="tooltip" id="pfTipT"><b>적어 두면 뭐가 좋아요?</b><span>문서로 질문을 만들 때 이 봇에 더 맞는 질문이 나와요. (질문 만들기는 준비 중)</span><span>내 시험지로 검사할 때는 비워도 돼요. 적어도 봇은 바뀌지 않아요.</span></span></span>',
+)
+rep(
+    '$("pfH").textContent=d?"주제와 대상은 꼭 적어 주세요.":"비워도 돼요.";',
+    "",
+)
+rep(
+    '<label>채점기<select id="sJudge"></select><small class="jnote" id="sJudgeH"></small></label>',
+    '<div class="fld"><div class="lbt"><label for="sJudge">채점기</label><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점기 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></div><select id="sJudge"></select></div>',
+)
+rep(
+    '          <p class="note wide">문서 근거로 채점하는 기능은 준비 중이에요. 지금은 질문 파일의 정답 기준으로 채점해요.</p>\n',
+    "",
+)
+rep(
+    ' $("sJudgeH").textContent=judgeOf(j).note||"";\n',
+    "",
+)
+rep(
+    '<div class="qdocs wide" id="qDocs" hidden>',
+    '<div class="qpan wide"><div class="qdocs" id="qDocs">',
+)
+rep(
+    "질문 만들기 (준비 중)</button></div></div>\n",
+    '질문 만들기 (준비 중)</button></div></div>\n          <div class="qmine" id="qMine">\n',
+)
+rep(
+    '<div class="fld wide qmine"><label for="sQ">',
+    '<div class="fld wide"><label for="sQ">',
+)
+rep(
+    '<label class="qmine">질문 개수',
+    "<label>질문 개수",
+)
+rep(
+    '<label class="ck wide qmine"><input type="checkbox" id="sClar"><span><b>되묻기 켜기</b><small id="sClarH"></small></span></label>\n',
+    '<label class="ck wide"><input type="checkbox" id="sClar"><span><b>되묻기 켜기</b><small id="sClarH"></small></span></label>\n          </div></div>\n',
+)
+rep(
+    '$("qDocs").hidden=!d;',
+    "",
+)
+rep(
+    'if(byDocs())$("sCmd").textContent=$("sNote").textContent="";',
+    "",
+)
+rep(
+    ".qdocs[hidden],#setf.docs .qmine,#setf:not(.docs) .dreq{display:none}",
+    "#setf:not(.docs) .dreq{display:none}.qpan{display:grid}.qpan>*{grid-area:1/1;min-width:0}.qmine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;align-content:start}#setf.docs :is(.qmine,#sCmd,#sNote),#setf:not(.docs) .qdocs{visibility:hidden}@media(max-width:760px){.qmine,.qdocs,.qsrc{grid-template-columns:minmax(0,1fr)}}",
+)
+rep(
+    ".qdl{max-height:190px;",
+    ".qdl{height:150px;box-sizing:border-box;",
+)
+rep(
+    ".qdm{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding-top:24px}",
+    ".qdm{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding-top:24px}.qdocs{align-content:start}",
+)
+rep(
+    '/* ? 설명: 올리거나 누르거나 Tab으로 가면 보인다 (CSS). Esc로 닫고, 벗어났다 오면 다시 보인다 */\n{const w=$("pfTip"),b=w.querySelector("button"),off=x=>w.classList.toggle("off",x);b.addEventListener("click",()=>{off(false);b.focus()});for(const n of["mouseenter","focusin","focusout"])w.addEventListener(n,()=>off(false));b.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();off(true)}})}\n',
+    '/* ? 도움말: 올리면 잠깐 뒤에, Tab으로 가면 바로 뜬다. 누르면 고정되고 다시 누르거나 바깥 · Esc로 닫는다. 아래 칸을 안 가리게 위에 띄우고, 자리가 없으면 아래에 */\n{const all=[];document.querySelectorAll(".tipw").forEach(w=>{const b=w.querySelector("button"),t=w.querySelector(".tip");let pin=false,tm=0;\n const hide=()=>{clearTimeout(tm);pin=false;w.classList.remove("on");b.setAttribute("aria-expanded","false")};\n const show=()=>{clearTimeout(tm);all.forEach(x=>x.w!==w&&x.hide());w.classList.add("on");w.classList.remove("below");w.classList.toggle("below",t.getBoundingClientRect().top<document.querySelector(".main").getBoundingClientRect().top+4);b.setAttribute("aria-expanded","true")};\n all.push({w,hide});w.addEventListener("mouseenter",()=>{clearTimeout(tm);tm=setTimeout(show,120)});w.addEventListener("mouseleave",()=>{clearTimeout(tm);if(!pin&&!b.matches(":focus-visible"))tm=setTimeout(hide,150)});\n b.addEventListener("focus",()=>{if(b.matches(":focus-visible"))show()});b.addEventListener("blur",()=>{if(!w.matches(":hover"))hide()});\n b.addEventListener("click",()=>{if(pin)hide();else{show();pin=true}})});\n const any=()=>all.find(x=>x.w.classList.contains("on"));\n addEventListener("keydown",e=>{const o=e.key==="Escape"&&any();if(o){e.stopPropagation();e.preventDefault();o.hide()}},true);\n addEventListener("pointerdown",e=>{const o=any();if(o&&!o.w.contains(e.target))o.hide()},true)}\n',
+)
+rep(
+    ".tipw{position:relative;display:inline-flex}.qm{all:unset;box-sizing:border-box;width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--hair2);border-radius:4px;font-size:12px;line-height:1;color:var(--mute);cursor:help}.qm:hover{color:var(--ink);border-color:var(--ink)}.qm:focus-visible{outline:2px solid var(--lime);outline-offset:2px}\n.tip{display:none;position:absolute;z-index:3;top:calc(100% + 6px);left:0;width:min(340px,60vw);box-sizing:border-box;padding:11px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;font-weight:400;line-height:1.65}.tipw:not(.off):is(:hover,:focus-within) .tip{display:block}.pfh .tip span{margin:0;font-size:inherit;color:inherit}\n",
+    '.tipw{position:relative;display:inline-flex}.pfh .tipw{margin:0 0 0 -2px}.lbt{display:flex;align-items:center;gap:6px;min-height:18px}\n.qm{all:unset;position:relative;box-sizing:border-box;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--hair2);border-radius:5px;font-size:11.5px;font-weight:600;line-height:1;color:var(--mute);cursor:pointer;transition:background .12s,color .12s,border-color .12s}.qm::after{content:"";position:absolute;inset:-5px}.qm:hover,.tipw.on .qm{background:var(--ink);border-color:var(--ink);color:var(--bg)}.qm:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}\n.tip{display:none;position:absolute;z-index:4;bottom:calc(100% + 10px);left:-14px;width:min(318px,70vw);box-sizing:border-box;padding:13px 16px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:left;white-space:normal;cursor:default;-webkit-user-select:text;user-select:text}.tipw.on .tip{display:grid;gap:7px;animation:tipin .12s ease-out}.tipw.below .tip{bottom:auto;top:calc(100% + 10px)}\n.tip::before{content:"";position:absolute;left:18px;bottom:-5.5px;width:9px;height:9px;background:var(--bg);border:solid var(--hair2);border-width:0 1px 1px 0;transform:rotate(45deg)}.tipw.below .tip::before{bottom:auto;top:-5.5px;border-width:1px 0 0 1px}.tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:11px}.tipw.below .tip::after{top:auto;bottom:100%}\n.tipw .tip b{font-size:13px;font-weight:600;line-height:1.5;color:var(--ink)}.tipw .tip span{margin:0;font-size:12.5px;font-weight:400;line-height:1.6;color:var(--mute)}.tip u{display:block;text-decoration:none;font-weight:500;color:var(--ink)}@keyframes tipin{from{opacity:0;transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.tipw.on .tip{animation:none}}\n',
+)
+
+# .docs는 문서 목록 모양과 이름이 겹쳐 1px 밀렸다. 고른 채점기 칸에는 이름만 보인다
+rep(
+    'classList.toggle("docs",d)',
+    'classList.toggle("bydoc",d)',
+)
+rep(
+    "#setf:not(.docs) .dreq{display:none}",
+    "#setf:not(.bydoc) .dreq{display:none}",
+)
+rep(
+    "#setf.docs :is(.qmine,#sCmd,#sNote),#setf:not(.docs) .qdocs{visibility:hidden}",
+    "#setf.bydoc :is(.qmine,#sCmd,#sNote),#setf:not(.bydoc) .qdocs{visibility:hidden}#setf.bydoc :is(#sCmd,#sNote){overflow:hidden}selectedcontent small{display:none}selectedcontent{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sJudge option small{font-size:12px;color:inherit;opacity:.8}",
+)
+rep(
+    '$("sJudge").innerHTML=S.judges.filter',
+    '$("sJudge").innerHTML="<button><selectedcontent></selectedcontent></button>"+S.judges.filter',
+)
+rep(
+    '${j.hint?" · "+esc(j.hint):""}</option>',
+    '${j.hint?`<small> · ${esc(j.hint)}</small>`:""}</option>',
+)
+rep(
+    "문서 근거로 채점 (준비 중) · 문서를 다시 읽고 확인</option>",
+    "문서 근거로 채점 (준비 중)<small> · 문서를 다시 읽고 확인</small></option>",
+)
+rep(
+    'const d=byDocs();$("setf").classList.toggle("bydoc",d)',
+    'const d=byDocs();["sNote","sCmd"].forEach(i=>{const e=$(i);e.style.height=d?getComputedStyle(e).height:""});$("setf").classList.toggle("bydoc",d)',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
