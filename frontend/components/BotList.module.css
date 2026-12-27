@@ -1,6 +1,8 @@
 /* 흰 종이 한 장을 세로줄 하나로 나눠요. 왼쪽은 고르기, 오른쪽은 고른 봇 */
 .split {
+  height: 600px; /* 어떤 봇을 골라도 상자 크기가 같아요 */
   display: grid;
+  grid-template-rows: 100%;
   grid-template-columns: 300px minmax(0, 1fr);
   border-radius: var(--radius);
   background: var(--color-paper);
@@ -8,7 +10,6 @@
 
 .list {
   min-width: 0;
-  min-height: 460px;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--color-line);
@@ -28,6 +29,7 @@
 
 /* 늘 열 줄 높이라, 봇이 적은 쪽에서도 아래 화살표가 같은 자리에 있어요 */
 .list ul {
+  flex: 1;
   margin: 0;
   padding: var(--space-2) 0;
   list-style: none;
@@ -83,7 +85,7 @@
 
 .detail {
   min-width: 0;
-  padding: 32px 36px 22px;
+  padding: 26px 36px 12px;
   display: flex;
   flex-direction: column;
 }
@@ -98,6 +100,12 @@
   line-height: 1.35;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* 봇 정보: 왼쪽은 이름, 오른쪽은 적은 내용 */
@@ -128,12 +136,12 @@
   margin: 0;
 }
 
-/* 긴 지시문은 네 줄까지만 */
+/* 긴 지시문은 두 줄까지만 */
 .cut {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 2;
 }
 
 .info dd > b {
@@ -146,8 +154,7 @@
 }
 
 .links {
-  margin-top: auto;
-  padding-top: 22px;
+  padding-top: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   gap: 0 22px;
@@ -156,6 +163,8 @@
 /* 좁은 화면: 목록과 고른 봇을 한 번에 하나씩 */
 @media (max-width: 760px) {
   .split {
+    height: auto;
+    grid-template-rows: auto;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -175,7 +184,6 @@
   }
 
   .detail {
-    min-height: 380px;
     padding: 10px 22px 14px;
   }
 

@@ -10,7 +10,7 @@ import { RunLink } from "./RunStatus";
 import ui from "./ui.module.css";
 import styles from "./BotList.module.css";
 
-const LONG = 150; // 이보다 긴 지시문은 앞부분만 보여 줘요
+const LONG = 90; // 이보다 긴 지시문은 앞부분만 보여 줘요
 
 type Props = {
   versions: Bot[]; // 먼저 등록한 것부터
@@ -35,7 +35,7 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
   // 주소는 꼭 적는 칸이라, 없으면 예시 화면이 남겨 두지 않은 거예요
   const none = bot.endpoint ? "안 적었어요" : "예시 화면이라 남겨 두지 않았어요";
   const { topic, audience, must, must_not, instructions } = bot.profile ?? {};
-  const long = instructions && (instructions.length > LONG || instructions.split("\n").length > 4);
+  const long = instructions && (instructions.length > LONG || instructions.split("\n").length > 2);
   const info = [
     ["주제", topic],
     ["대상", audience],
@@ -52,53 +52,56 @@ export default function BotDetail({ versions, runs, onBack }: Props) {
       </button>
       <h2>{bot.name}</h2>
 
-      <dl className={styles.info}>
-        {info.map(([label, text]) => (
-          <div key={label}>
-            <dt>{label}</dt>
+      {/* 상자 크기는 늘 같아요. 내용이 더 길면 이 안에서만 내려요 */}
+      <div className={styles.body} tabIndex={0} role="group" aria-label="봇 정보">
+        <dl className={styles.info}>
+          {info.map(([label, text]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {!text ? (
+                  <span className={styles.none}>{none}</span>
+                ) : label === "지시문" && long ? (
+                  <>
+                    <p className={open ? undefined : styles.cut}>{text}</p>
+                    <button
+                      type="button"
+                      className={ui.go}
+                      aria-expanded={open}
+                      onClick={() => setOpen(!open)}
+                    >
+                      {open ? "접기" : "모두 보기"}
+                    </button>
+                  </>
+                ) : (
+                  text
+                )}
+              </dd>
+            </div>
+          ))}
+          <div>
+            <dt>버전</dt>
             <dd>
-              {!text ? (
-                <span className={styles.none}>{none}</span>
-              ) : label === "지시문" && long ? (
+              {bot.version}
+              {rows.length > 1 && <span className={styles.none}> (지금까지 {rows.length}개)</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>정답률</dt>
+            <dd>
+              {shown && shown.done.correctRate !== null ? (
                 <>
-                  <p className={open ? undefined : styles.cut}>{text}</p>
-                  <button
-                    type="button"
-                    className={ui.go}
-                    aria-expanded={open}
-                    onClick={() => setOpen(!open)}
-                  >
-                    {open ? "접기" : "모두 보기"}
-                  </button>
+                  <b>{percent(shown.done.correctRate)}</b>
+                  {shown.bot !== bot && <span className={styles.none}> ({shown.bot.version})</span>}
                 </>
               ) : (
-                text
+                <span className={styles.none}>아직 없어요</span>
               )}
             </dd>
           </div>
-        ))}
-        <div>
-          <dt>버전</dt>
-          <dd>
-            {bot.version}
-            {rows.length > 1 && <span className={styles.none}> (지금까지 {rows.length}개)</span>}
-          </dd>
-        </div>
-        <div>
-          <dt>정답률</dt>
-          <dd>
-            {shown && shown.done.correctRate !== null ? (
-              <>
-                <b>{percent(shown.done.correctRate)}</b>
-                {shown.bot !== bot && <span className={styles.none}> ({shown.bot.version})</span>}
-              </>
-            ) : (
-              <span className={styles.none}>아직 없어요</span>
-            )}
-          </dd>
-        </div>
-      </dl>
-      <RateChart points={points} />
+        </dl>
+        <RateChart points={points} />
+      </div>
 
       <div className={styles.links}>
         {shown && <RunLink run={shown.done} />}
