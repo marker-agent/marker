@@ -3061,5 +3061,53 @@ rep(
     'const d=byDocs();["sNote","sCmd"].forEach(i=>{const e=$(i);e.style.height=d?getComputedStyle(e).height:""});$("setf").classList.toggle("bydoc",d)',
 )
 
+# 비교 화면의 ?도 같은 모양 · 같은 동작으로. .tip 이름이 겹쳐 비교 말풍선이 깨져서 새 모양은 .tipw 안에만 건다
+rep(
+    '<span class="tq"><button type="button" aria-label="이 화면 설명" aria-expanded="false" aria-controls="tCmp">?</button><span class="tip" id="tCmp">\n       <span class="tl"><b>비교하는 법</b>같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>\n       <span class="tl"><b>질문마다 보기</b>질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.</span>\n       <span class="tl" id="tSave"><b>파일로 저장</b>받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span>',
+    '<span class="tipw" id="cmpTip"><button type="button" class="qm" aria-label="비교 도움말" aria-expanded="false" aria-describedby="tCmp">?</button><span class="tip" role="tooltip" id="tCmp"><b>비교는 어떻게 해요?</b><span><u>두 검사 고르기</u> 같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span><span><u>질문마다 보기</u> 질문을 누르면 이전 답과 이후 답이 나란히 나와요. 나빠진 질문이 맨 위에 있고, 위아래 화살표 키로도 넘겨요.</span><span id="tSave"><u>파일로 저장</u> 받는 사람은 MARKER 없이 브라우저로 열 수 있어요. 질문과 문서 내용이 그대로 들어가니 회사 밖으로 보낼 때는 조심해 주세요.</span></span></span>',
+)
+rep(
+    ".tq{position:relative;z-index:30}\n.tq>button{all:unset;box-sizing:border-box;cursor:pointer;width:18px;height:18px;display:grid;place-items:center;border:1px solid var(--dim);border-radius:2px;font:600 11px/1 var(--ff);color:var(--mute)}\n.tq>button:hover,.tq>button:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tq>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}\n.tq>.tip{position:absolute;top:100%;left:0;margin:8px 0 0;width:320px;padding:12px 14px;background:var(--ink);color:var(--bg);border-radius:2px;font:400 12.5px/1.55 var(--ff);word-break:keep-all;display:none}\n.tq.on>.tip{display:block}.tq.on>button{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tl{display:block}.tl+.tl{margin-top:9px}.tl b{display:block;font-weight:600}",
+    "",
+)
+rep(
+    '/* 네모 "?" 설명: 누르면 열리고, 다시 누르거나 바깥을 누르거나 Esc면 닫힌다 */\n{const tq=(q,on)=>{q.classList.toggle("on",on);q.querySelector("button").setAttribute("aria-expanded",on)},shut=x=>document.querySelectorAll(".tq.on").forEach(q=>q!==x&&tq(q,false));\ndocument.addEventListener("click",e=>{const q=e.target.closest(".tq");shut(q);if(q&&e.target.closest("button"))tq(q,!q.classList.contains("on"))});\ndocument.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});addEventListener("hashchange",()=>shut())}\n',
+    "",
+)
+rep(
+    '.tip{display:none;position:absolute;z-index:4;bottom:calc(100% + 10px);left:-14px;width:min(318px,70vw);box-sizing:border-box;padding:13px 16px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:left;white-space:normal;cursor:default;-webkit-user-select:text;user-select:text}.tipw.on .tip{display:grid;gap:7px;animation:tipin .12s ease-out}.tipw.below .tip{bottom:auto;top:calc(100% + 10px)}\n.tip::before{content:"";position:absolute;left:18px;bottom:-5.5px;width:9px;height:9px;background:var(--bg);border:solid var(--hair2);border-width:0 1px 1px 0;transform:rotate(45deg)}.tipw.below .tip::before{bottom:auto;top:-5.5px;border-width:1px 0 0 1px}.tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:11px}.tipw.below .tip::after{top:auto;bottom:100%}\n.tipw .tip b{font-size:13px;font-weight:600;line-height:1.5;color:var(--ink)}.tipw .tip span{margin:0;font-size:12.5px;font-weight:400;line-height:1.6;color:var(--mute)}.tip u{display:block;text-decoration:none;font-weight:500;color:var(--ink)}',
+    '.tipw>.tip{display:none;position:absolute;z-index:4;bottom:calc(100% + 10px);left:-14px;width:min(318px,70vw);box-sizing:border-box;padding:13px 16px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:left;white-space:normal;cursor:default;-webkit-user-select:text;user-select:text}.tipw.on>.tip{display:grid;gap:7px;animation:tipin .12s ease-out}.tipw.below>.tip{bottom:auto;top:calc(100% + 10px)}\n.tipw>.tip::before{content:"";position:absolute;left:18px;bottom:-5.5px;width:9px;height:9px;background:var(--bg);border:solid var(--hair2);border-width:0 1px 1px 0;transform:rotate(45deg)}.tipw.below>.tip::before{bottom:auto;top:-5.5px;border-width:1px 0 0 1px}.tipw>.tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:11px}.tipw.below>.tip::after{top:auto;bottom:100%}\n.tipw>.tip b{font-size:13px;font-weight:600;line-height:1.5;color:var(--ink)}.tipw>.tip span{margin:0;font-size:12.5px;font-weight:400;line-height:1.6;color:var(--mute)}.tipw>.tip u{display:block;text-decoration:none;font-weight:500;color:var(--ink)}',
+)
+rep(
+    ".tipw{position:relative;display:inline-flex}",
+    ".tipw{position:relative;display:inline-flex}.tipw.on{z-index:30}",
+)
+rep(
+    ".tipw.on .tip{animation:none}",
+    ".tipw.on>.tip{animation:none}",
+)
+rep(
+    "if(o&&!o.w.contains(e.target))o.hide()},true)}",
+    'if(o&&!o.w.contains(e.target))o.hide()},true);addEventListener("hashchange",()=>all.forEach(x=>x.hide()))}',
+)
+
+# ?는 칸 이름이 아니라 제목 옆에 둔다
+rep(
+    '<div class="fld"><div class="lbt"><label for="sJudge">채점기</label><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점기 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></div><select id="sJudge"></select></div>',
+    '<label>채점기<select id="sJudge"></select></label>',
+)
+rep(
+    "<legend><span>채점</span></legend>",
+    '<legend class="lgt"><span>채점</span><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></legend>',
+)
+rep(
+    ".pfh .tipw{margin:0 0 0 -2px}.lbt{display:flex;align-items:center;gap:6px;min-height:18px}",
+    ".pfh .tipw{margin:0 0 0 -2px}.form legend.lgt{justify-content:flex-start;align-items:center;gap:8px}",
+)
+rep(
+    ".cmpT{display:flex;align-items:center;gap:10px}",
+    ".cmpT{display:flex;align-items:center;gap:8px}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

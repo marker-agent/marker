@@ -988,7 +988,7 @@ FONT_JS = """<script>addEventListener("load",()=>{const saved=[],looks=[];window
  o.opt.soon=["privacy","notify"].map(k=>{go(k);const s=sw(),n=looks.length;s.click();return[s.disabled,s.checked,looks.length===n,s.closest(".orow").querySelector(".soon")!==null]});
  o.opt.over=all.map(k=>{go(k);const b=$("obody");return b.scrollWidth-b.clientWidth});o.opt.rows=all.map(k=>{go(k);return document.querySelectorAll("#obody .orow").length});o.opt.text=all.map(k=>{go(k);return $("obody").textContent}).join(" ");
  $("optX").click();o.opt.closed=[$("opt").hidden,document.documentElement.classList.contains("compact")];
- location.hash="compare";route();const Q=document.querySelector(".tq"),tip=()=>$("tCmp").offsetParent!==null,qb=Q.querySelector("button");o.tip=[tip()];qb.click();o.tip.push(tip(),qb.getAttribute("aria-expanded"));qb.click();o.tip.push(tip());qb.click();document.querySelector("#v-compare h1").click();o.tip.push(tip());qb.click();dispatchEvent.call(document,new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));o.tip.push(tip());
+ location.hash="compare";route();const Q=$("cmpTip"),tip=()=>getComputedStyle($("tCmp")).display!=="none",qb=Q.querySelector("button");o.tip=[tip()];qb.click();o.tip.push(tip(),qb.getAttribute("aria-expanded"));{const T=$("tCmp"),b=T.getBoundingClientRect(),k=[...T.children].map(e=>e.getBoundingClientRect());o.box=k.every((r,i)=>r.top>=b.top&&r.bottom<=b.bottom&&r.right<=b.right&&(!i||r.top>=k[i-1].bottom))&&b.top>=main.getBoundingClientRect().top}qb.click();o.tip.push(tip());qb.click();document.querySelector("#v-compare h1").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push(tip());qb.click();dispatchEvent.call(document,new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));o.tip.push(tip());
  o.face=[getComputedStyle(document.body).fontFamily.split(",")[0],size()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
@@ -1038,6 +1038,7 @@ def test_글자_크기와_글꼴은_단축키와_옵션으로_바뀌고_저장�
     assert not re.search(r"\bm\d|undefined|null", o["opt"]["text"])
     # 비교의 "?": 눌러야 열리고, 다시 누르기 · 바깥 누르기 · Esc로 닫힌다
     assert o["tip"] == [False, True, "true", False, False, False]
+    assert o["box"] is True  # 글이 말풍선 상자 안에 있고 줄끼리 안 겹친다
     # Ctrl + 휠: 위로 크게, 아래로 작게. Ctrl 없이는 보통 스크롤, 아주 조금 움직인 건 아직 안 바뀜
     assert o["wheel"] == [True, "20", True, "18", False, "18", True, "18"]
     for size in o["saved"]:  # 화면이 보내는 크기를 저장 쪽도 모두 안다
@@ -1866,6 +1867,7 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  b.click();key("Home");key("Delete");o.del=[$("bxAsk").open,$("bxN").textContent];left=[];$("bxYes").click();await tick();o.none=[$("sBotT").textContent,b.disabled,$("sGo").disabled];
  DATA.setup.bots=[B("많음","v1","m.json"),...two];$("sBot").innerHTML=botOpts();DATA.setup.bots=Array.from({length:40},(_,i)=>B("봇"+i,"v1",i+".json"));$("sBot").innerHTML=botOpts();setupFill();b.click();key("End");o.many=[P.scrollHeight>P.clientHeight,P.offsetHeight<=321,P.scrollTop>0];key("Escape");o.many.push(P.hidden);
  DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
+ o.qm=[...document.querySelectorAll(".qm")].map(b=>b.closest(".tipw").previousElementSibling.textContent);
  o.judges=[...$("sJudge").options].map(x=>x.textContent);
  {const b=$("pfTip").querySelector("button"),v=()=>getComputedStyle($("pfTipT")).display!=="none",esc=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})),wait=n=>new Promise(r=>setTimeout(r,n));document.activeElement.blur();o.tip=[v()];
   b.click();o.tip.push(v());b.click();o.tip.push(v());b.click();esc();o.tip.push(v());b.click();$("jgTip").querySelector("button").click();o.tip.push(v(),$("jgTip").classList.contains("on"));document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push($("jgTip").classList.contains("on"));
@@ -1919,6 +1921,7 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
+    assert o["qm"] == ["봇 설명서", "채점", "비교"]  # ?는 칸 이름이 아니라 제목 옆에만
     assert o["judges"] == [
         "규칙 채점 · 글자와 숫자만 비교, 무료",
         "AI 채점 (기본) · 뜻까지 비교",
