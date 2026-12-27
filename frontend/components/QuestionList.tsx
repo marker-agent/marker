@@ -1,7 +1,9 @@
 "use client";
 // 시험지 질문 표. 종류로 거르면 주소(?type=…)가 바뀌고, 직접 추가한 질문은 맨 위에 보여요.
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Question, QuestionType } from "@/lib/api";
+import { getQuestions, type Question, type QuestionType } from "@/lib/api";
+import { useExams } from "@/lib/addedExams";
 import type { Exam } from "@/lib/runs";
 import { useAddedQuestions } from "@/lib/addedQuestions";
 import { TYPE_NAMES } from "@/lib/labels";
@@ -21,15 +23,24 @@ function goldLabel(q: Question): string {
 
 export default function QuestionList({
   examId,
-  exams,
-  questions,
+  exams: used,
+  questions: given,
 }: {
   examId?: number; // 지금 보는 시험지
   exams: Exam[];
   questions: Question[];
 }) {
   const { added, add } = useAddedQuestions(examId);
+  const { exams, added: uploaded } = useExams(used);
   const router = useRouter();
+
+  // 예시 화면에서 올린 시험지는 이 브라우저에만 있어서, 서버가 못 준 질문을 여기서 읽어요
+  const [own, setOwn] = useState<Question[]>([]);
+  const isOwn = given.length === 0 && uploaded.some((exam) => exam.questionSetId === examId);
+  useEffect(() => {
+    if (isOwn) getQuestions(examId).then(setOwn, () => {});
+  }, [isOwn, examId]);
+  const questions = isOwn ? own : given;
   const param = useSearchParams().get("type");
 
   const rows = [

@@ -1,21 +1,22 @@
 "use client";
 // 새 검사: 봇 → 시험지 → 질문 미리보기 → 검사 시작. marker ui의 새 검사와 같은 순서예요.
 // 위에서 둘을 고르면 아래 종이에 그 시험지가 보이고, 맨 아래 줄에서 시작해요.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   canMakeQuestions,
   getQuestions,
   makeQuestions,
   startRun,
-  uploadQuestionSet,
   type Bot,
   type Question,
 } from "@/lib/api";
+import { useExams } from "@/lib/addedExams";
 import { errorText } from "@/lib/errorText";
 import { orSoon } from "@/lib/orNotFound";
 import type { Exam } from "@/lib/runs";
 import NewBot from "./NewBot";
+import NewExam from "./NewExam";
 import Picker from "./Picker";
 import { PageLink } from "./PageSwap";
 import Tip from "./Tip";
@@ -32,7 +33,6 @@ const MAKE = "make"; // 시험지 목록 맨 위의 "문서로 새로 만들기"
 
 export default function NewCheck({ bots, exams: used, last, askedBot, askedExam }: Props) {
   const router = useRouter();
-  const file = useRef<HTMLInputElement>(null);
   const lastOf = (id: number) => last.find((run) => run.botId === id);
   const isChanged = (id: number) => Boolean(bots.find((b) => b.botId === id)?.documentsChanged);
 
@@ -44,15 +44,11 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
   const first = bots.some((bot) => bot.botId === askedBot) ? askedBot : last[0]?.botId;
   const [botId, setBotId] = useState(first ?? bots[0]?.botId ?? null);
   const [source, setSource] = useState<Source>(askedExam ? "own" : sourceFor(botId));
-  const [added, setAdded] = useState<Exam[]>([]);
-  const exams = [...added, ...used];
-  const [examId, setExamId] = useState(
-    used.some((exam) => exam.questionSetId === askedExam) ? askedExam : examFor(botId),
-  );
+  const { exams, add } = useExams(used);
+  const [examId, setExamId] = useState(askedExam || examFor(botId));
   const [preview, setPreview] = useState<{ examId: number; questions: Question[] | null }>();
   const [previewError, setPreviewError] = useState("");
-  const [uploadMessage, setUploadMessage] = useState("");
-  const [busy, setBusy] = useState<"upload" | "start" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const making = source === "make";
@@ -81,24 +77,8 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
     setExamId(examFor(id));
   }
 
-  async function upload(picked: File | undefined) {
-    if (!picked) return;
-    setBusy("upload");
-    setUploadMessage("");
-    try {
-      const set = await uploadQuestionSet(picked.name.replace(/\.[^.]+$/, ""), picked);
-      setAdded((now) => [set, ...now.filter((e) => e.questionSetId !== set.questionSetId)]);
-      setExamId(set.questionSetId);
-      setUploadMessage("시험지를 추가했어요");
-    } catch (e) {
-      setUploadMessage(errorText(e));
-    }
-    file.current.value = ""; // 고친 같은 파일을 다시 골라도 되게
-    setBusy(null);
-  }
-
   async function start() {
-    setBusy("start");
+    setBusy(true);
     setError("");
     try {
       if (making) {
@@ -113,7 +93,7 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
       router.push(`/runs/${runId}${base}`);
     } catch (e) {
       setError(errorText(e));
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -140,7 +120,8 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
         <section aria-labelledby="c1">
           <div className={styles.title}>
             <h2 id="c1">봇</h2>
-            <NewBot plain onAdded={(added) => pickBot(added.botId)} />
+            {/* 고른 시험지는 그대로 둬요 */}
+            <NewBot plain onAdded={(added) => setBotId(added.botId)} />
           </div>
           <Picker
             what="봇"
@@ -157,24 +138,13 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
             <Tip about="시험지">
               질문과 정답 모음이에요. 봇을 고친 뒤 같은 시험지로 검사하면 좋아졌는지 보여요.
             </Tip>
-            <p role="status" className={ui.done}>
-              {uploadMessage}
-            </p>
-            <button
-              type="button"
-              className={ui.go}
-              onClick={() => file.current.click()}
-              disabled={busy !== null}
-            >
-              {busy === "upload" ? "올리는 중…" : "+ 시험지 추가"}
-            </button>
-            <input
-              ref={file}
-              type="file"
-              accept=".jsonl"
-              aria-label="시험지 파일"
-              hidden
-              onChange={(event) => upload(event.target.files[0])}
+            <NewExam
+              plain
+              onAdded={(exam) => {
+                add(exam);
+                setSource("own");
+                setExamId(exam.questionSetId);
+              }}
             />
           </div>
           <Picker
@@ -239,7 +209,7 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
                   : "불러오는 중이에요…")}
           </p>
         )}
-        {!making && rows && used.some((e) => e.questionSetId === paper?.questionSetId) && (
+        {!making && rows && paper && (
           <PageLink href={`/exam?set=${paper.questionSetId}`} className={`${ui.go} ${styles.all}`}>
             전체 보기 →
           </PageLink>
@@ -252,9 +222,9 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
           type="button"
           onClick={start}
           className={ui.btnDark}
-          disabled={busy !== null || Boolean(missing)}
+          disabled={busy || Boolean(missing)}
         >
-          {busy === "start" ? "시작하는 중…" : making ? "질문 만들기 →" : "검사 시작 →"}
+          {busy ? "시작하는 중…" : making ? "질문 만들기 →" : "검사 시작 →"}
         </button>
       </div>
     </div>

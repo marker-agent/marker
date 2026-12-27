@@ -92,12 +92,17 @@ export function createBot(bot: NewBot): Promise<Bot> {
   return request(`/projects/${PROJECT_ID}/bots`, post(bot));
 }
 
-export function uploadQuestionSet(name: string, file: File): Promise<QuestionSet> {
+/** keyFile: 정답이 따로 든 파일. 서버가 id로 합쳐요 */
+export function uploadQuestionSet(name: string, file: File, keyFile?: File): Promise<QuestionSet> {
   const body = new FormData();
   body.set("name", name);
   body.set("file", file);
+  if (keyFile) body.set("keyFile", keyFile);
   return request(`/projects/${PROJECT_ID}/question-sets`, { method: "POST", body });
 }
+
+/** 움직이는 예시 검사. 진짜 서버에서는 늘 없어요 */
+export const exampleRun = (_again?: number): number | null => null;
 
 export function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
   return request("/runs", post({ botId, questionSetId }));

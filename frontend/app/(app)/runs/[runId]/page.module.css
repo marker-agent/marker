@@ -47,6 +47,15 @@
   background: var(--color-soft);
 }
 
+/* 대화가 바뀌어도 아래 칸이 오르내리지 않게 */
+.messages.tall {
+  min-height: 560px;
+}
+
+.answer p + span {
+  margin-top: var(--space-2);
+}
+
 .ask,
 .answer {
   max-width: 78%;

@@ -145,6 +145,8 @@ export type RunTurn = {
   verdict: Verdict | null;
   evidence: { documentId: number; filename: string; page: number } | null;
   clarifyCount: number | null;
+  /** 봇 답. 서버는 아직 안 줘서 예시 화면에만 있어요. null이면 답을 기다리는 중 */
+  answer?: string | null;
 };
 
 // ── 검사 기록  GET /api/projects/{projectId}/judge-runs ──

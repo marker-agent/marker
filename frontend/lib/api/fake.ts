@@ -133,21 +133,22 @@ const makeOlder = () => ({
 });
 
 // ── 화면에서 새로 시작한 검사 ──
-// 저장하는 곳이 없어서 번호에 시작 시각 · 봇 · 시험지를 담아요. 한 문항에 0.4초씩 채점되는 척해요.
+// 저장하는 곳이 없어서 번호에 시작 시각 · 봇 · 시험지를 담아요. 한 문항에 2초씩(긴 시험지는 0.4초씩) 채점되는 척해요.
 
 const LIVE_FROM = Date.parse("2026-12-01T00:00:00+09:00");
 const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검사
-const TURN_MS = 400;
+const turnMs = (id: number) =>
+  manySets.some((set) => set.questionSetId === id % 100) ? 400 : 2000;
 const FIRST_NEW_BOT = 500; // 이보다 작은 번호는 정해진 예시 봇
 const MAX_NEW_BOTS = 20; // 쿠키에 적을 수 있는 만큼만
 const GENERATED_SET = 2; // 문서로 만든 질문
-const UPLOADED_SET = 3; // 올린 시험지. 결과는 예시 질문으로 보여 줘요
+const UPLOADED_SET = 90; // 90 ~ 99는 올린 시험지. 결과는 예시 질문으로 보여 줘요
 
 const newLiveId = (botId: number, questionSetId: number) =>
   Math.floor((Date.now() - LIVE_FROM) / 1000) * 100_000 + botId * 100 + questionSetId;
 
 const liveStart = (id: number) => LIVE_FROM + Math.floor(id / 100_000) * 1000;
-const liveDone = (id: number) => Math.floor((Date.now() - liveStart(id)) / TURN_MS);
+const liveDone = (id: number) => Math.floor((Date.now() - liveStart(id)) / turnMs(id));
 
 /** 문서로 만든 질문의 결과. 두 개는 모른다고 한 것으로 해요 */
 function generatedTurns(): ReportTurn[] {
@@ -212,8 +213,8 @@ function liveReport(id: number): Report {
       bot,
       questionSet: generated
         ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
-        : setId === UPLOADED_SET
-          ? { questionSetId: UPLOADED_SET, name: "올린 시험지" }
+        : setId >= UPLOADED_SET
+          ? { questionSetId: setId, name: "올린 시험지" }
           : report.questionSet,
     },
     generated ? generatedTurns() : withChanges(rerunChanges),
@@ -223,6 +224,17 @@ function liveReport(id: number): Report {
 /** 진행 화면을 연 검사만 검사 기록에 넣어요. 개발 서버를 껐다 켜면 비워져요 */
 const store = globalThis as { fakeLiveRuns?: Set<number> };
 const liveRuns = (store.fakeLiveRuns ??= new Set());
+
+/** 실시간 테스트 메뉴를 열 때 보여 주는 움직이는 예시. 도는 중이면 그대로, 끝났으면 새로 시작해요.
+    again: 새로고침한 검사의 번호. 같은 봇과 시험지로 처음부터 다시 해요 */
+export function exampleRun(again?: number): number | null {
+  const old = again >= LIVE_MIN ? again : Math.max(0, ...liveRuns);
+  if (!again && old && liveDone(old) < liveReport(old).summary.total) return old;
+  const id = again && old ? newLiveId(liveBot(old), old % 100) : newLiveId(3, 1);
+  if (again) liveRuns.delete(old); // 다시 볼 때마다 검사 기록에 쌓이지 않게
+  liveRuns.add(id);
+  return id;
+}
 
 const REPORTS: Record<number, Report> = { 7: report, 5: makeBase(), ...makeOlder() };
 
@@ -324,6 +336,7 @@ function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
       verdict,
       evidence,
       clarifyCount,
+      answer: turn.answer,
     };
   return {
     ...head,
@@ -410,7 +423,14 @@ export async function getRunTurns(runId: number): Promise<RunTurn[]> {
         : { ...row, state: "waiting" }; // 기다리거나 멈춘 검사에는 채점 중인 질문이 없어요
     });
   if (runId >= LIVE_MIN)
-    return byId(liveReport(runId).turns).map((turn, i) => toRunTurn(turn, i, liveDone(runId)));
+    return byId(liveReport(runId).turns).map((turn, i) => {
+      const passed = (Date.now() - liveStart(runId)) / turnMs(runId);
+      const row = toRunTurn(turn, i, Math.floor(passed));
+      // 앞 절반은 답을 기다리고, 뒤 절반은 답을 채점하는 척해요
+      return row.state === "judging"
+        ? { ...row, answer: passed % 1 < 0.5 ? null : turn.answer }
+        : row;
+    });
   const done = Object.values(REPORTS).find((r) => r.runId === runId);
   if (!done) fail("run_not_found", "검사를 찾지 못했어요");
   return byId(done.turns).map((turn, i, all) => toRunTurn(turn, i, all.length));
@@ -459,12 +479,15 @@ const toQuestion = (turn: ReportTurn): Question => ({
   goldPages: turn.evidence ? [turn.evidence.page] : null,
 });
 
-/** 브라우저에서 올린 시험지의 질문. 새로고침하면 사라져요 */
-let uploadedQuestions: Question[] = [];
+/** 브라우저에서 올린 시험지. 이 탭에만 담아 둬요 */
+const SETS = "mk-fake-sets";
+type Uploaded = Record<number, { name: string; questions: Question[] }>;
+const uploadedSets = (): Uploaded =>
+  typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem(SETS) ?? "{}");
 
 export async function getQuestions(questionSetId: number): Promise<Question[]> {
   await wait(300);
-  if (questionSetId === UPLOADED_SET) return uploadedQuestions;
+  if (questionSetId >= UPLOADED_SET) return uploadedSets()[questionSetId]?.questions ?? [];
   const many = manySets.find((set) => set.questionSetId === questionSetId);
   if (many) return manyTurns(report.turns, many, 0).map(toQuestion);
   return questionSetId === GENERATED_SET
@@ -573,6 +596,16 @@ export async function createBot(input: NewBot): Promise<Bot> {
   return { ...bot, endpoint, profile };
 }
 
+/** 정답 파일의 한 줄: [질문 번호, 정답] */
+function readKey(line: string, i: number): [string, string | null] {
+  try {
+    const row = JSON.parse(line);
+    return [String(row.id), row.gold_answer || null];
+  } catch {
+    fail("invalid_jsonl", `정답 파일의 ${i + 1}번째 줄을 읽지 못했어요`);
+  }
+}
+
 /** 진짜 서버처럼, 틀린 줄이 있으면 몇 번째 줄인지 알려 줘요 */
 function readLine(line: string, i: number): Question {
   let row: Record<string, unknown> | null = null;
@@ -595,12 +628,29 @@ function readLine(line: string, i: number): Question {
   };
 }
 
-export async function uploadQuestionSet(name: string, file: File): Promise<QuestionSet> {
+export async function uploadQuestionSet(
+  name: string,
+  file: File,
+  keyFile?: File,
+): Promise<QuestionSet> {
   await wait(300);
-  const questions = (await file.text()).trimEnd().split(/\r?\n/).map(readLine);
-  uploadedQuestions = questions;
+  const read = async (f: File) => (await f.text()).trimEnd().split(/\r?\n/);
+  let questions = (await read(file)).map(readLine);
+  if (keyFile) {
+    const keys = new Map((await read(keyFile)).map(readKey));
+    if (keys.size !== questions.length || questions.some((q) => !keys.has(q.questionId)))
+      fail("question_key_mismatch", "시험지와 정답 파일의 질문 번호(id)가 서로 달라요");
+    questions = questions.map((q) => ({ ...q, expectedAnswer: keys.get(q.questionId) }));
+  }
+  const sets = uploadedSets();
+  if (Object.values(sets).some((set) => set.name === name))
+    fail("question_set_name_taken", "같은 이름의 시험지가 이미 있어요");
+  const questionSetId = UPLOADED_SET + Object.keys(sets).length;
+  if (questionSetId > 99)
+    fail("fake_full", "예시 화면에서는 시험지를 10개까지만 추가할 수 있어요.");
+  sessionStorage.setItem(SETS, JSON.stringify({ ...sets, [questionSetId]: { name, questions } }));
   return {
-    questionSetId: UPLOADED_SET,
+    questionSetId,
     name,
     total: questions.length,
     withAnswer: questions.filter((q) => q.expectedAnswer).length,

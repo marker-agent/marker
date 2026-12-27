@@ -3,6 +3,7 @@ import { getJudgeRuns, getQuestions } from "@/lib/api";
 import { usedExams } from "@/lib/runs";
 import { orNotFound, orSoon } from "@/lib/orNotFound";
 import ComingSoon from "@/components/ComingSoon";
+import ExamAdd from "@/components/ExamAdd";
 import QuestionList from "@/components/QuestionList";
 import ui from "@/components/ui.module.css";
 
@@ -22,6 +23,7 @@ export default async function ExamPage({ searchParams }) {
           <h1 className={ui.title}>시험지</h1>
           <p className={ui.meta}>봇에게 물어볼 질문과 정답이에요.</p>
         </div>
+        <ExamAdd />
       </header>
       <QuestionList key={examId} examId={examId} exams={exams} questions={questions} />
     </>

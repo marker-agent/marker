@@ -10,6 +10,7 @@ import { percent } from "@/lib/runs";
 import AutoRefresh from "@/components/AutoRefresh";
 import GoTo from "@/components/GoTo";
 import GradeChip from "@/components/GradeChip";
+import RestartExample from "@/components/RestartExample";
 import RunStatusLabel from "@/components/RunStatus";
 import Working from "@/components/Working";
 import ui from "@/components/ui.module.css";
@@ -17,6 +18,8 @@ import styles from "./page.module.css";
 
 const isWrong = (turn: RunTurn) => turn.grade === "wrong" || turn.grade === "missed";
 const isFinished = (turn: RunTurn) => turn.state !== "waiting" && turn.state !== "judging";
+
+const EXAMPLE = process.env.NEXT_PUBLIC_USE_FAKE === "true";
 
 export const metadata = { title: "실시간 테스트 · MARKER" };
 
@@ -33,13 +36,15 @@ export default async function RunPage({ params, searchParams }) {
   const active = run.status === "queued" || run.status === "running";
   const finished = turns.filter(isFinished);
   const current = turns.find((turn) => turn.state === "judging");
+  const previous = active ? finished.findLast((turn) => turn.answer) : undefined; // 바로 앞 대화
   const count = (grade: Grade) => turns.filter((turn) => turn.grade === grade).length;
   const correct = count("correct");
   const files = [...new Set(turns.flatMap((t) => t.evidence?.filename ?? []))];
 
   return (
     <>
-      {active && <AutoRefresh seconds={5} />}
+      {active && <AutoRefresh seconds={EXAMPLE ? 1 : 5} />}
+      {EXAMPLE && runId >= 1000 && <RestartExample runId={runId} />}
       {base > 0 && run.status === "done" && (
         <GoTo href={`/compare?base=${base}&target=${run.judgeRunId}`} />
       )}
@@ -104,7 +109,20 @@ export default async function RunPage({ params, searchParams }) {
             <h2 id="talk">지금 대화</h2>
             {current && <span className={ui.note}>{TYPE_NAMES[current.type]}</span>}
           </div>
-          <div className={styles.messages}>
+          <div className={`${styles.messages} ${current?.answer !== undefined ? styles.tall : ""}`}>
+            {previous && (
+              <>
+                <div className={styles.ask}>
+                  <small>MARKER</small>
+                  <p>{previous.question}</p>
+                </div>
+                <div className={styles.answer}>
+                  <small>{info?.botName ?? "봇"}</small>
+                  <p>{previous.answer}</p>
+                  <GradeChip turn={previous} />
+                </div>
+              </>
+            )}
             {current ? (
               <>
                 <div className={styles.ask}>
@@ -113,13 +131,21 @@ export default async function RunPage({ params, searchParams }) {
                 </div>
                 <div className={styles.answer}>
                   <small>{info?.botName ?? "봇"}</small>
-                  <p className={styles.typing} role="img" aria-label="답을 기다리는 중">
-                    <i />
-                    <i />
-                    <i />
-                  </p>
+                  {current.answer ? (
+                    <p>{current.answer}</p>
+                  ) : (
+                    <p className={styles.typing} role="img" aria-label="답을 기다리는 중">
+                      <i />
+                      <i />
+                      <i />
+                    </p>
+                  )}
                 </div>
-                <p className={styles.status}>봇 답을 문서와 맞춰 보고 있어요</p>
+                <p className={styles.status}>
+                  {current.answer === null
+                    ? "봇 답을 기다리고 있어요"
+                    : "봇 답을 문서와 맞춰 보고 있어요"}
+                </p>
               </>
             ) : (
               <p className={styles.status}>
