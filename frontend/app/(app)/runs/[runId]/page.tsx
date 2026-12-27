@@ -1,30 +1,30 @@
 // B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
+// "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
 // 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
-import Link from "next/link";
+import PageHead from "@/components/PageHead";
+import { PageLink } from "@/components/PageSwap";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
-import { shortDate } from "@/lib/date";
 import { TYPE_NAMES } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
 import { percent } from "@/lib/runs";
 import AutoRefresh from "@/components/AutoRefresh";
+import GoTo from "@/components/GoTo";
 import GradeChip from "@/components/GradeChip";
+import RestartExample from "@/components/RestartExample";
 import RunStatusLabel from "@/components/RunStatus";
+import Working from "@/components/Working";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
 const isWrong = (turn: RunTurn) => turn.grade === "wrong" || turn.grade === "missed";
 const isFinished = (turn: RunTurn) => turn.state !== "waiting" && turn.state !== "judging";
 
-// 막대 한 칸의 색. 아래 표의 배지와 같은 색이에요
-function tickStyle(turn: RunTurn): string | undefined {
-  if (turn.state === "waiting") return undefined;
-  if (turn.state === "judging") return styles.current;
-  if (isWrong(turn)) return styles.wrong;
-  if (turn.grade === "partial") return styles.partial;
-  return turn.grade === "correct" ? styles.correct : styles.none;
-}
+const EXAMPLE = process.env.NEXT_PUBLIC_USE_FAKE === "true";
 
-export default async function RunPage({ params }) {
+export const metadata = { title: "실시간 테스트 · MARKER" };
+
+export default async function RunPage({ params, searchParams }) {
+  const base = Number((await searchParams).base);
   const runId = Number((await params).runId);
   const [run, turns, runs] = await Promise.all([
     orNotFound(getRun(runId)),
@@ -32,70 +32,61 @@ export default async function RunPage({ params }) {
     getJudgeRuns(),
   ]);
   const info = runs.find((r) => r.runId === runId);
+
   const active = run.status === "queued" || run.status === "running";
   const finished = turns.filter(isFinished);
   const current = turns.find((turn) => turn.state === "judging");
+  const previous = active ? finished.findLast((turn) => turn.answer) : undefined; // 바로 앞 대화
   const count = (grade: Grade) => turns.filter((turn) => turn.grade === grade).length;
   const correct = count("correct");
   const files = [...new Set(turns.flatMap((t) => t.evidence?.filename ?? []))];
 
   return (
     <>
-      {active && <AutoRefresh seconds={5} />}
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>실시간 테스트</h1>
-          <p className={ui.meta}>
-            {info && `${info.botName} ${info.botVersion} · `}
-            {shortDate(run.startedAt)} 시작
-          </p>
-        </div>
+      {active && <AutoRefresh seconds={EXAMPLE ? 1 : 5} />}
+      {EXAMPLE && runId >= 1000 && <RestartExample runId={runId} />}
+      {base > 0 && run.status === "done" && (
+        <GoTo href={`/compare?base=${base}&target=${run.judgeRunId}`} />
+      )}
+      <PageHead title={info ? `${info.botName} ${info.botVersion} 실시간 테스트` : "실시간 테스트"}>
         {run.status === "done" && (
-          <Link href={`/reports/${run.judgeRunId}`} className={ui.btnDark}>
+          <PageLink href={`/reports/${run.judgeRunId}`} className={ui.go}>
             리포트 보기 →
-          </Link>
+          </PageLink>
         )}
-      </header>
+      </PageHead>
 
-      <div className={styles.board}>
-        <div
-          className={styles.ticks}
-          role="img"
-          aria-label={`질문 ${run.total}개 중 ${run.judged}개 채점`}
-        >
-          {turns.map((turn) => (
-            <i key={`${turn.questionId}-${turn.attempt}`} className={tickStyle(turn)} />
-          ))}
+      <div className={ui.sum}>
+        <div>
+          <RunStatusLabel status={run.status} />
         </div>
-
-        <div className={ui.sum}>
-          <div>
-            <RunStatusLabel status={run.status} />
-          </div>
-          <div>
-            <b>{run.judged}</b> / {run.total} 채점
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.correct}`} />
-            정답 <b>{correct}</b>
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.partial}`} />
-            부분 <b>{count("partial")}</b>
-          </div>
-          <div>
-            <i aria-hidden="true" className={`${styles.dot} ${styles.wrong}`} />
-            오답 <b>{count("wrong") + count("missed")}</b>
-          </div>
-          {run.judged > 0 && (
-            <div>
-              <small>
-                {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
-                {active && " · 끝나면 확정"}
-              </small>
-            </div>
-          )}
+        <div>
+          <b>{run.judged}</b> / {run.total} 채점
         </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.correct}`} />
+          정답 <b>{correct}</b>
+        </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.partial}`} />
+          부분 <b>{count("partial")}</b>
+        </div>
+        <div>
+          <i aria-hidden="true" className={`${styles.dot} ${styles.wrong}`} />
+          오답 <b>{count("wrong") + count("missed")}</b>
+        </div>
+        {run.judged > 0 && (
+          <div>
+            <small>
+              {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
+            </small>
+          </div>
+        )}
+        {base > 0 && active && (
+          <div>
+            <small>끝나면 지난 결과와 비교해 드려요</small>
+          </div>
+        )}
       </div>
 
       {active && run.judged === 0 && (
@@ -113,7 +104,20 @@ export default async function RunPage({ params }) {
             <h2 id="talk">지금 대화</h2>
             {current && <span className={ui.note}>{TYPE_NAMES[current.type]}</span>}
           </div>
-          <div className={styles.messages}>
+          <div className={`${styles.messages} ${current?.answer !== undefined ? styles.tall : ""}`}>
+            {previous && (
+              <>
+                <div className={styles.ask}>
+                  <small>MARKER</small>
+                  <p>{previous.question}</p>
+                </div>
+                <div className={styles.answer}>
+                  <small>{info?.botName ?? "봇"}</small>
+                  <p>{previous.answer}</p>
+                  <GradeChip turn={previous} />
+                </div>
+              </>
+            )}
             {current ? (
               <>
                 <div className={styles.ask}>
@@ -122,13 +126,21 @@ export default async function RunPage({ params }) {
                 </div>
                 <div className={styles.answer}>
                   <small>{info?.botName ?? "봇"}</small>
-                  <p className={styles.typing} role="img" aria-label="답을 기다리는 중">
-                    <i />
-                    <i />
-                    <i />
-                  </p>
+                  {current.answer ? (
+                    <p>{current.answer}</p>
+                  ) : (
+                    <p className={styles.typing} role="img" aria-label="답을 기다리는 중">
+                      <i />
+                      <i />
+                      <i />
+                    </p>
+                  )}
                 </div>
-                <p className={styles.status}>봇 답을 받아 문서와 맞춰 보는 중이에요</p>
+                <p className={styles.status}>
+                  {current.answer === null
+                    ? "봇 답을 기다리고 있어요"
+                    : "봇 답을 문서와 맞춰 보고 있어요"}
+                </p>
               </>
             ) : (
               <p className={styles.status}>
@@ -146,7 +158,8 @@ export default async function RunPage({ params }) {
 
         <section aria-labelledby="list" className={ui.tableCard}>
           <div className={ui.tableTop}>
-            <h2 id="list">질문 {turns.length}개</h2>
+            <h2 id="list">{info?.questionSetName ?? "시험지"}</h2>
+            <span className={ui.note}>질문 {turns.length}개</span>
           </div>
           <div className={styles.rows} role="region" aria-label="질문과 결과 표" tabIndex={0}>
             <table className={ui.table}>
@@ -159,11 +172,11 @@ export default async function RunPage({ params }) {
               <tbody>
                 {turns.map((turn) => (
                   <tr key={`${turn.questionId}-${turn.attempt}`}>
-                    <td>
+                    <td className={styles.question} title={turn.question}>
                       {run.status === "done" && turn.turnId !== null ? (
-                        <Link href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
+                        <PageLink href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
                           {turn.question}
-                        </Link>
+                        </PageLink>
                       ) : (
                         turn.question
                       )}
@@ -203,7 +216,7 @@ export default async function RunPage({ params }) {
           })}
         </section>
         <section className={ui.pad}>
-          <h2>근거가 나온 문서</h2>
+          <h2>답이 적힌 문서</h2>
           {files.length === 0 ? (
             <p className={ui.note}>채점한 답이 나오면 여기에 문서가 보여요.</p>
           ) : (
@@ -229,7 +242,7 @@ export default async function RunPage({ params }) {
 
 function TurnState({ turn }: { turn: RunTurn }) {
   if (turn.state === "waiting") return <span className={ui.note}>대기</span>;
-  if (turn.state === "judging") return <span className={ui.now}>채점 중</span>;
+  if (turn.state === "judging") return <Working>채점 중</Working>;
   if (turn.state === "excluded") return <span className={ui.note}>점수에서 뺌</span>;
   return <GradeChip turn={turn} />;
 }

@@ -1,12 +1,12 @@
 .big {
-  padding: 26px 28px;
+  padding: 22px;
   border-radius: var(--radius);
   background: var(--color-paper);
 }
 
 .big p {
   margin: 0 0 var(--space-2);
-  font-size: 1.75rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.35;

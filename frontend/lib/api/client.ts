@@ -5,10 +5,14 @@ import type {
   BotAnswer,
   Compare,
   DocumentRow,
+  DraftQuestion,
   JudgeRun,
   NewBot,
   Question,
+  QuestionDraft,
+  QuestionReview,
   QuestionSet,
+  Recheck,
   Report,
   Run,
   RunTurn,
@@ -88,13 +92,51 @@ export function createBot(bot: NewBot): Promise<Bot> {
   return request(`/projects/${PROJECT_ID}/bots`, post(bot));
 }
 
-export function uploadQuestionSet(name: string, file: File): Promise<QuestionSet> {
+/** keyFile: 정답이 따로 든 파일. 서버가 id로 합쳐요 */
+export function uploadQuestionSet(name: string, file: File, keyFile?: File): Promise<QuestionSet> {
   const body = new FormData();
   body.set("name", name);
   body.set("file", file);
+  if (keyFile) body.set("keyFile", keyFile);
   return request(`/projects/${PROJECT_ID}/question-sets`, { method: "POST", body });
 }
 
+/** 움직이는 예시 검사. 진짜 서버에서는 늘 없어요 */
+export const exampleRun = (_again?: number): number | null => null;
+
 export function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
   return request("/runs", post({ botId, questionSetId }));
+}
+
+// ── 질문 확인: 서버 API가 합의 전이라 부르지 않고 "준비 중"(not_built)으로 답해요 ──
+
+/** 문서로 질문을 만들 수 있는지. 서버에 생기면 true로 바꿔요 */
+export const canMakeQuestions = false;
+
+const notBuilt = (): Promise<never> => {
+  const error: ApiError = { code: "not_built", message: "아직 준비 중이에요" };
+  return Promise.reject(error);
+};
+
+export function makeQuestions(_botId: number): Promise<{ draftId: number }> {
+  return notBuilt();
+}
+
+export function getQuestionDraft(_botId: number, _draftId: number): Promise<QuestionDraft> {
+  return notBuilt();
+}
+
+export function recheckQuestion(
+  _draftId: number,
+  _question: DraftQuestion,
+  _signal?: AbortSignal,
+): Promise<Recheck> {
+  return notBuilt();
+}
+
+export function saveQuestionReview(
+  _draftId: number,
+  _review: QuestionReview,
+): Promise<QuestionSet> {
+  return notBuilt();
 }

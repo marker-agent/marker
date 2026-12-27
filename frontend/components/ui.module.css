@@ -1,15 +1,20 @@
 /* 여러 화면이 같이 쓰는 작은 모양: 제목 줄 · 카드 · 버튼 */
+/* 맨 위 줄 (PageHead). 버튼이 없어도 버튼만큼 높아서, 아래 흰 박스가 늘 같은 자리에서 시작해요 */
 .head {
+  min-height: var(--control);
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-4);
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.head > :not(h1) {
+  flex: none;
 }
 
 .title {
   margin: 0;
-  font-size: 2.375rem;
+  font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -17,16 +22,18 @@
   overflow-wrap: anywhere;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: var(--space-2) 0 0;
-  font-size: 0.9375rem;
+/* 봇 이름이 길면 한 줄로 줄이고, 올려 두면 다 보여요 */
+.head > h1 {
+  min-width: 0;
+  overflow: hidden;
+  line-height: var(--control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
@@ -41,13 +48,15 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-ink);
   border-radius: var(--radius-btn);
   background: var(--color-paper);
+  font-size: var(--text);
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -57,18 +66,81 @@
   color: var(--color-paper);
 }
 
-/* 형광펜 색 버튼: 그 화면에서 가장 먼저 누를 것 하나에만 */
-.btnPoint {
-  composes: btn;
-  background: var(--color-point);
+/* 다른 화면으로 가는 글자. 일을 하는 버튼(등록 · 검사 시작)은 btnDark예요.
+   글자는 작아도 누르는 자리는 44px이고, 화살표 →는 화면이 바뀔 때만 붙여요 */
+.go {
+  min-height: var(--control);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  font-size: var(--text);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+  text-decoration: underline 3px transparent;
+  text-underline-offset: 6px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-@media (max-width: 480px) {
-  .title {
-    font-size: 1.75rem;
+.go:hover,
+.go:focus-visible {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration-color: var(--color-point);
+}
+
+.go:focus-visible {
+  outline-offset: -4px; /* 카드 밖으로 잘리지 않게 */
+}
+
+/* 마우스가 없는 휴대폰에서는 처음부터 눌러도 되는 글자로 보이게 */
+@media (hover: none) {
+  .go {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration-color: var(--color-point);
   }
 }
 
+/* 제목 위의 뒤로 가기. 누르는 자리는 위로 넓혀서 제목 높이는 그대로 두고, 제목과는 띄워요 */
+.back {
+  composes: go;
+  margin: -14px 0 2px;
+  font-size: var(--text-sm);
+}
+
+.again {
+  margin-left: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .go:hover > .again,
+  .go:focus-visible > .again {
+    animation: again 0.6s ease-in-out;
+  }
+}
+
+@keyframes again {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 한 줄에 여러 개일 때 주로 누르는 것 */
+.goMain {
+  composes: go;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* 제목 아래 설명 줄의 오른쪽 끝에 나란히 */
 .pad {
   composes: card;
   padding: 20px 22px;
@@ -76,34 +148,46 @@
 
 .pad h2 {
   margin: 0 0 var(--space-3);
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
 }
 
 .note {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
+}
+
+/* 꼭 채워야 하는 칸 */
+.need {
+  font-style: normal;
+  color: var(--color-ink-muted);
+}
+
+/* 권하는 쪽에 붙는 배지 */
+.best {
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--color-point);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* 방금 끝난 일을 알리는 말 */
+.done:empty {
+  display: none;
+}
+
+.done {
+  margin: 0;
+  font-size: var(--text);
 }
 
 .sub {
   display: block;
   margin-top: 2px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--color-ink-muted);
-}
-
-/* 검은 배지: 검사 중 · 채점 중 */
-.now {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: var(--radius-chip);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: 0.875rem;
-  line-height: 1.4;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* 아직 안 되는 기능 옆에 붙는 배지 */
@@ -114,35 +198,33 @@
   border-radius: var(--radius-chip);
   background: var(--color-chip);
   color: var(--color-ink);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
 }
 
-/* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요 */
+/* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요. 줄이 바뀌면 맨 앞 세로줄은 카드 밖으로 밀려 안 보여요 */
 .sum {
   composes: card;
   margin: 0;
-  padding: var(--space-3) 6px;
+  padding: var(--space-3) 0;
+  overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 0;
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .sum > div {
-  padding: 0 18px;
+  margin-left: -1px;
+  padding: 0 22px;
   border-left: 1px solid var(--color-line);
-}
-
-.sum > div:first-child {
-  border-left: 0;
 }
 
 .sum b {
   margin-left: var(--space-1);
-  font-size: 1.375rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -175,19 +257,20 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .table th {
   padding: 10px 12px;
   background: var(--color-soft);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   text-align: left;
   white-space: nowrap;
 }
 
 .table td {
-  padding: 11px 12px;
+  height: var(--control);
+  padding: 10px 12px;
   border-top: 1px solid var(--color-line);
   word-break: keep-all;
 }
@@ -211,12 +294,6 @@
   white-space: nowrap;
 }
 
-.rate {
-  font-size: 1.375rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -224,12 +301,12 @@
 }
 
 .filters button {
-  min-height: 36px;
-  padding: 0 var(--space-3);
+  min-height: var(--control);
+  padding: 0 11px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-btn);
   background: var(--color-paper);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -239,12 +316,46 @@
   color: var(--color-paper);
 }
 
+/* 표 위의 줄: 왼쪽은 고르기 · 거르기, 오른쪽 끝은 찾기 · 버튼. 왼쪽 시작은 표의 첫 글자와 같아요 */
+.bar {
+  padding: var(--space-3) 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.barEnd {
+  flex: 1 1 240px;
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.barEnd > button {
+  flex: none;
+}
+
+.pick {
+  width: min(300px, 100%);
+}
+
+/* 자리가 모자라면 찾기 칸이 먼저 줄어요 */
+.find.find {
+  flex: 0 1 220px;
+  width: 0;
+  min-width: 0;
+}
+
 /* 입력 칸: 이름 · 설명 · 칸 */
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   font-weight: 700;
 }
 
@@ -255,14 +366,14 @@
 
 .input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 13px;
+  min-height: var(--control);
+  padding: 6px 13px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-btn);
   background: var(--color-paper);
   color: inherit;
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text);
   font-weight: 400;
 }
 
@@ -272,10 +383,88 @@
   text-align: center;
 }
 
+/* 적는 중에는 바깥에 한 겹 더 그리지 않고, 원래 테두리만 진하게 */
+input.input:focus-visible,
+textarea.input:focus-visible {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
 /* 고르는 칸: 브라우저 기본 화살표는 테두리에 붙어서, 왼쪽 글자 여백(13px)과 같은 자리에 직접 그려요 */
 select.input {
   appearance: none;
   padding-right: 38px;
   background: var(--color-paper) url("/img/select-arrow.svg") right 13px center / 12px 8px no-repeat;
   cursor: pointer;
+}
+
+/* 좁은 화면: 표를 옆으로 넘기지 않게 한 줄을 카드처럼 쌓아요. */
+@media (max-width: 600px) {
+  .stack thead {
+    display: none;
+  }
+
+  .stack,
+  .stack tbody {
+    display: block;
+  }
+
+  .stack tr {
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .stack tr:first-child {
+    border-top: 0;
+  }
+
+  .stack td,
+  .stack td:first-child,
+  .stack td:last-child {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .stack .sub {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  .stack td:first-child,
+  .stack td:last-child {
+    flex: 1 0 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .barEnd {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .find.find {
+    flex: 1;
+  }
+
+  .pick {
+    width: 100%;
+  }
+}
+
+/* 휴대폰: 긴 제목은 줄을 바꾸고, 자리가 모자라면 링크가 아래로 내려가요 */
+@media (max-width: 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .head > h1 {
+    padding: 6px 0;
+    line-height: 32px;
+    white-space: normal;
+  }
 }

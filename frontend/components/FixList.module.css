@@ -6,12 +6,12 @@
 
 .title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
 }
 
 .desc {
   margin: 2px 0 var(--space-1);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
 
@@ -36,26 +36,20 @@
   border-top: 0;
 }
 
-.row button {
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .count {
-  font-size: 1.75rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .count small {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 400;
 }
 
 .name {
   margin: 2px 0 0;
-  font-size: 0.9375rem;
+  font-size: var(--text);
   color: var(--color-ink-muted);
 }
 

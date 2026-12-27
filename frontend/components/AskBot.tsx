@@ -1,6 +1,6 @@
 "use client";
 // 봇과 대화하는 칸 + 이번에 시험지에 추가한 질문
-import Link from "next/link";
+import { PageLink } from "@/components/PageSwap";
 import { useEffect, useRef, useState } from "react";
 import { askBot, type BotSource, type QuestionType } from "@/lib/api";
 import { useAddedQuestions } from "@/lib/addedQuestions";
@@ -35,6 +35,11 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, waiting]);
+
+  // 추가 칸을 열면 "시험지에 넣기" 버튼까지 보이게 내려요
+  useEffect(() => {
+    if (open !== null) list.current?.querySelector("form")?.scrollIntoView({ block: "nearest" });
+  }, [open]);
 
   // 화면을 떠나면 기다리던 답을 취소해요
   useEffect(() => () => asking.current?.abort(), []);
@@ -128,7 +133,7 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
                     </label>
                     <label className={ui.field}>
                       <span>
-                        기대 답 <small>선택 · 비워 두면 문서 근거로 채점해요</small>
+                        정답 <small>선택 · 비워 두면 문서 근거로 채점해요</small>
                       </span>
                       <textarea className={ui.input} name="expected" rows={2} />
                     </label>
@@ -190,12 +195,12 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
                 </li>
               ))}
             </ol>
-            <p className={ui.note}>아직 서버에 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
+            <p className={ui.note}>아직 저장되지 않아요. 이 탭을 닫으면 사라져요.</p>
           </>
         )}
-        <Link href="/exam" className={ui.btn}>
+        <PageLink href="/exam" className={ui.go}>
           시험지 보기 →
-        </Link>
+        </PageLink>
       </aside>
     </div>
   );

@@ -11,25 +11,27 @@ export type AddedQuestion = {
   source: string;
 };
 
-const KEY = "mk-added";
+/** 시험지마다 따로 담아요. 직접 물어보기에는 시험지 번호가 없어요 */
+const keyOf = (examId?: number) => (examId ? `mk-added-${examId}` : "mk-added");
 
-export function useAddedQuestions() {
+export function useAddedQuestions(examId?: number) {
+  const key = keyOf(examId);
   const [added, setAdded] = useState<AddedQuestion[]>([]);
 
   // 서버가 그린 화면과 달라지지 않게, 화면이 뜬 다음에 읽어요
   useEffect(() => {
     try {
-      setAdded(JSON.parse(sessionStorage.getItem(KEY) ?? "[]"));
+      setAdded(JSON.parse(sessionStorage.getItem(key) ?? "[]"));
     } catch {
       // 저장이 막힌 브라우저에서는 빈 목록으로 시작해요
     }
-  }, []);
+  }, [key]);
 
   function add(question: AddedQuestion) {
     const next = [...added, question];
     setAdded(next);
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(next));
+      sessionStorage.setItem(key, JSON.stringify(next));
     } catch {
       // 저장이 막혀도 이 화면에서는 계속 보여요
     }

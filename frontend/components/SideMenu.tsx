@@ -1,6 +1,8 @@
 "use client";
 // 왼쪽 메뉴. 지금 주소를 알아야 해서(usePathname) 브라우저에서 그려요.
-import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { PageLink, useGoing } from "@/components/PageSwap";
+import SampleSwitch from "@/components/SampleSwitch";
 import { usePathname } from "next/navigation";
 import styles from "./SideMenu.module.css";
 
@@ -19,20 +21,20 @@ const GROUPS = [
         href: "/documents",
         icon: "M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 13h5",
       },
+      {
+        label: "시험지",
+        href: "/exam",
+        icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",
+      },
     ],
   },
   {
     name: "시험",
     items: [
       {
-        label: "시험지",
-        href: "/exam",
-        icon: "M4 2h12v16H4zM7 6l1 1 2-2M7 11l1 1 2-2M12 6h2M12 11h2",
-      },
-      {
-        label: "직접 물어보기",
-        href: "/ask",
-        icon: "M3 4h14v10H9l-4 3v-3H3zM8.2 7.6a1.8 1.8 0 1 1 2.4 1.7c-.4.2-.6.5-.6.9M10 11.6v.1",
+        label: "새 검사",
+        href: "/check",
+        icon: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 6.5v7M6.5 10h7",
       },
       {
         label: "실시간 테스트",
@@ -80,21 +82,35 @@ function Icon({ path }: { path: string }) {
 }
 
 export default function SideMenu() {
-  const pathname = usePathname();
+  const now = usePathname();
+  const pathname = useGoing() ?? now; // 누르자마자 그 메뉴로 표시해요
+  const nav = useRef<HTMLElement>(null);
+
+  // 좁은 화면에서는 메뉴가 옆으로 길어서, 지금 화면의 메뉴가 보이게 넘겨 둬요
+  useEffect(() => {
+    const here = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (here) nav.current.scrollLeft = here.offsetLeft - nav.current.offsetLeft - 48;
+  }, [pathname]);
 
   return (
     <aside className={styles.side}>
       <div className={styles.inner}>
-        <Link href="/" className={styles.logo}>
-          MARKER<b>.</b>
-        </Link>
+        <div className={styles.top}>
+          <PageLink href="/" className={styles.logo}>
+            MARKER<b>.</b>
+          </PageLink>
+          {/* 가짜 데이터로 볼 때는 숫자가 진짜 점수처럼 보이지 않게 꼭 알려 줘요 */}
+          {process.env.NEXT_PUBLIC_USE_FAKE === "true" && (
+            <SampleSwitch className={styles.sample} />
+          )}
+        </div>
 
-        <nav aria-label="주 메뉴" className={styles.nav}>
+        <nav ref={nav} aria-label="주 메뉴" className={styles.nav}>
           {GROUPS.map((group) => (
             <div key={group.name} className={styles.group}>
               <span className={styles.groupName}>{group.name}</span>
               {group.items.map((item) => (
-                <Link
+                <PageLink
                   key={item.label}
                   href={item.href}
                   className={styles.item}
@@ -102,22 +118,22 @@ export default function SideMenu() {
                 >
                   <Icon path={item.icon} />
                   {item.label}
-                </Link>
+                </PageLink>
               ))}
             </div>
           ))}
           <div className={styles.group}>
-            <Link href="/developers" className={styles.item}>
+            <PageLink href="/developers" className={styles.item}>
               <Icon path={DEV_ICON} />
               개발자 모드
-            </Link>
+            </PageLink>
           </div>
         </nav>
 
         {/* 로그인이 연결되면 여기에 이름 · 남은 무료 횟수 · 로그아웃을 보여 줘요 */}
         <div className={styles.account}>
           <span>한 달에 3번까지 무료예요</span>
-          <Link href="/login">로그인</Link>
+          <PageLink href="/login">로그인</PageLink>
         </div>
       </div>
     </aside>

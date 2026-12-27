@@ -1,10 +1,40 @@
 .box {
+  max-width: 100%;
+  justify-content: flex-end;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   row-gap: 6px;
 }
 
+/* 알림은 버튼 왼쪽에 떠서, 눌러도 버튼 자리가 그대로예요 */
+.box [role="status"] {
+  order: -1;
+}
+
 .box [role="status"]:not(:empty) {
-  margin-left: var(--space-3);
+  margin-right: var(--space-3);
+}
+
+/* 휴대폰: 왼쪽에 자리가 없어서 알림이 버튼 아래에 떠요 */
+@media (max-width: 600px) {
+  .box {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+  }
+
+  .box [role="status"] {
+    order: 0;
+    max-width: 200px;
+    text-align: right;
+  }
+
+  .box [role="status"]:not(:empty) {
+    margin-right: 0;
+  }
+
+  .box [role="status"]:empty {
+    display: none;
+  }
 }

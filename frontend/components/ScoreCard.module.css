@@ -2,7 +2,7 @@
 .card {
   background: var(--color-paper);
   border-radius: var(--radius);
-  padding: 26px 28px;
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -10,7 +10,7 @@
 
 .big {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.35;
@@ -48,7 +48,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 22px;
-  font-size: 0.9375rem;
+  font-size: var(--text);
 }
 
 .dot {
@@ -61,6 +61,6 @@
 
 .note {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }

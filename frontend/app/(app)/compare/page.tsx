@@ -1,10 +1,11 @@
 // D. 비교 (주소 /compare?base=5&target=7): 같은 시험지로 두 버전을 나란히
 // 번호가 없으면 가장 최근에 끝난 검사와 그 앞 검사를 골라요.
-import Link from "next/link";
+import PageHead from "@/components/PageHead";
+import { PageLink } from "@/components/PageSwap";
 import { getCompare, getJudgeRuns, getReport, type Report, type Verdict } from "@/lib/api";
 import { TYPE_NAMES } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
-import { latestDone, newestFirst, percent, previousOf } from "@/lib/runs";
+import { newestFirst, percent, previousOf } from "@/lib/runs";
 import { shortDate } from "@/lib/date";
 import CompareTable from "@/components/CompareTable";
 import ComparePicker from "@/components/ComparePicker";
@@ -21,12 +22,14 @@ const fixCount = (report: Report, type: string) => {
   return row ? row.partial + row.wrong + row.missed : 0;
 };
 
+export const metadata = { title: "비교 · MARKER" };
+
 export default async function ComparePage({ searchParams }) {
   const query = await searchParams;
   const runs = newestFirst(await getJudgeRuns()).filter((run) => run.status === "done");
   const target = query.target
     ? runs.find((run) => run.judgeRunId === Number(query.target))
-    : latestDone(runs);
+    : (runs.find((run) => previousOf(runs, run)) ?? runs[0]); // 비교할 수 있는 가장 최근 검사
   const base = query.base
     ? runs.find((run) => run.judgeRunId === Number(query.base))
     : target && previousOf(runs, target);
@@ -34,7 +37,7 @@ export default async function ComparePage({ searchParams }) {
   if (!target || !base)
     return (
       <>
-        <h1 className={ui.title}>비교</h1>
+        <PageHead title="비교" />
         <Notice
           as="h2"
           title="비교할 지난 검사가 없어요"
@@ -42,9 +45,9 @@ export default async function ComparePage({ searchParams }) {
           memo="한 번 더 검사하면 채워져요"
           drawn={24}
         >
-          <Link href="/runs" className={ui.btnDark}>
+          <PageLink href="/runs" className={ui.btnDark}>
             검사 기록 보기
-          </Link>
+          </PageLink>
         </Notice>
       </>
     );
@@ -56,6 +59,7 @@ export default async function ComparePage({ searchParams }) {
   ]);
   const better = compare.changedTurns.filter((t) => t.result === "better").length;
   const worse = compare.changedTurns.filter((t) => t.result === "worse").length;
+  const sameBot = base.botId === target.botId; // 버전 이름은 그대로 두고 다시 검사했을 때
   const gap = (compare.target.correctRate ?? 0) - (compare.base.correctRate ?? 0);
   const options = runs
     .filter((run) => run.questionSetId === target.questionSetId)
@@ -66,27 +70,27 @@ export default async function ComparePage({ searchParams }) {
 
   return (
     <>
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>비교</h1>
-          <p className={ui.meta}>
-            {target.botName}의 두 버전에 같은 질문 {target.total}개를 물어봤어요
-          </p>
-        </div>
-        <Link href={`/reports/${target.judgeRunId}`} className={ui.btn}>
-          채점 리포트 보기
-        </Link>
-      </header>
+      <PageHead title="비교">
+        <PageLink href={`/reports/${target.judgeRunId}`} className={ui.go}>
+          채점 리포트 보기 →
+        </PageLink>
+      </PageHead>
 
       <ComparePicker options={options} base={base.judgeRunId} target={target.judgeRunId} />
 
       <section aria-label="한눈에 보기" className={styles.big}>
         <p>
           {gap > 0
-            ? "이번 버전이 더 잘 답해요."
+            ? sameBot
+              ? "이번 검사에서 더 잘 답했어요."
+              : "이번 버전이 더 잘 답해요."
             : gap < 0
-              ? "이번 버전이 더 못 답해요."
-              : "두 버전이 비슷해요."}
+              ? sameBot
+                ? "이번 검사에서 더 못 답했어요."
+                : "이번 버전이 더 못 답해요."
+              : sameBot
+                ? "지난 검사와 비슷해요."
+                : "두 버전이 비슷해요."}
         </p>
         <span>
           {better}개가 좋아졌고, {worse}개가 나빠졌어요.

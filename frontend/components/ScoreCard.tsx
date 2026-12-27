@@ -18,7 +18,8 @@ export default function ScoreCard({ summary }: { summary: ReportSummary }) {
   if (judged === 0)
     return (
       <section aria-label="한눈에 보기" className={styles.card}>
-        <p className={styles.big}>아직 채점한 답이 없어요.</p>
+        <p className={styles.big}>질문 {summary.total}개를 모두 채점하지 못했어요.</p>
+        <p className={styles.note}>봇이 켜져 있는지, 시험지에 정답이 있는지 확인해 주세요.</p>
       </section>
     );
 

@@ -1,8 +1,8 @@
 // C-1. 문항 상세 (주소 /reports/7/turns/41): 왜 틀렸는지, 문서에는 뭐라고 적혀 있는지
-import Link from "next/link";
 import { getTurn } from "@/lib/api";
 import { TYPE_NAMES, needsFix, sourceLabel, tagsOf } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
+import BackLink from "@/components/BackLink";
 import GradeChip, { Tag } from "@/components/GradeChip";
 import Highlighted from "@/components/Highlighted";
 import ui from "@/components/ui.module.css";
@@ -10,6 +10,8 @@ import styles from "./page.module.css";
 
 // 질문 앞에 붙는 이름. 첫 질문(null)은 그냥 "질문"
 const ASK_NAMES = { clarify: "봇이 되물어서 알려 준 말", followup: "한 번 더 물어본 말" };
+
+export const metadata = { title: "답 자세히 보기 · MARKER" };
 
 export default async function TurnPage({ params }) {
   const { judgeRunId, turnId } = await params;
@@ -19,7 +21,7 @@ export default async function TurnPage({ params }) {
   return (
     <>
       <header>
-        <Link href={`/reports/${judgeRunId}`}>← 채점 리포트로</Link>
+        <BackLink href={`/reports/${judgeRunId}`}>리포트</BackLink>
         <h1 className={styles.question}>{turn.question}</h1>
         <p className={styles.result}>
           <GradeChip turn={turn} />

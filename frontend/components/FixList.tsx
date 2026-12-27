@@ -27,7 +27,7 @@ export default function FixList({ turns }: { turns: ReportTurn[] }) {
       {groups.length === 0 ? (
         <p className={styles.desc}>고칠 답이 없어요.</p>
       ) : (
-        <p className={styles.desc}>많이 틀린 것부터예요. 하나씩 고치고 다시 검사해 보세요.</p>
+        <p className={styles.desc}>많이 틀린 것부터예요.</p>
       )}
       <ul className={styles.list}>
         {groups.map((group) => (
@@ -42,7 +42,7 @@ export default function FixList({ turns }: { turns: ReportTurn[] }) {
             </div>
             <button
               type="button"
-              className={ui.btn}
+              className={ui.go}
               aria-label={`이 답 보기 ↓ ${group.name} ${group.count}개`}
               onClick={() => open(group.key)}
             >

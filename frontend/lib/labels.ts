@@ -1,13 +1,23 @@
 // 서버가 주는 영어 이름 → 화면에 보여 줄 쉬운 말. 여러 화면이 같이 써요.
 // 웹에는 m 번호 · Jev · 재현율 같은 말을 쓰지 않아요 (개발자용 marker ui에서만).
-import type { Caution, QuestionType, ReportTurn, Verdict } from "@/lib/api";
+import type { Caution, QuestionType, ReportTurn, Skill, Verdict } from "@/lib/api";
 
 export const TYPE_NAMES: Record<QuestionType, string> = {
-  short: "짧은 질문",
-  condition: "조건 붙은 질문",
-  trap: "문서에 없는 질문",
+  short: "바로 찾기",
+  condition: "조건 따지기",
+  trap: "문서에 없는 것",
   ambiguous: "애매한 질문",
-  false_premise: "틀린 전제가 든 질문",
+  false_premise: "틀린 말 바로잡기",
+};
+
+/** 문서로 만든 질문의 종류 (합의 전). 질문 확인 화면은 이 순서대로 보여 줘요 */
+export const SKILL_NAMES: Record<Skill, string> = {
+  "직접 확인": "바로 찾기",
+  "조건 적용": "조건 따지기",
+  "예외 판단": "예외 찾기",
+  "근거 연결": "두 곳 잇기",
+  "전제 교정": "틀린 말 바로잡기",
+  "문서에 없음": "문서에 없는 것",
 };
 
 /** 고칠 답 4가지. 키는 서버의 verdict 그대로예요. name = 무엇이 틀렸나, advice = 어떻게 고치나 */

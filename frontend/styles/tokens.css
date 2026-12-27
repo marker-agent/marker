@@ -4,10 +4,10 @@
   /* 포인트 색 (형광펜 · 선택된 메뉴) */
   --color-point: #c6f432;
 
-  /* 형광펜 색: 판정을 나눌 때만 써요 (12/12 영동 결정) */
-  --marker-wrong: var(--color-point); /* 오답 · 모른다고 함 */
+  /* 형광펜 색: 판정을 나눌 때만 써요 (12/12 결정, 12/27 정답 연두 · 오답 연한 빨강으로 바꿈) */
+  --marker-wrong: #ffb4aa; /* 오답 · 모른다고 함 (연한 빨강) */
   --marker-partial: #d8ccfb; /* 부분 답 */
-  --marker-ok: var(--color-chip); /* 맞음 (형광펜 없이 회색) */
+  --marker-ok: var(--color-point); /* 맞음 (형광 연두) */
 
   /* 글자 · 바탕 */
   --color-ink: #141414; /* 기본 글자, 선택된 메뉴 바탕 */
@@ -28,6 +28,16 @@
   --font-hand: var(--font-nanum-pen), var(--font-sans);
   --font-mono: var(--font-geist-mono), var(--font-noto-kr), ui-monospace, monospace;
 
+  /* 버튼 · 입력 칸 · 고르는 칸 · 거르기 · 표 한 줄의 높이. 모두 같아요 */
+  --control: 44px;
+
+  /* 로그인한 뒤 쓰는 화면의 글자 크기. 이 5단계만 써요 */
+  --text-title: 2.125rem; /* 34 화면 제목 */
+  --text-lg: 1.375rem; /* 22 화면에서 제일 중요한 말, 요약 숫자 */
+  --text-md: 1.125rem; /* 18 묶음 제목 */
+  --text: 0.9375rem; /* 15 본문, 버튼, 표 */
+  --text-sm: 0.875rem; /* 14 덧붙이는 말, 표 머리, 배지 */
+
   /* 간격 (4의 배수) */
   --space-1: 4px;
   --space-2: 8px;
@@ -42,4 +52,10 @@
   --radius-btn: 8px; /* 버튼 · 입력 칸 */
   --radius-chip: 6px; /* 판정 배지 */
   --radius-pill: 999px; /* 둥근 버튼 · 거르기 버튼 */
+}
+
+@media (max-width: 480px) {
+  :root {
+    --text-title: 1.75rem;
+  }
 }

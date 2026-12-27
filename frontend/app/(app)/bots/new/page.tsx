@@ -1,20 +1,21 @@
-// A-1. 봇 등록 (주소 /bots/new). 시험지 목록 API가 아직 없어서, 고를 시험지는 검사 기록에서 뽑아요.
-import Link from "next/link";
-import { getJudgeRuns } from "@/lib/api";
-import { usedExams } from "@/lib/runs";
-import NewBotForm from "@/components/NewBotForm";
+// A-1. 봇 등록 (주소 /bots/new). 내 봇의 "+ 봇 등록" 창과 같은 칸이에요.
+import BackLink from "@/components/BackLink";
+import NewBotPageForm from "@/components/NewBotPageForm";
 import ui from "@/components/ui.module.css";
+import styles from "./page.module.css";
 
-export default async function NewBotPage() {
-  const exams = usedExams(await getJudgeRuns());
+export const metadata = { title: "봇 등록 · MARKER" };
 
+export default function NewBotPage() {
   return (
     <>
       <header>
-        <Link href="/bots">← 내 봇으로</Link>
+        <BackLink href="/bots">내 봇</BackLink>
         <h1 className={ui.title}>봇 등록</h1>
       </header>
-      <NewBotForm exams={exams} />
+      <section aria-label="봇 등록" className={styles.card}>
+        <NewBotPageForm />
+      </section>
     </>
   );
 }

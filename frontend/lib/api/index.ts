@@ -19,5 +19,11 @@ export const {
   createBot,
   uploadQuestionSet,
   startRun,
+  exampleRun,
+  canMakeQuestions,
+  makeQuestions,
+  getQuestionDraft,
+  recheckQuestion,
+  saveQuestionReview,
 } = api;
 export type * from "./types";
