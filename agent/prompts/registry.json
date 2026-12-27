@@ -1008,5 +1008,37 @@
   "change": "한 단계만 묻기(요건 · 절차 · 내용 · 제재), 예/아니요 질문은 질문 말 그대로에 대한 네/아니요, 마지막 확인에 '질문 속 사실만으로 답이 논리적으로 나오나'",
   "why": "M-09 발령 요건과 시행 내용 혼동 · M-14 '안 해도 되나요?'에 '아니요…안 해도 됨'",
   "file": "agent.write.v1.2.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/27",
+  "result": "",
+  "loadedBy": "agent/agentic/author4.py",
+  "source": "하윤 12/27 '코드로 거르고 질문은 llm이, 결정표로' · 아스트라 출제 방식",
+  "id": "agent.table.v1.0",
+  "name": "agent.table",
+  "version": "v1.0",
+  "where": "출제 v1.4 ① 문서 → 결정표 (규칙마다 조건 · 경계 사실 · 바뀐 결론 · 예외 · 인용)",
+  "parent": null,
+  "change": "처음",
+  "why": "한 번에 질문까지 만들면 조건 과다 · 답 덧붙임이 생김. 규칙 표만 뽑고 경계는 코드로 검사",
+  "file": "agent.table.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/27",
+  "result": "",
+  "loadedBy": "agent/agentic/author4.py",
+  "source": "하윤 12/27 '코드로 거르고 질문은 llm이, 결정표로' · 아스트라 출제 방식",
+  "id": "agent.tablewrite.v1.0",
+  "name": "agent.tablewrite",
+  "version": "v1.0",
+  "where": "출제 v1.4 ③ 코드가 고른 경우(기본 · 경계 · 예외 · 되묻기)마다 사실 → 질문 · 답",
+  "parent": null,
+  "change": "처음",
+  "why": "질문에 넣을 사실과 뺄 조건을 코드가 정해 주고, LLM은 자연스러운 말로만 바꿈",
+  "file": "agent.tablewrite.v1.0.txt"
  }
 ]
