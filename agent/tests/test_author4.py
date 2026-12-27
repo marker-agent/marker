@@ -92,6 +92,11 @@ def test_boundary_checked_by_code():
         )
         == ""
     )
+    # 등급은 숫자 크기와 반대라 못 봄
+    assert (
+        boundary_issue(cond(value="3급 이상", fact_yes="2급 대상", fact_no="해당 없음"))
+        == ""
+    )
     # 숫자 기준이 아니면 못 봄 ("" = 거르지 않음)
     assert (
         boundary_issue(cond(value="법인인 동호회", fact_yes="법인", fact_no="개인"))

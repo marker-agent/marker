@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 from judge.numbers import extract_values
 from prompts import load
@@ -120,10 +121,15 @@ def _meets(amount, th) -> bool:
     }[op]
 
 
+_ORDINAL = re.compile(r"\d\s*(급|등급|순위|위)")
+
+
 def boundary_issue(cond: dict) -> str:
     """경계 양쪽 사실이 기준값과 맞나 (Codex CX-05처럼 2,999 · 3,000을 코드로 확인). 숫자 기준이 아니면 "" (못 봄)."""
     th = _threshold(cond.get("value", ""))
-    if th is None:
+    if th is None or _ORDINAL.search(
+        cond.get("value", "")
+    ):  # 3급 이상 = 1·2·3급 (숫자 크기와 반대)
         return ""
 
     def amt(text):
