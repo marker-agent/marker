@@ -4059,5 +4059,59 @@ rep(
     'y="83">',
 )
 
+# 비교: 정답률 그래프는 빼고 버전 목록 옆에 정답률만
+rep(
+    '<div class="ctr" id="cTr" hidden></div>',
+    "",
+)
+rep(
+    ".ctr[hidden],.cjg[hidden]",
+    ".cjg[hidden]",
+)
+rep(
+    ".ctr{margin:16px 0 0}.ctrh{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;color:var(--mute)}.ctrs{overflow-x:auto;overflow-y:hidden;margin-top:2px}.ctrs svg{display:block;font:12.5px var(--ff)}.ctrs line{stroke:var(--hair2);stroke-width:1.5}.ctrs line.on{stroke:var(--good);stroke-width:2}.ctrs text{fill:var(--mute);text-anchor:middle}.ctrs circle{fill:var(--bg);stroke:var(--dim);stroke-width:1.5}.ctrs g{cursor:pointer;outline:none}.ctrs rect{fill:transparent}.ctrs g:hover text{fill:var(--ink)}.ctrs g:hover circle{stroke:var(--ink)}.ctrs g:focus-visible rect{stroke:var(--lime);stroke-width:2}.ctrs g.on text{fill:var(--ink);font-weight:600}.ctrs g.on circle{fill:var(--good);stroke:var(--good)}",
+    "",
+)
+rep(
+    '/* 버전별 정답률 꺾은선: 양쪽이 같은 봇일 때, 지금 비교하는 시험지 · 채점기로 돌린 가장 최근 검사만 잇는다. 점을 누르면 그 버전을 고른다 */\nfunction cTrend(j){const E=$("cTr"),r=DATA.runs[j],miss=[],P=[];E.hidden=true;if(CS.ba!==CS.bb)return;\n cVers(CS.ba).reverse().forEach(v=>{const k=cRuns(CS.ba,v,r.markerVersion).find(k=>csig(DATA.runs[k])===csig(r));if(k==null)miss.push(cvn(DATA.runs[cRuns(CS.ba,v)[0]]));else{const x=DATA.runs[k];P.push({v,l:cvn(x),p:Math.round(100*x.items.filter(y=>GOOD.has(y.verdict)).length/x.items.length)})}});\n if(P.length<3)return;E.hidden=false;\n /* 세로 폭은 적어도 30%p: 조금 달라진 것이 크게 보이지 않게 */\n const w=Math.max(54,Math.min(110,((E.clientWidth||900)-62)/(P.length-1))),hi=Math.max(...P.map(q=>q.p)),lo=Math.min(hi-30,...P.map(q=>q.p)),X=n=>30+n*w,Y=q=>22+(hi-q.p)/(hi-lo)*40,A=P.findIndex(q=>q.v===CS.va),B=P.findIndex(q=>q.v===CS.vb),cut=s=>s.length>8?s.slice(0,7)+"…":s;\n E.innerHTML=`<div class="ctrh"><span>버전별 정답률</span>${miss.length?`<span>이 시험지로 검사하지 않은 버전: ${esc(miss.join(", "))}</span>`:""}</div><div class="ctrs"><svg width="${X(P.length-1)+30}" height="88" role="group" aria-label="버전별 정답률">${P.slice(1).map((q,n)=>`<line x1="${X(n)}" y1="${Y(P[n])}" x2="${X(n+1)}" y2="${Y(q)}"${A>=0&&n>=A&&n<B?\' class="on"\':""}/>`).join("")}${P.map((q,n)=>{const on=n===A||n===B;return`<g role="button" tabindex="0" data-v="${esc(q.v)}" aria-pressed="${on}" aria-label="${esc(q.l)} 정답률 ${q.p}%"${on?\' class="on"\':""}><title>${esc(q.l)}</title><rect x="${X(n)-26}" y="1" width="52" height="86" rx="6"/><circle cx="${X(n)}" cy="${Y(q)}" r="${on?4.5:3.5}"/><text x="${X(n)}" y="${Y(q)-9}">${q.p}%</text><text x="${X(n)}" y="83">${esc(cut(q.l))}</text></g>`}).join("")}</svg></div>`;\n const s=E.lastChild;s.scrollLeft=Math.max(0,X(B)+40-s.clientWidth)}\n',
+    "",
+)
+rep(
+    "cTrend(j);runSync()}\n",
+    "runSync()}\n",
+)
+rep(
+    '$("cJg").hidden=$("cTr").hidden=true;',
+    '$("cJg").hidden=true;',
+)
+rep(
+    ' /* 그래프의 점: 고른 구간 밖이면 그쪽 끝을, 안이면 가까운 쪽을 옮긴다 (가운데면 이전) */\n const dot=e=>{const g=e.target.closest("[data-v]");if(!g)return;const V=cVers(CS.ba).reverse(),v=g.dataset.v,k=V.indexOf(v),a=V.indexOf(CS.va),b=V.indexOf(CS.vb);if(k===a||k===b)return;if(k>b||k>a&&b-k<k-a)CS.vb=v;else CS.va=v;cPair();[...$("cTr").querySelectorAll("[data-v]")].find(x=>x.dataset.v===v)?.focus({preventScroll:true})};\n $("cTr").addEventListener("click",dot);$("cTr").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();dot(e)}});\n let cw=0;new ResizeObserver(()=>{const w=$("v-compare").clientWidth;if(w&&w!==cw){cw=w;if(CS)cTrend(+$("cB").value)}}).observe($("v-compare"));\n',
+    "",
+)
+rep(
+    "/* 고른 버전에 맞는 검사를 다시",
+    '/* 버전 목록 옆 정답률: 지금 비교하는 시험지 · 채점기로 돌린 가장 최근 검사. 없으면 비워 둔다 */\nconst cPct=(b,v,r)=>{const k=cRuns(b,v,r.markerVersion).find(k=>csig(DATA.runs[k])===csig(r)),x=k==null?null:DATA.runs[k].items;return x&&x.length?Math.round(100*x.filter(y=>GOOD.has(y.verdict)).length/x.length)+"%":""};\n/* 고른 버전에 맞는 검사를 다시',
+)
+rep(
+    '${why?` disabled data-why="${why}"`:""}>',
+    '${why?` disabled data-why="${why}"`:sub?` data-why="${sub}"`:""}>',
+)
+rep(
+    "o=(v,l,on,why)=>",
+    "o=(v,l,on,why,sub)=>",
+)
+rep(
+    '.map(v=>o(v,name(CS.ba,v),CS.va)).join("")',
+    '.map(v=>o(v,name(CS.ba,v),CS.va,"",cPct(CS.ba,v,R[i]))).join("")',
+)
+rep(
+    'cMatch(mine,cRuns(CS.bb,v))?"":no)',
+    'cMatch(mine,cRuns(CS.bb,v))?"":no,cPct(CS.bb,v,R[j]))',
+)
+rep(
+    ":`<span>${changed[0]}만 바뀜 · <b>${sameJ?`${esc(botText(a))} → ${esc(botText(b))}`:`${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}`}</b></span>`",
+    ':`<span>${changed[0]}만 바뀜${sameJ?"":` · <b>${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}</b>`}</span>`',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

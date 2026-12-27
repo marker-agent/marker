@@ -1869,28 +1869,27 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  const find=v=>set($("qs"),v),pick=k=>document.querySelector(`#qnF [data-k=${k}]`).click(),key=k=>$("qg").dispatchEvent(new KeyboardEvent("keydown",{key:k,cancelable:true}));
  {const mk=(name,bot,v,ids,m)=>({name,file:"",modified:"",markerVersion:m||"m2",bots:[bot],botVersions:[bot+" "+v],items:ids.map(i=>({id:"T"+i,type:"short",question:"질문"+i,answer:"답",verdict:"grounded"}))}),A=[1,2,3];
   const at=(n,d)=>({...n,modified:d}),bad=(r,...k)=>(k.forEach(i=>r.items[i].verdict="contradiction"),r),nm=i=>DATA.runs[+$(i).value].name,T=i=>$(i).textContent,opts=i=>[...$(i).options].map(x=>x.textContent),load=r=>{DATA.runs=r;$("cA").dataset.n="";compareView()},now=()=>[nm("cA"),nm("cB")],vis=i=>!!$(i).offsetParent;
-  const sel=(i,t)=>{$(i+"K").click();[...$(i+"P").querySelectorAll("[data-k]")].find(x=>x.textContent===t).click()},mode=m=>document.querySelector(`.cmode [data-m=${m}]`);
+  const sel=(i,t)=>{$(i+"K").click();[...$(i+"P").querySelectorAll("[data-k]")].find(x=>x.querySelector("span").textContent===t).click()},mode=m=>document.querySelector(`.cmode [data-m=${m}]`);
   location.hash="compare";route();const d=new Date(),day=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");
   load([at(mk("가-v2-딴","가","v2",[8,9]),day+" 09:00"),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),bad(mk("가-v2","가","v2",A),0),mk("가-v3-딴","가","v3",[8,9]),mk("가-v10-옛","가","v10",A),bad(mk("가-v1","가","v1",A),0,1),mk("가-v2-m1","가","v2",A,"m1")]);
-  const dim=i=>[...$(i).options].filter(x=>x.disabled).map(x=>x.textContent),vv=()=>[T("cBotT"),T("cVAT"),T("cBot2T"),T("cVBT")],G=()=>[...$("cTr").querySelectorAll("g")].map(g=>g.getAttribute("aria-label")+(g.getAttribute("aria-pressed")==="true"?" ✓":""));
+  const dim=i=>[...$(i).options].filter(x=>x.disabled).map(x=>x.textContent),vv=()=>[T("cBotT"),T("cVAT"),T("cBot2T"),T("cVBT")],G=i=>[...$(i).options].map(x=>x.textContent+" "+(x.dataset.why||""));
   /* 처음: 가장 높은 버전과, 같은 시험지로 돌린 바로 앞 버전. 네 칸은 크기와 높이가 같다 */
-  const bx=i=>$(i).getBoundingClientRect();o.cv=[now(),vv(),opts("cVA"),opts("cVB"),dim("cVB"),T("cAM"),G(),$("cTr").querySelectorAll("line.on").length,$("cTr").querySelector(".ctrh").textContent,[Math.abs(bx("cBotK").width-bx("cBot2K").width)<1,Math.abs(bx("cVAK").width-bx("cVBK").width)<1,new Set(["cBotK","cVAK","cBot2K","cVBK"].map(i=>bx(i).top)).size]];
+  const bx=i=>$(i).getBoundingClientRect();o.cv=[now(),vv(),opts("cVA"),opts("cVB"),dim("cVB"),T("cAM"),G("cVA"),G("cVB"),T("fair"),[Math.abs(bx("cBotK").width-bx("cBot2K").width)<1,Math.abs(bx("cVAK").width-bx("cVBK").width)<1,new Set(["cBotK","cVAK","cBot2K","cVBK"].map(i=>bx(i).top)).size]];
   /* 낮은 버전 → 높은 버전만. 시험지가 달라지면 이후도 바뀐다 */
   sel("cVA","v1");o.cv.push(vv(),opts("cVB"));sel("cVB","v2");o.cv.push(now());sel("cVA","v2");o.cv.push(vv(),dim("cVB"));sel("cVB","v10");
-  {const dot=v=>{$("cTr").querySelector(`[data-v="가 ${v}"]`).dispatchEvent(new MouseEvent("click",{bubbles:true}));o.cv.push(vv().join(" "))};dot("v1");dot("v2");dot("v2")}
   $("cAM").click();o.cv.push(vis("cAK"),T("cAM"),$("cA").options.length);$("cAM").click();o.cv.push(vis("cAK"));
   /* 채점기만 바꿔 비교는 있을 때만 */
   o.cv.push(vis("cJg"));$("cJg").querySelector("button").click();o.cv.push(now(),T("cVBT"),vis("cJg"));
-  /* 오른쪽 봇만 바꾸면 다른 봇과 비교, 왼쪽 봇을 바꾸면 따라온다. 그래프는 같은 봇일 때만 */
-  sel("cBot2","나");o.cv.push(vv(),vis("cTr"),T("fair").includes("봇만 바뀜"));sel("cBot2","가");o.cv.push(vv().join(" "));sel("cBot","나");o.cv.push(vv().join(" "));sel("cBot","가");o.cv.push(vv().join(" "));
+  /* 오른쪽 봇만 바꾸면 다른 봇과 비교, 왼쪽 봇을 바꾸면 따라온다. */
+  sel("cBot2","나");o.cv.push(vv(),T("fair").includes("봇만 바뀜"));sel("cBot2","가");o.cv.push(vv().join(" "));sel("cBot","나");o.cv.push(vv().join(" "));sel("cBot","가");o.cv.push(vv().join(" "));
   /* 버전이 많고 여러 번 검사해도 버전마다 한 줄. 많으면 찾는 칸이 나온다. 비교할 다른 봇이 없으면 새 검사로 */
   load([...Array.from({length:90},(_,i)=>mk("x"+i,"가","v"+(9-i%9),A)),mk("다","다","v1",[7])]);const K=$("cVAK"),P=$("cVAP"),ky=(e,k)=>e.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));
-  K.click();const I=P.querySelector("input");o.rp=[now(),P.querySelectorAll("[data-k]").length,document.activeElement===I,T("cAM"),vis("cJg"),G().length];
+  K.click();const I=P.querySelector("input");o.rp=[now(),P.querySelectorAll("[data-k]").length,document.activeElement===I,T("cAM"),vis("cJg"),G("cVA")[0]];
   I.value="v3";I.dispatchEvent(new Event("input"));ky(I,"Enter");o.rp.push(P.hidden,T("cVAT"),document.activeElement===K);K.click();P.querySelector("input").value="없음";P.querySelector("input").dispatchEvent(new Event("input"));o.rp.push(P.textContent);ky(P.querySelector("input"),"Escape");o.rp.push(P.hidden);
   $("cBot2K").click();const Z=$("cBot2P");o.rp.push([...Z.querySelectorAll("[data-k]")].map(x=>x.innerText),Z.querySelector(".pf0").innerText);[...Z.querySelectorAll("[data-k]")][1].click();o.rp.push(T("cBot2T"),Z.hidden);
   {const Q=DATA.questionSets,was=$("sQ").value;DATA.questionSets=[{name:"딴",path:"data/딴.jsonl",n:1,rows:[{id:"q",text:"x"}]},{name:"맞",path:"data/맞.jsonl",n:3,rows:A.map(i=>({id:"T"+i,text:"질문"+i}))}];Z.querySelector("[data-new]").click();route();o.rp.push(location.hash,$("sQ").value,T("sBotM"),RUNNING);DATA.questionSets=Q;qPut(was);$("sBotM").textContent=""}
   /* 버전이 하나뿐이면 다시 검사한 것끼리, 검사가 하나면 고를 수 없다 */
-  location.hash="compare";route();load([mk("새","가","v1",A),mk("옛","가","v1",A)]);o.one=[now(),T("cVBT")];load([mk("새","가","v1",A)]);o.one.push($("cBotK").disabled,vv(),vis("cTr"));load([mk("새","나","v1",[8]),mk("옛","가","v1",A)]);o.one.push(vv(),$("qd").innerText)}
+  location.hash="compare";route();load([mk("새","가","v1",A),mk("옛","가","v1",A)]);o.one=[now(),T("cVBT")];load([mk("새","가","v1",A)]);o.one.push($("cBotK").disabled,vv());load([mk("새","나","v1",[8]),mk("옛","가","v1",A)]);o.one.push(vv(),$("qd").innerText)}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -1959,18 +1958,15 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         ["v10", "v3", "v2 (다시 검사한 것)"],
         [],
         "이 버전의 다른 검사 2개",
-        ["v1 정답률 33%", "v2 정답률 67% ✓", "v10 정답률 100% ✓"],
-        1,
-        "버전별 정답률이 시험지로 검사하지 않은 버전: v3",
+        ["v3 ", "v2 67%", "v1 33%"],
+        ["v10 100%", "v3 ", "v2 (다시 검사한 것) "],
+        "봇만 바뀜질문 3개",
         [True, True, 1],
         ["가", "v1", "가", "v10"],
         ["v10", "v3", "v2"],
         ["가-v1", "가-v2"],
         ["가", "v2", "가", "v3"],
         [],
-        "가 v1 가 v10",
-        "가 v2 가 v10",
-        "가 v2 가 v10",
         True,
         "접기",
         3,
@@ -1980,7 +1976,6 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "v2 (채점기만 다름)",
         False,
         ["가", "v2", "나", "v1"],
-        False,
         True,
         "가 v2 가 v10",
         "나 v1 가 v10",
@@ -1992,7 +1987,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         True,
         "이 버전의 다른 검사 9개",
         False,
-        9,
+        "v8 100%",
         True,
         "v3",
         True,
@@ -2012,7 +2007,6 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "v1 (다시 검사한 것)",
         True,
         ["가", "v1", "비교할 결과가 없어요", "–"],
-        False,
         ["가", "v1", "나", "v1"],
         "두 쪽을 같은 시험지로 검사한 적이 없어서 비교할 질문이 없어요. 이전 쪽과 같은 시험지로 새로 검사하면 비교할 수 있어요.\n\n이 시험지로 새 검사",
     ]
