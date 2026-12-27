@@ -3775,5 +3775,23 @@ rep(
     '<button type="button" class="dcfree" id="dcFree" hidden></button><p class="m" id="dcMore"></p><p class="m" id="dcNo"></p><h2 ',
 )
 
+# 비교: 이전을 고르면 같은 봇의 다른 버전이 이후 맨 위에 오고 자동으로 골라진다
+rep(
+    '/* "이후" 목록: "이전"에 고른 결과는 빼고, 시험지가 같은 결과를 위에 둔다. keep을 쓸 수 있으면 그대로 둔다 */\nfunction cmpAfter(keep){const R=DATA.runs,ia=+$("cA").value,ks=R.map((_,k)=>k).filter(k=>k!==ia),ok=ks.filter(k=>cmpJoin(R[ia],R[k]).length),no=ks.filter(k=>!ok.includes(k));\n const g=(l,xs)=>xs.length?`<optgroup label="${l}">${xs.map(k=>`<option value="${k}">${esc(R[k].name)} · ${esc(judgeText(R[k].markerVersion))}</option>`).join("")}</optgroup>`:"";\n const best=cmpPairs().find(p=>p[0]===ia||p[1]===ia),to=ks.includes(keep)&&(ok.includes(keep)||!ok.length)?keep:best?best[0]===ia?best[1]:best[0]:ks[0];\n $("cB").innerHTML=g("같은 시험지",ok)+g("다른 시험지 (비교 안 됨)",no);$("cB").value=to}\n',
+    '/* "이후" 목록: 같은 봇의 다른 버전 → 같은 버전을 다시 검사한 것 → 다른 봇 → 시험지가 달라 비교가 안 되는 것.\n   묶음 안에서는 시험지 전체가 같은 것, 채점기가 같은 것, 높은 버전, 최신 순서. keep이 없으면 맨 위 것을 고른다 */\nconst cbot=r=>(r.bots||r.botVersions).join(),cver=r=>r.botVersions.join(),verUp=(a,b)=>cver(a).localeCompare(cver(b),undefined,{numeric:true});\nfunction cmpAfter(keep){const R=DATA.runs,ia=+$("cA").value,a=R[ia],G=[[],[],[],[]];\n R.forEach((r,k)=>{if(k===ia)return;const n=cmpJoin(a,r).length;G[!n?3:cbot(r)!==cbot(a)?2:cver(r)===cver(a)?1:0].push({k,r,part:+(n!==a.items.length||n!==r.items.length),judge:+(r.markerVersion!==a.markerVersion)})});\n G.forEach(g=>g.sort((x,y)=>x.part-y.part||x.judge-y.judge||verUp(y.r,x.r)||x.k-y.k));const all=G.flat().map(x=>x.k);\n $("cB").innerHTML=["같은 봇의 다른 버전","같은 버전을 다시 검사한 것","다른 봇","시험지가 달라서 비교 안 됨"].map((l,i)=>G[i].length?`<optgroup label="${l}">${G[i].map(({k,r})=>`<option value="${k}">${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>`).join("")}</optgroup>`:"").join("");$("cB").value=all.includes(keep)?keep:all[0]}\n',
+)
+rep(
+    "/* 비교할 만한 짝 [이전, 이후]: 시험지가 같고 봇이나 채점 하나만 바뀐 것 →",
+    "/* 비교할 만한 짝 [이전, 이후]: 같은 봇의 버전만 바뀐 것(낮은 버전이 이전) → 시험지가 같고 봇이나 채점 하나만 바뀐 것 →",
+)
+rep(
+    "out.push([i,j,n,all?(ch===1?0:1):2])}",
+    "own=cbot(a)===cbot(b)&&cver(a)!==cver(b),back=own&&verUp(a,b)>0;out.push([back?j:i,back?i:j,n,all?(ch===1?(own?-1:0):1):2])}",
+)
+rep(
+    '$("cA").addEventListener("change",()=>{cmpAfter(+$("cB").value);',
+    '$("cA").addEventListener("change",()=>{cmpAfter();',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

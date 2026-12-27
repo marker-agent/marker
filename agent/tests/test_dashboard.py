@@ -1867,6 +1867,10 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  const cmp=(n,bad)=>{DATA.runs=[run("이후",n,bad),run("이전",n,[])];$("cA").dataset.n="";compareView()};
  const ls=()=>[[...document.querySelectorAll("#qg .qi span:first-child")].map(x=>+x.textContent),+document.querySelector("#qg [aria-selected] span")?.textContent,$("qd").textContent.includes("질문 "+(CQ+1))];
  const find=v=>set($("qs"),v),pick=k=>document.querySelector(`#qnF [data-k=${k}]`).click(),key=k=>$("qg").dispatchEvent(new KeyboardEvent("keydown",{key:k,cancelable:true}));
+ {const mk=(name,bot,v,ids,m)=>({name,file:"",modified:"",markerVersion:m||"m2",bots:[bot],botVersions:[bot+" "+v],items:ids.map(i=>({id:"T"+i,type:"short",question:"질문"+i,answer:"답",verdict:"grounded"}))}),A=[1,2,3];
+  DATA.runs=[mk("가-v1-다시","가","v1",A),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),mk("가-v2","가","v2",A),mk("가-딴 시험지","가","v3",[8,9]),mk("가-v10-일부","가","v10",[1]),mk("가-v1","가","v1",A)];location.hash="compare";route();$("cA").dataset.n="";compareView();
+  const nm=s=>DATA.runs[+$(s).value].name,gs=()=>[...$("cB").children].map(g=>[g.label,...[...g.children].map(x=>DATA.runs[+x.value].name)]),pickA=n=>{$("cA").value=DATA.runs.findIndex(r=>r.name===n);$("cA").dispatchEvent(new Event("change"))};
+  o.cmp=[[nm("cA"),nm("cB")]];pickA("나-v1");o.cmp.push(nm("cB"));pickA("가-v1");o.cmp.push(nm("cB"),gs());pickA("가-v10");o.cmp.push(nm("cB"));pickA("가-딴 시험지");o.cmp.push(gs().length,$("fair").textContent)}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -1927,6 +1931,21 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "instructions": "해요체로 답해.\n짧게 답해.",
     }
     # 비교: 질문 목록은 나빠진 것부터. 개수와 상관없이 같은 모양이고, 거르기 · 찾기 · 화살표 키가 된다
+    # 비교: 이전을 고르면 같은 봇의 가장 높은 버전이 이후에 골라진다
+    assert o["cmp"] == [
+        ["가-v1-다시", "가-v10"],
+        "가-v10",
+        "가-v10",
+        [
+            ["같은 봇의 다른 버전", "가-v10", "가-v2", "가-v10-일부"],
+            ["같은 버전을 다시 검사한 것", "가-v1-다시"],
+            ["다른 봇", "나-v1"],
+            ["시험지가 달라서 비교 안 됨", "가-딴 시험지"],
+        ],
+        "가-v2",
+        1,
+        "시험지가 달라요",
+    ]
     nav = o["nav"]
     assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]
     assert nav["first"] == [[3, 997, 40, 7, 1], 3, True]
