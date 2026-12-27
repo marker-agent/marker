@@ -3843,5 +3843,142 @@ rep(
     'put("dcRun",mr.map(runOpt).join(""));if(run)$("dcRun").value=RUN;runSync();',
 )
 
+# 비교: 검사 대신 봇과 버전으로 고르고, 같은 시험지로 돌린 가장 최근 검사끼리 맞춘다
+rep(
+    '<div class="pick"><div class="rpk"><span id="cAL">이전</span><div class="botpick runpick"><select id="cA" hidden></select><button type="button" class="pickb" id="cAK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cAL cAT"><span id="cAT"></span></button><div class="pickp" id="cAP" hidden></div></div></div><i aria-hidden="true">→</i><div class="rpk"><span id="cBL">이후</span><div class="botpick runpick"><select id="cB" hidden></select><button type="button" class="pickb" id="cBK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBL cBT"><span id="cBT"></span></button><div class="pickp" id="cBP" hidden></div></div></div></div>',
+    '<div class="cbar"><div class="rpk" id="cBotW"><span id="cBotL">봇</span><div class="botpick runpick"><select id="cBot" hidden></select><button type="button" class="pickb" id="cBotK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBotL cBotT"><span id="cBotT"></span></button><div class="pickp" id="cBotP" hidden></div></div></div><div class="rpk" id="cVerW"><span id="cVerL">버전</span><div class="botpick runpick"><select id="cVer" hidden></select><button type="button" class="pickb" id="cVerK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cVerL cVerT"><span id="cVerT"></span></button><div class="pickp" id="cVerP" hidden></div></div></div><span class="cmode"><button type="button" class="tbtn" data-m="ver">버전끼리 비교</button><button type="button" class="tbtn" data-m="bot">다른 봇과 비교</button><button type="button" class="tbtn" data-m="judge">채점기만 바꿔 비교</button></span></div><div class="pick"><div class="cs"><div class="rpk" id="cVAW"><span id="cVAL">이전 버전</span><div class="botpick runpick"><select id="cVA" hidden></select><button type="button" class="pickb" id="cVAK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cVAL cVAT"><span id="cVAT"></span></button><div class="pickp" id="cVAP" hidden></div></div></div><p class="csi"><span id="cAI"></span><button type="button" class="lnk" id="cAM" aria-expanded="false" aria-controls="cAW"></button></p><div id="cAW" hidden><span id="cAL" hidden>검사</span><div class="botpick runpick"><select id="cA" hidden></select><button type="button" class="pickb" id="cAK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cAL cAT"><span id="cAT"></span></button><div class="pickp" id="cAP" hidden></div></div></div></div><i aria-hidden="true">→</i><div class="cs"><div class="rpk" id="cBot2W"><span id="cBot2L">비교할 봇</span><div class="botpick runpick"><select id="cBot2" hidden></select><button type="button" class="pickb" id="cBot2K" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBot2L cBot2T"><span id="cBot2T"></span></button><div class="pickp" id="cBot2P" hidden></div></div></div><div class="rpk" id="cVBW"><span id="cVBL">이후 버전</span><div class="botpick runpick"><select id="cVB" hidden></select><button type="button" class="pickb" id="cVBK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cVBL cVBT"><span id="cVBT"></span></button><div class="pickp" id="cVBP" hidden></div></div></div><p class="csi"><span id="cBI"></span><button type="button" class="lnk" id="cBM" aria-expanded="false" aria-controls="cBW"></button></p><div id="cBW" hidden><span id="cBL" hidden>검사</span><div class="botpick runpick"><select id="cB" hidden></select><button type="button" class="pickb" id="cBK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBL cBT"><span id="cBT"></span></button><div class="pickp" id="cBP" hidden></div></div></div></div></div><p class="ctr" id="cTr" hidden></p>',
+)
+rep(
+    ".rpk{display:grid;gap:6px;min-width:0}",
+    ".rpk{display:grid;gap:6px;min-width:0}.rpk[hidden],.ctr[hidden]{display:none}.cbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:22px;font-size:13px;color:var(--mute)}.cbar .rpk{width:min(300px,100%)}.cbar+.pick{margin-top:14px;align-items:start}.cbar+.pick>i{margin-top:25px}.cmode{display:flex;gap:8px;margin-left:auto}.cmode button{min-height:36px}.cmode button:disabled{opacity:.45;cursor:not-allowed}.cs{min-width:0;display:grid;gap:8px}.csi{margin:0;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mute)}.ctr{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:14px 0 0;font-size:13px;color:var(--mute)}.ctr span{white-space:nowrap}.ctr b{font-weight:500;color:var(--ink)}.ctr .on{color:var(--ink);font-weight:600}.ctr .on b{font-weight:600;text-decoration:underline;text-decoration-color:var(--good);text-decoration-thickness:2px;text-underline-offset:4px}",
+)
+rep(
+    "function runText(r){",
+    "function runText(r,short){",
+)
+rep(
+    ' return[botText(r),"질문 "',
+    ' return[!short&&botText(r),"질문 "',
+)
+rep(
+    'const runOpt=k=>`<option value="${k}" title="${esc(DATA.runs[k].name)}">${esc(runText(DATA.runs[k]))}</option>`;',
+    'const runOpt=(k,short)=>`<option value="${k}" title="${esc(DATA.runs[k].name)}">${esc(runText(DATA.runs[k],short))}</option>`;',
+)
+rep(
+    '/* 봇별로 묶는다. 묶음도 그 안도 최근 것부터 (DATA.runs가 최신 순서). 봇이 하나면 묶음 이름은 없다 */\nfunction runOpts(ks){const g=new Map();ks.forEach(k=>{const b=botOf(DATA.runs[k]);g.set(b,[...g.get(b)||[],k])});return g.size<2?ks.map(runOpt).join(""):[...g].map(([b,x])=>`<optgroup label="${esc(b)}">${x.map(runOpt).join("")}</optgroup>`).join("")}\n',
+    "",
+)
+rep(
+    "mr.map(runOpt)",
+    "mr.map(k=>runOpt(k))",
+)
+rep(
+    '["cA","cB","dcRun"].forEach(i=>{const s=$(i),',
+    "RP.forEach(i=>{const s=$(i),",
+)
+rep(
+    "const runSync=()=>",
+    'const RP=["cBot","cVer","cVA","cBot2","cVB","cA","cB","dcRun"],runSync=()=>',
+)
+rep(
+    '["cA","cB","dcRun"].forEach(runPick);',
+    "RP.forEach(runPick);",
+)
+rep(
+    'aria-label="검사 찾기" placeholder="봇 이름으로 찾기"',
+    'aria-label="목록에서 찾기" placeholder="찾기"',
+)
+rep(
+    "맞는 검사가 없어요",
+    "맞는 것이 없어요",
+)
+rep(
+    'aria-label="검사 목록"></div>`;',
+    'aria-label="고를 목록"></div>`;',
+)
+rep(
+    "A.disabled=B.disabled=runs.length<2;",
+    "cBar.forEach(i=>$(i).disabled=runs.length<2);",
+)
+rep(
+    ' if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runText(runs[0]):"아직 결과가 없어요");B.innerHTML=o("비교할 결과가 없어요");A.dataset.n="";runSync();',
+    ' if(runs.length<2){$("qgH").hidden=true;$("qsp").classList.add("no");CK=[];CS=null;A.dataset.n="";cShow();$("cBot").innerHTML=`<option>${esc(runs[0]?cbot(runs[0]):"아직 결과가 없어요")}</option>`;$("cVA").innerHTML=runs[0]?`<option>${esc(cvn(runs[0]))}</option>`:"<option>–</option>";$("cVB").innerHTML="<option>비교할 결과가 없어요</option>";runSync();',
+)
+rep(
+    "A.innerHTML=runOpts(runs.map((_,k)=>k));const p=cmpPairs()[0]||[1,0];A.value=p[0];cmpAfter(p[1]);CQ=0}",
+    "cSet(...cFirst());CQ=0}",
+)
+rep(
+    '/* "이후" 목록: 같은 봇의 다른 버전 → 같은 버전을 다시 검사한 것 → 다른 봇 → 시험지가 달라 비교가 안 되는 것.\n   묶음 안에서는 시험지 전체가 같은 것, 채점기가 같은 것, 높은 버전, 최신 순서. keep이 없으면 맨 위 것을 고른다 */\nconst cbot=r=>(r.bots||r.botVersions).join(),cver=r=>r.botVersions.join(),verUp=(a,b)=>cver(a).localeCompare(cver(b),undefined,{numeric:true});\nfunction cmpAfter(keep){const R=DATA.runs,ia=+$("cA").value,a=R[ia],G=[[],[],[],[]];\n R.forEach((r,k)=>{if(k===ia)return;const n=cmpJoin(a,r).length;G[!n?3:cbot(r)!==cbot(a)?2:cver(r)===cver(a)?1:0].push({k,r,part:+(n!==a.items.length||n!==r.items.length),judge:+(r.markerVersion!==a.markerVersion)})});\n G.forEach(g=>g.sort((x,y)=>x.part-y.part||x.judge-y.judge||verUp(y.r,x.r)||x.k-y.k));const all=G.flat().map(x=>x.k);\n $("cB").innerHTML=["같은 봇의 다른 버전","같은 버전을 다시 검사한 것","다른 봇","시험지가 달라서 비교 안 됨"].map((l,i)=>G[i].length?`<optgroup label="${l}">${G[i].map(({k})=>runOpt(k)).join("")}</optgroup>`:"").join("");$("cB").value=all.includes(keep)?keep:all[0]}\n',
+    '/* 비교는 검사가 아니라 버전으로 고른다. CS = 무엇끼리(ver 버전 · bot 다른 봇 · judge 채점기) · 봇 · 양쪽 버전.\n   실제로 비교하는 검사 두 개의 번호는 cA · cB가 들고 있다: 두 버전이 같은 시험지로 돌린 가장 최근 검사끼리 */\nlet CS=null;const cBar=["cBot","cVer","cVA","cBot2","cVB","cA","cB"];\nconst cbot=r=>(r.bots||r.botVersions).join(", "),cver=r=>r.botVersions.join(", "),cvn=r=>{const b=cbot(r),v=cver(r);return v.startsWith(b+" ")?v.slice(b.length+1):botText(r)};\nconst cRuns=(b,v,j)=>DATA.runs.map((_,k)=>k).filter(k=>{const r=DATA.runs[k];return cbot(r)===b&&(v==null||cver(r)===v)&&(j==null||r.markerVersion===j)});\nconst cBots=()=>[...new Set(DATA.runs.map(cbot))],cVers=b=>[...new Set(cRuns(b).map(k=>cver(DATA.runs[k])))].sort((x,y)=>y.localeCompare(x,undefined,{numeric:true})),cJs=(b,v)=>[...new Set(cRuns(b,v).map(k=>DATA.runs[k].markerVersion))];\n/* 시험지가 같은지 빨리 보려고 문항 번호와 질문을 한 줄로 이어 둔다 */\nconst CSG=new WeakMap(),csig=r=>{let s=CSG.get(r.items);if(s==null){s=r.items.map(x=>x.id+"\\u0001"+(x.question||"")).sort().join("\\u0002");CSG.set(r.items,s)}return s};\n/* 양쪽 후보에서 [이전, 이후] 고르기: 시험지와 채점기가 같은 가장 최근 것 → 시험지만 같은 것 → 문항이 일부만 겹치는 것 → 없으면 null.\n   번호가 작을수록 최근 검사다. 같은 버전끼리면 이전이 더 옛날 검사여야 한다 */\nfunction cMatch(xs,ys){const R=DATA.runs,same=xs.some(i=>ys.includes(i)),ok=(i,j)=>same?i>j:i!==j;let soft=null;\n for(const j of ys)for(const i of xs)if(ok(i,j)&&R[i].items.length&&csig(R[i])===csig(R[j])){if(R[i].markerVersion===R[j].markerVersion)return[i,j];soft=soft||[i,j]}\n if(soft)return soft;for(const j of ys)for(const i of xs)if(ok(i,j)&&cmpJoin(R[i],R[j]).length)return[i,j];return null}\n/* 그 봇의 가장 높은 버전과, 같은 시험지로 돌린 바로 앞 버전 */\nfunction cLast(b){const V=cVers(b);for(let y=0;y<V.length;y++)for(let x=y+1;x<V.length;x++){const p=cMatch(cRuns(b,V[x]),cRuns(b,V[y]));if(p)return p}return null}\nconst cAgain=b=>{for(const v of cVers(b)){const k=cRuns(b,v),p=k.length>1&&cMatch(k,k);if(p)return p}return null};\nfunction cOther(b,v){const mine=v==null?cRuns(b):cRuns(b,v);for(const o of cBots())if(o!==b)for(const w of cVers(o)){const p=cMatch(mine,cRuns(o,w));if(p)return p}return null}\nfunction cJudge(b){for(const v of cVers(b)){const J=cJs(b,v);for(let y=0;y<J.length;y++)for(let x=y+1;x<J.length;x++){const p=cMatch(cRuns(b,v,J[x]),cRuns(b,v,J[y]));if(p)return p}}return null}\n/* 처음 고를 짝: 최근에 검사한 봇부터 버전끼리 → 같은 버전을 다시 검사한 것 → 다른 봇 */\nfunction cFirst(){for(const f of[cLast,cAgain,cOther])for(const b of cBots()){const p=f(b);if(p)return p}return[1,0]}\n/* 검사 두 개에 맞춰 고르는 칸을 모두 채운다 */\nfunction cSet(i,j,mode){const a=DATA.runs[i],b=DATA.runs[j];CS={mode:cbot(a)!==cbot(b)?"bot":cver(a)===cver(b)&&a.markerVersion!==b.markerVersion?"judge":mode==="judge"&&cver(a)===cver(b)?"judge":"ver",bot:cbot(a),bot2:cbot(b),va:cver(a),vb:cver(b),ja:a.markerVersion,jb:b.markerVersion};cFill(i,j)}\nconst cSides=()=>{const J=CS.mode==="judge";return[cRuns(CS.bot,CS.va,J?CS.ja:null),cRuns(CS.mode==="bot"?CS.bot2:CS.bot,CS.vb,J?CS.jb:null)]};\n/* 고른 버전에 맞는 검사를 다시 짝짓는다. 같이 돌린 시험지가 없으면 각자 가장 최근 검사를 두고 화면이 알려 준다 */\nfunction cPair(){const[xs,ys]=cSides(),p=cMatch(xs,ys)||[xs[0],ys.find(k=>k!==xs[0])??ys[0]];cFill(...p);CQ=0;compareDraw()}\nfunction cShow(){const m=CS?CS.mode:"ver";$("cVerW").hidden=m!=="judge";$("cBot2W").hidden=m!=="bot";for(const s of["A","B"]){$("c"+s+"I").textContent="";$("c"+s+"M").hidden=true;if(!CS)$("c"+s+"W").hidden=true}\n $("cVAL").textContent=m==="judge"?"이전 채점기":m==="bot"?"버전":"이전 버전";$("cVBL").textContent=m==="judge"?"이후 채점기":m==="bot"?"버전":"이후 버전";$("cTr").hidden=true;\n document.querySelectorAll(".cmode button").forEach(b=>{const k=b.dataset.m;b.hidden=k===m||!CS;if(!CS)return;const no=k==="bot"?cBots().length<2&&"다른 봇의 검사가 아직 없어요":k==="judge"?!cJudge(CS.bot)&&"같은 버전을 다른 채점기로 검사한 것이 아직 없어요":!cLast(CS.bot)&&!cAgain(CS.bot)&&"이 봇은 비교할 다른 검사가 아직 없어요";b.disabled=!!no;b.title=no||""})}\nfunction cFill(i,j){const R=DATA.runs,m=CS.mode,o=(v,l,on)=>`<option value="${esc(v)}"${v===on?" selected":""}>${esc(l)}</option>`,vs=(b,on,skip)=>cVers(b).filter(v=>v!==skip).map(v=>o(v,cvn(R[cRuns(b,v)[0]]),on)).join("");\n cShow();$("cBot").innerHTML=cBots().map(b=>o(b,b,CS.bot)).join("");$("cBot2").innerHTML=cBots().filter(b=>b!==CS.bot).map(b=>o(b,b,CS.bot2)).join("");\n if(m==="judge"){const J=(on,skip)=>cJs(CS.bot,CS.va).filter(x=>x!==skip).map(x=>o(x,judgeText(x),on)).join("");$("cVer").innerHTML=cVers(CS.bot).filter(v=>cJs(CS.bot,v).length>1).map(v=>o(v,cvn(R[cRuns(CS.bot,v)[0]]),CS.va)).join("");$("cVA").innerHTML=J(CS.ja);$("cVB").innerHTML=J(CS.jb,CS.ja)}\n else{$("cVA").innerHTML=vs(CS.bot,CS.va);$("cVB").innerHTML=m==="bot"?vs(CS.bot2,CS.vb):vs(CS.bot,CS.vb,CS.va)+(cRuns(CS.bot,CS.va).length>1?o(CS.va,cvn(R[i])+" (다시 검사한 것)",CS.vb):"")}\n cSides().forEach((ks,n)=>{const s=n?"B":"A",k=n?j:i,b=$("c"+s+"M");$("c"+s).innerHTML=ks.map(q=>runOpt(q,true)).join("");$("c"+s).value=k;$("c"+s+"I").textContent=runText(R[k],true);b.hidden=ks.length<2;if(ks.length<2)$("c"+s+"W").hidden=true;b.setAttribute("aria-expanded",String(!$("c"+s+"W").hidden));b.textContent=$("c"+s+"W").hidden?`이 버전의 다른 검사 ${ks.length-1}개`:"접기"});\n cTrend(j);runSync()}\n/* 버전별 정답률 한 줄: 지금 비교하는 시험지 · 채점기로 돌린 가장 최근 검사만 잇는다 */\nfunction cTrend(j){const E=$("cTr"),r=DATA.runs[j];if(CS.mode!=="ver")return;const V=cVers(CS.bot).reverse(),miss=[],P=[];\n V.forEach(v=>{const k=cRuns(CS.bot,v,r.markerVersion).find(k=>csig(DATA.runs[k])===csig(r));if(k==null)miss.push(cvn(DATA.runs[cRuns(CS.bot,v)[0]]));else{const x=DATA.runs[k];P.push([v,cvn(x),Math.round(100*x.items.filter(y=>GOOD.has(y.verdict)).length/x.items.length)])}});\n if(P.length<3)return;E.hidden=false;E.innerHTML="<span>버전별 정답률</span>"+P.map(([v,l,p],n)=>`<span class="${v===CS.va||v===CS.vb?"on":""}">${n?"→ ":""}${esc(l)} <b>${p}%</b></span>`).join("")+(miss.length?`<span>· 이 시험지로 검사하지 않은 버전: ${esc(miss.join(", "))}</span>`:"")}\n',
+)
+rep(
+    "/* 비교할 만한 짝 [이전, 이후]: 같은 봇의 버전만 바뀐 것(낮은 버전이 이전) → 시험지가 같고 봇이나 채점 하나만 바뀐 것 → 시험지만 같은 것 → 일부만 겹치는 것, 그 안에서는 최신 먼저 */\nfunction cmpPairs(){const R=DATA.runs,out=[];for(let j=0;j<R.length;j++)for(let i=j+1;i<R.length;i++){const a=R[i],b=R[j],n=cmpJoin(a,b).length;if(!n)continue;\n  const all=n===a.items.length&&n===b.items.length,ch=(a.botVersions.join()!==b.botVersions.join())+(a.markerVersion!==b.markerVersion);own=cbot(a)===cbot(b)&&cver(a)!==cver(b),back=own&&verUp(a,b)>0;out.push([back?j:i,back?i:j,n,all?(ch===1?(own?-1:0):1):2])}\n return out.sort((x,y)=>x[3]-y[3])}\n",
+    '/* 시험지가 달라 비교가 안 될 때 권할 짝: 그 봇의 버전끼리 → 같은 버전 다시 검사 → 다른 봇 */\nconst cmpPairs=()=>[cLast(CS.bot),cAgain(CS.bot),cOther(CS.bot),cFirst()].filter((p,k,A)=>p&&cmpJoin(DATA.runs[p[0]],DATA.runs[p[1]]).length&&A.findIndex(q=>q&&q+""===p+"")===k);\n',
+)
+rep(
+    "고른 두 결과는 시험지가 달라서 비교할 문항이 없어요.",
+    "고른 두 검사는 시험지가 달라서 비교할 문항이 없어요.",
+)
+rep(
+    '$("cA").value=b.dataset.a;cmpAfter(+b.dataset.b);CQ=0;compareDraw()});$("cA").addEventListener("change",()=>{cmpAfter();CQ=0;compareDraw()});',
+    'cSet(+b.dataset.a,+b.dataset.b);CQ=0;compareDraw()});\n{const on=(id,f)=>$(id).addEventListener("change",e=>f(e.target.value));\n on("cBot",b=>{const p=CS.mode==="bot"?cOther(b):CS.mode==="judge"?cJudge(b):null,q=p||cLast(b)||cAgain(b)||cOther(b);if(q)cSet(...q);else{const k=cRuns(b);cSet(k[1]??k[0],k[0]);if(k.length<2)cSet(k[0],DATA.runs.findIndex((_,n)=>n!==k[0]))}CQ=0;compareDraw()});\n on("cVer",v=>{CS.va=CS.vb=v;const J=cJs(CS.bot,v);CS.ja=J[1];CS.jb=J[0];cPair()});\n on("cVA",v=>{if(CS.mode==="judge"){CS.ja=v;if(CS.jb===v)CS.jb=cJs(CS.bot,CS.va).find(x=>x!==v)}else{CS.va=v;if(CS.mode==="ver"&&CS.vb===v)CS.vb=cVers(CS.bot).find(x=>x!==v)??v}cPair()});\n on("cVB",v=>{CS[CS.mode==="judge"?"jb":"vb"]=v;cPair()});\n on("cBot2",b=>{CS.bot2=b;CS.vb=cVers(b).find(v=>cMatch(cRuns(CS.bot,CS.va),cRuns(b,v)))??cVers(b)[0];cPair()});\n /* 펼친 목록에서 검사를 직접 고르면, 다른 쪽은 시험지가 다를 때만 맞는 것으로 바꾼다 */\n const own=n=>v=>{let p=[+$("cA").value,+$("cB").value];const S=cSides();if(p[0]===p[1]||!cmpJoin(DATA.runs[p[0]],DATA.runs[p[1]]).length)p=(n?cMatch(S[0].filter(k=>k!==+v),[+v]):cMatch([+v],S[1].filter(k=>k!==+v)))||p;if(p[0]===p[1])p[1-n]=S[1-n].find(k=>k!==+v)??p[1-n];cFill(...p);CQ=0;compareDraw()};on("cA",own(0));on("cB",own(1));\n for(const s of["A","B"])$("c"+s+"M").addEventListener("click",()=>{$("c"+s+"W").hidden=!$("c"+s+"W").hidden;cFill(+$("cA").value,+$("cB").value)});\n document.querySelector(".cmode").addEventListener("click",e=>{const m=e.target.dataset.m;if(!m)return;const b=CS.bot;\n  if(m==="bot"){const p=cOther(b,cVers(b)[0])||cOther(b);if(p)cSet(...p);else{const o=cBots().find(x=>x!==b);cSet(cRuns(b)[0],cRuns(o)[0])}}else{const p=m==="judge"?cJudge(b):cLast(b)||cAgain(b);if(p)cSet(...p)}CQ=0;compareDraw()})}\n',
+)
+rep(
+    '$("cB").addEventListener("change",compareDraw);',
+    "",
+)
+
+rep(
+    ".cmode button{min-height:36px}",
+    ".cmode button{box-sizing:border-box;min-height:34px;font-size:12.5px;color:var(--mute)}.cmode button:not(:disabled):hover{color:var(--ink)}",
+)
+rep(
+    "const p=f(b);if(p)return p}return[1,0]}",
+    "const p=f(b);if(p)return f===cOther?p.sort((x,y)=>y-x):p}return[1,0]}",
+)
+rep(
+    " · 이전 · ${esc(a.name)}</span>",
+    ' · <span title="${esc(a.name)}">이전 · ${esc(cName(a))}</span></span>',
+)
+rep(
+    "<span>이후 · ${esc(z.name)}</span>",
+    '<span title="${esc(z.name)}">이후 · ${esc(cName(z))}</span>',
+)
+rep(
+    "let CS=null;const cBar=",
+    'let CS=null;const cName=r=>CS.mode==="judge"?judgeText(r.markerVersion):CS.mode==="bot"?botText(r):cvn(r),cBar=',
+)
+rep(
+    "<p>두 검사를 나란히 놓고 달라진 답을 봐요.</p>",
+    "<p>두 버전을 나란히 놓고 달라진 답을 봐요.</p>",
+)
+rep(
+    "<span><u>두 검사 고르기</u> 같은 시험지로 돌린 결과 두 개를 골라요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>",
+    "<span><u>버전 고르기</u> 봇과 두 버전을 고르면, 같은 시험지로 돌린 가장 최근 검사끼리 비교해요. 봇이나 채점기 중 하나만 바꿔야 공정해요.</span>",
+)
+
+rep(
+    '</span></div><div class="pick"><div class="cs">',
+    '</span></div><div class="cs">',
+)
+rep(
+    '<div class="cbar"><div class="rpk" id="cBotW">',
+    '<div class="pick cpk"><div class="cs"><div class="rpk" id="cBotW">',
+)
+rep(
+    ".cbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:22px;font-size:13px;color:var(--mute)}.cbar .rpk{width:min(300px,100%)}.cbar+.pick{margin-top:14px;align-items:start}.cbar+.pick>i{margin-top:25px}.cmode{display:flex;gap:8px;margin-left:auto}.cmode button{box-sizing:border-box;min-height:34px;font-size:12.5px;color:var(--mute)}.cmode button:not(:disabled):hover{color:var(--ink)}.cmode button:disabled{opacity:.45;cursor:not-allowed}",
+    ".cpk{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) auto minmax(0,1fr);align-items:start}.cpk>i{margin-top:25px}.cmode{display:flex;flex-wrap:wrap;gap:2px 14px}.cmode button{all:unset;cursor:pointer;font-size:12.5px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}.cmode button[hidden]{display:none}.cmode button:hover{color:var(--ink)}.cmode button:disabled{color:var(--dim);text-decoration:none;cursor:not-allowed}.cmode button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}@media(max-width:900px){.cpk{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.cpk>.cs:first-child{grid-column:1/-1}}.side2 .lb{justify-content:flex-start;gap:4px 12px}",
+)
+
+rep(
+    "#v-compare>.qsp:not(.no){flex:1 0 240px;",
+    "#v-compare>.qsp:not(.no){flex:1 0 200px;",
+)
+rep(
+    ".side2 .lb{justify-content:flex-start;gap:4px 12px}",
+    ".side2 .lb{justify-content:flex-start;align-items:center;gap:4px 12px}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

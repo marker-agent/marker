@@ -1868,17 +1868,23 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  const ls=()=>[[...document.querySelectorAll("#qg .qi span:first-child")].map(x=>+x.textContent),+document.querySelector("#qg [aria-selected] span")?.textContent,$("qd").textContent.includes("질문 "+(CQ+1))];
  const find=v=>set($("qs"),v),pick=k=>document.querySelector(`#qnF [data-k=${k}]`).click(),key=k=>$("qg").dispatchEvent(new KeyboardEvent("keydown",{key:k,cancelable:true}));
  {const mk=(name,bot,v,ids,m)=>({name,file:"",modified:"",markerVersion:m||"m2",bots:[bot],botVersions:[bot+" "+v],items:ids.map(i=>({id:"T"+i,type:"short",question:"질문"+i,answer:"답",verdict:"grounded"}))}),A=[1,2,3];
-  DATA.runs=[mk("가-v1-다시","가","v1",A),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),mk("가-v2","가","v2",A),mk("가-딴 시험지","가","v3",[8,9]),mk("가-v10-일부","가","v10",[1]),mk("가-v1","가","v1",A)];location.hash="compare";route();$("cA").dataset.n="";compareView();
-  const nm=s=>DATA.runs[+$(s).value].name,gs=()=>[...$("cB").children].map(g=>[g.label,...[...g.children].map(x=>DATA.runs[+x.value].name)]),pickA=n=>{$("cA").value=DATA.runs.findIndex(r=>r.name===n);$("cA").dispatchEvent(new Event("change"))};
-  o.cmp=[[nm("cA"),nm("cB")]];pickA("나-v1");o.cmp.push(nm("cB"));pickA("가-v1");o.cmp.push(nm("cB"),gs());pickA("가-v10");o.cmp.push(nm("cB"));pickA("가-딴 시험지");o.cmp.push(gs().length,$("fair").textContent);
-  /* 검사 고르는 칸: 알아볼 수 있는 이름 · 봇별 묶음 · 찾기 */
-  const now=new Date(),dd=k=>{const d=new Date(now);d.setDate(d.getDate()-k);return String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")};
-  DATA.runs=Array.from({length:30},(_,i)=>({...mk("폴더"+i,i%3?"가":"나","v"+(i%2+1),A),modified:dd(i)+" 09:0"+i%10}));DATA.runs[1].items[0].verdict="contradiction";$("cA").dataset.n="";compareView();$("cA").value="1";$("cA").dispatchEvent(new Event("change"));
-  const K=$("cAK"),P=$("cAP"),sh=()=>[...P.querySelectorAll("[data-k]")].map(x=>x.textContent),ky=(e,k)=>e.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));
-  o.rp=[K.textContent,K.title];K.click();const I=P.querySelector("input");o.rp.push([...P.querySelectorAll(".pg")].map(x=>x.textContent),sh().length,sh()[0],P.scrollHeight>P.clientHeight,document.activeElement===I);
-  I.value="나 v1";I.dispatchEvent(new Event("input"));o.rp.push(sh().length,sh().every(x=>x.startsWith("나 v1")));ky(I,"ArrowDown");ky(I,"Enter");o.rp.push(P.hidden,DATA.runs[+$("cA").value].name,K.textContent.startsWith("나 v1"),$("cBT").textContent.startsWith("나 v2"));
-  K.click();P.querySelector("input").value="없는 봇";P.querySelector("input").dispatchEvent(new Event("input"));o.rp.push(P.textContent);ky(P.querySelector("input"),"Escape");o.rp.push(P.hidden,document.activeElement===K);
-  DATA.runs=DATA.runs.slice(0,2);compareView();K.click();o.rp.push(P.querySelectorAll("input").length,P.querySelectorAll(".pg").length);K.click()}
+  const at=(n,d)=>({...n,modified:d}),bad=(r,...k)=>(k.forEach(i=>r.items[i].verdict="contradiction"),r),nm=i=>DATA.runs[+$(i).value].name,T=i=>$(i).textContent,opts=i=>[...$(i).options].map(x=>x.textContent),load=r=>{DATA.runs=r;$("cA").dataset.n="";compareView()},now=()=>[nm("cA"),nm("cB")],vis=i=>!!$(i).offsetParent;
+  const sel=(i,t)=>{$(i+"K").click();[...$(i+"P").querySelectorAll("[data-k]")].find(x=>x.textContent===t).click()},mode=m=>document.querySelector(`.cmode [data-m=${m}]`);
+  location.hash="compare";route();const d=new Date(),day=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");
+  load([at(mk("가-v2-딴","가","v2",[8,9]),day+" 09:00"),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),bad(mk("가-v2","가","v2",A),0),mk("가-v3-딴","가","v3",[8,9]),mk("가-v10-옛","가","v10",A),bad(mk("가-v1","가","v1",A),0,1),mk("가-v2-m1","가","v2",A,"m1")]);
+  /* 처음: 가장 높은 버전과, 같은 시험지로 돌린 바로 앞 버전 */
+  o.cv=[now(),opts("cBot"),opts("cVA"),opts("cVB"),T("cAM"),T("cTr"),[vis("cBot2K"),vis("cVerK"),vis("cAK")],T("cBI")];
+  sel("cVA","v1");o.cv.push(now(),T("fair").includes("봇만 바뀜"));sel("cVA","v3");o.cv.push(T("fair"));sel("cVB","v2");o.cv.push(now(),T("cBI"));
+  sel("cVA","v2");o.cv.push([T("cVAT"),T("cVBT")],now());
+  $("cAM").click();o.cv.push(vis("cAK"),T("cAM"),$("cA").options.length);sel("cA",[...$("cA").options].find(x=>x.title==="가-v2-딴").textContent);o.cv.push(now(),T("fair"));$("cAM").click();o.cv.push(vis("cAK"));
+  mode("judge").click();o.cv.push(now(),[T("cVerT"),opts("cVA").length,mode("judge").hidden,vis("cBot2K")]);
+  mode("bot").click();o.cv.push(now(),[T("cBotT"),T("cBot2T"),T("cVBT"),vis("cBot2K")]);mode("ver").click();o.cv.push(now());
+  /* 버전이 많고 여러 번 검사해도 버전마다 한 줄. 많으면 찾는 칸이 나온다 */
+  load(Array.from({length:90},(_,i)=>mk("x"+i,"가","v"+(9-i%9),A)));const K=$("cVAK"),P=$("cVAP"),ky=(e,k)=>e.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));
+  K.click();const I=P.querySelector("input");o.rp=[now(),P.querySelectorAll("[data-k]").length,document.activeElement===I,T("cAM"),mode("bot").disabled,mode("judge").disabled,T("cTr").split("→").length];
+  I.value="v3";I.dispatchEvent(new Event("input"));ky(I,"Enter");o.rp.push(P.hidden,T("cVAT"),document.activeElement===K);K.click();P.querySelector("input").value="없음";P.querySelector("input").dispatchEvent(new Event("input"));o.rp.push(P.textContent);ky(P.querySelector("input"),"Escape");o.rp.push(P.hidden);
+  /* 버전이 하나뿐이면 다시 검사한 것끼리, 검사가 하나면 고를 수 없다 */
+  load([mk("새","가","v1",A),mk("옛","가","v1",A)]);o.one=[now(),T("cVBT")];load([mk("새","가","v1",A)]);o.one.push($("cBotK").disabled,T("cBotT"),T("cVBT"),vis("cTr"))}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -1939,40 +1945,56 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "instructions": "해요체로 답해.\n짧게 답해.",
     }
     # 비교: 질문 목록은 나빠진 것부터. 개수와 상관없이 같은 모양이고, 거르기 · 찾기 · 화살표 키가 된다
-    # 비교: 이전을 고르면 같은 봇의 가장 높은 버전이 이후에 골라진다
-    assert o["cmp"] == [
-        ["가-v1-다시", "가-v10"],
-        "가-v10",
-        "가-v10",
-        [
-            ["같은 봇의 다른 버전", "가-v10", "가-v2", "가-v10-일부"],
-            ["같은 버전을 다시 검사한 것", "가-v1-다시"],
-            ["다른 봇", "나-v1"],
-            ["시험지가 달라서 비교 안 됨", "가-딴 시험지"],
-        ],
-        "가-v2",
-        1,
+    # 비교: 검사가 아니라 봇과 버전으로 고른다
+    assert o["cv"] == [
+        ["가-v2", "가-v10"],
+        ["가", "나"],
+        ["v10", "v3", "v2", "v1"],
+        ["v10", "v3", "v1", "v2 (다시 검사한 것)"],
+        "이 버전의 다른 검사 2개",
+        "버전별 정답률v1 33%→ v2 67%→ v10 100%· 이 시험지로 검사하지 않은 버전: v3",
+        [False, False, False],
+        "질문 3개 · 정답률 100% · AI 채점",
+        ["가-v1", "가-v10"],
+        True,
         "시험지가 달라요",
+        ["가-v3-딴", "가-v2-딴"],
+        "질문 2개 · 정답률 100% · 오늘 09:00 · AI 채점",
+        ["v2", "v10"],
+        ["가-v2", "가-v10"],
+        True,
+        "접기",
+        3,
+        ["가-v2-딴", "가-v10"],
+        "시험지가 달라요",
+        False,
+        ["가-v2-m1", "가-v2"],
+        ["v2", 2, True, False],
+        ["가-v10", "나-v1"],
+        ["가", "나", "v1", True],
+        ["가-v2", "가-v10"],
     ]
     assert o["rp"] == [
-        "가 v2 · 질문 3개 · 정답률 67% · 어제 09:01",
-        "폴더1",
-        ["나", "가"],
-        30,
-        "나 v1 · 질문 3개 · 정답률 100% · 오늘 09:00",
+        ["x1", "x0"],
+        9,
+        True,
+        "이 버전의 다른 검사 9개",
         True,
         True,
-        5,
+        9,
         True,
+        "v3",
         True,
-        "폴더6",
+        "맞는 것이 없어요",
         True,
+    ]
+    assert o["one"] == [
+        ["옛", "새"],
+        "v1 (다시 검사한 것)",
         True,
-        "맞는 검사가 없어요",
-        True,
-        True,
-        0,
-        2,
+        "가",
+        "비교할 결과가 없어요",
+        False,
     ]
     nav = o["nav"]
     assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]
