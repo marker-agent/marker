@@ -1,6 +1,7 @@
 // 지금은 메뉴에서 뺀 화면이에요. 다시 쓸 수 있어서 남겨 둬요 (주소로만 열려요).
 // 봇 설명서 (주소 /brief). 설명서는 봇을 등록할 때 같이 저장되고, 등록한 뒤에 고치는 API가 아직 없어서 여기 저장은 준비 중이에요.
 // 저장이 될 때까지 왼쪽 메뉴에서는 빼 뒀어요 (SideMenu.tsx).
+import PageHead from "@/components/PageHead";
 import BriefFields from "@/components/BriefFields";
 import SoonButton from "@/components/SoonButton";
 import ui from "@/components/ui.module.css";
@@ -11,15 +12,11 @@ export const metadata = { title: "봇 설명서 · MARKER" };
 export default function BriefPage() {
   return (
     <>
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>봇 설명서</h1>
-          <p className={ui.meta}>어떤 봇인지 알려 주세요. 모두 선택이라 비워 둬도 돼요.</p>
-        </div>
+      <PageHead title="봇 설명서">
         <SoonButton dark message="저장은 준비 중이에요. 적은 내용은 저장되지 않았어요.">
           저장
         </SoonButton>
-      </header>
+      </PageHead>
 
       <div className={styles.two}>
         <section aria-label="설명서 쓰기" className={`${ui.pad} ${styles.form}`}>

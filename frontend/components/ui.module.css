@@ -1,17 +1,15 @@
 /* 여러 화면이 같이 쓰는 작은 모양: 제목 줄 · 카드 · 버튼 */
+/* 맨 위 줄 (PageHead). 버튼이 없어도 버튼만큼 높아서, 아래 흰 박스가 늘 같은 자리에서 시작해요 */
 .head {
+  min-height: var(--control);
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-4);
+  align-items: center;
+  gap: 0 var(--space-4);
 }
 
-/* 설명이 길어도 버튼은 늘 제목 오른쪽에 */
-.head > div:first-child {
-  flex: 1 1 200px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.head > :not(h1) {
+  flex: none;
 }
 
 .title {
@@ -24,12 +22,13 @@
   overflow-wrap: anywhere;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: var(--space-2) 0 0;
-  font-size: var(--text);
+/* 봇 이름이 길면 한 줄로 줄이고, 올려 두면 다 보여요 */
+.head > h1 {
+  min-width: 0;
+  overflow: hidden;
+  line-height: var(--control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .actions {
@@ -142,13 +141,6 @@
 }
 
 /* 제목 아래 설명 줄의 오른쪽 끝에 나란히 */
-.links {
-  margin-bottom: -11px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
-}
-
 .pad {
   composes: card;
   padding: 20px 22px;
@@ -461,5 +453,18 @@ select.input {
 
   .pick {
     width: 100%;
+  }
+}
+
+/* 휴대폰: 긴 제목은 줄을 바꾸고, 자리가 모자라면 링크가 아래로 내려가요 */
+@media (max-width: 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .head > h1 {
+    padding: 6px 0;
+    line-height: 32px;
+    white-space: normal;
   }
 }

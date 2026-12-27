@@ -1,10 +1,17 @@
 .box {
+  max-width: 100%;
+  justify-content: flex-end;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   row-gap: 6px;
 }
 
+/* 알림은 버튼 왼쪽에 떠서, 눌러도 버튼 자리가 그대로예요 */
+.box [role="status"] {
+  order: -1;
+}
+
 .box [role="status"]:not(:empty) {
-  margin-left: var(--space-3);
+  margin-right: var(--space-3);
 }

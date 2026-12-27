@@ -1,5 +1,6 @@
 // D. 비교 (주소 /compare?base=5&target=7): 같은 시험지로 두 버전을 나란히
 // 번호가 없으면 가장 최근에 끝난 검사와 그 앞 검사를 골라요.
+import PageHead from "@/components/PageHead";
 import { PageLink } from "@/components/PageSwap";
 import { getCompare, getJudgeRuns, getReport, type Report, type Verdict } from "@/lib/api";
 import { TYPE_NAMES } from "@/lib/labels";
@@ -36,7 +37,7 @@ export default async function ComparePage({ searchParams }) {
   if (!target || !base)
     return (
       <>
-        <h1 className={ui.title}>비교</h1>
+        <PageHead title="비교" />
         <Notice
           as="h2"
           title="비교할 지난 검사가 없어요"
@@ -69,21 +70,11 @@ export default async function ComparePage({ searchParams }) {
 
   return (
     <>
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>비교</h1>
-          <p className={ui.meta}>
-            {sameBot
-              ? `${target.botName} ${target.botVersion}에게 같은 질문 ${target.total}개를 두 번 물어봤어요`
-              : `${target.botName}의 두 버전에 같은 질문 ${target.total}개를 물어봤어요`}
-          </p>
-        </div>
-        <div className={ui.links}>
-          <PageLink href={`/reports/${target.judgeRunId}`} className={ui.go}>
-            채점 리포트 보기 →
-          </PageLink>
-        </div>
-      </header>
+      <PageHead title="비교">
+        <PageLink href={`/reports/${target.judgeRunId}`} className={ui.go}>
+          채점 리포트 보기 →
+        </PageLink>
+      </PageHead>
 
       <ComparePicker options={options} base={base.judgeRunId} target={target.judgeRunId} />
 

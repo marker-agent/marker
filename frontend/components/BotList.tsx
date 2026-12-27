@@ -3,6 +3,7 @@
 // 휴대폰에서는 목록이 먼저 나오고, 누르면 그 봇이 보여요.
 import { useSearchParams } from "next/navigation";
 import type { Bot, JudgeRun } from "@/lib/api";
+import PageHead from "./PageHead";
 import BotDetail from "./BotDetail";
 import { setQuery, useFind, usePages } from "./LongList";
 import NewBot from "./NewBot";
@@ -30,12 +31,9 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
 
   return (
     <>
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>내 봇</h1>
-        </div>
+      <PageHead title="내 봇">
         <NewBot onAdded={(bot) => setQuery({ bot: bot.name })} />
-      </header>
+      </PageHead>
 
       {names.length === 0 ? (
         <p className={`${ui.card} ${ui.empty}`}>아직 등록한 봇이 없어요.</p>

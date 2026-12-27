@@ -7,7 +7,6 @@ export default function Skeleton() {
       <span className={styles.srOnly}>불러오는 중이에요</span>
       <div aria-hidden="true">
         <div className={styles.title} />
-        <div className={styles.lead} />
         <div className={styles.summary}>
           <i />
           <i />

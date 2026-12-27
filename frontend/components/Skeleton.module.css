@@ -14,16 +14,8 @@
 
 .title {
   width: 148px;
-  height: 40px;
-  border-radius: var(--radius-chip);
-  background: var(--color-line);
-}
-
-.lead {
-  width: 260px;
-  max-width: 70%;
-  height: 14px;
-  margin: 14px 0 22px;
+  height: var(--control);
+  margin-bottom: var(--space-4);
   border-radius: var(--radius-chip);
   background: var(--color-line);
 }

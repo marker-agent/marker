@@ -2,6 +2,7 @@
 // 시험지 목록 API가 아직 없어서, 고를 시험지는 검사 기록에서 뽑아요.
 import { getBots, getJudgeRuns } from "@/lib/api";
 import { newestFirst, usedExams } from "@/lib/runs";
+import PageHead from "@/components/PageHead";
 import NewCheck from "@/components/NewCheck";
 import ui from "@/components/ui.module.css";
 
@@ -16,9 +17,7 @@ export default async function CheckPage({ searchParams }) {
 
   return (
     <>
-      <header>
-        <h1 className={ui.title}>새 검사</h1>
-      </header>
+      <PageHead title="새 검사" />
       <NewCheck
         key={`${query.bot}-${query.set}`}
         bots={bots}

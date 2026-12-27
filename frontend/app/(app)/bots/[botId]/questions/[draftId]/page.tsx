@@ -3,6 +3,7 @@ import { getQuestionDraft } from "@/lib/api";
 import { orNotFound, orSoon } from "@/lib/orNotFound";
 import AutoRefresh from "@/components/AutoRefresh";
 import ComingSoon from "@/components/ComingSoon";
+import PageHead from "@/components/PageHead";
 import QuestionReview from "@/components/QuestionReview";
 import ui from "@/components/ui.module.css";
 
@@ -15,7 +16,7 @@ export default async function QuestionsPage({ params }) {
 
   return (
     <>
-      <h1 className={ui.title}>질문 확인</h1>
+      <PageHead title="질문 확인" />
       {draft.status === "done" ? (
         <QuestionReview draft={draft} />
       ) : draft.status === "failed" ? (

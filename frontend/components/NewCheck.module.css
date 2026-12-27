@@ -1,8 +1,8 @@
-/* 위는 똑같은 너비의 두 칸, 아래는 두 칸을 합친 너비의 종이. 양 끝이 다 맞아요 */
+/* 위 흰 박스는 똑같은 너비의 두 칸(봇, 시험지), 아래는 질문이 보이는 종이. 양 끝이 다 맞아요 */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
 .page h2,
@@ -15,9 +15,12 @@
 }
 
 .picks {
+  padding: 10px 22px 20px;
+  border-radius: var(--radius);
+  background: var(--color-paper);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-6);
 }
 
 .title {
@@ -27,7 +30,8 @@
   gap: 0 var(--space-2);
 }
 
-.title > :last-of-type:not(h2) {
+/* "+ 봇 등록" · "+ 시험지 추가"는 늘 칸의 오른쪽 끝, "?"는 제목 바로 옆 */
+.title > :last-child {
   margin-left: auto;
 }
 

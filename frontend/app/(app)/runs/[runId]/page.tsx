@@ -1,9 +1,9 @@
 // B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
 // "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
 // 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
+import PageHead from "@/components/PageHead";
 import { PageLink } from "@/components/PageSwap";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
-import { shortDate } from "@/lib/date";
 import { TYPE_NAMES } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
 import { percent } from "@/lib/runs";
@@ -48,23 +48,13 @@ export default async function RunPage({ params, searchParams }) {
       {base > 0 && run.status === "done" && (
         <GoTo href={`/compare?base=${base}&target=${run.judgeRunId}`} />
       )}
-      <header className={ui.head}>
-        <div>
-          <h1 className={ui.title}>실시간 테스트</h1>
-          <p className={ui.meta}>
-            {info && `${info.botName} ${info.botVersion} · ${info.questionSetName} · `}
-            {shortDate(run.startedAt)} 시작
-            {base > 0 && active && " · 끝나면 지난 결과와 비교해 드려요"}
-          </p>
-        </div>
+      <PageHead title={info ? `${info.botName} ${info.botVersion} 실시간 테스트` : "실시간 테스트"}>
         {run.status === "done" && (
-          <div className={ui.links}>
-            <PageLink href={`/reports/${run.judgeRunId}`} className={ui.go}>
-              리포트 보기 →
-            </PageLink>
-          </div>
+          <PageLink href={`/reports/${run.judgeRunId}`} className={ui.go}>
+            리포트 보기 →
+          </PageLink>
         )}
-      </header>
+      </PageHead>
 
       <div className={ui.sum}>
         <div>
@@ -90,6 +80,11 @@ export default async function RunPage({ params, searchParams }) {
             <small>
               {active ? "지금까지 정답률" : "정답률"} {percent(correct / run.judged)}
             </small>
+          </div>
+        )}
+        {base > 0 && active && (
+          <div>
+            <small>끝나면 지난 결과와 비교해 드려요</small>
           </div>
         )}
       </div>
@@ -163,7 +158,8 @@ export default async function RunPage({ params, searchParams }) {
 
         <section aria-labelledby="list" className={ui.tableCard}>
           <div className={ui.tableTop}>
-            <h2 id="list">질문 {turns.length}개</h2>
+            <h2 id="list">{info?.questionSetName ?? "시험지"}</h2>
+            <span className={ui.note}>질문 {turns.length}개</span>
           </div>
           <div className={styles.rows} role="region" aria-label="질문과 결과 표" tabIndex={0}>
             <table className={ui.table}>
