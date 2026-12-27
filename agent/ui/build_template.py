@@ -4267,5 +4267,10 @@ rep(
     '/* 금액을 아는 검사가 하나도 없으면 $0이 아니라 "–" */\n const cs=rs.map(r=>r.summary.costTotalUsd).filter(x=>x!=null),tot=cs.length?cs.reduce((a,x)=>a+x,0):null;',
 )
 
+rep(
+    '/* 어두운 화면: 진짜 형광펜처럼 글자 전체를 칠하고 글자는 검정. 로고의 연두는 "맞음"처럼 보여서 쓰지 않는다 */\n:root:not([data-theme=light]) mark.mk{color:#111;font-weight:600;border-radius:2px;padding:1px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:#ff8fb1}:root:not([data-theme=light]) mark.mk.extra{background:#ffe94a}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:#6fe3b0}',
+    "/* 어두운 화면: 글자 아래쪽에 깔리는 형광 줄. 정답 쪽은 분홍, 봇 답 쪽은 노랑 */\n:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#ff4f93 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#e6cf00 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
