@@ -1761,7 +1761,7 @@ def test_흐린_글씨도_세_테마의_배경에서_읽힌다():
     for sel in (
         ":root{color-scheme:dark;",
         ":root[data-theme=light]{color-scheme:light;",
-        ":root[data-theme=darkplus]{--bg",
+        ":root[data-theme=darkplus]{--lime",
     ):
         i = css.index(sel)
         own = dict(
@@ -2166,7 +2166,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["ring"] == {
         "light": ["solid rgb(31, 122, 77)"],
         "dark": ["solid rgb(198, 244, 50)"],
-        "darkplus": ["solid rgb(198, 244, 50)"],
+        "darkplus": ["solid rgb(95, 201, 143)"],
     }
     # 옵션 검색칸: 돋보기는 안내 글자가 아니라 배경 그림이라 커서와 겹치지 않는다
     assert o["find"] == [True, True, True]

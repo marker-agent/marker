@@ -4272,5 +4272,25 @@ rep(
     "/* 어두운 화면: 글자 아래쪽에 깔리는 형광 줄. 정답 쪽은 분홍, 봇 답 쪽은 노랑 */\n:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#ff4f93 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#e6cf00 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}",
 )
 
+# 어두운 테마 둘: Darcula는 형광, Dark+는 차분한 초록
+rep(
+    "--hair2:#40443e;--good:#5fc98f;\n--lime:#c6f432;",
+    "--hair2:#40443e;--good:#c6f432;\n--lime:#c6f432;--lrgb:198,244,50;--mky:#e6cf00;--mkp:#ff4f93;",
+)
+rep(
+    ":root[data-theme=darkplus]{--bg:#1e1e1e;",
+    ":root[data-theme=darkplus]{--lime:#5fc98f;--good:#5fc98f;--lrgb:95,201,143;--mky:#d6c267;--mkp:#dc7f9f;--bg:#1e1e1e;",
+)
+t = t.replace("rgba(198,244,50,", "rgba(var(--lrgb),")
+t = t.replace("accent-color:#c6f432", "accent-color:rgb(var(--lrgb))")
+rep(
+    "#e6cf00 70%",
+    "var(--mky) 70%",
+)
+rep(
+    "#ff4f93 70%",
+    "var(--mkp) 70%",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
