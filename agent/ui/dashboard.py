@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import ast
 import contextlib
+import csv
 import filecmp
+import io
 import json
 import os
 import re
@@ -372,7 +374,7 @@ def _state_file(base: Path) -> Path:
 
 
 def _bot_state(base: Path) -> dict:
-    """봇 목록의 순서(recent, 최근 것이 앞)와 뺀 봇(hidden). 파일이 없거나 깨져도 목록은 떠야 한다."""
+    """봇 목록의 순서(recent, 최근 것이 앞) · 뺀 봇(hidden) · 시험지 순서(questions). 파일이 없거나 깨져도 목록은 떠야 한다."""
     try:
         d = json.loads(_state_file(base).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -380,7 +382,7 @@ def _bot_state(base: Path) -> dict:
     d = d if isinstance(d, dict) else {}
     return {
         k: [x for x in d[k] if isinstance(x, str)] if isinstance(d.get(k), list) else []
-        for k in ("recent", "hidden")
+        for k in ("recent", "hidden", "questions")
     }
 
 
@@ -396,6 +398,14 @@ def mark_used(full, base: Path) -> None:
     """방금 쓴 봇을 목록 맨 위로. 못 적어도 순서만 그대로라 넘어간다."""
     state, key = _bot_state(base), _bot_key(full, base)
     state["recent"] = [key, *(k for k in state["recent"] if k != key)][:50]
+    with contextlib.suppress(OSError):
+        _save_state(base, state)
+
+
+def mark_questions(path: str, base: Path) -> None:
+    """방금 쓰거나 추가한 시험지를 목록 맨 위로 (path는 base에서 본 짧은 경로)."""
+    state = _bot_state(base)
+    state["questions"] = [path, *(k for k in state["questions"] if k != path)][:50]
     with contextlib.suppress(OSError):
         _save_state(base, state)
 
@@ -454,8 +464,9 @@ def _key_names(headers) -> list[str]:
 
 
 # 봇 설명서 (docs/data-format.md "봇 설명서"). 모두 선택이고, 봇에게는 보내지 않는다
-PROFILE_KEYS = ("topic", "audience", "must", "must_not")
+PROFILE_KEYS = ("topic", "audience", "must", "must_not", "instructions")
 PROFILE_MAX = 1000
+INSTRUCTIONS_MAX = 4000  # 지시문만 더 길게 (server/routes/bots.py와 같다)
 
 
 def clean_profile(p) -> dict:
@@ -472,9 +483,14 @@ def save_profile(full, profile, bots_dir=None, base: Path | None = None) -> dict
     bot, error = _my_bot(full, bots_dir, base)
     if error:
         return error
-    profile = clean_profile(profile)
-    if any(len(v) > PROFILE_MAX for v in profile.values()):
-        return {"ok": False, "error": f"한 항목에 {PROFILE_MAX}자까지 적을 수 있어요"}
+    # must · must_not은 화면에 칸이 없다. 전에 적어 둔 값이 저장할 때 지워지지 않게 이어 붙인다
+    old = {k: v for k, v in bot["profile"].items() if k in ("must", "must_not")}
+    profile = clean_profile({**old, **(profile if isinstance(profile, dict) else {})})
+    for k, v in profile.items():
+        most = INSTRUCTIONS_MAX if k == "instructions" else PROFILE_MAX
+        if len(v) > most:
+            what = "지시문은" if k == "instructions" else "한 항목에"
+            return {"ok": False, "error": f"{what} {most:,}자까지 적을 수 있어요"}
     if profile == bot["profile"]:
         return {"ok": True, "profile": profile}
     return _write_bot(Path(full), "profile", profile) or {
@@ -771,20 +787,29 @@ def _key_types(folder: Path) -> dict[str, dict]:
     return out
 
 
-def question_sets(base: Path | None = None) -> list[dict]:
-    """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
-    from connect.run_ask import load_questions
-
-    base = _places().base if base is None else base
+def _question_files(base: Path) -> list[Path]:
+    """base/data/ 아래 질문 파일 (결과 폴더 data/runs/는 빼고), 이름 순서."""
     root = base / "data"
     if not root.is_dir():
         return []
-    files = sorted(
+    return sorted(
         f
         for f in root.rglob("*")
         if f.suffix.lower() in (".jsonl", ".csv")
         and "runs" not in f.relative_to(root).parts[:1]
         and is_question_file(f)
+    )
+
+
+def question_sets(base: Path | None = None) -> list[dict]:
+    """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
+    from connect.run_ask import load_questions
+
+    base = _places().base if base is None else base
+    recent = {k: i for i, k in enumerate(_bot_state(base)["questions"])}
+    files = sorted(  # 최근에 쓴 것부터, 안 쓴 것은 이름 순서 그대로
+        _question_files(base),
+        key=lambda f: recent.get(f.relative_to(base).as_posix(), len(recent)),
     )[:QSET_FILES]
     sets = []
     for f in files:
@@ -1366,21 +1391,107 @@ def _read_whole_lines(path: Path) -> list[dict]:
     return rows
 
 
-def picked_questions(path: Path, base: Path) -> dict:
-    """파일 찾기로 고른 질문 파일 → 칸에 넣을 경로(기준 폴더 안이면 짧게) · 문항 수. 질문 파일이 아니면 이유."""
+def _sheet_problems(name: str, raw: bytes) -> list[str]:
+    """시험지로 쓸 수 없는 까닭을 줄마다 쉬운 말로. 비어 있으면 써도 된다."""
+    csv_file = name.lower().endswith(".csv")
     try:
-        rows = _read_rows(path)
-    except (OSError, ValueError) as e:
-        return {"ok": False, "error": f"질문 파일을 읽지 못했어요: {e}"}
-    if not is_question_file(path):
-        return {
-            "ok": False,
-            "error": f"질문 파일이 아니에요: {path.name} (한 줄에 id와 text 또는 question이 있어야 해요)",
-        }
-    inside = path.is_relative_to(base)
-    shown = path.relative_to(base).as_posix() if inside else str(path)
-    head = [_question_row(r, {}) for r in rows[:3]]  # 새 검사의 미리보기
-    return {"ok": True, "path": shown, "n": len(rows), "rows": head}
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            if not csv_file:
+                raise
+            text = raw.decode("cp949")  # 한국어 엑셀의 "CSV(쉼표로 분리)"
+        except UnicodeDecodeError:
+            return ["글자를 읽을 수 없어요. 파일을 UTF-8로 다시 저장해 주세요"]
+    bad, rows = [], []  # rows: (줄 번호, 내용)
+    if csv_file:
+        reader = csv.DictReader(io.StringIO(text, newline=""))
+        try:
+            names = [(n or "").strip() for n in reader.fieldnames or []]
+            if not {"text", "question"} & set(names):
+                return ["1번째 줄: 칸 이름에 text가 없어요 (예: text,gold_answer)"]
+            reader.fieldnames = names
+            for r in reader:
+                r = {k: v.strip() for k, v in r.items() if k and isinstance(v, str)}
+                if any(r.values()):
+                    rows.append((reader.line_num, r))
+        except csv.Error:
+            return [f"{reader.line_num}번째 줄: 표로 읽을 수 없어요"]
+    else:
+        for i, line in enumerate(text.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except ValueError:
+                bad.append(f"{i}번째 줄: 따옴표나 쉼표, 괄호가 빠졌어요")
+                continue
+            if not isinstance(r, dict):
+                bad.append(f"{i}번째 줄: {{ }}로 감싼 한 줄이어야 해요")
+            elif r.get("id") in (None, ""):
+                bad.append(f'{i}번째 줄: 번호가 없어요 (예: "id": "q1")')
+            else:
+                rows.append((i, r))
+    seen = {}
+    for i, r in rows:
+        q, key = r.get("text") or r.get("question"), str(r.get("id") or "")
+        if not (isinstance(q, str) and q.strip()):
+            bad.append(f"{i}번째 줄: 질문(text)이 없어요")
+        elif key and key in seen:
+            bad.append(f"{i}번째 줄: 번호 {key[:40]}가 {seen[key]}번째 줄과 같아요")
+        if key:
+            seen.setdefault(key, i)
+    if not rows and not bad:
+        bad.append("질문이 하나도 없어요")
+    return bad
+
+
+def add_questions(path: Path, base: Path, rename: bool = False) -> dict:
+    """ "시험지 추가": 고른 JSONL · CSV를 base/data/questions/에 복사하고 목록 맨 위에 올린다.
+
+    이미 data/ 안에 있는 파일은 복사하지 않고 고르기만 한다. 이름이 같은 다른 시험지가 있으면 덮어쓰지 않고
+    clash로 새 이름을 알려 준다. 그 이름으로 넣으려면 rename=True로 다시 부른다."""
+    name = unicodedata.normalize("NFC", path.name)
+    if path.suffix.lower() not in (".jsonl", ".csv"):
+        return {"ok": False, "error": f"{name}: JSONL이나 CSV 파일만 넣을 수 있어요"}
+    try:
+        raw = path.read_bytes()
+        if bad := _sheet_problems(name, raw):
+            more = [f"이런 줄이 {len(bad) - 3}개 더 있어요"] if len(bad) > 3 else []
+            return {
+                "ok": False,
+                "error": f"{name}은 넣지 못했어요",
+                "lines": bad[:3] + more,
+            }
+        if path.suffix.lower() == ".jsonl":
+            raw = raw.removeprefix(
+                b"\xef\xbb\xbf"
+            )  # 메모장이 붙이는 표시. 검사는 못 읽는다
+        files = _question_files(base)
+        stem = lambda f: unicodedata.normalize("NFC", Path(f).stem).casefold()  # noqa: E731
+        twins = [f for f in files if stem(f) == stem(name)]
+        here = next((f for f in files if f.resolve() == path.resolve()), None)
+        out = here or next((f for f in twins if f.read_bytes() == raw), None)
+        same = out is not None
+        if not same:
+            folder, n = base / "data" / "questions", 2
+            used = {stem(f) for f in [*files, *folder.glob("*")]}
+            if stem(name) in used:
+                while stem(new := f"{Path(name).stem}-{n}{path.suffix}") in used:
+                    n += 1
+                if not rename:
+                    clash = {"name": Path(name).stem, "as": Path(new).stem}
+                    return {"ok": False, "clash": clash}
+                name = new
+            folder.mkdir(parents=True, exist_ok=True)
+            out = folder / name
+            with out.open("xb") as f:  # x: 있으면 실패
+                f.write(raw)
+    except OSError as e:
+        return {"ok": False, "error": f"{name}을 넣지 못했어요 ({type(e).__name__})"}
+    shown = out.relative_to(base).as_posix()
+    mark_questions(shown, base)
+    return {"ok": True, "path": shown, "same": same, "sets": question_sets(base)}
 
 
 # data/runs/.trash: 지운 검사를 옮겨 두는 곳. 목록은 이 폴더를 안 읽는다
@@ -1412,12 +1523,18 @@ class WindowApi:
     _window = None
     _maximized = False
     _runner: CheckRunner | None = None
+    _sheet: Path | None = None  # 시험지 추가에서 방금 고른 파일
     _sources: dict | None = (
         None  # 지금 창이 읽은 판정 · 답 · 라벨 파일 (새 결과를 더해 다시 읽을 때)
     )
 
     def start_check(self, opts):
-        return self._used(opts, self._runner.start(opts or {}))
+        opts = opts or {}
+        result, base = self._runner.start(opts), self._runner.here.base
+        if result.get("ok"):  # 방금 쓴 시험지도 목록 맨 위로
+            mark_questions(str(opts.get("questions") or "").strip(), base)
+            result = {**result, "sets": question_sets(base)}
+        return self._used(opts, result)
 
     def _used(self, opts, result):
         """검사나 직접 묻기에 쓴 봇을 목록 맨 위로 올리고, 새 목록을 결과에 붙인다."""
@@ -1433,18 +1550,19 @@ class WindowApi:
     def stop_check(self):
         return self._runner.stop()
 
-    def pick_questions(self):
-        """새 검사의 폴더 아이콘: 윈도 · 맥의 파일 찾기 창. 취소하면 None."""
+    def add_questions(self, rename=False):
+        """ "시험지 추가": 파일을 골라 목록에 넣는다. 취소하면 None. rename: 방금 고른 파일을 새 이름으로."""
         import webview
 
-        base = self._runner.here.base
-        start = base / "data" if (base / "data").is_dir() else base
-        got = self._window.create_file_dialog(
-            webview.FileDialog.OPEN,
-            directory=str(start),
-            file_types=("질문 파일 (*.jsonl;*.csv)",),
-        )
-        return picked_questions(Path(got[0]), base) if got else None
+        if not rename:
+            got = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                file_types=("시험지 파일 (*.jsonl;*.csv)",),
+            )
+            self._sheet = Path(got[0]) if got else None
+        if self._sheet is None:
+            return None
+        return add_questions(self._sheet, self._runner.here.base, bool(rename))
 
     def save_compare(self, data):
         """비교 화면의 "파일로 저장": 어디에 둘지 묻고 compare.html을 쓴다. 취소하면 None."""

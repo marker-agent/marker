@@ -3185,5 +3185,217 @@ rep(
     ".form .qpv{margin-top:8px;padding:11px 14px 12px;border:1px solid var(--hair);border-radius:6px;font-size:13px}.qpt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}.qpt b{font-weight:600;color:var(--ink)}.qpt .lnk{font-size:12.5px}.qpv ol{margin:0;padding:0 0 0 18px;color:var(--mute)}.qpv li{line-height:1.75}.qpv li::marker{font-size:12px}.qpv li>*{display:inline-block;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qpv li>span:first-child{max-width:62%;color:var(--ink)}.qpv li>i{margin:0 8px;font-style:normal}.qpv li>span:last-child{max-width:calc(38% - 34px)}selectedcontent small{display:none}",
 )
 
+# 긴 질문 · 긴 답: 미리보기는 두 칸에 두 줄까지, 실시간은 칸을 맞춰 한 줄로
+rep(
+    ".qpv ol{margin:0;padding:0 0 0 18px;color:var(--mute)}.qpv li{line-height:1.75}.qpv li::marker{font-size:12px}.qpv li>*{display:inline-block;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qpv li>span:first-child{max-width:62%;color:var(--ink)}.qpv li>i{margin:0 8px;font-style:normal}.qpv li>span:last-child{max-width:calc(38% - 34px)}",
+    ".qpv ol{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr);margin:0;padding:0;list-style:none;counter-reset:q}.qpv li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;column-gap:14px;padding:7px 0;border-top:1px solid var(--hair);line-height:1.5;color:var(--mute);counter-increment:q}.qpv li::before{content:counter(q);color:var(--dim);font-variant-numeric:tabular-nums}.qpv li>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;align-self:start}.qpv li>.pq{color:var(--ink)}",
+)
+rep(
+    'return`<li><span title="${esc(r.text||"")}">${esc(r.text||"")}</span><i aria-hidden="true">→</i><span title="${esc(g)}">${esc(g)}</span></li>`',
+    'return`<li><span class="pq" title="${esc(r.text||"")}">${esc(r.text||"")}</span><span class="pg" title="${esc(g)}">${esc(g)}</span></li>`',
+)
+rep(
+    ".lr{display:flex;align-items:baseline;gap:16px;padding:11px 12px;border-bottom:1px solid var(--hair);font-size:15px;line-height:1.5;white-space:nowrap}.lr>span{min-width:0;overflow:hidden;text-overflow:ellipsis}\n",
+    ".lr{display:grid;grid-template-columns:64px minmax(0,1.2fr) minmax(0,1fr);align-items:baseline;gap:4px 16px;padding:11px 12px;border-bottom:1px solid var(--hair);font-size:15px;line-height:1.5}.lr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n",
+)
+rep(
+    ".lr .lq{flex:1 1 0;color:var(--ink)}.lr .ld{flex:0 1 auto;max-width:52%;display:flex;gap:8px;font-size:13.5px;color:var(--mute)}.lr .ld>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.lr .ld>i{flex:none;font-style:normal}.lr.now .lq{color:var(--mute)}.lr.now .ls{color:var(--good)}",
+    ".lr .lq{color:var(--ink)}.lr .lq:last-child{grid-column:2/-1}.lr .ld{font-size:13.5px;color:var(--mute)}.lr:is(.bad,.part) .ld{display:grid;grid-template-columns:minmax(0,max-content) auto minmax(0,max-content);gap:8px}.lr .ld>i{font-style:normal}.lr.now .ld{text-align:right}.lr.now .lq{color:var(--mute)}.lr.now .ls{color:var(--good)}@media(max-width:1000px){.lr:is(.bad,.part,.err){grid-template-columns:64px minmax(0,1fr)}.lr:is(.bad,.part,.err) .ld{grid-column:2}.lr.now{grid-template-columns:64px minmax(0,1fr) auto}}",
+)
+rep(
+    '`<span class="la">${',
+    '`<span class="la" title="${esc(x.answer||"")}">${',
+)
+rep(
+    '<span class="lg">정답 ',
+    '<span class="lg" title="${esc(x.gold||"")}">정답 ',
+)
+
+# 시험지도 봇처럼 목록에서 고르고, "시험지 추가"로 넣는다
+rep(
+    '<span class="pg" title="${esc(g)}">',
+    '<span class="pa" title="${esc(g)}">',
+)
+rep(
+    "gap:8px}.lr .ld>i{",
+    "gap:8px;justify-content:start}.lr .ld>i{",
+)
+rep(
+    ".botpick{position:relative;flex:1;min-width:0}#sBotB{all:unset;box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:36px;padding:0 38px 0 13px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\") no-repeat right 14px center/14px;color:var(--ink);font-size:13.5px;cursor:default}#sBotB:is(:focus,[aria-expanded=true]){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}#sBotB:disabled{color:var(--dim)}#sBotT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".botpick{position:relative;flex:1;min-width:0}.pickb{all:unset;box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:36px;padding:0 38px 0 13px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\") no-repeat right 14px center/14px;color:var(--ink);font-size:13.5px;cursor:default}.pickb:is(:focus,[aria-expanded=true]){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}.pickb:disabled{color:var(--dim)}.pickb>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+)
+rep(
+    '#botPop{position:absolute;z-index:3;top:calc(100% + 4px);left:0;right:0;box-sizing:border-box;max-height:min(320px,50vh);overflow:auto;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}#botPop[hidden]{display:none}#botPop [data-k]{display:flex;align-items:center;gap:8px;padding:0 4px 0 11px;min-height:33px;border-radius:5px;font-size:13.5px;cursor:default;user-select:none}#botPop [data-k] span{flex:1;min-width:0;overflow-wrap:anywhere}#botPop [data-k].on{background:var(--bg2)}#botPop [aria-selected=true]{font-weight:600}#botPop [aria-selected=true] span::after{content:"✓";margin-left:8px;color:var(--good)}',
+    '.pickp{position:absolute;z-index:3;top:calc(100% + 4px);left:0;right:0;box-sizing:border-box;max-height:min(320px,50vh);overflow:auto;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}.pickp[hidden]{display:none}.pickp [data-k]{display:flex;align-items:center;gap:8px;padding:0 4px 0 11px;min-height:33px;border-radius:5px;font-size:13.5px;cursor:default;user-select:none}.pickp [data-k] span{flex:1;min-width:0;overflow-wrap:anywhere}.pickp [data-k].on{background:var(--bg2)}.pickp [aria-selected=true]{font-weight:600}.pickp [aria-selected=true] span::after{content:"✓";margin-left:8px;color:var(--good)}',
+)
+rep(
+    '<div class="botpick" id="botPick"><select',
+    '<div class="botpick"><select',
+)
+rep(
+    '<button type="button" id="sBotB" role',
+    '<button type="button" class="pickb" id="sBotB" role',
+)
+rep(
+    '<div id="botPop" role',
+    '<div class="pickp" id="botPop" role',
+)
+rep(
+    '<div class="qbox"><input class="mono" id="sQ" aria-required="true" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small>',
+    '<div class="botrow"><div class="botpick"><input type="hidden" id="sQ"><button type="button" class="pickb" id="sQB" role="combobox" aria-haspopup="listbox" aria-controls="qPop" aria-expanded="false" aria-required="true" aria-labelledby="sQL sQT"><span id="sQT"></span></button><div class="pickp" id="qPop" role="listbox" aria-labelledby="sQL" hidden></div></div><button type="button" class="tbtn" id="qNew">시험지 추가</button></div><div class="qmsg" id="sQh" role="status"></div>',
+)
+rep(
+    '<label for="sQ">시험지',
+    '<label for="sQB" id="sQL">시험지',
+)
+rep(
+    ".qpt{display:flex",
+    ".qmsg{font-size:12.5px;line-height:1.6;color:var(--good)}.qmsg.bad{color:var(--red)}.qmsg:empty{display:none}.qmsg b{display:block;font-weight:600}.qmsg span{display:block;color:var(--ink)}.qpt{display:flex",
+)
+rep(
+    '.qbox{position:relative;display:grid}.form .qbox input{padding-right:46px;width:100%;box-sizing:border-box}\n.qg{position:absolute;left:15px;right:46px;top:0;height:36px;display:flex;align-items:center;overflow:hidden;white-space:pre;pointer-events:none;font-size:12.5px;color:var(--dim)}.qg i{font-style:normal;visibility:hidden}\n.qg kbd{font:11px "JetBrains Mono",var(--ff),monospace;margin-left:10px;padding:1px 6px;border:1px solid var(--hair2);border-radius:4px;color:var(--mute)}\n',
+    "",
+)
+rep(
+    ".qdir{all:unset;box-sizing:border-box;position:absolute;right:1px;top:1px;width:38px;height:34px;display:grid;place-items:center;border-left:1px solid var(--hair);border-radius:0 6px 6px 0;color:var(--mute);cursor:pointer}.qdir:hover{color:var(--ink);background:var(--bg3)}.qdir:focus-visible{outline:2px solid var(--lime)}",
+    "",
+)
+rep(
+    '{const s=$("sBot"),B=$("sBotB"),P=$("botPop"),A=$("bxAsk");let at=0,pick=null;const rows=()=>[...P.children],can=()=>!!(window.pywebview&&window.pywebview.api);\n const mark=i=>{const r=rows();at=Math.max(0,Math.min(r.length-1,i));r.forEach((x,k)=>x.classList.toggle("on",k===at));B.setAttribute("aria-activedescendant","bo"+at);r[at]?.scrollIntoView({block:"nearest"})};\n const shut=()=>{P.hidden=true;B.setAttribute("aria-expanded","false");B.removeAttribute("aria-activedescendant")};\n const open=()=>{P.innerHTML=[...s.options].map((o,k)=>`<div role="option" id="bo${k}" data-k="${k}" aria-selected="${k===s.selectedIndex}"><span>${esc(o.textContent)}</span>${can()?\'<b class="bx" title="목록에서 빼기" aria-hidden="true">×</b>\':""}</div>`).join("");P.hidden=false;B.setAttribute("aria-expanded","true");mark(s.selectedIndex)};\n const set=i=>{if(i===s.selectedIndex||!s.options[i])return;s.selectedIndex=i;for(const n of["input","change"])s.dispatchEvent(new Event(n,{bubbles:true}))};\n const ask=i=>{pick=DATA.setup.bots[i];if(!pick||!can())return;shut();$("bxN").textContent=s.options[i].textContent;$("bxP").textContent="지난 검사 결과는 그대로 남아요. "+(pick.mine?"설정 파일은 bots/.trash 폴더로 옮겨 둬요.":"MARKER에 들어 있는 봇이라 이 목록에서만 안 보이게 해요.");$("bxM").textContent="";A.showModal()};\n B.addEventListener("click",()=>P.hidden?open():shut());B.addEventListener("blur",shut);P.addEventListener("mousedown",e=>e.preventDefault());\n P.addEventListener("mousemove",e=>{const r=e.target.closest("[data-k]");if(r&&+r.dataset.k!==at)mark(+r.dataset.k)});\n P.addEventListener("click",e=>{const r=e.target.closest("[data-k]");if(!r)return;if(e.target.closest(".bx"))ask(+r.dataset.k);else{shut();set(+r.dataset.k)}});\n B.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey)return;const n=s.options.length-1,go={ArrowDown:1,ArrowUp:-1,Home:-1e9,End:1e9}[e.key];\n  if(P.hidden){if(go&&e.altKey){e.preventDefault();open()}else if(go){e.preventDefault();set(Math.max(0,Math.min(n,s.selectedIndex+go)))}return}\n  if(go){e.preventDefault();mark(at+go)}else if(e.key==="Enter"||e.key===" "){e.preventDefault();shut();set(at)}else if(e.key==="Delete"){e.preventDefault();ask(at)}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();shut()}});\n',
+    '/* o: list() 줄 글자들 · at() 고른 줄 · set(i) 고르기 · del(i) x를 눌렀을 때 (없으면 x도 없다) · tip(i) 올리면 보이는 글 */\nfunction listPick(B,P,o){let at=0;const N=()=>o.list().length,id=P.id+"-";\n const mark=i=>{const r=[...P.children];at=Math.max(0,Math.min(r.length-1,i));r.forEach((x,k)=>x.classList.toggle("on",k===at));B.setAttribute("aria-activedescendant",id+at);r[at]?.scrollIntoView({block:"nearest"})};\n const shut=()=>{P.hidden=true;B.setAttribute("aria-expanded","false");B.removeAttribute("aria-activedescendant")};\n const open=()=>{P.innerHTML=o.list().map((x,k)=>`<div role="option" id="${id+k}" data-k="${k}" aria-selected="${k===o.at()}"${o.tip?` title="${esc(o.tip(k))}"`:""}><span>${esc(x)}</span>${o.del&&o.can()?\'<b class="bx" title="목록에서 빼기" aria-hidden="true">×</b>\':""}</div>`).join("");P.hidden=false;B.setAttribute("aria-expanded","true");mark(o.at())};\n const set=i=>{if(i!==o.at()&&i>=0&&i<N())o.set(i)},del=i=>{if(o.del&&o.can()){shut();o.del(i)}};\n B.addEventListener("click",()=>P.hidden?open():shut());B.addEventListener("blur",shut);P.addEventListener("mousedown",e=>e.preventDefault());\n P.addEventListener("mousemove",e=>{const r=e.target.closest("[data-k]");if(r&&+r.dataset.k!==at)mark(+r.dataset.k)});\n P.addEventListener("click",e=>{const r=e.target.closest("[data-k]");if(!r)return;if(e.target.closest(".bx"))del(+r.dataset.k);else{shut();set(+r.dataset.k)}});\n B.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey)return;const go={ArrowDown:1,ArrowUp:-1,Home:-1e9,End:1e9}[e.key];\n  if(P.hidden){if(go&&e.altKey){e.preventDefault();open()}else if(go){e.preventDefault();set(Math.max(0,Math.min(N()-1,o.at()+go)))}return}\n  if(go){e.preventDefault();mark(at+go)}else if(e.key==="Enter"||e.key===" "){e.preventDefault();shut();set(at)}else if(e.key==="Delete"){e.preventDefault();del(at)}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();shut()}})}\n{const s=$("sBot"),A=$("bxAsk");let pick=null;\n listPick($("sBotB"),$("botPop"),{list:()=>[...s.options].map(o=>o.textContent),at:()=>s.selectedIndex,can:()=>!!(window.pywebview&&window.pywebview.api),\n  set:i=>{s.selectedIndex=i;for(const n of["input","change"])s.dispatchEvent(new Event(n,{bubbles:true}))},\n  del:i=>{pick=DATA.setup.bots[i];if(!pick)return;$("bxN").textContent=s.options[i].textContent;$("bxP").textContent="지난 검사 결과는 그대로 남아요. "+(pick.mine?"설정 파일은 bots/.trash 폴더로 옮겨 둬요.":"MARKER에 들어 있는 봇이라 이 목록에서만 안 보이게 해요.");$("bxM").textContent="";A.showModal()}});\n',
+)
+rep(
+    '/* 질문 파일 칸 (12/18): 흐린 글자 = 예상 경로 (방금 쓴 파일 → data/ 첫 파일, 치는 중이면 이어지는 이름). Tab으로 채운다 */\nlet LASTQ="";const PICKN={},PICKR={};$("qPv").addEventListener("click",e=>{if(e.target.closest("#qPvAll"))openQS($("sQ").value.trim())});\nfunction qGuess(){const v=$("sQ").value.replace(/\\\\/g,"/"),lo=v.toLowerCase(),c=[...new Set([LASTQ,...(DATA.questionSets||[]).map(s=>s.path)].filter(Boolean))];\n if(!v)return c[0]||"";if(c.some(p=>p.toLowerCase()===lo))return"";\n return c.find(p=>p.toLowerCase().startsWith(lo))||c.find(p=>p.split("/").pop().toLowerCase().includes(lo))||""}\nfunction qGhost(){const v=$("sQ").value,g=qGuess(),pre=g.toLowerCase().startsWith(v.replace(/\\\\/g,"/").toLowerCase());\n $("sQg").innerHTML=g?`<i>${esc(v)}</i><span>${esc(pre?g.slice(v.length):"  → "+g)}</span><kbd>Tab</kbd>`:""}\n$("sQ").addEventListener("keydown",e=>{if(e.key!=="Tab"||e.shiftKey||e.ctrlKey||e.altKey)return;const g=qGuess();if(!g)return;e.preventDefault();$("sQ").value=g;$("sQh").textContent="";setupFill()});\n$("sPick").addEventListener("click",async()=>{const api=window.pywebview&&window.pywebview.api;if(!api)return;const r=await api.pick_questions();if(!r)return;\n if(!r.ok){$("sQh").textContent=r.error;return}$("sQh").textContent="";PICKN[r.path]=r.n;PICKR[r.path]=r.rows;$("sQ").value=r.path;setupFill();$("sQ").focus()});\n',
+    '/* 시험지 고르기: 시험지 화면과 같은 목록(DATA.questionSets). 이름이 같은 게 둘이면 경로로 구분한다. 고른 경로는 숨긴 칸(sQ)에 */\nconst qSets=()=>DATA.questionSets||[],qTxt=()=>{const S=qSets();return S.map(s=>(S.filter(x=>x.name===s.name).length>1?s.path:s.name)+" · 질문 "+s.n+"개")},qAt=()=>qSets().findIndex(s=>s.path===$("sQ").value);\nfunction qBtn(){const k=qAt(),n=qSets().length;$("sQT").textContent=k>=0?qTxt()[k]:$("sQ").value||(n?"시험지를 골라 주세요":"아직 시험지가 없어요");$("sQB").title=$("sQ").value;$("sQB").disabled=!n}\nfunction qPut(p){$("sQ").value=p;$("sQ").dispatchEvent(new Event("input"))}\nlistPick($("sQB"),$("qPop"),{list:qTxt,at:qAt,set:i=>qPut(qSets()[i].path),tip:i=>qSets()[i].path});\n$("qPv").addEventListener("click",e=>{if(e.target.closest("#qPvAll"))openQS($("sQ").value)});\n/* 시험지 추가: 새 검사와 시험지 화면이 같이 쓴다. 넣은 시험지는 목록 맨 위에 오고 새 검사에 골라져 있다 */\n{const A=$("qxAsk"),bs=[$("qNew"),$("qsAdd")],can=()=>bs.forEach(b=>b.disabled=!(window.pywebview&&window.pywebview.api));can();addEventListener("pywebviewready",can);\n const say=(h,bad)=>{for(const m of[$("sQh"),$("qsAddM")]){m.classList.toggle("bad",!!bad);m.innerHTML=h}};\n const run=async again=>{bs.forEach(b=>b.disabled=true);try{const r=await window.pywebview.api.add_questions(!!again);if(!r)return;\n   if(r.clash){$("qxP").textContent=`"${r.clash.name}"라는 다른 시험지가 이미 있어요. 그건 그대로 두고, 새 시험지를 "${r.clash.as}"로 넣을까요?`;say("");A.showModal();return}\n   if(!r.ok){say(`<b>${esc(r.error)}</b>`+(r.lines||[]).map(x=>`<span>${esc(x)}</span>`).join(""),true);return}\n   DATA.questionSets=r.sets;qPut(r.path);window.pickQS(r.path);say(r.same?"이미 있는 시험지라 그걸 골랐어요":"시험지를 추가했어요")}\n  catch(x){say("추가하지 못했어요. 창을 다시 열어 주세요",true)}finally{can()}};\n bs.forEach(b=>b.addEventListener("click",()=>run()));$("qxNo").addEventListener("click",()=>A.close());$("qxYes").addEventListener("click",()=>{A.close();run(true)});\n addEventListener("hashchange",()=>say(""))}\n',
+)
+rep(
+    "max=s?s.n:PICKN[q],",
+    "max=s&&s.n,",
+)
+rep(
+    'if(id==="sQ")$("sQh").textContent="";setupFill()',
+    'if(id==="sQ"){$("sQh").innerHTML="";$("sQh").classList.remove("bad")}setupFill()',
+)
+rep(
+    "const L=limFill();qGhost();",
+    "const L=limFill();qBtn();",
+)
+rep(
+    'LASTQ=$("sQ").value.trim(); RUNNING=true',
+    "if(r.sets)DATA.questionSets=r.sets;RUNNING=true",
+)
+rep(
+    'rows=((s&&s.rows)||PICKR[q]||[]).slice(0,3),key=rows.length?q+"|"+(s?s.n:PICKN[q]):""',
+    'rows=(s&&s.rows||[]).slice(0,3),key=rows.length?q+"|"+s.n:""',
+)
+rep(
+    '<b>질문 ${s?s.n:PICKN[q]}개</b>${s?\'<button type="button" class="lnk" id="qPvAll">시험지 전체 보기 →</button>\':""}',
+    '<b>질문 ${s.n}개</b><button type="button" class="lnk" id="qPvAll">시험지 전체 보기 →</button>',
+)
+rep(
+    "/* 고른 시험지 미리보기: 앞의 3개 질문과 정답. data/ 밖에서 고른 파일은 고를 때 받은 줄로 보여 준다 */",
+    "/* 고른 시험지 미리보기: 앞의 3개 질문과 정답 */",
+)
+rep(
+    ':!q?"시험지를 골라 주세요"',
+    ':!q?(qSets().length?"시험지를 골라 주세요":"시험지 추가를 눌러 파일을 넣어 주세요")',
+)
+rep(
+    "+'<option disabled>문서 근거로 채점 (준비 중)<small> · 문서를 다시 읽고 확인</small></option>';pfFill()}",
+    '+\'<option disabled>문서 근거로 채점 (준비 중)<small> · 문서를 다시 읽고 확인</small></option>\';if(!$("sQ").value&&qSets().length)$("sQ").value=qSets()[0].path;pfFill()}',
+)
+rep(
+    '<button class="btn" type="button" id="qsUse" hidden>새 검사에서 열기 →</button></div></div>',
+    '<button class="btn" type="button" id="qsAdd">시험지 추가</button></div></div><div class="dcadd qmsg" id="qsAddM" role="status"></div>',
+)
+rep(
+    "#dcAdd:disabled{",
+    "#dcAdd:disabled,#qsAdd:disabled{",
+)
+rep(
+    '$("qsUse").hidden=true;$("qsets")',
+    '$("qsets")',
+)
+rep(
+    "질문 파일(JSONL)을 data/ 폴더에 넣으면 여기에 보여요. 한 줄에 id · text · gold_answer를 적어요.",
+    '오른쪽 위 "시험지 추가"로 질문 파일(JSONL · CSV)을 넣어 주세요. 한 줄에 id · text · gold_answer를 적어요.',
+)
+rep(
+    "MARKER가 봇에게 묻는 질문 파일이에요. data/ 아래 질문 파일(JSONL)을 읽어요. 질문마다 정답과 근거 쪽이 있어요.",
+    "MARKER가 봇에게 묻는 질문과 정답이에요. 새 시험지는 시험지 추가로 넣고, 검사는 새 검사에서 골라 돌려요.",
+)
+rep(
+    '$("qsUse").hidden=false;$("qsUse").title=set.path+"을 질문 파일로 넣고 새 검사 화면을 열어요";',
+    "",
+)
+rep(
+    ' $("qsUse").addEventListener("click",()=>{const s=QS()[cs];location.hash="setup";route();document.querySelector("[name=qsrc][value=mine]").checked=true;$("sQ").value=s.path;srcFill()});\n',
+    "",
+)
+rep(
+    ' let cs=0,qf="all";\n',
+    ' let cs=0,qf="all",cp="";\n',
+)
+rep(
+    'if(k>=0){cs=k;qf="all"}location.hash="questions"};',
+    'if(k>=0){cs=k;cp=p;qf="all"}location.hash="questions"};\n window.pickQS=p=>{cs=Math.max(0,QS().findIndex(x=>x.path===p));cp=p;qf="all";if(location.hash==="#questions")drawQS()};',
+)
+rep(
+    "if(cs>=S.length)cs=0;const set=S[cs]",
+    "{const k=S.findIndex(x=>x.path===cp);cs=k>=0?k:0;cp=S[cs].path}const set=S[cs]",
+)
+rep(
+    'if(b){cs=+b.dataset.s;qf="all";drawQS()}',
+    'if(b){cs=+b.dataset.s;cp=QS()[cs].path;qf="all";drawQS()}',
+)
+rep(
+    '  <dialog class="ask badd" id="bAdd"',
+    '  <dialog class="ask" id="qxAsk" aria-labelledby="qxT" aria-describedby="qxP">\n    <h2 id="qxT">이름이 같은 시험지가 있어요</h2><p id="qxP"></p>\n    <div class="acts"><button type="button" class="btn" id="qxNo">취소</button><button type="button" class="btn" id="qxYes">새 이름으로 추가</button></div>\n  </dialog>\n  <dialog class="ask badd" id="bAdd"',
+)
+
+# 새 검사: 왼쪽은 봇 · 채점, 오른쪽은 질문 (화면 순서와 키보드 순서가 같다)
+rep(
+    '        <fieldset><legend class="lgt"><span>채점</span><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></legend>\n          <label>채점기<select id="sJudge"></select></label>\n          <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>\n          <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>\n        </fieldset>\n',
+    "",
+)
+rep(
+    "        <fieldset><legend><span>질문</span></legend>\n",
+    '        <fieldset class="jgf"><legend class="lgt"><span>채점</span><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></legend>\n          <label>채점기<select id="sJudge"></select></label>\n          <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>\n          <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>\n        </fieldset>\n        <fieldset><legend><span>질문</span></legend>\n',
+)
+rep(
+    ".form fieldset:nth-of-type(1){grid-row:1/3}",
+    ".form fieldset:nth-of-type(3){grid-column:2;grid-row:1/3}.form .jgf{grid-template-columns:repeat(2,minmax(0,1fr))}.form .jgf>label{grid-column:1/-1}",
+)
+
+# 봇 설명서: 모두 선택. 더 보기는 프롬프트를 붙여 넣는 지시문 한 칸
+rep(
+    '<span>주제 <i class="req dreq">*</i></span>',
+    '<span>주제 <small class="dopt">비워 두면 문서를 보고 채워요 (준비 중)</small></span>',
+)
+rep(
+    '<span>대상 <i class="req dreq">*</i></span>',
+    '<span>대상 <small class="dopt">비워 두면 문서를 보고 채워요 (준비 중)</small></span>',
+)
+rep(
+    "#setf:not(.bydoc) .dreq{display:none}",
+    "#setf:not(.bydoc) .dopt{display:none}.pf label>span:has(.dopt){display:block;height:1.5em;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf .pfn{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--mute);overflow-wrap:anywhere}.pf .pfn:empty{display:none}#pfOld{white-space:pre-line}",
+)
+rep(
+    "<small>해야 할 것 · 하면 안 되는 것</small>",
+    "<small>봇에 넣은 프롬프트</small>",
+)
+rep(
+    '            <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>\n            <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label>',
+    '            <label class="wide">지시문<textarea rows="7" data-pf="instructions" maxlength="4000" aria-describedby="pfInH" placeholder="봇에 넣은 프롬프트를 그대로 붙여 넣으세요 (예: 너는 보험 상담원이야. 해요체로 답하고, 약관에 없으면 모른다고 해.)"></textarea></label><p class="pfn wide" id="pfInH">4,000자까지 돼요. 비밀번호나 키는 지우고 넣어 주세요.</p><p class="pfn wide" id="pfOld"></p>',
+)
+rep(
+    ".open=!!(v.must||v.must_not);",
+    '.open=!!(v.instructions||b&&(b.profile.must||b.profile.must_not));$("pfOld").textContent=b?[["must","해야 할 것"],["must_not","하면 안 되는 것"]].filter(([k])=>b.profile[k]).map(([k,l])=>"전에 적은 "+l+": "+b.profile[k]).join("\\n"):"";',
+)
+rep(
+    "<span>내 시험지로 검사할 때는 비워도 돼요. 적어도 봇은 바뀌지 않아요.</span>",
+    "<span>모두 비워도 돼요. 봇에 넣은 프롬프트가 있으면 더 보기에 한 번에 붙여 넣으세요. 적어도 봇은 바뀌지 않아요.</span>",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

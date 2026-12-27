@@ -741,8 +741,8 @@ def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
     html = TEMPLATE.read_text(encoding="utf-8")
     sheet = re.search(r'id="v-questions".*?</section>', html, re.S).group(0)
     title, body = sheet.split('<div class="qsgrid">')
-    assert 'id="qsUse"' in title and "새 검사에서 열기 →" in title
-    assert "qsUse" not in body and "이 시험지로 새 검사" not in html
+    assert 'id="qsAdd">시험지 추가<' in title and "qsAdd" not in body
+    assert "새 검사에서 열기" not in html
     for label in re.findall(r'<a class="btn"[^>]*href="#\w+"[^>]*>(.*?)</a>', html):
         assert label.endswith("→"), label
 
@@ -751,7 +751,7 @@ def test_화면을_옮기는_버튼은_어디로_가는지_보인다():
 
 
 def test_csv_질문_파일도_시험지와_검사에_쓴다(tmp_path):
-    from ui.dashboard import picked_questions, question_sets
+    from ui.dashboard import question_sets
 
     data = tmp_path / "data"
     data.mkdir()
@@ -762,14 +762,66 @@ def test_csv_질문_파일도_시험지와_검사에_쓴다(tmp_path):
     [s] = question_sets(tmp_path)  # 라벨 csv는 질문 파일이 아니라 빠진다
     assert (s["path"], s["n"]) == ("data/q.csv", 1)
     assert (s["rows"][0]["id"], s["rows"][0]["pages"]) == ("q1", [3, 4])
-    got = picked_questions(f, tmp_path)
-    assert (got["ok"], got["path"], got["n"]) == (True, "data/q.csv", 1)
-    assert [(x["text"], x["gold"]) for x in got["rows"]] == [("기한은?", "30일")]
-    bad = picked_questions(data / "labels.csv", tmp_path)
-    assert not bad["ok"] and "text" in bad["error"]
 
 
-def test_파일_찾기를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
+def _sheet(f, *rows, bom=False):
+    text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    f.write_text(text, encoding="utf-8-sig" if bom else "utf-8")
+    return f
+
+
+def test_시험지_추가는_복사해서_맨_위에_올리고_덮어쓰지_않는다(tmp_path):
+    from ui.dashboard import add_questions, question_sets
+
+    base, out = tmp_path / "base", tmp_path / "밖"
+    (base / "data").mkdir(parents=True)
+    out.mkdir()
+    _sheet(base / "data" / "가.jsonl", {"id": "1", "text": "옛 질문"})
+    # 메모장이 붙이는 BOM은 빼고 복사한다 (검사가 못 읽어서)
+    new = _sheet(out / "나.jsonl", {"id": "1", "text": "새 질문"}, bom=True)
+    r = add_questions(new, base)
+    assert (r["ok"], r["path"], r["same"]) == (True, "data/questions/나.jsonl", False)
+    assert [s["name"] for s in r["sets"]] == ["나", "가"]
+    assert (base / r["path"]).read_bytes()[:1] == b"{" and new.exists()
+    # 똑같은 파일을 또 넣으면 있는 것을 고른다. 이미 data/ 안에 있는 파일도 복사하지 않는다
+    assert add_questions(new, base)["same"] is True
+    r = add_questions(base / "data" / "가.jsonl", base)
+    assert (r["path"], r["same"], r["sets"][0]["name"]) == ("data/가.jsonl", True, "가")
+    # 이름만 같은 다른 시험지: 묻고, 좋다고 하면 새 이름으로. 원래 것은 그대로
+    other = _sheet(out / "가.jsonl", {"id": "9", "text": "다른 질문"})
+    r = add_questions(other, base)
+    assert r == {"ok": False, "clash": {"name": "가", "as": "가-2"}}
+    r = add_questions(other, base, rename=True)
+    assert r["path"] == "data/questions/가-2.jsonl"
+    sets = {s["name"]: s["rows"][0]["text"] for s in question_sets(base)}
+    assert sets == {"가-2": "다른 질문", "가": "옛 질문", "나": "새 질문"}
+
+
+def test_시험지_형식이_틀리면_몇_번째_줄이_왜인지_알려_준다(tmp_path):
+    from ui.dashboard import add_questions
+
+    f = tmp_path / "틀림.jsonl"
+    ok = '{"id": "1", "text": "질문"}\n'
+    lines = [ok, "{id: 2}\n", "\n", '{"text": "번호 없음"}\n', '{"id": "3"}\n', ok]
+    f.write_text("".join(lines), encoding="utf-8")
+    r = add_questions(f, tmp_path)
+    assert not r["ok"] and not (tmp_path / "data").exists()
+    assert [x.split(":")[0] for x in r["lines"][:3]] == [
+        "2번째 줄",
+        "4번째 줄",
+        "5번째 줄",
+    ]
+    assert r["lines"][3] == "이런 줄이 1개 더 있어요"  # 1번째 줄과 번호가 같은 6번째 줄
+    f = tmp_path / "표.csv"
+    f.write_bytes('text,gold_answer\n"두 줄\n질문",답\n,답만\n'.encode("cp949"))
+    assert add_questions(f, tmp_path)["lines"] == ["4번째 줄: 질문(text)이 없어요"]
+    f.write_text("질문,정답\n가,나\n", encoding="utf-8")
+    assert "칸 이름에 text가 없어요" in add_questions(f, tmp_path)["lines"][0]
+    f.write_text("", encoding="utf-8")
+    assert not add_questions(f, tmp_path)["ok"]
+
+
+def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
     import sys
     import types
 
@@ -777,15 +829,17 @@ def test_파일_찾기를_취소하면_아무것도_안_바뀐다(tmp_path, monk
 
     fake = types.SimpleNamespace(FileDialog=types.SimpleNamespace(OPEN=10))
     monkeypatch.setitem(sys.modules, "webview", fake)
-    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    runner, _ = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
     api = WindowApi()
     api._runner = runner
     got = {"files": None}
     api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
-    assert api.pick_questions() is None
-    got["files"] = (str(q),)
-    r = api.pick_questions()
-    assert r["ok"] and r["n"] == 1 and r["path"].endswith("q.jsonl")
+    assert api.add_questions() is None and api.add_questions(True) is None
+    out = tmp_path / "밖"
+    out.mkdir()
+    got["files"] = (str(_sheet(out / "새.jsonl", {"id": "1", "text": "질문"})),)
+    r = api.add_questions()
+    assert r["ok"] and r["sets"][0]["path"] == r["path"] == "data/questions/새.jsonl"
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node가 없음")
@@ -1145,8 +1199,23 @@ def test_봇_설명서는_목록에_없는_파일_예시_봇_긴_글을_안_받�
     assert not save_profile(str(other), p, tmp_path / "bots")["ok"]
     assert not save_profile(str(other), p, ((tmp_path / "밖", True),), tmp_path)["ok"]
     assert other.read_bytes() == before
-    long = {"topic": "가" * 1001}
-    assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
+    for long in ({"topic": "가" * 1001}, {"instructions": "가" * 4001}):
+        assert not save_profile(str(mine), long, tmp_path / "bots")["ok"]
+    assert save_profile(str(mine), {"instructions": "가" * 4000}, tmp_path / "bots")[
+        "ok"
+    ]
+
+
+def test_화면에_칸이_없어진_설명서_값도_저장할_때_안_지워진다(tmp_path):
+    from ui.dashboard import save_profile
+
+    old = {"topic": "약관", "must": "쪽 적기", "must_not": "지어내기"}
+    f = _bot_file(tmp_path)
+    f.write_text(json.dumps({**BOT_WITH_KEY, "profile": old}), encoding="utf-8")
+    got = save_profile(str(f), {"topic": "", "instructions": " 짧게 답해. "}, tmp_path)
+    want = {"must": "쪽 적기", "must_not": "지어내기", "instructions": "짧게 답해."}
+    assert got == {"ok": True, "profile": want}
+    assert json.loads(f.read_text(encoding="utf-8"))["profile"] == want
 
 
 def test_응답_대기는_timeout_sec만_바꾸고_이상한_값은_안_받는다(tmp_path):
@@ -1345,6 +1414,8 @@ MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTim
   location.hash="live";route();liveDraw(N(3));const kept=F.querySelector("[data-i]");o.row=[n(),F.querySelector(".now").textContent,F.textContent.includes("판정 이유"),new Set([...F.querySelectorAll(".lr")].map(e=>Math.round(e.offsetHeight))).size];
   liveDraw(N(4));o.row.push(F.querySelector("[data-i]")===kept,[...F.querySelectorAll("[data-i]")].map(e=>e.dataset.i).join());
   liveDraw(N(120));o.many=[n(),F.querySelector("[data-i]").dataset.i,T("lvMore").includes("70개"),T("nDone"),T("nWrong")];
+  {const L="가".repeat(260),W="긴 글 ".repeat(80),I=(q,a,g)=>({id:"i"+q.length+a.length,question:q,answer:a,gold:g,verdict:"contradiction",judged:true});liveDraw(N(0,{items:[I("짧은 질문","350원","300원"),I(L,L,"300원"),I(W,"350원",L),I(W,W,W)]}));const X=c=>[...F.querySelectorAll(c)].map(e=>e.getBoundingClientRect()),rows=X("[data-i]");
+   o.lng=[new Set(rows.map(r=>Math.round(r.height))).size,F.scrollWidth<=F.clientWidth,X(".la").every((r,i)=>r.right<=X(".lg")[i].left),X(".lg").every((r,i)=>r.right<=rows[i].right+1&&r.width>30),new Set(X(".la").map(r=>Math.round(r.left))).size];liveDraw(N(120))}
   const chip=k=>document.querySelector(`#lvF [data-k=${k}]`).click();chip("bad");o.many.push(n(),document.getElementById("lvMore").hidden,F.querySelectorAll(".lr.good").length);chip("all");o.many.push(n(),F.querySelector("[data-i]").dataset.i)}
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
@@ -1376,8 +1447,10 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     o = json.loads(h.unescape(m.group(1)))
     assert o["a"] == [["mk extra", "1월 1일"]] and o["g"] == [["mk miss", "7월 1일"]]
     assert o["live"] == o["a"] + o["g"]
-    # 실시간: 한 질문에 한 줄, 이유 없음, 지금 묻는 질문은 맨 아래, 그대로인 줄은 다시 안 그림
-    assert o["row"] == [3, "묻는 중…지금 묻는 질문", False, 1, True, "0,1,2,3"]
+    # 실시간: 한 질문에 한 줄(이 좁은 창에서는 틀린 답만 두 줄), 이유 없음, 지금 묻는 질문은 맨 아래, 그대로인 줄은 다시 안 그림
+    assert o["row"] == [3, "묻는 중…지금 묻는 질문", False, 2, True, "0,1,2,3"]
+    # 긴 질문 · 긴 답이어도 줄 높이가 같고, 옆으로 안 넘치고, 정답이 안 밀려난다
+    assert o["lng"] == [1, True, True, True, 1]
     # 120개여도 최근 50개만 그리고, 위 숫자는 전체를 센다
     assert o["many"] == [50, "70", True, "120/200", "30", 30, True, 0, 50, "70"]
     assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
@@ -1551,8 +1624,8 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  DATA.setup.bots=[{name:"b",version:"v",path:"b.json",full:"b.json",label:"b",headers:[],example:false,profile:{topic:"약관",must:"쪽 적기\\n짧게"}}];
  $("sBot").innerHTML='<option value="0">b</option>';pfFill();setupFill();
  const f=k=>document.querySelector(`#pf [data-pf=${k}]`),d=document.querySelector("#pf details");
- o.boxes=["topic","audience","must","must_not"].map(k=>[f(k).tagName,d.contains(f(k))]);o.shown=[f("topic").value,f("must").value];o.open=[d.open];o.clean=$("pfSave").disabled;
- set(f("audience"),"가입 고객");set(f("must_not"),"지어내기");await pfSave();o.saved=sent[0];
+ o.boxes=[...document.querySelectorAll("#pf [data-pf]")].map(e=>[e.dataset.pf,e.tagName,d.contains(e),e.maxLength]);o.shown=[f("topic").value,$("pfOld").textContent];o.open=[d.open];o.clean=$("pfSave").disabled;
+ set(f("audience"),"가입 고객");set(f("instructions"),"해요체로 답해.\\n짧게 답해.");await pfSave();o.saved=sent[0];
  DATA.setup.bots[0].profile={topic:"약관"};pfFill();o.open.push(d.open);
  const w=$("sWait"),B=DATA.setup.bots[0],ws=()=>[w.value,[...w.options].map(x=>x.textContent)];o.w0=ws();await startCheck();
  B.timeoutSec=90;setupFill();o.w90=ws();w.value="600";w.dispatchEvent(new Event("change"));await 0;setupFill();o.w600=w.value;
@@ -1640,18 +1713,19 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     o = json.loads(h.unescape(m.group(1)))
     # 주제와 대상은 따로 보이고, 선택 사항은 접어 둔다. 적어 둔 것이 있으면 펼친다
     assert o["boxes"] == [
-        ["INPUT", False],
-        ["INPUT", False],
-        ["TEXTAREA", True],
-        ["TEXTAREA", True],
+        ["topic", "INPUT", False, 1000],
+        ["audience", "INPUT", False, 1000],
+        ["instructions", "TEXTAREA", True, 4000],
     ]
-    assert o["shown"] == ["약관", "쪽 적기\n짧게"] and o["clean"] is True
+    assert (
+        o["shown"] == ["약관", "전에 적은 해야 할 것: 쪽 적기\n짧게"]
+        and o["clean"] is True
+    )
     assert o["open"] == [True, False]
     assert o["saved"] == {
         "topic": "약관",
         "audience": "가입 고객",
-        "must": "쪽 적기\n짧게",
-        "must_not": "지어내기",
+        "instructions": "해요체로 답해.\n짧게 답해.",
     }
     # 비교: 질문 목록은 나빠진 것부터. 개수와 상관없이 같은 모양이고, 거르기 · 찾기 · 화살표 키가 된다
     nav = o["nav"]
@@ -1905,17 +1979,31 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
  o.qm=[...document.querySelectorAll(".qm")].map(b=>b.closest(".tipw").previousElementSibling.textContent);
  {const P=$("qPv"),old=$("sQ").value,qs=DATA.questionSets,R=n=>Array.from({length:n},(_,i)=>({id:"q"+i,text:"질문"+i,gold:i?"답"+i:"",type:i?"short":"trap",pages:[],facts:[]}));DATA.questionSets=[{name:"가",path:"data/a.jsonl",dir:"data",n:9,rows:R(9)},{name:"나",path:"data/b.jsonl",dir:"data",n:2,rows:R(2)}];
-  const see=v=>{$("sQ").value=v;setupFill();return[P.hidden,P.querySelector("b")?.textContent,[...P.querySelectorAll("li")].map(e=>e.textContent)]};o.pv=[see(""),see("data/b.jsonl"),see("data/a.jsonl")];
-  P.querySelector("button").click();o.pv.push(location.hash,$("qsMeta").textContent);location.hash="setup";route();DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
+  const see=v=>{$("sQ").value=v;setupFill();return[P.hidden,P.querySelector("b")?.textContent,[...P.querySelectorAll("li")].map(e=>[...e.children].map(c=>c.textContent).join("→"))]};o.pv=[see(""),see("data/b.jsonl"),see("data/a.jsonl")];
+  {const L="가".repeat(260),W="긴 질문 ".repeat(60);DATA.questionSets=[{name:"긴",path:"data/l.jsonl",dir:"data",n:3,rows:[{id:"1",text:W,gold:L},{id:"2",text:L,gold:"300원"},{id:"3",text:"짧은 질문",gold:W}].map(r=>({...r,type:"short",pages:[],facts:[]}))}];see("data/l.jsonl");
+   const b=P.getBoundingClientRect(),X=c=>[...P.querySelectorAll(c)].map(e=>e.getBoundingClientRect());o.lng=[new Set(X(".pq").map(r=>Math.round(r.left))).size,new Set(X(".pa").map(r=>Math.round(r.left))).size,[...X(".pq"),...X(".pa")].every(r=>r.right<=b.right&&r.height<60),X(".pq").every((r,i)=>r.right<=X(".pa")[i].left)]}
+  DATA.questionSets=[{name:"가",path:"data/a.jsonl",dir:"data",n:9,rows:R(9)}];see("data/a.jsonl");P.querySelector("button").click();o.pv.push(location.hash,$("qsMeta").textContent);location.hash="setup";route();DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
+ {const P=$("qPop"),b=$("sQB"),old=$("sQ").value,qs=DATA.questionSets,api=window.pywebview.api,Q=(name,path,n)=>({name,path,dir:"data",n,rows:[{id:"1",text:"질문",gold:"답",type:"short",pages:[],facts:[]}]}),key=k=>b.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true})),t=()=>$("sQT").textContent;
+  DATA.questionSets=[];$("sQ").value="";setupFill();o.qs=[[t(),b.disabled,$("sWhy").textContent]];
+  DATA.questionSets=[Q("가","data/a.jsonl",3),Q("나","data/b.jsonl",10),...Array.from({length:30},(_,i)=>Q("다"+i,"data/c"+i+".jsonl",1))];setupFill();
+  b.click();o.qs.push([P.children.length,P.scrollHeight>P.clientHeight,P.children[1].textContent,P.children[1].title,P.querySelectorAll(".bx").length]);P.children[1].click();o.qs.push([$("sQ").value,t(),b.title,P.hidden]);key("ArrowUp");o.qs.push(t());
+  const A=async r=>{api.add_questions=async x=>(o.again=x,r);$("qNew").click();await tick()};
+  await A(null);o.qa=[[$("sQh").textContent,$("sQ").value]];
+  await A({ok:false,error:"x.jsonl은 넣지 못했어요",lines:["2번째 줄: <b>"]});o.qa.push([$("sQh").innerText,$("sQh").classList.contains("bad"),$("sQ").value]);
+  await A({ok:false,clash:{name:"가",as:"가-2"}});o.qa.push([$("qxAsk").open,$("qxP").textContent.includes("가-2"),$("sQh").textContent]);
+  api.add_questions=async x=>(o.again=x,{ok:true,path:"data/questions/가-2.jsonl",same:false,sets:[Q("가-2","data/questions/가-2.jsonl",5),...DATA.questionSets]});$("qxYes").click();await tick();o.qa.push([o.again,$("qxAsk").open,t(),$("sQh").textContent,$("sQh").classList.contains("bad"),$("sGo").disabled]);
+  location.hash="questions";route();o.qa.push([$("qsMeta").textContent]);document.querySelectorAll("#qsets button")[2].click();DATA.questionSets=[...DATA.questionSets].reverse();drawQS();o.qa.push($("qsMeta").textContent);location.hash="setup";route();
+  DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
+ {const f=[...document.querySelectorAll("#setf>fieldset")];o.order=f.map(e=>e.querySelector("legend span").textContent)}
  o.judges=[...$("sJudge").options].map(x=>x.textContent);
  {const b=$("pfTip").querySelector("button"),v=()=>getComputedStyle($("pfTipT")).display!=="none",esc=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})),wait=n=>new Promise(r=>setTimeout(r,n));document.activeElement.blur();o.tip=[v()];
   b.click();o.tip.push(v());b.click();o.tip.push(v());b.click();esc();o.tip.push(v());b.click();$("jgTip").querySelector("button").click();o.tip.push(v(),$("jgTip").classList.contains("on"));document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push($("jgTip").classList.contains("on"));
   $("pfTip").dispatchEvent(new MouseEvent("mouseenter"));await wait(200);o.tip.push(v());$("pfTip").dispatchEvent(new MouseEvent("mouseleave"));await wait(250);o.tip.push(v())}
  {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},at=()=>["sJudge","sGo","pf","pfTip"].map(i=>{const r=$(i).getBoundingClientRect();return[r.top,r.height]}).concat($("v-setup").scrollHeight,$("pfTipT").textContent).join();
-  $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQ")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";const p0=at();src("docs");await startCheck();o.still=[p0===at()];src("mine");$("sQ").value="";setupFill();const p1=at();src("docs");o.still.push(p1===at());$("sQ").value="q.jsonl";
-  o.src.push([vis($("sQ")),vis($("qDocs")),$("sGo").disabled,$("qDocs").querySelector(".btn").disabled,o.start],$("qdL").querySelectorAll("input").length,document.querySelectorAll("#pf .dreq")[0].offsetParent!==null);
+  $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQB")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";const p0=at();src("docs");await startCheck();o.still=[p0===at()];src("mine");$("sQ").value="";setupFill();const p1=at();src("docs");o.still.push(p1===at());$("sQ").value="q.jsonl";
+  o.src.push([vis($("sQB")),vis($("qDocs")),$("sGo").disabled,$("qDocs").querySelector(".btn").disabled,o.start],$("qdL").querySelectorAll("input").length,document.querySelectorAll("#pf .dopt")[0].offsetParent!==null);
   $("qdL").querySelectorAll("input")[7].click();$("qdF").value="문서4";$("qdF").dispatchEvent(new Event("input"));o.src.push($("qdN").textContent,$("qdL").querySelectorAll("input").length);
-  src("mine");o.src.push([vis($("sQ")),$("sQ").value,$("sGo").disabled,vis(document.querySelector("#pf .dreq"))])}
+  src("mine");o.src.push([vis($("sQB")),$("sQ").value,$("sGo").disabled,vis(document.querySelector("#pf .dopt"))])}
  await startCheck();DATA.setup.bots=[B("가","v1","a.json"),B("가","v1","d.json")];$("sBot").innerHTML=botOpts();o.twins=txt();
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300))</script>"""
 
@@ -1967,6 +2055,33 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
         [False, "질문 9개", first3],
     ]
     assert o["pv"][3] == "#questions"
+    # 긴 글 · 띄어쓰기 없는 글: 질문과 정답이 세로로 맞고, 칸을 안 넘고, 두 줄까지
+    assert o["lng"] == [1, 1, True, True]
+    # 시험지: 봇처럼 목록에서 고른다. 길면 그 안에서 스크롤하고, 경로는 올리면 보인다
+    assert o["qs"] == [
+        ["아직 시험지가 없어요", True, "시험지 추가를 눌러 파일을 넣어 주세요"],
+        [32, True, "나 · 질문 10개", "data/b.jsonl", 0],
+        ["data/b.jsonl", "나 · 질문 10개", "data/b.jsonl", True],
+        "가 · 질문 3개",
+    ]
+    assert o["qa"][0] == ["", "data/a.jsonl"]  # 취소
+    assert o["qa"][1] == [
+        "x.jsonl은 넣지 못했어요\n2번째 줄: <b>",
+        True,
+        "data/a.jsonl",
+    ]
+    assert o["qa"][2] == [True, True, ""]
+    assert o["qa"][3] == [
+        True,
+        False,
+        "가-2 · 질문 5개",
+        "시험지를 추가했어요",
+        False,
+        False,
+    ]
+    # 시험지 화면도 방금 넣은 것을 보여 주고, 목록 순서가 바뀌어도 보던 시험지는 그대로다
+    assert o["qa"][4:] == [["data/questions/가-2.jsonl"], "data/b.jsonl"]
+    assert o["order"] == ["봇", "채점", "질문"]
     assert o["qm"] == ["봇 설명서", "채점", "비교"]  # ?는 칸 이름이 아니라 제목 옆에만
     assert o["judges"] == [
         "규칙 채점 · 글자와 숫자만 비교, 무료",
