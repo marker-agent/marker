@@ -1,9 +1,8 @@
 "use client";
-// 내 봇: 왼쪽에서 고르면 오른쪽에 그 봇 하나만 크게 보여요. 고른 봇은 주소(?bot=이름)에 있어요.
+// 내 봇: 왼쪽에서 고르면 오른쪽에 그 봇의 정보가 보여요. 고른 봇은 주소(?bot=이름)에 있어요.
 // 휴대폰에서는 목록이 먼저 나오고, 누르면 그 봇이 보여요.
 import { useSearchParams } from "next/navigation";
 import type { Bot, JudgeRun } from "@/lib/api";
-import { latestDone, newestFirst, percent } from "@/lib/runs";
 import BotDetail from "./BotDetail";
 import { setQuery, useFind, usePages } from "./LongList";
 import NewBot from "./NewBot";
@@ -15,24 +14,12 @@ const PAGE = 10;
 export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] }) {
   const query = useSearchParams();
 
-  // 방금 등록해서 아직 검사 안 한 봇, 검사 중인 봇, 최근에 검사한 봇 순서예요
-  const recent = newestFirst(runs);
-  const order = (name: string) => {
-    const at = recent.findIndex((run) => run.botName === name);
-    return at >= 0 && recent[at].status === "running"
-      ? at - recent.length
-      : at < 0
-        ? -Infinity
-        : at;
-  };
-  const names = [...new Set(bots.map((bot) => bot.name))].sort((a, b) =>
-    order(a) === order(b) ? 0 : order(a) - order(b),
-  );
+  // 최근에 등록한 봇부터
+  const byNewest = [...bots].sort((a, b) => b.botId - a.botId);
+  const names = [...new Set(byNewest.map((bot) => bot.name))];
+  const versionOf = (name: string) => byNewest.find((bot) => bot.name === name).version;
   const asked = names.find((name) => name === query.get("bot"));
-  // 안 골랐으면 점수가 있는 첫 봇부터 보여 줘요
-  const scoreOf = (name: string) =>
-    latestDone(runs.filter((run) => run.botName === name && run.correctRate !== null));
-  const picked = asked ?? names.find(scoreOf) ?? names[0];
+  const picked = asked ?? names[0];
 
   const { find, has } = useFind("봇 이름", names.length, PAGE);
   const found = names.filter((name) => has(name));
@@ -40,14 +27,6 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
 
   /** 보던 쪽은 그대로 두고 봇만 바꿔요 */
   const pick = (name: string | null) => setQuery({ bot: name, page: query.get("page") });
-
-  function stateOf(name: string) {
-    const last = recent.find((run) => run.botName === name);
-    if (!last) return "검사 전";
-    if (last.status === "running") return "검사 중";
-    const scored = scoreOf(name);
-    return scored ? percent(scored.correctRate) : "–";
-  }
 
   return (
     <>
@@ -74,7 +53,7 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
                     onClick={() => pick(name)}
                   >
                     <span>{name}</span>
-                    <small>{stateOf(name)}</small>
+                    <small>{versionOf(name)}</small>
                   </button>
                 </li>
               ))}
@@ -83,6 +62,7 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
             {pager}
           </section>
           <BotDetail
+            key={picked}
             versions={bots.filter((bot) => bot.name === picked).sort((a, b) => a.botId - b.botId)}
             runs={runs.filter((run) => run.botName === picked)}
             onBack={() => pick(null)}

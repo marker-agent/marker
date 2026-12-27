@@ -47,7 +47,7 @@ export default async function RunPage({ params, searchParams }) {
         <div>
           <h1 className={ui.title}>실시간 테스트</h1>
           <p className={ui.meta}>
-            {info && `${info.botName} ${info.botVersion} · `}
+            {info && `${info.botName} ${info.botVersion} · ${info.questionSetName} · `}
             {shortDate(run.startedAt)} 시작
             {base > 0 && active && " · 끝나면 지난 결과와 비교해 드려요"}
           </p>

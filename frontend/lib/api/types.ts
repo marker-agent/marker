@@ -229,6 +229,10 @@ export type Bot = {
   botId: number;
   name: string;
   version: string;
+  /** 서버의 봇 목록이 주는 칸. 예시 화면에서 오래된 봇은 비어 있을 수 있어요 */
+  endpoint?: string;
+  /** 봇 설명서를 하나도 안 적었으면 null */
+  profile?: BotProfile | null;
   /** 합의 전. 마지막 검사 뒤에 문서가 바뀌었는지. 지금 서버는 안 줘요 */
   documentsChanged?: boolean;
 };

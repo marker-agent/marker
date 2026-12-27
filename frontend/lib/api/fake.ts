@@ -1,6 +1,6 @@
 // 가짜 API. client.ts와 함수 이름 · 모양을 똑같이 맞춰요.
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
-import { addedBots, isMany, saveBots } from "./fakeBots";
+import { addedBots, addedInfo, isMany, saveBots, saveInfo } from "./fakeBots";
 import { manyBots, manyDocuments, manyRun, manyRuns, manySets, manyTurns } from "./fakeMany";
 import type {
   ApiError,
@@ -516,6 +516,20 @@ export async function askBot(
 
 // ── 봇 등록 · 시험지 올리기 · 검사 시작 (봇 이름만 쿠키에 적고, 나머지는 된 것처럼만 답해요) ──
 
+const LIBRARY_INFO = {
+  endpoint: "https://library-bot.example.com/chat",
+  profile: {
+    topic: "도서관 이용 안내 (대출, 반납, 휴관일, 열람실)",
+    audience: "도서관을 처음 쓰는 주민",
+    instructions:
+      "너는 도서관 안내원이야. 해요체로 짧게 답해.\n안내문에 있는 내용만 말하고, 없으면 모른다고 해.",
+  },
+};
+const KAKAO_INFO = {
+  endpoint: "https://kakao-bot.example.com/skill",
+  profile: { topic: "카카오톡으로 하는 도서관 안내" }, // 예시: 대상과 지시문은 안 적은 봇
+};
+
 export async function getBots(): Promise<Bot[]> {
   const runs = await getJudgeRuns();
   const many = await isMany();
@@ -528,12 +542,16 @@ export async function getBots(): Promise<Bot[]> {
             botId: run.botId,
             name: run.botName,
             version: run.botVersion,
+            ...(run.botId === KAKAO ? KAKAO_INFO : LIBRARY_INFO),
             documentsChanged: run.botId === KAKAO, // 예시: 카톡봇은 검사한 뒤에 문서가 바뀌었어요
           },
         ]),
   );
-  for (const { botId, name, version } of await addedBots())
-    bots.set(botId, { botId, name, version });
+  const infos = await addedInfo();
+  for (const { botId, name, version } of await addedBots()) {
+    const info = infos.find((row) => row.botId === botId);
+    bots.set(botId, { botId, name, version, ...info });
+  }
   return [...bots.values()];
 }
 
@@ -547,9 +565,12 @@ export async function createBot(input: NewBot): Promise<Bot> {
     fail("fake_full", `예시 화면에서는 봇을 ${MAX_NEW_BOTS}개까지만 등록할 수 있어요.`);
   const botId = FIRST_NEW_BOT + added.length;
   const bot = { botId, name, version };
+  const { endpoint } = input;
+  const profile = Object.keys(input.profile).length ? input.profile : null;
   tried.set(botId, input);
+  saveInfo({ botId, endpoint, profile }, await addedInfo());
   saveBots([...added, { ...bot, addedAt: Math.floor(Date.now() / 1000) }]);
-  return bot;
+  return { ...bot, endpoint, profile };
 }
 
 /** 진짜 서버처럼, 틀린 줄이 있으면 몇 번째 줄인지 알려 줘요 */

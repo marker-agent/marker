@@ -1,6 +1,6 @@
 // "예시 많이"로 볼 때의 데이터. 목록이 길거나 값이 까다로울 때 화면이 깨지지 않는지 보려고 만들어요.
 // 전부 규칙대로 지어낸 것이라 열 때마다 같아요. 가짜 모드(fake.ts)에서만 불러요.
-import type { Bot, DocumentRow, Grade, ReportTurn, RunStatus } from "./types";
+import type { Bot, BotProfile, DocumentRow, Grade, ReportTurn, RunStatus } from "./types";
 
 const PLACES = [
   "도서관", "박물관", "체육관", "수영장", "문화센터", "주민센터", "보건소", "미술관", "과학관", "캠핑장",
@@ -30,11 +30,32 @@ const SAMPLES: Sample[] = [
   })),
 ];
 
+/** 다 적은 봇, 하나도 안 적은 봇, 아주 길게 적은 봇 */
+function profileOf(name: string, kind?: Kind): BotProfile | null {
+  if (kind === "noDocuments") return null;
+  const place = name.replace(/ ?(안내)?봇$/, "");
+  const rule = "해요체로 짧게 답해. 문서에 없으면 모른다고 해.";
+  return {
+    topic: name === LONG_NAME ? `${LONG_NAME}이 알려 주는 모든 것` : `${place} 이용 안내`,
+    audience: `${place}을 처음 쓰는 사람`,
+    instructions:
+      name === LONG_NAME
+        ? Array.from({ length: 12 }, (_, i) => `${i + 1}. ${rule}`).join("\n")
+        : `너는 ${place} 안내원이야. ${rule}`,
+  };
+}
+
 const FIRST_BOT = 100;
 export type ManyBot = Bot & { kind?: Kind };
 export const manyBots: ManyBot[] = SAMPLES.flatMap(({ name, versions, kind }) =>
   versions.map((version) => ({ name, version, kind })),
-).map((bot, i) => ({ ...bot, botId: FIRST_BOT + i, documentsChanged: i % 7 === 3 }));
+).map((bot, i) => ({
+  ...bot,
+  botId: FIRST_BOT + i,
+  documentsChanged: i % 7 === 3,
+  endpoint: `https://bot-${FIRST_BOT + i}.example.com/chat`,
+  profile: profileOf(bot.name, bot.kind),
+}));
 
 const FIRST_SET = 10;
 export type ManySet = { questionSetId: number; name: string; total: number };

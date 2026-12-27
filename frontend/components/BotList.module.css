@@ -62,7 +62,11 @@
 }
 
 .list li small {
+  max-width: 40%;
   flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
@@ -84,45 +88,57 @@
   display: none;
 }
 
-.name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-}
-
-.name h2 {
-  margin: 0;
+.detail h2 {
+  margin: 0 0 var(--space-3);
   font-size: var(--text-lg);
   line-height: 1.35;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
-/* 점수가 없어도 높이가 같아서, 봇을 바꿔도 아래가 덜 움직여요 */
-.rate {
-  min-height: 104px;
-  margin-top: 18px;
-}
-
-.rate b {
-  display: block;
-  font-size: var(--text-score);
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-}
-
-.rate p {
+/* 봇 정보: 왼쪽은 이름, 오른쪽은 적은 내용 */
+.info {
   margin: 0;
+}
+
+.info > div {
+  min-height: var(--control);
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  border-top: 1px solid var(--color-line);
+}
+
+.info dt {
+  color: var(--color-ink-muted);
+}
+
+.info dd {
+  max-width: 720px;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.info p {
+  margin: 0;
+}
+
+/* 긴 지시문은 네 줄까지만 */
+.cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.info dd > b {
   font-size: var(--text-md);
   font-weight: 600;
 }
 
-.rate small {
-  font-size: var(--text);
+.none {
   color: var(--color-ink-muted);
-  overflow-wrap: anywhere;
 }
 
 .links {
@@ -157,6 +173,10 @@
   .detail {
     min-height: 380px;
     padding: 10px 22px 14px;
+  }
+
+  .info > div {
+    grid-template-columns: 64px minmax(0, 1fr);
   }
 
   .split .back {

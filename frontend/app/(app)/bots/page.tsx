@@ -1,4 +1,4 @@
-// 내 봇 (주소 /bots): 봇을 골라 정답률과 버전별 점수를 봐요. 검사를 하나하나 보는 곳은 검사 기록(/runs)이에요.
+// 내 봇 (주소 /bots): 등록한 봇의 정보를 봐요. 검사를 하나하나 보는 곳은 검사 기록(/runs)이에요.
 import { getBots, getJudgeRuns } from "@/lib/api";
 import BotList from "@/components/BotList";
 

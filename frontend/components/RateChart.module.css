@@ -1,7 +1,7 @@
 .chart {
-  --plot: 150px; /* 0%에서 100%까지의 높이 */
+  --plot: 100px; /* 0%에서 100%까지의 높이 */
   max-width: 720px;
-  margin: 20px 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 .chart figcaption {
@@ -66,6 +66,7 @@
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* 점 */
