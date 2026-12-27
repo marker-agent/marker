@@ -16,6 +16,7 @@ Codex(Astra) 30/30 방법(METHOD.md)을 단계로 나눈 것:
 from __future__ import annotations
 
 import json
+import math
 
 from judge.numbers import extract_values
 from prompts import load
@@ -131,7 +132,14 @@ def boundary_issue(cond: dict) -> str:
             for v in extract_values(text or "")
             if not th[1] or not v.unit or v.unit == th[1]
         ]
-        return vs[0].amount if vs else None
+        # 사실에 숫자가 여럿이면("건물 1동, 1,000제곱미터") 기준값과 자릿수가 가장 가까운 것
+        vs = [v for v in vs if v.amount > 0] or vs
+        if not vs:
+            return None
+        t = th[0] if th[0] > 0 else 1
+        return min(
+            vs, key=lambda v: abs(math.log10(float(v.amount or 1) / float(t)))
+        ).amount
 
     y, n = amt(cond.get("fact_yes")), amt(cond.get("fact_no"))
     if y is None or n is None:
@@ -283,24 +291,7 @@ def variants(rule: dict, rid: str) -> list[dict]:
                 "omit_facts": [c["fact_yes"], c["fact_no"]],
             }
         )
-    if (
-        not flips
-    ):  # 경계 결론이 원문에 없으면 예외로 되묻기 (예외는 양쪽 결론이 다 원문에 있음)
-        for x in rule["exceptions"][:1]:
-            out.append(
-                {
-                    "rule": rid,
-                    "kind": "되묻기",
-                    "facts": yes,
-                    "omit": [x["name"]],
-                    "outcome": f"{x['name']}에 따라 다름: {x['fact']}이면 {x['outcome']['text']} / "
-                    f"아니면 {rule['outcome']['text']}",
-                    "quotes": base_q
-                    + [{"quote": x["outcome"]["quote"], "page": x["outcome"]["page"]}],
-                    "key_fact": "",
-                    "omit_facts": [x["fact"]],
-                }
-            )
+    # 예외로 되묻기는 안 만듦 (12/27 0원 시험 7문항: 예외는 드문 경우라 보통 답이 하나로 정해져 다시 풀기가 바로 답함)
     return out[:PER_RULE]
 
 
@@ -335,8 +326,11 @@ def fact_issue(v: dict, question: str) -> str:
         need = _nums(v["key_fact"])
         if need and not need & qn:
             return f"가르는 사실이 질문에 없음: {v['key_fact']}"
+    kept = set().union(
+        *map(_nums, v.get("facts", []))
+    )  # 남긴 사실에도 있는 값(11층 등)은 빼고 봄
     for f in v.get("omit_facts", []):
-        if _nums(f) & qn:
+        if (_nums(f) - kept) & qn:
             return f"되묻기인데 뺀 조건이 질문에 있음: {f}"
     return ""
 

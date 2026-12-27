@@ -81,6 +81,17 @@ def test_boundary_checked_by_code():
     # 경계를 잘못 만든 것 (100명 '이상'인데 fact_no가 100명)
     assert "fact_no가 기준을 맞춤" in boundary_issue(cond(fact_no="회원 100명"))
     assert "fact_yes가 기준을 못 맞춤" in boundary_issue(cond(fact_yes="회원 90명"))
+    # 사실에 숫자가 여럿이면 기준값과 가까운 것으로 봄 ("건물 1동"의 1이 아니라)
+    assert (
+        boundary_issue(
+            cond(
+                value="바닥면적 합계 1천제곱미터 이상",
+                fact_yes="건물 1동, 바닥면적 합계 1,000제곱미터",
+                fact_no="건물 1동, 바닥면적 합계 999제곱미터",
+            )
+        )
+        == ""
+    )
     # 숫자 기준이 아니면 못 봄 ("" = 거르지 않음)
     assert (
         boundary_issue(cond(value="법인인 동호회", fact_yes="법인", fact_no="개인"))
@@ -138,15 +149,16 @@ def test_variants_kinds_and_facts():
     ]
 
 
-def test_clarify_from_exception_when_no_flip():
-    """경계 결론이 원문에 없으면 예외로 되묻기 (양쪽 결론이 다 원문에 있으니)."""
+def test_no_clarify_from_exception():
+    """경계 결론이 원문에 없으면 되묻기도 안 만듦 (예외로 되묻기는 보통 답이 하나로 정해짐)."""
     r = rule(conditions=[cond(flip_outcome=out("", "", 0))])
     kept, _ = filter_rules([r], PAGES)
-    vs = variants(kept[0], "club-R1")
-    assert [v["kind"] for v in vs] == ["기본", "예외", "되묻기"]
-    ask = vs[2]
-    assert ask["omit"] == ["학교 안 동호회"] and ask["facts"] == ["회원 100명"]
-    assert "학교 안에서만 활동이면 신고하지 않아도 됨" in ask["outcome"]
+    assert [v["kind"] for v in variants(kept[0], "club-R1")] == ["기본", "예외"]
+
+
+def test_omitted_value_also_in_kept_fact_is_fine():
+    v = {"facts": ["지상 11층 업무시설"], "omit_facts": ["층수 11층 이상인 아파트"]}
+    assert fact_issue(v, "지상 11층 업무시설인데 방염 해야 하나요?") == ""
 
 
 def test_fact_issue():
