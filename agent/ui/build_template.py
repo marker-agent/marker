@@ -2828,8 +2828,8 @@ rep(
     """.req{font-style:normal;color:var(--red)}.botrow{display:flex;gap:8px}.botrow select{flex:1;min-width:0}.botrow .tbtn{flex:none;display:inline-flex;align-items:center}
 .conn summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content;max-width:100%}.conn summary small{color:var(--dim);font-size:11.5px}.conn summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}.conn>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:12px}.conn .note{margin:0;overflow-wrap:anywhere}
 .badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red);margin:0}.badd .smsg.ok{color:var(--good)}.badd .smsg.wait{color:var(--mute)}#bDet{margin:6px 0 0;font-size:12px;overflow-wrap:anywhere}#bDet:empty{display:none}#bTry{margin-right:auto}.badd .smsg:empty{display:none}#bNo,#bxNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#bxYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #bxYes{color:#111}#bxM:empty{display:none}
-.botpick{position:relative;flex:1;min-width:0}#sBotB{all:unset;box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:41px;padding:0 38px 0 14px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/14px;color:var(--ink);font-size:14.5px;cursor:default}#sBotB:is(:focus,[aria-expanded=true]){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}#sBotB:disabled{color:var(--dim)}#sBotT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#botPop{position:absolute;z-index:3;top:calc(100% + 4px);left:0;right:0;box-sizing:border-box;max-height:min(320px,50vh);overflow:auto;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}#botPop[hidden]{display:none}#botPop [data-k]{display:flex;align-items:center;gap:8px;padding:0 4px 0 11px;min-height:36px;border-radius:5px;font-size:14.5px;cursor:default;user-select:none}#botPop [data-k] span{flex:1;min-width:0;overflow-wrap:anywhere}#botPop [data-k].on{background:var(--bg2)}#botPop [aria-selected=true]{font-weight:600}#botPop [aria-selected=true] span::after{content:"✓";margin-left:8px;color:var(--good)}
+.botpick{position:relative;flex:1;min-width:0}#sBotB{all:unset;box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:36px;padding:0 38px 0 13px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/14px;color:var(--ink);font-size:13.5px;cursor:default}#sBotB:is(:focus,[aria-expanded=true]){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}#sBotB:disabled{color:var(--dim)}#sBotT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#botPop{position:absolute;z-index:3;top:calc(100% + 4px);left:0;right:0;box-sizing:border-box;max-height:min(320px,50vh);overflow:auto;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}#botPop[hidden]{display:none}#botPop [data-k]{display:flex;align-items:center;gap:8px;padding:0 4px 0 11px;min-height:33px;border-radius:5px;font-size:13.5px;cursor:default;user-select:none}#botPop [data-k] span{flex:1;min-width:0;overflow-wrap:anywhere}#botPop [data-k].on{background:var(--bg2)}#botPop [aria-selected=true]{font-weight:600}#botPop [aria-selected=true] span::after{content:"✓";margin-left:8px;color:var(--good)}
 .bx{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:5px;font-size:17px;font-weight:400;line-height:1;color:var(--mute)}.bx:hover{color:var(--red);background:var(--hair)}
 .cinfo{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 18px;font-size:13px;line-height:1.6}.cinfo dt{color:var(--mute)}.cinfo dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 </style>""",
@@ -2877,6 +2877,60 @@ rep(
 rep(
     'placeholder="예: 보험 용어를 잘 모르는 가입 고객"',
     'placeholder="누가 쓰는 봇인지 (예: 보험이 낯선 고객)"',
+)
+
+# 질문을 어디서: 내 시험지 · 문서로 만들기(고르는 화면까지, 만들기 단추는 준비 중)
+rep(
+    '<div class="fld wide"><label for="sQ">시험지',
+    '<div class="qsrc wide" role="radiogroup" aria-label="질문을 어디서 가져올까요">\n           <label class="radio"><input type="radio" name="qsrc" value="mine" checked><span>내 시험지로 검사<small>질문과 정답이 적힌 파일을 골라요</small></span></label>\n           <label class="radio"><input type="radio" name="qsrc" value="docs"><span>문서로 질문 만들기<small>문서만 고르면 MARKER가 질문과 정답을 만들어요</small></span></label></div>\n          <div class="qdocs wide" id="qDocs" hidden>\n           <div class="fld"><label for="qdF">문서 <i class="req">*</i> <small id="qdN"></small></label><input id="qdF" type="search" autocomplete="off" placeholder="문서 이름으로 찾기"><div class="qdl" id="qdL"></div></div>\n           <div class="qdm"><p>고른 문서로 질문 30개를 만들어요. 검사하기 전에 12개를 먼저 보여 드리니, 이상한 질문은 고치거나 바꿀 수 있어요.</p><button type="button" class="btn" disabled>질문 만들기 (준비 중)</button></div></div>\n          <div class="fld wide qmine"><label for="sQ">시험지',
+)
+rep(
+    '<label>질문 개수<input id="sLim"',
+    '<label class="qmine">질문 개수<input id="sLim"',
+)
+rep(
+    '<label class="ck wide"><input type="checkbox" id="sClar">',
+    '<label class="ck wide qmine"><input type="checkbox" id="sClar">',
+)
+rep(
+    '          <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>\n',
+    "",
+)
+rep(
+    "<small>비워도 돼요. MARKER만 보는 메모예요</small>",
+    '<small id="pfH">비워도 돼요. MARKER만 보는 메모예요</small>',
+)
+rep(
+    '<label>주제<input data-pf="topic"',
+    '<label><span>주제 <i class="req dreq">*</i></span><input data-pf="topic"',
+)
+rep(
+    '<label>대상<input data-pf="audience"',
+    '<label><span>대상 <i class="req dreq">*</i></span><input data-pf="audience"',
+)
+rep(
+    "/* 검사 시작 (#237)",
+    '/* 질문을 어디서: 내 시험지(지금 되는 것) · 문서로 만들기(고르는 화면까지만. 만드는 기능은 아직 없다) */\nconst byDocs=()=>document.querySelector("[name=qsrc]:checked").value==="docs",QDP=new Set();\nfunction srcFill(){const d=byDocs();$("setf").classList.toggle("docs",d);$("qDocs").hidden=!d;$("pfH").textContent=d?"주제와 대상에 맞춰 질문을 만들어요":"비워도 돼요. MARKER만 보는 메모예요";if(d)docPick();setupFill()}\nfunction docPick(){const D=DATA.documents||[],q=$("qdF").value.normalize("NFC").trim().toLowerCase(),hit=D.filter(d=>d.name.normalize("NFC").toLowerCase().includes(q)),on=hit.filter(d=>QDP.has(d.path)),show=[...on,...hit.filter(d=>!QDP.has(d.path))].slice(0,Math.max(30,on.length));\n $("qdN").textContent=QDP.size?QDP.size+"개 골랐어요":"";$("qdL").innerHTML=show.map(d=>`<label title="${esc(d.path)}"><input type="checkbox" value="${esc(d.path)}"${QDP.has(d.path)?" checked":""}><span>${esc(d.name)}</span></label>`).join("")+(hit.length>show.length?`<p>${hit.length-show.length}개 더 있어요. 이름으로 찾아보세요</p>`:"")||`<p>${D.length?"맞는 문서가 없어요":"문서가 없어요. 문서 화면에서 먼저 넣어 주세요"}</p>`}\ndocument.querySelectorAll("[name=qsrc]").forEach(r=>r.addEventListener("change",srcFill));$("qdF").addEventListener("input",docPick);$("qdF").addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault()});\n$("qdL").addEventListener("change",e=>{const v=e.target.value;e.target.checked?QDP.add(v):QDP.delete(v);$("qdN").textContent=QDP.size?QDP.size+"개 골랐어요":""});\n/* 검사 시작 (#237)',
+)
+rep(
+    'M=$("sMsg");if(!api||RUNNING)return;',
+    'M=$("sMsg");if(!api||RUNNING||byDocs())return;',
+)
+rep(
+    "go.disabled=!api||!b||!q||L.bad||RUNNING;",
+    'go.disabled=!api||!b||!q||L.bad||RUNNING||byDocs();if(byDocs())$("sCmd").textContent=$("sNote").textContent="";',
+)
+rep(
+    '$("sWhy").textContent=RUNNING?"":',
+    '$("sWhy").textContent=RUNNING?"":byDocs()?"문서로 질문 만들기는 준비 중이에요":',
+)
+rep(
+    'location.hash="setup";route();$("sQ").value=s.path;setupFill()}',
+    'location.hash="setup";route();document.querySelector("[name=qsrc][value=mine]").checked=true;$("sQ").value=s.path;srcFill()}',
+)
+rep(
+    "</style>",
+    ".qsrc,.qdocs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}.qdocs[hidden],#setf.docs .qmine,#setf:not(.docs) .dreq{display:none}.form .qsrc .radio input{width:auto;height:auto;padding:0}.form .radio:has(input:focus-visible){outline:1.5px solid var(--lime);outline-offset:-1px}\n.qdl{max-height:190px;overflow:auto;border:1px solid var(--hair);border-radius:6px;padding:4px}.form .qdl label{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:5px;font-size:13px;color:var(--ink);cursor:pointer}.qdl label:hover{background:var(--bg2)}.form .qdl input{flex:none;width:15px;height:15px;padding:0;margin:0;accent-color:var(--good)}.qdl span{min-width:0;overflow-wrap:anywhere}.qdl p{margin:0;padding:6px 8px;font-size:12px;color:var(--mute)}\n.qdm{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding-top:24px}.qdm p{margin:0;font-size:13px;line-height:1.7;color:var(--ink)}\n</style>",
 )
 
 out.write_text(t, encoding="utf-8")

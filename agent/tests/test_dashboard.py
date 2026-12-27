@@ -1848,7 +1848,7 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  window.pywebview={api:{check_bot:f=>new Promise(ok=>o.reply=x=>{delete o.reply;ok(x)}),add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
  DATA.setup.bots=two;$("sBot").innerHTML="";$("askBot").innerHTML="";location.hash="ask";route();$("askBot").value="1";location.hash="setup";route();dispatchEvent(new Event("pywebviewready"));
  o.list=txt();o.conn=[$("conn").open,$("conn").contains($("sUrl")),$("conn").contains($("sWait")),$("conn").contains($("sHead")),$("conn").contains($("sBot"))];
- o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].map(e=>e.parentNode.childNodes[0].textContent.trim());
+ o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].filter(e=>e.offsetParent||e.closest("dialog")).map(e=>e.parentNode.childNodes[0].textContent.trim());
  $("bNew").click();o.open=$("bAdd").open;const F=$("bForm"),go=async u=>{F.elements.name.value="가";F.elements.url.value=u;F.requestSubmit();await new Promise(r=>setTimeout(r,20))};
  const tick=()=>new Promise(r=>setTimeout(r,20)),see=()=>[$("bMsg").textContent,$("bDet").textContent,$("bTry").disabled,F.querySelector("details").open,document.activeElement.name||""];
  $("bTry").click();o.wait=see().slice(0,3);o.reply({ok:false,error:"답을 못 읽었어요",field:"answer",detail:"{'reply'}"});await tick();o.miss=see();
@@ -1866,6 +1866,11 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  b.click();key("Home");key("Delete");o.del=[$("bxAsk").open,$("bxN").textContent];left=[];$("bxYes").click();await tick();o.none=[$("sBotT").textContent,b.disabled,$("sGo").disabled];
  DATA.setup.bots=[B("많음","v1","m.json"),...two];$("sBot").innerHTML=botOpts();DATA.setup.bots=Array.from({length:40},(_,i)=>B("봇"+i,"v1",i+".json"));$("sBot").innerHTML=botOpts();setupFill();b.click();key("End");o.many=[P.scrollHeight>P.clientHeight,P.offsetHeight<=321,P.scrollTop>0];key("Escape");o.many.push(P.hidden);
  DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
+ {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},vis=e=>!!e.offsetParent;
+  $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQ")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";src("docs");await startCheck();
+  o.src.push([vis($("sQ")),vis($("qDocs")),$("sGo").disabled,$("qDocs").querySelector(".btn").disabled,o.start],$("qdL").querySelectorAll("input").length,document.querySelectorAll("#pf .dreq")[0].offsetParent!==null);
+  $("qdL").querySelectorAll("input")[7].click();$("qdF").value="문서4";$("qdF").dispatchEvent(new Event("input"));o.src.push($("qdN").textContent,$("qdL").querySelectorAll("input").length);
+  src("mine");o.src.push([vis($("sQ")),$("sQ").value,$("sGo").disabled,vis(document.querySelector("#pf .dreq"))])}
  await startCheck();DATA.setup.bots=[B("가","v1","a.json"),B("가","v1","d.json")];$("sBot").innerHTML=botOpts();o.twins=txt();
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300))</script>"""
 
@@ -1910,6 +1915,16 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
+    # 문서로 질문 만들기: 고르는 화면만 있고 만들기 · 검사 시작은 안 눌린다. 내 시험지로 돌아오면 그대로다
+    assert o["src"] == [
+        [True, False, False],
+        [False, True, True, True, ""],
+        30,
+        True,
+        "1개 골랐어요",
+        11,
+        [True, "q.jsonl", False, False],
+    ]
     # 연결 정보: 보기만 하는 값은 입력칸이 아니다. 비밀번호는 이름만 나온다
     assert o["info"] == ["필요 없음", "MY_KEY (값은 안 보여요)", 0]
     # 목록: 닫힌 채 화살표로 바뀌고, 줄을 누르면 골라진다. x는 고르지 않고 물어본다
