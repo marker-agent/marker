@@ -1,6 +1,6 @@
 "use client";
 // 긴 목록: 한 쪽씩 넘겨 봐요. 쪽 번호는 주소(?page=2)에 있어서 뒤로 가기를 해도 그 쪽이 나와요.
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ui from "./ui.module.css";
 import styles from "./LongList.module.css";
@@ -31,25 +31,37 @@ function slots(page: number, last: number): (number | null)[] {
   return [1, null, page - 1, page, page + 1, null, last];
 }
 
-/** narrow: 자리가 좁으면 "2 / 5"로 짧게 보여요. top은 목록을 감싼 곳에 붙여요. 쪽을 넘기면 거기로 올라가요 */
+/** narrow: 자리가 좁으면 "2 / 5"로 짧게 보여요. 쪽마다 길이가 달라도 화살표는 화면의 같은 자리에 있어요 */
 export function usePages<T>(rows: T[], size: number, narrow = false) {
-  const top = useRef<HTMLElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const before = useRef<number | null>(null); // 누르기 전에 화살표가 있던 높이
   const last = Math.max(1, Math.ceil(rows.length / size));
   const asked = Number(useSearchParams().get("page")) || 1;
   const page = Math.min(Math.max(1, Math.trunc(asked)), last);
 
   function go(to: number) {
+    before.current = nav.current.getBoundingClientRect().top;
     setQuery({ page: to > 1 ? String(to) : null });
-    if (top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView();
   }
 
+  // 새 쪽이 그려지면 화살표가 제자리에 오게 화면을 옮겨요. 쪽이 너무 짧아 모자라면 그만큼만 띄워요
+  useLayoutEffect(() => {
+    if (!nav.current) return;
+    nav.current.style.marginTop = "";
+    if (before.current === null) return;
+    const moved = () => nav.current.getBoundingClientRect().top - before.current;
+    window.scrollBy({ top: moved(), behavior: "instant" });
+    if (moved() < -1) nav.current.style.marginTop = `${-moved()}px`;
+    before.current = null;
+  }, [page, rows.length]);
+
   return {
-    top,
     visible: rows.slice((page - 1) * size, page * size),
     pager: last > 1 && (
       <nav
+        ref={nav}
         aria-label="쪽 넘기기"
-        data-pager={narrow ? "narrow" : "wide"}
+        data-pager
         className={`${styles.pager} ${narrow ? styles.narrow : ""}`}
       >
         <button type="button" aria-label="앞 쪽" disabled={page === 1} onClick={() => go(page - 1)}>

@@ -30,10 +30,10 @@ export default function DocumentTable({ documents }: { documents: DocumentRow[] 
   const filters = FILTERS.map((f) => ({ ...f, count: documents.filter(f.test).length }));
   const filter = filters.find((f) => f.key === show) ?? filters[0];
   const rows = documents.filter((doc) => filter.test(doc) && has(doc.filename));
-  const { visible, pager, top } = usePages(rows, 20);
+  const { visible, pager } = usePages(rows, 20);
 
   return (
-    <section ref={top} aria-label="문서 목록" className={ui.tableCard}>
+    <section aria-label="문서 목록" className={ui.tableCard}>
       <div className={ui.bar}>
         <div role="group" aria-label="상태로 거르기" className={ui.filters}>
           {filters

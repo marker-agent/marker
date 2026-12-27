@@ -45,12 +45,12 @@ export default function QuestionList({
 
   const { find, has } = useFind("질문", rows.length);
   const found = rows.filter((row) => (!picked || row.type === picked) && has(row.text, row.id));
-  const { visible, pager, top } = usePages(found, 20);
+  const { visible, pager } = usePages(found, 20);
 
   const show = (type: QuestionType | null) => setQuery({ type });
 
   return (
-    <section ref={top} aria-label="질문 목록" className={ui.tableCard}>
+    <section aria-label="질문 목록" className={ui.tableCard}>
       <div className={ui.bar}>
         <Picker
           what="시험지"

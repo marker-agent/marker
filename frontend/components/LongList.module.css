@@ -7,15 +7,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 표의 쪽 넘기기는 늘 화면 맨 아래에 붙어 있어요. 쪽마다 표 길이가 달라도 화살표가 안 움직여요 */
-.pager[data-pager="wide"] {
-  position: sticky;
-  z-index: 2;
-  bottom: 0;
-  margin-top: auto;
-  background: var(--color-paper);
-}
-
 .pager button,
 .gap {
   flex: none;

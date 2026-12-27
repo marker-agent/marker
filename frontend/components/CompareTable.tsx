@@ -37,12 +37,12 @@ export default function CompareTable({ before, after, changed }: Props) {
   }));
   const { find, has } = useFind("질문", all.length);
   const rows = all.filter((row) => filter.test(row) && has(row.after.question));
-  const { visible, pager, top } = usePages(rows, 20);
+  const { visible, pager } = usePages(rows, 20);
 
   const pickFilter = (key: string) => setQuery({ show: key });
 
   return (
-    <section ref={top} aria-label="문항별 비교" className={ui.tableCard}>
+    <section aria-label="문항별 비교" className={ui.tableCard}>
       <div className={ui.bar}>
         <div role="group" aria-label="변화로 거르기" className={ui.filters}>
           {FILTERS.map((f) => (

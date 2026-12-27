@@ -23,7 +23,7 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
 
   const { find, has } = useFind("봇 이름", names.length, PAGE);
   const found = names.filter((name) => has(name));
-  const { visible, pager, top } = usePages(found, PAGE, true);
+  const { visible, pager } = usePages(found, PAGE, true);
 
   /** 보던 쪽은 그대로 두고 봇만 바꿔요 */
   const pick = (name: string | null) => setQuery({ bot: name, page: query.get("page") });
@@ -41,7 +41,7 @@ export default function BotList({ bots, runs }: { bots: Bot[]; runs: JudgeRun[] 
         <p className={`${ui.card} ${ui.empty}`}>아직 등록한 봇이 없어요.</p>
       ) : (
         <div className={styles.split} data-open={Boolean(asked)}>
-          <section ref={top} aria-label="봇 목록" className={styles.list}>
+          <section aria-label="봇 목록" className={styles.list}>
             {find && <div className={styles.find}>{find}</div>}
             <ul>
               {visible.map((name) => (

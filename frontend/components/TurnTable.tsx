@@ -41,10 +41,10 @@ export default function TurnTable({
   const rows = turns.filter(fixKey ? (t) => t.verdict === fixKey : filter.test);
   const { find, has } = useFind("질문", turns.length);
   const found = rows.filter((turn) => has(turn.question));
-  const { visible, pager, top } = usePages(found, 20);
+  const { visible, pager } = usePages(found, 20);
 
   return (
-    <section ref={top} id={LIST_ID} aria-label="문항별 결과" className={styles.card}>
+    <section id={LIST_ID} aria-label="문항별 결과" className={styles.card}>
       <div className={ui.bar}>
         <div role="group" aria-label="결과로 거르기" className={ui.filters}>
           {FILTERS.map((f) => {

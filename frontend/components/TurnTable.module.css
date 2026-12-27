@@ -1,5 +1,7 @@
 .card {
-  composes: tableCard from "./ui.module.css";
+  background: var(--color-paper);
+  border-radius: var(--radius);
+  overflow: hidden;
   scroll-margin-top: var(--space-4);
 }
 

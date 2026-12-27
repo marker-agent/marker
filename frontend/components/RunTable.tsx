@@ -18,7 +18,7 @@ export default function RunTable({ runs }: { runs: JudgeRun[] }) {
   const bots = [...new Set(all.map((run) => run.botName))];
   const param = useSearchParams().get("bot");
   const picked = bots.find((name) => name === param);
-  const { visible, pager, top } = usePages(
+  const { visible, pager } = usePages(
     picked ? all.filter((run) => run.botName === picked) : all,
     20,
   );
@@ -29,7 +29,7 @@ export default function RunTable({ runs }: { runs: JudgeRun[] }) {
   const pick = (name: string) => setQuery({ bot: name });
 
   return (
-    <section ref={top} aria-label="검사 목록" className={ui.tableCard}>
+    <section aria-label="검사 목록" className={ui.tableCard}>
       {bots.length > 1 && (
         <div className={ui.bar}>
           {bots.length > FEW ? (
