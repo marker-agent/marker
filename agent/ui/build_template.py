@@ -4113,5 +4113,144 @@ rep(
     ':`<span>${changed[0]}만 바뀜${sameJ?"":` · <b>${judgeTag(a.markerVersion)} → ${judgeTag(b.markerVersion)}</b>`}</span>`',
 )
 
+# 비교: 옛날 검사를 고르는 칸은 빼고 늘 가장 최근 검사끼리
+rep(
+    '<button type="button" class="lnk" id="cAM" aria-expanded="false" aria-controls="cAW"></button></p><div class="csw" id="cAW" hidden><span id="cAL" hidden>이전 검사</span><div class="botpick runpick"><select id="cA" hidden></select><button type="button" class="pickb" id="cAK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cAL cAT"><span id="cAT"></span></button><div class="pickp" id="cAP" hidden></div></div></div>',
+    '</p><select id="cA" hidden></select>',
+)
+rep(
+    '<button type="button" class="lnk" id="cBM" aria-expanded="false" aria-controls="cBW"></button></p><div class="csw" id="cBW" hidden><span id="cBL" hidden>이후 검사</span><div class="botpick runpick"><select id="cB" hidden></select><button type="button" class="pickb" id="cBK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBL cBT"><span id="cBT"></span></button><div class="pickp" id="cBP" hidden></div></div></div>',
+    '</p><select id="cB" hidden></select>',
+)
+rep(
+    ".csi,.csw{grid-column:1/-1}",
+    ".csi{grid-column:1/-1}",
+)
+rep(
+    'RP=["cBot","cVA","cBot2","cVB","cA","cB","dcRun"]',
+    'RP=["cBot","cVA","cBot2","cVB","dcRun"]',
+)
+rep(
+    'const cBar=["cBot","cVA","cBot2","cVB","cA","cB"];',
+    'const cBar=["cBot","cVA","cBot2","cVB"];',
+)
+rep(
+    "두 버전이 같은 시험지로 돌린 가장 최근 검사끼리 */\nlet CS",
+    "두 버전이 같은 시험지로 돌린 가장 최근 검사끼리.\n   옛날 검사는 여기서 고르지 않는다 (검사 목록에서 본다) */\nlet CS",
+)
+rep(
+    "const cRuns=(b,v,j)=>DATA.runs.map((_,k)=>k).filter(k=>{const r=DATA.runs[k];return cbot(r)===b&&(v==null||cver(r)===v)&&(j==null||r.markerVersion===j)});",
+    "/* 최근 검사부터. 중간에 멈춘 검사(cut)는 끝까지 돌린 것 뒤로 보낸다 */\nconst cRuns=(b,v,j)=>DATA.runs.map((_,k)=>k).filter(k=>{const r=DATA.runs[k];return cbot(r)===b&&(v==null||cver(r)===v)&&(j==null||r.markerVersion===j)}).sort((x,y)=>!!DATA.runs[x].cut-!!DATA.runs[y].cut);",
+)
+rep(
+    '$("c"+s+"I").textContent="";$("c"+s+"M").hidden=$("c"+s+"W").hidden=true}',
+    '$("c"+s+"I").textContent=""}',
+)
+rep(
+    "(one&&mine.length>1?o(CS.va,",
+    "(one&&CS.va===CS.vb?o(CS.va,",
+)
+rep(
+    ' cSides().forEach((ks,n)=>{const s=n?"B":"A",k=n?j:i,b=$("c"+s+"M");$("c"+s).innerHTML=ks.map(q=>runOpt(q,true)).join("");$("c"+s).value=k;$("c"+s+"I").textContent=runText(R[k],true);b.hidden=ks.length<2;if(ks.length<2)$("c"+s+"W").hidden=true;b.setAttribute("aria-expanded",String(!$("c"+s+"W").hidden));b.textContent=$("c"+s+"W").hidden?`이 버전의 다른 검사 ${ks.length-1}개`:"접기"});',
+    ' [i,j].forEach((k,n)=>{const s=n?"B":"A";$("c"+s).innerHTML=runOpt(k,true);$("c"+s+"I").textContent=runText(R[k],true)});',
+)
+rep(
+    ' /* 펼친 목록에서 검사를 직접 고르면, 다른 쪽은 시험지가 다를 때만 맞는 것으로 바꾼다 */\n const own=n=>v=>{let p=[+$("cA").value,+$("cB").value];const S=cSides();if(p[0]===p[1]||!cmpJoin(DATA.runs[p[0]],DATA.runs[p[1]]).length)p=(n?cMatch(S[0].filter(k=>k!==+v),[+v]):cMatch([+v],S[1].filter(k=>k!==+v)))||p;if(p[0]===p[1])p[1-n]=S[1-n].find(k=>k!==+v)??p[1-n];cFill(...p);CQ=0;compareDraw()};on("cA",own(0));on("cB",own(1));\n for(const s of["A","B"])$("c"+s+"M").addEventListener("click",()=>{$("c"+s+"W").hidden=!$("c"+s+"W").hidden;cFill(+$("cA").value,+$("cB").value)});\n',
+    "",
+)
+
+# 검사 목록: 봇 고르기 · 같은 검사 묶기 · 20줄씩
+rep(
+    "#runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}",
+    "#runsT .rn{white-space:normal;overflow-wrap:anywhere}#runsT .rn .lnk{margin-left:12px;white-space:nowrap}#runsT .rn small{color:var(--mute);font-size:12.5px}#runsT .sub .rn{padding-left:22px;color:var(--mute)}#runsT.nolb .lb0{display:none}.st.cut{color:var(--mute)}.rbotw{display:flex;align-items:center;gap:10px;margin-top:18px;font-size:13px;color:var(--mute)}.rbotw[hidden]{display:none}.rbotw .botpick{flex:0 1 280px}.rmore{margin:14px 0 0}.rmore[hidden]{display:none}.ask ul{max-height:min(320px,45vh);overflow:auto}#rAskL li{padding:3px 0}",
+)
+rep(
+    '<div class="rel"><i class="rbar" id="runBar"',
+    '<div class="rbotw" id="rBotW" hidden><span id="rBotL">봇</span><div class="botpick runpick"><select id="rBot" hidden></select><button type="button" class="pickb" id="rBotK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="rBotL rBotT"><span id="rBotT"></span></button><div class="pickp" id="rBotP" hidden></div></div></div>\n      <div class="rel"><i class="rbar" id="runBar"',
+)
+rep(
+    '<th>검사</th><th>봇</th><th>채점기</th><th>상태</th><th class="r">재현율 · 정밀도</th><th class="r">틀림</th><th class="r">파일 시각</th>',
+    '<th>검사</th><th>채점기</th><th>상태</th><th class="r">질문</th><th class="r">정답률</th><th class="r lb0">재현율 · 정밀도</th>',
+)
+rep(
+    '<tbody id="runs"></tbody></table></div>',
+    '<tbody id="runs"></tbody></table></div>\n      <p class="rmore" id="rAdd" hidden><button type="button" class="tbtn"></button></p>',
+)
+rep(
+    '<div><b id="cRec">',
+    '<div class="lbt"><b id="cRec">',
+)
+rep(
+    '<div><b id="cPre">',
+    '<div class="lbt"><b id="cPre">',
+)
+rep(
+    '<ul class="mono" id="rAskL"></ul>',
+    '<ul id="rAskL"></ul>',
+)
+rep(
+    "function runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels;",
+    '/* 검사 목록: 같은 봇 · 버전 · 시험지 · 채점기로 여러 번 돌린 것은 최근 한 줄로 묶고, 20줄씩 보여 준다.\n   RL = 고른 봇 · 보여 줄 줄 수 · 펼친 묶음, RPK = 체크한 검사 (화면에 보이는 줄만 남긴다) */\nconst RL={bot:"",n:20,open:new Set()},RPK=new Set();\nconst rKey=r=>[cbot(r),cver(r),r.markerVersion,csig(r)].join("\\u0001"),rName=r=>(r.botVersions.length>2?r.botVersions[0]+` 외 ${r.botVersions.length-1}개`:botText(r)),rPct=r=>r.items.length?Math.round(100*r.items.filter(x=>GOOD.has(x.verdict)).length/r.items.length)+"%":"–";\nconst rTitle=r=>[rName(r),runWhen(r)].filter(Boolean).join(" · ");\nfunction rGroups(){const G=new Map();DATA.runs.forEach((r,k)=>{if(RL.bot&&cbot(r)!==RL.bot)return;const g=rKey(r);G.has(g)?G.get(g).push(k):G.set(g,[k])});return[...G]}\nfunction rBots(){const B=[...new Set(DATA.runs.map(cbot))];if(!B.includes(RL.bot))RL.bot="";$("rBotW").hidden=B.length<2;$("rBot").innerHTML=[["","전체 봇",DATA.runs.length],...B.map(b=>[b,b,DATA.runs.filter(r=>cbot(r)===b).length])].map(([v,l,n])=>`<option value="${esc(v)}"${v===RL.bot?" selected":""} data-why="${n}개">${esc(l)}</option>`).join("");runSync()}\nfunction runsTable(){const rs=DATA.runs,last=rs[0],L0=last&&last.labels,lab=rs.some(r=>r.labels&&r.labels.n);\n $("runsT").classList.toggle("nolb",!lab);document.querySelectorAll("#v-checks .lbt").forEach(e=>e.hidden=!lab);$("rAdd").hidden=true;rBots();',
+)
+rep(
+    '<td colspan="9">아직 검사가',
+    '<td colspan="8">아직 검사가',
+)
+rep(
+    ' $("runs").innerHTML=rs.map((r,k)=>{const s=r.summary,L=r.labels;return`<tr class="${k===RUN?"cur":""}" data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${esc(r.name)} 고르기"></td><td class="mono">${esc(r.name)}</td><td>${esc(r.bots.join(", "))}</td><td>${judgeTag(r.markerVersion)}</td><td><span class="st ok">완료</span></td><td class="r">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r mono">${s.wrong+s.partial} / ${s.n}</td><td class="r" style="color:var(--mute)">${esc(r.modified||"")}</td><td class="r"><button type="button" class="go" aria-label="${esc(r.name)} 결과 보기">결과 보기 →</button></td></tr>`}).join("")}\n',
+    ' const G=rGroups(),row=(k,g,more)=>{const r=rs[k],L=r.labels,on=RL.open.has(g),nm=esc(rTitle(r));return`<tr class="${[k===RUN&&"cur",more==null&&"sub"].filter(Boolean).join(" ")}" data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${nm} 고르기"${RPK.has(r)?" checked":""}></td><td class="rn" title="${esc(r.name)}">${nm}${more?`<button type="button" class="lnk" data-g="${esc(g)}" aria-expanded="${on}">${on?"접기":`이전 검사 ${more}개`}</button>`:""}</td><td>${judgeTag(r.markerVersion)}</td><td>${r.cut?\'<span class="st cut">중간에 멈춤</span>\':\'<span class="st ok">완료</span>\'}</td><td class="r">${r.items.length}개</td><td class="r">${rPct(r)}</td><td class="r lb0">${L&&L.n?pctx(L.recall)+" · "+pctx(L.precision):"–"}</td><td class="r"><button type="button" class="go" aria-label="${nm} 결과 보기">결과 보기 →</button></td></tr>`};\n const V=G.slice(0,RL.n),seen=new Set(V.flatMap(([g,ks])=>RL.open.has(g)?ks:ks.slice(0,1)).map(k=>rs[k]));for(const r of RPK)if(!seen.has(r))RPK.delete(r);\n $("runs").innerHTML=V.map(([g,ks])=>row(ks[0],g,ks.length-1)+(RL.open.has(g)?ks.slice(1).map(k=>row(k,g)).join(""):"")).join("");\n const left=G.length-V.length;$("rAdd").hidden=left<1;$("rAdd").firstChild.textContent=`더 보기 (${left}줄 남음)`}\nconst rDraw=()=>{runsTable();rSel();runBar()};\n$("rBot").addEventListener("change",e=>{RL.bot=e.target.value;RL.n=20;rDraw()});$("rAdd").firstChild.addEventListener("click",()=>{RL.n+=20;rDraw()});\n',
+)
+rep(
+    'const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);',
+    'const rPick=()=>DATA.runs.map((r,i)=>RPK.has(r)?i:-1).filter(i=>i>=0),rShown=()=>[...document.querySelectorAll("#runs tr[data-k]")];',
+)
+rep(
+    "a.checked=n>0&&n===DATA.runs.length;",
+    "a.checked=n>0&&n===rShown().length;",
+)
+rep(
+    '$("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);',
+    'const rMark=(tr,on)=>{const r=DATA.runs[+tr.dataset.k];tr.querySelector(".ckc input").checked=on;on?RPK.add(r):RPK.delete(r)};\n$("rAll").addEventListener("change",e=>{rShown().forEach(tr=>rMark(tr,e.target.checked));rSel()});$("runs").addEventListener("change",e=>{rMark(e.target.closest("tr"),e.target.checked);rSel()});',
+)
+rep(
+    '$("rDel").addEventListener("click",()=>{const n=rPick().map(i=>DATA.runs[i].name);if(rBusy||!n.length)return;$("rAskT").textContent=`검사 ${n.length}개를 정말 삭제할까요?`;$("rAskL").replaceChildren(...n.slice(0,5).concat(n.length>5?[`외 ${n.length-5}개`]:[]).map(x=>Object.assign(document.createElement("li"),{textContent:x})));$("rAsk").showModal()});',
+    '/* 지울 검사를 한 줄씩 모두 적는다. 접혀서 안 보이는 이전 검사는 지우지 않고, 그렇다고 알려 준다 */\n$("rDel").addEventListener("click",()=>{const P=rPick().map(i=>DATA.runs[i]);if(rBusy||!P.length)return;const rest=rGroups().filter(([g,ks])=>!RL.open.has(g)&&RPK.has(DATA.runs[ks[0]])).reduce((n,[,ks])=>n+ks.length-1,0);$("rAskT").textContent=`검사 ${P.length}개를 정말 삭제할까요?`;$("rAskL").replaceChildren(...P.map(r=>Object.assign(document.createElement("li"),{textContent:`${rTitle(r)} · 질문 ${r.items.length}개 · 정답률 ${rPct(r)}`,title:r.name})));$("rAskK").hidden=!rest;$("rAskK").textContent=`접혀 있는 이전 검사 ${rest}개는 지우지 않아요.`;$("rAsk").showModal()});',
+)
+rep(
+    '<ul id="rAskL"></ul>',
+    '<ul id="rAskL"></ul><p id="rAskK" hidden></p>',
+)
+rep(
+    'const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)',
+    'const o=e.target.closest("[data-g]");if(o){const g=o.dataset.g;RL.open.has(g)?RL.open.delete(g):RL.open.add(g);rDraw();[...document.querySelectorAll("#runs [data-g]")].find(b=>b.dataset.g===g)?.focus();return}\n const tr=e.target.closest("tr[data-k]");if(!tr||dragged(e)',
+)
+rep(
+    "function runText(r,short){const p=",
+    "function runWhen(r){const p=",
+)
+rep(
+    ',[d,h]=String(r.modified||"").split(" "),n=r.items.length;\n const when=d&&h?(d===day(0)?"오늘":d===day(1)?"어제":d)+" "+h:"";\n return[',
+    ',[d,h]=String(r.modified||"").split(" ");\n return d&&h?(d===day(0)?"오늘":d===day(1)?"어제":d)+" "+h:""}\nfunction runText(r,short){const n=r.items.length,when=runWhen(r);\n return[',
+)
+rep(
+    'RP=["cBot","cVA","cBot2","cVB","dcRun"]',
+    'RP=["cBot","cVA","cBot2","cVB","dcRun","rBot"]',
+)
+
+# 검사 목록 맨 위: 사람 채점이 없으면 최근 검사 정답률
+rep(
+    '<div class="lbt"><b id="cRec">',
+    '<div id="cOkW" hidden><b id="cOk">–</b><span>최근 검사 정답률</span></div><div class="lbt"><b id="cRec">',
+)
+rep(
+    'e.hidden=!lab);$("rAdd")',
+    'e.hidden=!lab);$("cOkW").hidden=lab;$("cOk").textContent=last?rPct(last):"–";$("cOkW").title=last?rTitle(last):"";$("rAdd")',
+)
+
+rep(
+    'addEventListener("resize",runBar);',
+    'addEventListener("resize",runBar);new ResizeObserver(runBar).observe($("runsT"));',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

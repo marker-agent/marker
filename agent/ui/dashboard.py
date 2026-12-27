@@ -238,6 +238,7 @@ def build_run(
             "%m/%d %H:%M"
         ),
         "markerVersion": version,
+        "cut": cut_short(path),
         "bots": sorted({str(r.get("botName") or r.get("botVersion")) for r in rows}),
         # 비교 화면: 이름이 같아도 버전이 다르면 다른 봇이다
         "botVersions": sorted(
@@ -253,6 +254,17 @@ def build_run(
         "items": items,
         "times": read_times(path.parent) if path.name == "verdicts.jsonl" else None,
     }
+
+
+def cut_short(path: Path) -> bool:
+    """중간에 멈춘 검사인가. 화면에서 멈추면 report.json이 없고, 스스로 멈추면 이유가 적힌다."""
+    if not in_run_folder(path):
+        return False
+    try:
+        report = json.loads(path.with_name("report.json").read_text(encoding="utf-8"))
+        return bool(report.get("stopped"))
+    except (OSError, ValueError, AttributeError):
+        return True
 
 
 TIMES_FILE = "times.json"  # marker ui가 돌린 검사의 걸린 시간 (결과 폴더 안)

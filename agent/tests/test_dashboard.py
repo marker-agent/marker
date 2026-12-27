@@ -1811,7 +1811,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  for(const v of ["","5","5개","40","99","0","열 개","-3","2.5"]){set($("sLim"),v);o.lim[v]=[($("sCmd").textContent.match(/--limit (\\d+)/)||[])[1]||"",$("sGo").disabled,$("sLimH").textContent]}
  DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
  location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
- DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[1].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
+ DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째",botVersions:["둘째"]}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[1].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
  o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.length?Math.round(s.querySelector(".ph1").getBoundingClientRect().bottom-Math.max(...a.map(e=>e.getBoundingClientRect().bottom))):null]});
  {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
  {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();drawDocs();$("dcFree").click();
@@ -1874,22 +1874,37 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   load([at(mk("가-v2-딴","가","v2",[8,9]),day+" 09:00"),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),bad(mk("가-v2","가","v2",A),0),mk("가-v3-딴","가","v3",[8,9]),mk("가-v10-옛","가","v10",A),bad(mk("가-v1","가","v1",A),0,1),mk("가-v2-m1","가","v2",A,"m1")]);
   const dim=i=>[...$(i).options].filter(x=>x.disabled).map(x=>x.textContent),vv=()=>[T("cBotT"),T("cVAT"),T("cBot2T"),T("cVBT")],G=i=>[...$(i).options].map(x=>x.textContent+" "+(x.dataset.why||""));
   /* 처음: 가장 높은 버전과, 같은 시험지로 돌린 바로 앞 버전. 네 칸은 크기와 높이가 같다 */
-  const bx=i=>$(i).getBoundingClientRect();o.cv=[now(),vv(),opts("cVA"),opts("cVB"),dim("cVB"),T("cAM"),G("cVA"),G("cVB"),T("fair"),[Math.abs(bx("cBotK").width-bx("cBot2K").width)<1,Math.abs(bx("cVAK").width-bx("cVBK").width)<1,new Set(["cBotK","cVAK","cBot2K","cVBK"].map(i=>bx(i).top)).size]];
+  const bx=i=>$(i).getBoundingClientRect();o.cv=[now(),vv(),opts("cVA"),opts("cVB"),dim("cVB"),$("cA").offsetParent,G("cVA"),G("cVB"),T("fair"),[Math.abs(bx("cBotK").width-bx("cBot2K").width)<1,Math.abs(bx("cVAK").width-bx("cVBK").width)<1,new Set(["cBotK","cVAK","cBot2K","cVBK"].map(i=>bx(i).top)).size]];
   /* 낮은 버전 → 높은 버전만. 시험지가 달라지면 이후도 바뀐다 */
   sel("cVA","v1");o.cv.push(vv(),opts("cVB"));sel("cVB","v2");o.cv.push(now());sel("cVA","v2");o.cv.push(vv(),dim("cVB"));sel("cVB","v10");
-  $("cAM").click();o.cv.push(vis("cAK"),T("cAM"),$("cA").options.length);$("cAM").click();o.cv.push(vis("cAK"));
   /* 채점기만 바꿔 비교는 있을 때만 */
   o.cv.push(vis("cJg"));$("cJg").querySelector("button").click();o.cv.push(now(),T("cVBT"),vis("cJg"));
   /* 오른쪽 봇만 바꾸면 다른 봇과 비교, 왼쪽 봇을 바꾸면 따라온다. */
   sel("cBot2","나");o.cv.push(vv(),T("fair").includes("봇만 바뀜"));sel("cBot2","가");o.cv.push(vv().join(" "));sel("cBot","나");o.cv.push(vv().join(" "));sel("cBot","가");o.cv.push(vv().join(" "));
   /* 버전이 많고 여러 번 검사해도 버전마다 한 줄. 많으면 찾는 칸이 나온다. 비교할 다른 봇이 없으면 새 검사로 */
   load([...Array.from({length:90},(_,i)=>mk("x"+i,"가","v"+(9-i%9),A)),mk("다","다","v1",[7])]);const K=$("cVAK"),P=$("cVAP"),ky=(e,k)=>e.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));
-  K.click();const I=P.querySelector("input");o.rp=[now(),P.querySelectorAll("[data-k]").length,document.activeElement===I,T("cAM"),vis("cJg"),G("cVA")[0]];
+  K.click();const I=P.querySelector("input");o.rp=[now(),P.querySelectorAll("[data-k]").length,document.activeElement===I,vis("cJg"),G("cVA")[0]];
   I.value="v3";I.dispatchEvent(new Event("input"));ky(I,"Enter");o.rp.push(P.hidden,T("cVAT"),document.activeElement===K);K.click();P.querySelector("input").value="없음";P.querySelector("input").dispatchEvent(new Event("input"));o.rp.push(P.textContent);ky(P.querySelector("input"),"Escape");o.rp.push(P.hidden);
   $("cBot2K").click();const Z=$("cBot2P");o.rp.push([...Z.querySelectorAll("[data-k]")].map(x=>x.innerText),Z.querySelector(".pf0").innerText);[...Z.querySelectorAll("[data-k]")][1].click();o.rp.push(T("cBot2T"),Z.hidden);
   {const Q=DATA.questionSets,was=$("sQ").value;DATA.questionSets=[{name:"딴",path:"data/딴.jsonl",n:1,rows:[{id:"q",text:"x"}]},{name:"맞",path:"data/맞.jsonl",n:3,rows:A.map(i=>({id:"T"+i,text:"질문"+i}))}];Z.querySelector("[data-new]").click();route();o.rp.push(location.hash,$("sQ").value,T("sBotM"),RUNNING);DATA.questionSets=Q;qPut(was);$("sBotM").textContent=""}
   /* 버전이 하나뿐이면 다시 검사한 것끼리, 검사가 하나면 고를 수 없다 */
-  location.hash="compare";route();load([mk("새","가","v1",A),mk("옛","가","v1",A)]);o.one=[now(),T("cVBT")];load([mk("새","가","v1",A)]);o.one.push($("cBotK").disabled,vv());load([mk("새","나","v1",[8]),mk("옛","가","v1",A)]);o.one.push(vv(),$("qd").innerText)}
+  location.hash="compare";route();load([mk("새","가","v1",A),mk("옛","가","v1",A)]);o.one=[now(),T("cVBT")];load([mk("새","가","v1",A)]);o.one.push($("cBotK").disabled,vv());load([mk("새","나","v1",[8]),mk("옛","가","v1",A)]);o.one.push(vv(),$("qd").innerText);
+  /* 가장 최근 검사가 중간에 멈춘 것이면 끝까지 돌린 것 중 최근 것. 멈춘 것뿐이면 그것이라도 겹치는 질문만 */
+  const cut=(n,v)=>({...mk(n,"가",v,[1,2]),cut:true});load([cut("v2-멈춤","v2"),cut("v1-멈춤","v1"),mk("v2-새","가","v2",A),mk("v2-옛","가","v2",A),mk("v1-끝","가","v1",A)]);o.one.push(now(),opts("cVB"));load([cut("v2-멈춤","v2"),mk("v1-끝","가","v1",A)]);o.one.push(now(),T("fair"))}
+ {const g=["grounded","grounded","contradiction"],mk=(name,bot,v,n=3)=>({name,file:"",modified:"",markerVersion:"m2",bots:[bot],botVersions:[bot+" "+v],summary:{},items:g.slice(0,n).map((x,i)=>({id:"L"+i,type:"short",question:"목록"+i,answer:"답",verdict:x}))}),tr=()=>[...document.querySelectorAll("#runs tr")],txt=()=>tr().map(e=>e.cells[1].textContent),ck=i=>tr()[i].querySelector("input").click(),T=i=>$(i).textContent,vis=i=>!!$(i).offsetParent;
+  /* 같은 봇 · 버전 · 시험지는 한 줄로. 폴더 이름은 마우스를 올리면 나온다 */
+  const calls=[],P0=window.pywebview;window.pywebview={api:{delete_runs:async p=>(calls.push(p.map(x=>x.name)),{n:p.length})}};
+  DATA.runs=[mk("a3","가","v2"),mk("a2","가","v2"),mk("b1","나","v1"),mk("a1","가","v2"),{...mk("a0","가","v2",2),cut:true},...Array.from({length:45},(_,i)=>mk("c"+i,"다","v"+(i+1)))];RUN=0;location.hash="checks";route();rDraw();
+  o.list=[txt().slice(0,3),tr().length,T("rAdd"),[...tr()[0].cells].slice(1,7).map(c=>c.textContent),tr()[2].cells[3].textContent,tr()[0].cells[1].title,vis("cRec"),getComputedStyle(tr()[0].cells[6]).display];
+  /* 접힌 채로 체크하면 보이는 한 줄만 지운다. 펼쳐서 체크한 줄을 접으면 체크가 풀린다 */
+  ck(0);$("rDel").click();o.list.push(T("rAskT"),[...$("rAskL").children].map(e=>e.textContent),T("rAskK"));$("rYes").click();await 0;o.list.push(calls[0]);
+  tr()[0].querySelector("[data-g]").click();o.list.push(txt().slice(0,4),rPick());ck(1);o.list.push(rPick());$("rDel").click();o.list.push($("rAskK").hidden);$("rNo").click();tr()[0].querySelector("[data-g]").click();o.list.push(rPick(),T("rDel"));
+  /* 모두 고르기는 보이는 줄만. 더 보기와 봇 고르기 */
+  $("rAll").click();o.list.push(rPick().length,$("rAll").checked);$("rAdd").firstChild.click();o.list.push(tr().length,$("rAll").checked,T("rAdd"));$("rAll").click();$("rAll").click();o.list.push(rPick().length);
+  $("rBotK").click();o.list.push([...$("rBotP").querySelectorAll("[data-k]")].map(e=>e.innerText));$("rBotP").querySelectorAll("[data-k]")[2].click();o.list.push(txt(),rPick(),vis("rAdd"),T("rBotT"));
+  RPK.clear();DATA.runs=[mk("a3","가","v2")];rDraw();o.list.push(vis("rBotW"),RL.bot,txt(),vis("cOk"),T("cOk"),$("cOkW").title);
+  /* 사람 채점이 있으면 재현율 · 정밀도가 그 자리에 */
+  DATA.runs[0].labels={n:3,recall:.8,precision:.9};rDraw();o.list.push(vis("cOk"),vis("cRec"),vis("cPre"),T("cRec"),tr()[0].cells[6].textContent);window.pywebview=P0;rSel()}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -1955,11 +1970,11 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         ["가-v2", "가-v10"],
         ["가", "v2", "가", "v10"],
         ["v3", "v2", "v1"],
-        ["v10", "v3", "v2 (다시 검사한 것)"],
+        ["v10", "v3"],
         [],
-        "이 버전의 다른 검사 2개",
+        None,
         ["v3 ", "v2 67%", "v1 33%"],
-        ["v10 100%", "v3 ", "v2 (다시 검사한 것) "],
+        ["v10 100%", "v3 "],
         "봇만 바뀜질문 3개",
         [True, True, 1],
         ["가", "v1", "가", "v10"],
@@ -1967,10 +1982,6 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         ["가-v1", "가-v2"],
         ["가", "v2", "가", "v3"],
         [],
-        True,
-        "접기",
-        3,
-        False,
         True,
         ["가-v2-m1", "가-v2"],
         "v2 (채점기만 다름)",
@@ -1985,7 +1996,6 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         ["x1", "x0"],
         8,
         True,
-        "이 버전의 다른 검사 9개",
         False,
         "v8 100%",
         True,
@@ -2009,6 +2019,10 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         ["가", "v1", "비교할 결과가 없어요", "–"],
         ["가", "v1", "나", "v1"],
         "두 쪽을 같은 시험지로 검사한 적이 없어서 비교할 질문이 없어요. 이전 쪽과 같은 시험지로 새로 검사하면 비교할 수 있어요.\n\n이 시험지로 새 검사",
+        ["v1-끝", "v2-새"],
+        ["v2"],
+        ["v1-끝", "v2-멈춤"],
+        "봇만 바뀜겹치는 질문 2개만 비교해요",
     ]
     nav = o["nav"]
     assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]
@@ -2019,6 +2033,49 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert nav["text"][0] == [997, 99, *range(990, 997), 998, 999]
     assert nav["num"][0][0] == 7 and nav["num"][1:] == [7, True]
     assert nav["none"] == ["맞는 질문이 없어요", True] and nav["back"] == [1000, False]
+    # 검사 목록: 같은 검사는 한 줄로 묶고 20줄씩. 접힌 이전 검사는 지우지 않는다
+    assert o["list"] == [
+        ["가 v2이전 검사 2개", "나 v1", "가 v2"],
+        20,
+        "더 보기 (28줄 남음)",
+        ["가 v2이전 검사 2개", "AI 채점", "완료", "3개", "67%", "–"],
+        "중간에 멈춤",
+        "a3",
+        False,
+        "none",
+        "검사 1개를 정말 삭제할까요?",
+        ["가 v2 · 질문 3개 · 정답률 67%"],
+        "접혀 있는 이전 검사 2개는 지우지 않아요.",
+        ["a3"],
+        ["가 v2접기", "가 v2", "가 v2", "나 v1"],
+        [0],
+        [0, 1],
+        False,
+        [0],
+        "1개 삭제",
+        20,
+        True,
+        40,
+        False,
+        "더 보기 (8줄 남음)",
+        0,
+        ["전체 봇\n50개", "가\n4개", "나\n1개", "다\n45개"],
+        ["나 v1"],
+        [],
+        False,
+        "나",
+        False,
+        "",
+        ["가 v2"],
+        True,
+        "67%",
+        "가 v2",
+        False,
+        True,
+        True,
+        "80%",
+        "80% · 90%",
+    ]
     # 검사 목록: 줄 어디를 눌러도 그 결과가 열린다
     assert o["row"] == ["#checks", "#results", 1]
     # 어느 화면이든 제목이 같은 높이에서 시작하고, 오른쪽 버튼은 제목 줄 가운데에 온다
@@ -2577,3 +2634,16 @@ def test_봇을_빼도_파일은_남고_최근에_쓴_봇이_위로_온다(tmp_p
     assert not api.remove_bot(str(other))["ok"] and other.exists()
     (tmp_path / "bots" / ".list-state").write_text("{", encoding="utf-8")
     assert sorted(names()) == ["나", "연습봇"]
+
+
+def test_중간에_멈춘_검사를_알아본다(tmp_path):
+    from ui.dashboard import cut_short
+
+    v = tmp_path / "verdicts.jsonl"
+    assert cut_short(v)  # 화면에서 멈추면 report.json이 안 생긴다
+    for stopped, want in ((None, False), ("연달아 실패", True)):
+        (tmp_path / "report.json").write_text(
+            json.dumps({"stopped": stopped}), encoding="utf-8"
+        )
+        assert cut_short(v) is want
+    assert not cut_short(tmp_path / "m2_run1.jsonl")  # 폴더 없이 준 판정 파일
