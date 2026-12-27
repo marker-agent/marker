@@ -47,7 +47,11 @@ export function usePages<T>(rows: T[], size: number, narrow = false) {
     top,
     visible: rows.slice((page - 1) * size, page * size),
     pager: last > 1 && (
-      <nav aria-label="쪽 넘기기" className={`${styles.pager} ${narrow ? styles.narrow : ""}`}>
+      <nav
+        aria-label="쪽 넘기기"
+        data-pager={narrow ? "narrow" : "wide"}
+        className={`${styles.pager} ${narrow ? styles.narrow : ""}`}
+      >
         <button type="button" aria-label="앞 쪽" disabled={page === 1} onClick={() => go(page - 1)}>
           ←
         </button>

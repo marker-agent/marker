@@ -237,7 +237,16 @@
 /* 표 */
 .tableCard {
   composes: card;
-  overflow: hidden;
+  overflow: clip; /* hidden이면 쪽 넘기기의 sticky가 안 먹어요 */
+}
+
+/* 쪽을 넘기는 표는 짧은 쪽에서도 화면 아래까지 채워요 */
+.tableCard:has(> [data-pager]) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .tableTop {

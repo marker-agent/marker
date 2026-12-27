@@ -31,6 +31,17 @@
   line-height: 1.5;
 }
 
+/* 쪽을 넘기는 표가 있으면 아래 여백을 없애서, 끝까지 내려도 화살표가 같은 자리에 있어요 */
+.desk:has([data-pager="wide"]),
+.desk:has([data-pager="wide"]) .main {
+  padding-bottom: 0;
+}
+
+.desk:has([data-pager="wide"]) .frame {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 @media (max-width: 900px) {
   .desk {
     padding: 0;
