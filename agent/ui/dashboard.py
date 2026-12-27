@@ -342,7 +342,88 @@ def bot_options(bots_dir=None, base: Path | None = None) -> list[dict]:
             except (OSError, ValueError):
                 continue
             bots.append(_bot_option(f, b, base, example))
-    return bots
+    state = _bot_state(base)
+    recent = {k: i for i, k in enumerate(state["recent"])}
+    bots = [b for b in bots if _bot_key(b["full"], base) not in state["hidden"]]
+    # sorted는 순서가 같으면 원래 순서를 지킨다: 안 쓴 봇은 예전 순서 그대로 뒤에
+    return sorted(
+        bots, key=lambda b: recent.get(_bot_key(b["full"], base), len(recent))
+    )
+
+
+def _my_bots(base: Path) -> Path:
+    """봇 추가가 설정 파일을 만드는 폴더. 여기 있는 파일만 옮길 수 있다."""
+    from marker_cli import BOTS_FOLDER
+
+    return base / BOTS_FOLDER
+
+
+def _bot_key(full, base: Path) -> str:
+    """bots/state 파일에 적는 이름. 들어 있는 봇은 레포 폴더가 달라도(worktree) 같은 봇이라 파일 이름만 쓴다."""
+    f = Path(full)
+    return f.name if f.parent == _my_bots(base) else f"builtin/{f.name}"
+
+
+def _state_file(base: Path) -> Path:
+    # .json으로 끝나면 봇 설정으로 읽힌다
+    return _my_bots(base) / ".list-state"
+
+
+def _bot_state(base: Path) -> dict:
+    """봇 목록의 순서(recent, 최근 것이 앞)와 뺀 봇(hidden). 파일이 없거나 깨져도 목록은 떠야 한다."""
+    try:
+        d = json.loads(_state_file(base).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    return {
+        k: [x for x in d[k] if isinstance(x, str)] if isinstance(d.get(k), list) else []
+        for k in ("recent", "hidden")
+    }
+
+
+def _save_state(base: Path, state: dict) -> None:
+    f = _state_file(base)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(f)
+
+
+def mark_used(full, base: Path) -> None:
+    """방금 쓴 봇을 목록 맨 위로. 못 적어도 순서만 그대로라 넘어간다."""
+    state, key = _bot_state(base), _bot_key(full, base)
+    state["recent"] = [key, *(k for k in state["recent"] if k != key)][:50]
+    with contextlib.suppress(OSError):
+        _save_state(base, state)
+
+
+def remove_bot(full, bots_dir=None, base: Path | None = None) -> dict:
+    """봇 목록의 x (#346). 파일은 지우지 않는다.
+
+    base/bots/의 봇은 설정 파일을 bots/.trash로 옮기고, MARKER에 들어 있는 봇은 팀이 같이 쓰는 파일이라 목록에서만 뺀다."""
+    base = _places().base if base is None else base
+    bot = next((b for b in bot_options(bots_dir, base) if b["full"] == full), None)
+    if bot is None:
+        return {
+            "ok": False,
+            "error": "봇 설정 파일이 없어졌어요. 창을 다시 열어 주세요",
+        }
+    f, state, key = Path(full), _bot_state(base), _bot_key(full, base)
+    try:
+        if bot["mine"]:
+            trash = f.parent / TRASH
+            trash.mkdir(exist_ok=True)
+            to, n = trash / f.name, 2
+            while to.exists():
+                to, n = trash / f"{f.stem}-{n}{f.suffix}", n + 1
+            f.rename(to)
+        else:
+            state["hidden"].append(key)
+            _save_state(base, state)
+    except OSError:
+        return {"ok": False, "error": "빼지 못했어요. 잠시 뒤에 다시 해 주세요"}
+    return {"ok": True, "bots": bot_options(bots_dir, base)}
 
 
 def _bot_option(f: Path, b: dict, base: Path, example: bool) -> dict:
@@ -350,14 +431,24 @@ def _bot_option(f: Path, b: dict, base: Path, example: bool) -> dict:
         "file": f.name,
         "full": str(f),
         "example": example,
+        "mine": f.parent == _my_bots(base),
         "path": f.relative_to(base).as_posix() if f.is_relative_to(base) else str(f),
         "name": b.get("name", ""),
         "version": b.get("version", ""),
         "url": b.get("url", ""),
         "timeoutSec": b.get("timeout_sec"),
         "headers": sorted((b.get("headers") or {}).keys()),
+        "keys": _key_names(b.get("headers")),
         "profile": clean_profile(b.get("profile")),
     }
+
+
+def _key_names(headers) -> list[str]:
+    """헤더 값에 적힌 ${이름}들. .env에 적은 이름만이고 값은 읽지 않는다."""
+    from connect.http_bot import ENV_RE
+
+    values = headers.values() if isinstance(headers, dict) else ()
+    return sorted({n for v in values for n in ENV_RE.findall(str(v))})
 
 
 # 봇 설명서 (docs/data-format.md "봇 설명서"). 모두 선택이고, 봇에게는 보내지 않는다
@@ -478,8 +569,6 @@ def add_bot(form, bots_dir=None, base: Path | None = None) -> dict:
 
     키 값은 받지 않는다 (.env에 적은 이름만). 있는 파일은 덮어쓰지 않는다.
     bots/는 레포에서 .gitignore라 커밋에 딸려 가지 않는다."""
-    from marker_cli import BOTS_FOLDER
-
     base = _places().base if base is None else base
     try:
         bot = _bot_config(form)
@@ -491,7 +580,7 @@ def add_bot(form, bots_dir=None, base: Path | None = None) -> dict:
             "ok": False,
             "error": "이름과 버전이 같은 봇이 이미 있어요. 버전을 다르게 적어 주세요",
         }
-    folder = base / BOTS_FOLDER
+    folder = _my_bots(base)
     stem = re.sub(r"[^\w.-]+", "-", "-".join(same)).strip("-.") or "bot"
     f, n = folder / f"{stem}.json", 2
     while f.exists():
@@ -501,7 +590,8 @@ def add_bot(form, bots_dir=None, base: Path | None = None) -> dict:
         with f.open("x", encoding="utf-8") as fp:
             fp.write(json.dumps(bot, ensure_ascii=False, indent=2) + "\n")
     except OSError:
-        return {"ok": False, "error": f"{BOTS_FOLDER} 폴더에 저장하지 못했어요"}
+        return {"ok": False, "error": f"{folder.name} 폴더에 저장하지 못했어요"}
+    mark_used(f, base)
     return {"ok": True, "full": str(f), "bots": bot_options(bots_dir, base)}
 
 
@@ -1312,7 +1402,15 @@ class WindowApi:
     )
 
     def start_check(self, opts):
-        return self._runner.start(opts or {})
+        return self._used(opts, self._runner.start(opts or {}))
+
+    def _used(self, opts, result):
+        """검사나 직접 묻기에 쓴 봇을 목록 맨 위로 올리고, 새 목록을 결과에 붙인다."""
+        r, full = self._runner, (opts or {}).get("full")
+        if result.get("ok") and full:
+            mark_used(full, r.here.base)
+            result = {**result, "bots": bot_options(r.bots_dir, r.here.base)}
+        return result
 
     def check_status(self):
         return self._runner.status()
@@ -1370,6 +1468,10 @@ class WindowApi:
         r = self._runner
         return add_bot(form, r.bots_dir, r.here.base)
 
+    def remove_bot(self, full):
+        r = self._runner
+        return remove_bot(str(full), r.bots_dir, r.here.base)
+
     def check_bot(self, form):
         return check_bot(form)
 
@@ -1392,7 +1494,7 @@ class WindowApi:
         return add_documents(got, self._runner.here.base) if got else None
 
     def ask_bot(self, opts):
-        return ask_once(opts or {})
+        return self._used(opts, ask_once(opts or {}))
 
     def reload_with_last(self):
         """방금 끝난 검사 폴더를 맨 앞에 더해 화면 데이터를 다시 만든다."""

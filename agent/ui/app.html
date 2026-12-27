@@ -551,7 +551,11 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 #runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}
 .req{font-style:normal;color:var(--red)}.botrow{display:flex;gap:8px}.botrow select{flex:1;min-width:0}.botrow .tbtn{flex:none;display:inline-flex;align-items:center}
 .conn summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content;max-width:100%}.conn summary small{color:var(--dim);font-size:11.5px}.conn summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}.conn>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:12px}.conn .note{margin:0;overflow-wrap:anywhere}
-.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red);margin:0}.badd .smsg.ok{color:var(--good)}.badd .smsg.wait{color:var(--mute)}#bDet{margin:6px 0 0;font-size:12px;overflow-wrap:anywhere}#bDet:empty{display:none}#bTry{margin-right:auto}.badd .smsg:empty{display:none}#bNo{background:none;border:1px solid var(--hair2);color:var(--ink)}
+.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red);margin:0}.badd .smsg.ok{color:var(--good)}.badd .smsg.wait{color:var(--mute)}#bDet{margin:6px 0 0;font-size:12px;overflow-wrap:anywhere}#bDet:empty{display:none}#bTry{margin-right:auto}.badd .smsg:empty{display:none}#bNo,#bxNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#bxYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #bxYes{color:#111}#bxM:empty{display:none}
+.botpick{position:relative;flex:1;min-width:0}#sBotB{all:unset;box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:41px;padding:0 38px 0 14px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/14px;color:var(--ink);font-size:14.5px;cursor:default}#sBotB:is(:focus,[aria-expanded=true]){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}#sBotB:disabled{color:var(--dim)}#sBotT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#botPop{position:absolute;z-index:3;top:calc(100% + 4px);left:0;right:0;box-sizing:border-box;max-height:min(320px,50vh);overflow:auto;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}#botPop[hidden]{display:none}#botPop [data-k]{display:flex;align-items:center;gap:8px;padding:0 4px 0 11px;min-height:36px;border-radius:5px;font-size:14.5px;cursor:default;user-select:none}#botPop [data-k] span{flex:1;min-width:0;overflow-wrap:anywhere}#botPop [data-k].on{background:var(--bg2)}#botPop [aria-selected=true]{font-weight:600}#botPop [aria-selected=true] span::after{content:"✓";margin-left:8px;color:var(--good)}
+.bx{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:5px;font-size:17px;font-weight:400;line-height:1;color:var(--mute)}.bx:hover{color:var(--red);background:var(--hair)}
+.cinfo{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 18px;font-size:13px;line-height:1.6}.cinfo dt{color:var(--mute)}.cinfo dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -594,16 +598,13 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
       <div class="ph1"><div><h1>새 검사</h1><p>봇 · 질문 · 채점기를 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요. <i class="req">*</i> 표시는 꼭 필요한 칸이에요.</p></div></div>
       <form class="form" id="setf">
         <fieldset><legend><span>봇</span></legend>
-          <div class="fld wide"><label for="sBot">검사할 봇 <i class="req">*</i></label><div class="botrow"><select id="sBot" required></select><button type="button" class="tbtn" id="bNew">봇 추가</button></div><small class="pbn" id="sBotM" role="status"></small></div>
-          <details class="conn wide" id="conn"><summary>연결 정보 <small>봇 주소 · 응답 대기 · 인증 정보</small></summary><div>
-          <label>연결 방식<select disabled><option>주소로 연결 (REST API)</option></select></label>
+          <div class="fld wide"><label for="sBotB" id="sBotL">검사할 봇 <i class="req">*</i></label><div class="botrow"><div class="botpick" id="botPick"><select id="sBot" hidden></select><button type="button" id="sBotB" role="combobox" aria-haspopup="listbox" aria-controls="botPop" aria-expanded="false" aria-required="true" aria-labelledby="sBotL sBotT"><span id="sBotT"></span></button><div id="botPop" role="listbox" aria-labelledby="sBotL" hidden></div></div><button type="button" class="tbtn" id="bNew">봇 추가</button></div><small class="pbn" id="sBotM" role="status"></small></div>
+          <details class="conn wide" id="conn"><summary>연결 정보 <small>응답 대기 · 봇 주소 · 비밀번호</small></summary><div>
           <label>응답 대기<select id="sWait" aria-describedby="sWaitH"></select><small class="pbn" id="sWaitH" role="status"></small></label>
-          <label class="wide">봇 주소<input class="mono" id="sUrl" readonly></label>
-          <label class="wide"><span>인증 정보 (헤더) <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
-          <p class="note wide">설정 파일 <span class="mono" id="sBotF"></span></p></div></details>
-          <div class="pf wide" id="pf"><div class="pfh"><b>봇 설명서</b><small>선택 · 봇에게는 안 보내고 봇 설정 파일에 적어 둬요</small><span id="pfMsg" role="status"></span><button type="button" class="tbtn" id="pfSave" disabled>저장</button></div>
-           <label>주제<input data-pf="topic" maxlength="1000" placeholder="예: 실손의료보험 약관 상담"></label>
-           <label>대상<input data-pf="audience" maxlength="1000" placeholder="예: 보험 용어를 잘 모르는 가입 고객"></label>
+          <dl class="cinfo wide"><dt>연결 방식</dt><dd>주소로 연결 (REST API)</dd><dt>봇 주소</dt><dd class="mono" id="sUrl"></dd><dt>봇 비밀번호 (키)</dt><dd id="sHead"></dd><dt>설정 파일</dt><dd class="mono" id="sBotF"></dd></dl></div></details>
+          <div class="pf wide" id="pf"><div class="pfh"><b>봇 설명서</b><small>비워도 돼요. MARKER만 보는 메모예요</small><span id="pfMsg" role="status"></span><button type="button" class="tbtn" id="pfSave" disabled>저장</button></div>
+           <label>주제<input data-pf="topic" maxlength="1000" placeholder="무엇을 알려 주는 봇인지 (예: 실손보험 약관 상담)"></label>
+           <label>대상<input data-pf="audience" maxlength="1000" placeholder="누가 쓰는 봇인지 (예: 보험이 낯선 고객)"></label>
            <details><summary>더 보기 <small>해야 할 것 · 하면 안 되는 것</small></summary><div>
             <label>해야 할 것<textarea rows="3" data-pf="must" maxlength="1000" placeholder="예: 답할 때 약관 몇 쪽인지 같이 알려 주기"></textarea></label>
             <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label></div></details></div>
@@ -707,6 +708,10 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     </div>
   </div>
   <div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span><span id="sbV"></span></div>
+  <dialog class="ask" id="bxAsk" aria-labelledby="bxT" aria-describedby="bxP">
+    <h2 id="bxT">이 봇을 목록에서 뺄까요?</h2><ul><li id="bxN"></li></ul><p id="bxP"></p><p class="smsg bad" id="bxM" role="alert"></p>
+    <div class="acts"><button type="button" class="btn" id="bxNo">취소</button><button type="button" class="btn" id="bxYes">빼기</button></div>
+  </dialog>
   <dialog class="ask badd" id="bAdd" aria-labelledby="bAddT">
     <form class="form" id="bForm" novalidate><h2 id="bAddT">봇 추가</h2>
      <p>봇을 올리는 게 아니라 주소만 적어 둬요. 봇은 켜져 있어야 해요.</p>
@@ -1131,7 +1136,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
    <div class="acts"><button type="button" class="tbtn" id="askRe">다시 묻기</button><button type="button" class="tbtn" disabled title="준비 중">시험지에 추가 (준비 중)</button><span class="mono" style="color:var(--dim);font-size:12px;margin-left:auto">${r.verdict?esc((TYK[r.type]||r.type||"")+" · 규칙 채점 · "+r.setPath):"정답 없음"}</span></div></div>`};
  const go=async()=>{const q=$("askq").value.trim();if(!q||busy||!api())return;busy=true;window.askView();
   $("askout").innerHTML='<p class="note">봇에게 묻는 중…</p>';
-  try{last=await api().ask_bot({full:(DATA.setup.bots[+$("askBot").value]||{}).full,question:q});show(last)}finally{busy=false;window.askView()}};
+  try{last=await api().ask_bot({full:(DATA.setup.bots[+$("askBot").value]||{}).full,question:q});if(last.bots)botSet(last.bots,(pfBot()||{}).full);show(last)}finally{busy=false;window.askView()}};
  $("askf").addEventListener("submit",e=>{e.preventDefault();go()});
  $("askout").addEventListener("click",e=>{if(e.target.id==="askRe")go()});
  addEventListener("pywebviewready",()=>window.askView());}
@@ -1293,6 +1298,24 @@ const qp=s=>/\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
 /* 봇 목록: 이름과 버전만. 둘 다 같은 봇이 있을 때만 파일 이름을 붙여 구분한다 */
 const botTxt=b=>(b.example?"예시 · ":"")+b.name+" · "+b.version;
 function botOpts(){const B=DATA.setup.bots,t=B.map(botTxt);return t.map((x,k)=>`<option value="${k}">${esc(t.filter(y=>y===x).length>1?x+" ("+B[k].file+")":x)}</option>`).join("")||'<option value="">아직 봇이 없어요</option>'}
+/* 봇 고르는 목록: 줄마다 x가 있어야 해서 직접 그린다. 고른 값은 숨긴 select(sBot)가 들고 있다. Delete 키로도 뺀다 */
+function botBtn(){const s=$("sBot"),o=s.selectedOptions[0];$("sBotT").textContent=o?o.textContent:"아직 봇이 없어요";$("sBotB").disabled=!DATA.setup.bots.length}
+{const s=$("sBot"),B=$("sBotB"),P=$("botPop"),A=$("bxAsk");let at=0,pick=null;const rows=()=>[...P.children],can=()=>!!(window.pywebview&&window.pywebview.api);
+ const mark=i=>{const r=rows();at=Math.max(0,Math.min(r.length-1,i));r.forEach((x,k)=>x.classList.toggle("on",k===at));B.setAttribute("aria-activedescendant","bo"+at);r[at]?.scrollIntoView({block:"nearest"})};
+ const shut=()=>{P.hidden=true;B.setAttribute("aria-expanded","false");B.removeAttribute("aria-activedescendant")};
+ const open=()=>{P.innerHTML=[...s.options].map((o,k)=>`<div role="option" id="bo${k}" data-k="${k}" aria-selected="${k===s.selectedIndex}"><span>${esc(o.textContent)}</span>${can()?'<b class="bx" title="목록에서 빼기" aria-hidden="true">×</b>':""}</div>`).join("");P.hidden=false;B.setAttribute("aria-expanded","true");mark(s.selectedIndex)};
+ const set=i=>{if(i===s.selectedIndex||!s.options[i])return;s.selectedIndex=i;for(const n of["input","change"])s.dispatchEvent(new Event(n,{bubbles:true}))};
+ const ask=i=>{pick=DATA.setup.bots[i];if(!pick||!can())return;shut();$("bxN").textContent=s.options[i].textContent;$("bxP").textContent="지난 검사 결과는 그대로 남아요. "+(pick.mine?"설정 파일은 bots/.trash 폴더로 옮겨 둬요.":"MARKER에 들어 있는 봇이라 이 목록에서만 안 보이게 해요.");$("bxM").textContent="";A.showModal()};
+ B.addEventListener("click",()=>P.hidden?open():shut());B.addEventListener("blur",shut);P.addEventListener("mousedown",e=>e.preventDefault());
+ P.addEventListener("mousemove",e=>{const r=e.target.closest("[data-k]");if(r&&+r.dataset.k!==at)mark(+r.dataset.k)});
+ P.addEventListener("click",e=>{const r=e.target.closest("[data-k]");if(!r)return;if(e.target.closest(".bx"))ask(+r.dataset.k);else{shut();set(+r.dataset.k)}});
+ B.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey)return;const n=s.options.length-1,go={ArrowDown:1,ArrowUp:-1,Home:-1e9,End:1e9}[e.key];
+  if(P.hidden){if(go&&e.altKey){e.preventDefault();open()}else if(go){e.preventDefault();set(Math.max(0,Math.min(n,s.selectedIndex+go)))}return}
+  if(go){e.preventDefault();mark(at+go)}else if(e.key==="Enter"||e.key===" "){e.preventDefault();shut();set(at)}else if(e.key==="Delete"){e.preventDefault();ask(at)}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();shut()}});
+ $("bxNo").addEventListener("click",()=>A.close());
+ $("bxYes").addEventListener("click",async()=>{if($("bxYes").disabled)return;$("bxYes").disabled=true;const now=pfBot(),gone=pick;
+  try{const r=await window.pywebview.api.remove_bot(gone.full);if(!r.ok){$("bxM").textContent=r.error;return}delete PFD[gone.full];botSet(r.bots,now&&now.full);A.close();$("sBotM").textContent="목록에서 뺐어요: "+botTxt(gone)}
+  catch(x){$("bxM").textContent="빼지 못했어요. 창을 다시 열어 주세요"}finally{$("bxYes").disabled=false}})}
 /* 봇 추가: 새 봇을 고른 채로 두고, 직접 묻기에서 고른 봇은 그대로 둔다 */
 function botSet(bots,full){const a=$("askBot"),was=DATA.setup.bots[+a.value],at=f=>Math.max(0,bots.findIndex(b=>b.full===f));DATA.setup.bots=bots;
  $("sBot").innerHTML=botOpts();$("sBot").value=String(at(full));if(a.options.length){a.innerHTML=botOpts();a.value=String(at(was?was.full:full))}pfFill();setupFill()}
@@ -1315,8 +1338,8 @@ function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
   const j0=DATA.keys.OPENAI_API_KEY?S.defaultJudge:"m0";$("sJudge").innerHTML=S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>문서 근거로 채점 (준비 중)</option>';pfFill()}
  pfBtn();setupFill()}
 function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j),clar=$("sClar").checked;
- $("sBotF").textContent=b?b.path:"";$("sUrl").value=b?b.url:"";waitFill(b);
- $("sHead").value=b&&b.headers.length?b.headers.map(h=>h+": ***").join(" · "):"없음";
+ botBtn();$("sBotF").textContent=b?b.path:"";$("sUrl").textContent=b?b.url:"";waitFill(b);
+ $("sHead").textContent=!b?"":!b.headers.length?"필요 없음":((b.keys||[]).join(", ")||"있음")+" (값은 안 보여요)";
  $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
  $("sKey").innerHTML=!llm&&!clar?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
  const L=limFill();qGhost();const q=$("sQ").value.trim(),n=L.n;
@@ -1355,7 +1378,7 @@ async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$
  if(!await waitSave()){$("conn").open=true;M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}
  const r=await api.start_check({full:(pfBot()||{}).full,questions:$("sQ").value,judge:$("sJudge").value,limit:limFill().n,clarify:$("sClar").checked});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
- LASTQ=$("sQ").value.trim(); RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";
+ if(r.bots)botSet(r.bots,(pfBot()||{}).full);LASTQ=$("sQ").value.trim(); RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";
  const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");if(st.running||!st.hasResult)liveDraw(st);
   if(st.running){setTimeout(tick,1000);return}
   RUNNING=false;setupFill();

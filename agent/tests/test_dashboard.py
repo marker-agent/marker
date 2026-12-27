@@ -1856,7 +1856,16 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
  $("bTry").click();o.reply({ok:true,message:"연결됐어요",detail:"봇의 답: 네"});await tick();o.hit=[...see().slice(0,3),$("bMsg").className];
  $("bTry").click();F.elements.url.dispatchEvent(new Event("input",{bubbles:true}));o.reply({ok:true,message:"늦은 답"});await tick();o.late=see().slice(0,3);
  await go("x");o.bad=[$("bAdd").open,$("bMsg").textContent,F.elements.name.value];await go("http://a");
- o.added=[$("bAdd").open,txt(),$("sBot").selectedOptions[0].textContent,$("sUrl").value,$("askBot").selectedOptions[0].textContent];o.sent=Object.keys(sent[1]).sort();
+ o.added=[$("bAdd").open,txt(),$("sBotT").textContent,$("sUrl").textContent,$("askBot").selectedOptions[0].textContent];o.sent=Object.keys(sent[1]).sort();
+ o.info=[$("sHead").textContent];DATA.setup.bots[0].headers=["Authorization"];DATA.setup.bots[0].keys=["MY_KEY"];setupFill();o.info.push($("sHead").textContent,document.querySelectorAll("#conn input").length);
+ const S=$("sBot"),b=$("sBotB"),P=$("botPop"),key=k=>b.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true})),line=i=>P.children[i];
+ key("ArrowDown");o.pick=[S.value,P.hidden,$("sUrl").textContent];b.click();o.pick.push(P.hidden,P.children.length,P.querySelectorAll(".bx").length);line(2).click();o.pick.push(S.value,P.hidden,$("sBotT").textContent);
+ let left;window.pywebview.api.remove_bot=async f=>{o.gone=f;return left?{ok:true,bots:left}:{ok:false,error:"못 뺐어요"}};
+ b.click();line(0).querySelector(".bx").click();o.x=[$("bxAsk").open,$("bxN").textContent,S.value,o.gone||""];$("bxYes").click();await tick();o.x.push($("bxAsk").open,$("bxM").textContent);
+ left=two;$("bxYes").click();await tick();o.left=[$("bxAsk").open,txt(),$("sBotT").textContent,o.gone];
+ b.click();key("Home");key("Delete");o.del=[$("bxAsk").open,$("bxN").textContent];left=[];$("bxYes").click();await tick();o.none=[$("sBotT").textContent,b.disabled,$("sGo").disabled];
+ DATA.setup.bots=[B("많음","v1","m.json"),...two];$("sBot").innerHTML=botOpts();DATA.setup.bots=Array.from({length:40},(_,i)=>B("봇"+i,"v1",i+".json"));$("sBot").innerHTML=botOpts();setupFill();b.click();key("End");o.many=[P.scrollHeight>P.clientHeight,P.offsetHeight<=321,P.scrollTop>0];key("Escape");o.many.push(P.hidden);
+ DATA.setup.bots=[B("가","v1","a.json"),...two];$("sBot").innerHTML=botOpts();setupFill();
  await startCheck();DATA.setup.bots=[B("가","v1","a.json"),B("가","v1","d.json")];$("sBot").innerHTML=botOpts();o.twins=txt();
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300))</script>"""
 
@@ -1901,6 +1910,15 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
     assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
     assert o["start"] == "a.json"
+    # 연결 정보: 보기만 하는 값은 입력칸이 아니다. 비밀번호는 이름만 나온다
+    assert o["info"] == ["필요 없음", "MY_KEY (값은 안 보여요)", 0]
+    # 목록: 닫힌 채 화살표로 바뀌고, 줄을 누르면 골라진다. x는 고르지 않고 물어본다
+    assert o["pick"] == ["1", True, "http://b.json", False, 3, 3, "2", True, "다 · v1"]
+    assert o["x"] == [True, "가 · v1", "2", "", True, "못 뺐어요"]
+    assert o["left"] == [False, ["나 · v1", "다 · v1"], "다 · v1", "a.json"]
+    assert o["del"] == [True, "나 · v1"]
+    assert o["none"] == ["아직 봇이 없어요", True, True]
+    assert o["many"] == [True, True, True, True]
     assert o["twins"] == ["가 · v1 (a.json)", "가 · v1 (d.json)"]
 
 
@@ -1957,3 +1975,50 @@ def test_연결_확인은_무엇을_고치면_되는지_알려_준다():
         server.server_close()
     assert "연결할 수 없어요" in go("/chat")["error"]  # 꺼진 봇
     assert not check_bot({"url": "localhost"})["ok"] and not check_bot(None)["ok"]
+
+
+def test_봇을_빼도_파일은_남고_최근에_쓴_봇이_위로_온다(tmp_path):
+    import types
+
+    from ui.dashboard import WindowApi, add_bot, bot_options
+
+    builtin = _bot_file(tmp_path / "repo")
+    before = builtin.read_bytes()
+    dirs = ((tmp_path / "repo", False), (tmp_path / "bots", False))
+    url = "http://localhost:1/chat"
+    for name in ("가", "나"):
+        assert add_bot({"name": name, "url": url}, dirs, tmp_path)["ok"]
+    api = WindowApi()
+    api._runner = types.SimpleNamespace(
+        bots_dir=dirs,
+        here=types.SimpleNamespace(base=tmp_path),
+        start=lambda opts: {"ok": opts["go"]},
+    )
+
+    def names():
+        return [b["name"] for b in bot_options(dirs, tmp_path)]
+
+    assert names() == ["나", "가", "연습봇"]  # 방금 추가한 봇부터, 안 쓴 봇은 뒤에
+    got = api.start_check({"full": str(builtin), "go": True})
+    assert [b["name"] for b in got["bots"]] == names() == ["연습봇", "나", "가"]
+    ga = next(b for b in bot_options(dirs, tmp_path) if b["name"] == "가")
+    assert "bots" not in api.start_check({"full": ga["full"], "go": False})
+    assert names()[0] == "연습봇"  # 시작하지 못한 검사는 쓴 것이 아니다
+
+    # 내가 넣은 봇: 파일을 .trash로. 같은 이름을 다시 넣고 빼도 앞의 파일을 안 덮는다
+    raw = Path(ga["full"]).read_bytes()
+    assert api.remove_bot(ga["full"])["ok"] and names() == ["연습봇", "나"]
+    assert add_bot({"name": "가", "url": url + "2"}, dirs, tmp_path)["ok"]
+    assert api.remove_bot(ga["full"])["ok"]
+    trash = tmp_path / "bots" / ".trash"
+    assert sorted(f.name for f in trash.iterdir()) == ["가-v1-2.json", "가-v1.json"]
+    assert (trash / "가-v1.json").read_bytes() == raw
+    # 들어 있는 봇: 팀 파일이라 그대로 두고 목록에서만 뺀다
+    got = api.remove_bot(str(builtin))
+    assert [b["name"] for b in got["bots"]] == names() == ["나"]
+    assert builtin.read_bytes() == before
+    # 목록에 없는 파일은 안 건드리고, 순서 파일이 깨져도 목록은 뜬다
+    other = _bot_file(tmp_path / "밖")
+    assert not api.remove_bot(str(other))["ok"] and other.exists()
+    (tmp_path / "bots" / ".list-state").write_text("{", encoding="utf-8")
+    assert sorted(names()) == ["나", "연습봇"]
