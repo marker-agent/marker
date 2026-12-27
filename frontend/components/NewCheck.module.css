@@ -1,180 +1,280 @@
-.form {
-  max-width: 820px;
-  border-radius: var(--radius);
-  background: var(--color-paper);
+/* 왼쪽은 고르는 곳(바탕 위에 바로), 오른쪽은 시험지 종이. 흰 종이는 하나만 둬서 눈에 띄게 해요 */
+.page {
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 28px 44px;
+  align-items: start;
 }
 
-.step {
-  padding: 20px 24px;
+.page h2,
+.page p {
+  margin: 0;
+}
+
+.page h2 {
+  font-size: 1.1875rem;
+  line-height: 44px; /* 옆의 글자 버튼과 같은 높이. 왼쪽과 종이의 첫 줄도 맞아요 */
+}
+
+.pick {
+  padding-top: 18px; /* 종이 안쪽 여백과 같게 */
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.step h2 {
-  margin: 0;
-  font-size: 1.0625rem;
-}
-
-.step p {
-  margin: 0;
+  gap: 26px;
 }
 
 .title {
+  margin-bottom: var(--space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
-.all {
+.title > div:last-child,
+.right {
   margin-left: auto;
-  font-size: 0.9375rem;
 }
 
-.bot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+/* 고르는 단추(라디오)는 숨기고 글자에 표시해요. 키보드와 화면 읽기는 그대로 돼요 */
+.tabs input,
+.exams input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.bot select {
-  flex: 1 1 220px;
-  width: auto;
-}
-
-.sources {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: var(--space-2);
-}
-
-.choice {
-  min-height: 48px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-btn);
+.tabs label,
+.exams label {
+  position: relative;
   cursor: pointer;
 }
 
-.choice:has(:checked) {
-  border-color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
+.tabs label:has(:focus-visible),
+.exams label:has(:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+  border-radius: var(--radius-btn);
 }
 
-.choice:has(:disabled) {
-  background: var(--color-soft);
+.tabs label:has(:focus-visible) {
+  outline-offset: 4px; /* 글자에 붙지 않게 */
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+.tabs label {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9375rem;
+  color: var(--color-ink-muted);
+}
+
+.tabs span {
+  padding-bottom: 2px;
+  border-bottom: 3px solid transparent;
+}
+
+.tabs label:hover,
+.tabs label:has(:checked) {
+  color: var(--color-ink);
+}
+
+.tabs label:has(:checked) span {
+  border-color: var(--color-point);
+  font-weight: 700;
+}
+
+.tabs label:has(:disabled) {
+  color: var(--color-ink-muted);
   cursor: default;
-}
-
-.choice input,
-.exam input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-ink);
 }
 
 /* 시험지가 많으면 이 안에서 넘겨 봐요 */
 .exams {
-  max-height: 200px;
+  max-height: 260px;
+  margin-top: var(--space-2);
   overflow-y: auto;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-btn);
-}
-
-.exams > p {
-  padding: 12px 16px;
-}
-
-.exam {
-  min-height: 46px;
-  padding: 8px 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.exam + .exam {
   border-top: 1px solid var(--color-line);
 }
 
-.exam:has(:checked) {
-  background: var(--color-soft);
-  font-weight: 700;
+.exams > p {
+  padding: 12px 0;
 }
 
-.exam span {
+.exams label {
+  min-height: 50px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.exams span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.exam small {
+/* 고른 시험지는 형광펜으로 칠해요 */
+.exams mark {
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.exams label > span {
+  padding-left: 6px;
+}
+
+.exams label:hover mark {
+  background: var(--color-chip);
+}
+
+.exams label:has(:checked) mark {
+  background: var(--color-point);
+  font-weight: 700;
+}
+
+.exams small {
   flex: none;
-  font-weight: 400;
   color: var(--color-ink-muted);
 }
 
-.upload {
+.paper {
+  min-height: 420px;
+  padding: 18px 30px 14px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  flex-direction: column;
+  background: var(--color-paper);
+  box-shadow: 0 1px 3px rgb(20 20 20 / 14%);
 }
 
-.preview {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
+.name {
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  border-bottom: 2px solid var(--color-ink);
 }
 
-.preview th {
-  padding: 0 12px 6px 0;
-  font-size: 0.8125rem;
-  text-align: left;
+.name h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name span {
+  flex: none;
+  font-size: 0.875rem;
   color: var(--color-ink-muted);
 }
 
-.preview td {
-  padding: 9px 12px 9px 0;
-  border-top: 1px solid var(--color-line);
-  vertical-align: top;
+.paper ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: q;
+}
+
+.paper li {
+  position: relative;
+  padding: 9px 0 9px 30px;
+  counter-increment: q;
+}
+
+.paper li::before {
+  content: counter(q) ".";
+  position: absolute;
+  left: 0;
+  font-weight: 600;
 }
 
 /* 길면 두 줄까지만 */
-.preview span {
+.paper li b,
+.paper li span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  font-weight: 600;
+}
+
+.paper li span {
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+/* 아직 안 만든 시험지: 번호와 빈 줄만 */
+.paper .blank {
+  margin-top: var(--space-3);
+}
+
+.blank li {
+  height: 62px;
+  color: var(--color-ink-muted);
+}
+
+.blank li::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 14px 30px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.all {
+  margin: auto 0 0 auto;
 }
 
 .foot {
-  padding: 16px 24px;
+  grid-column: 1 / -1;
+  padding-top: 18px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-ink);
 }
 
 .foot p {
-  margin: 0;
+  flex: 1 1 240px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pick {
+    padding-top: 0;
+  }
+
+  .paper {
+    min-height: 0;
+  }
 }
 
 @media (max-width: 600px) {
-  .step,
-  .foot {
-    padding-left: var(--space-4);
-    padding-right: var(--space-4);
+  .paper {
+    padding-left: 18px;
+    padding-right: 18px;
   }
 
   .foot button {

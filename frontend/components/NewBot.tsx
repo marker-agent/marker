@@ -8,7 +8,7 @@ import NewBotForm from "./NewBotForm";
 import ui from "./ui.module.css";
 
 type Props = {
-  plain?: boolean; // 새 검사 안에서는 흰 버튼
+  plain?: boolean; // 새 검사 안에서는 테두리 없는 글자 버튼
   onAdded?: (bot: Bot) => void;
 };
 
@@ -25,7 +25,7 @@ export default function NewBot({ plain, onAdded }: Props) {
       </p>
       <button
         type="button"
-        className={plain ? ui.btn : ui.btnDark}
+        className={plain ? ui.go : ui.btnDark}
         onClick={() => {
           setAdded(null);
           dialog.current?.showModal();
