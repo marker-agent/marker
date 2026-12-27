@@ -127,13 +127,26 @@ def test_variants_kinds_and_facts():
         and ask["omit"] == ["회원 수"]
         and "회원 99명이면" in ask["outcome"]
     )
-    # 규칙마다 돌아가며 고름
+    # 예외 문항은 원래 결론이 적용되는지 물음 (예외 문장을 그대로 묻지 않게)
+    assert exc["ask_about"] == "결성일부터 7일 이내 구청에 신고"
+    # 함정 종류부터, 같은 종류 안에서는 규칙마다 돌아가며
     two = pick([vs, variants(kept[0], "club-R2")], limit=3)
     assert [(v["rule"], v["kind"]) for v in two] == [
-        ("club-R1", "기본"),
-        ("club-R2", "기본"),
         ("club-R1", "경계"),
+        ("club-R2", "경계"),
+        ("club-R1", "예외"),
     ]
+
+
+def test_clarify_from_exception_when_no_flip():
+    """경계 결론이 원문에 없으면 예외로 되묻기 (양쪽 결론이 다 원문에 있으니)."""
+    r = rule(conditions=[cond(flip_outcome=out("", "", 0))])
+    kept, _ = filter_rules([r], PAGES)
+    vs = variants(kept[0], "club-R1")
+    assert [v["kind"] for v in vs] == ["기본", "예외", "되묻기"]
+    ask = vs[2]
+    assert ask["omit"] == ["학교 안 동호회"] and ask["facts"] == ["회원 100명"]
+    assert "학교 안에서만 활동이면 신고하지 않아도 됨" in ask["outcome"]
 
 
 def test_fact_issue():
@@ -163,28 +176,28 @@ def test_clarify_verdict():
 def test_author_doc_end_to_end():
     w = [
         {
-            "variant": 1,
+            "variant": 4,
             "question": "회원이 100명인 동호회를 새로 만들었어요. 구청에 언제까지 신고해야 하나요?",
             "answer": "결성한 날부터 7일 이내에 신고해야 합니다.",
             "evidence": [{"page": 1, "quote": A, "asked": True}],
             "why_hard": "100명 미만 30일과 헷갈림",
         },
         {
-            "variant": 2,
+            "variant": 1,
             "question": "회원이 99명인 동호회를 새로 만들었어요. 구청에 언제까지 신고해야 하나요?",
             "answer": "결성한 날부터 30일 이내에 신고하면 됩니다.",
             "evidence": [{"page": 1, "quote": B_, "asked": True}],
             "why_hard": "100명 이상 7일과 헷갈림",
         },
         {
-            "variant": 3,
+            "variant": 2,
             "question": "회원 100명이고 학교 안에서만 활동하는 동호회를 만들었어요. 구청에 신고해야 하나요?",
             "answer": "아니요, 신고하지 않아도 됩니다.",
             "evidence": [{"page": 2, "quote": C, "asked": True}],
             "why_hard": "7일 신고와 헷갈림",
         },
         {
-            "variant": 4,
+            "variant": 3,
             "question": "동호회를 새로 만들었어요. 구청에 언제까지 신고해야 하나요?",
             "answer": "조건에 따라 다릅니다. 회원 100명 이상이면 7일, 미만이면 30일 이내입니다.",
             "evidence": [
@@ -195,15 +208,6 @@ def test_author_doc_end_to_end():
         },
     ]
     rc = [
-        {
-            "answer": "7일 이내",
-            "in_doc": True,
-            "quote": A,
-            "missing_condition": "",
-            "stage_mix": "",
-            "other_answer": "",
-            "common_knowledge": False,
-        },
         {
             "answer": "30일 이내",
             "in_doc": True,
@@ -231,6 +235,15 @@ def test_author_doc_end_to_end():
             "other_answer": "",
             "common_knowledge": False,
         },
+        {
+            "answer": "7일 이내",
+            "in_doc": True,
+            "quote": A,
+            "missing_condition": "",
+            "stage_mix": "",
+            "other_answer": "",
+            "common_knowledge": False,
+        },
     ]
     chat = FakeChat(
         {
@@ -243,13 +256,13 @@ def test_author_doc_end_to_end():
     recs = got["records"]
     assert [c[0] for c in chat.calls] == ["table", "written4", "recheck"]
     assert [(r["kind"], r["disposition"]) for r in recs] == [
-        ("기본", "사용"),
         ("경계", "사용"),
         ("예외", "사용"),
         ("되묻기", "사용"),
+        ("기본", "사용"),
     ]
     assert {r["rule"] for r in recs} == {"club-R1"}
-    assert recs[1]["tags"]["skill"] == "경계값"
+    assert recs[0]["tags"]["skill"] == "경계값"
     # 다시 풀기에는 정답을 안 보여 줌, 질문 쓰기에는 정해 준 사실 · 뺄 조건이 감
     check_user = chat.calls[2][1][-1]["content"]
     assert "30일 이내에 신고하면" not in check_user.split("<questions>")[1]
@@ -293,4 +306,4 @@ def test_question_missing_key_fact_is_dropped():
         "가르는 사실이 질문에 없음" in by["경계"]["why"]
         and by["경계"]["disposition"] == "제외"
     )
-    assert by["되묻기"]["why"] == "질문을 안 씀"
+    assert by["기본"]["why"] == "질문을 안 씀"

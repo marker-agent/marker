@@ -31,7 +31,7 @@ from agentic.author3 import (
 )
 from agentic.llm import B, S, ask_json, obj, schema
 
-PROMPTS = {"agent.table": "v1.0", "agent.tablewrite": "v1.0", "agent.recheck": "v1.1"}
+PROMPTS = {"agent.table": "v1.0", "agent.tablewrite": "v1.1", "agent.recheck": "v1.1"}
 TABLE = load("agent.table", PROMPTS["agent.table"])
 TWRITE = load("agent.tablewrite", PROMPTS["agent.tablewrite"])
 
@@ -252,6 +252,8 @@ def variants(rule: dict, rid: str) -> list[dict]:
                 "facts": yes + [x["fact"]],
                 "omit": [],
                 "outcome": x["outcome"]["text"],
+                # 예외 문장("제외되나요?")을 그대로 묻지 않고 원래 결론이 적용되는지 물음 → 답이 뒤집힘
+                "ask_about": rule["outcome"]["text"],
                 "quotes": [
                     {"quote": x["outcome"]["quote"], "page": x["outcome"]["page"]},
                     {"quote": x["quote"], "page": x["page"]},
@@ -281,18 +283,42 @@ def variants(rule: dict, rid: str) -> list[dict]:
                 "omit_facts": [c["fact_yes"], c["fact_no"]],
             }
         )
+    if (
+        not flips
+    ):  # 경계 결론이 원문에 없으면 예외로 되묻기 (예외는 양쪽 결론이 다 원문에 있음)
+        for x in rule["exceptions"][:1]:
+            out.append(
+                {
+                    "rule": rid,
+                    "kind": "되묻기",
+                    "facts": yes,
+                    "omit": [x["name"]],
+                    "outcome": f"{x['name']}에 따라 다름: {x['fact']}이면 {x['outcome']['text']} / "
+                    f"아니면 {rule['outcome']['text']}",
+                    "quotes": base_q
+                    + [{"quote": x["outcome"]["quote"], "page": x["outcome"]["page"]}],
+                    "key_fact": "",
+                    "omit_facts": [x["fact"]],
+                }
+            )
     return out[:PER_RULE]
 
 
+KIND_ORDER = (
+    "경계",
+    "예외",
+    "되묻기",
+    "기본",
+)  # 함정이 되는 것부터 (기본은 쉬워서 마지막)
+
+
 def pick(all_variants: list[list[dict]], limit: int = PER_DOC) -> list[dict]:
-    """규칙마다 돌아가며 하나씩 (한 규칙에 몰리지 않게)."""
-    chosen, i = [], 0
-    while len(chosen) < limit and any(i < len(v) for v in all_variants):
-        for v in all_variants:
-            if i < len(v) and len(chosen) < limit:
-                chosen.append(v[i])
-        i += 1
-    return chosen
+    """종류 순서(KIND_ORDER)대로, 같은 종류 안에서는 규칙마다 하나씩 (한 규칙에 몰리지 않게)."""
+    chosen = []
+    for kind in KIND_ORDER:
+        for vs in all_variants:
+            chosen += [v for v in vs if v["kind"] == kind][:1]
+    return chosen[:limit]
 
 
 # ---------- ⑤ 검사 ----------
@@ -347,6 +373,7 @@ def author_doc(doc: str, pages: list[dict], chats: dict) -> dict:
             "facts": v["facts"],
             "omit": v["omit"],
             "outcome": v["outcome"],
+            **({"ask_about": v["ask_about"]} if v.get("ask_about") else {}),
             "quotes": v["quotes"],
         }
         for i, v in enumerate(chosen)

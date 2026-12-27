@@ -1040,5 +1040,21 @@
   "change": "처음",
   "why": "질문에 넣을 사실과 뺄 조건을 코드가 정해 주고, LLM은 자연스러운 말로만 바꿈",
   "file": "agent.tablewrite.v1.0.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/27",
+  "result": "",
+  "loadedBy": "agent/agentic/author4.py",
+  "source": "PUB-D01 0원 시험 (12/27)",
+  "id": "agent.tablewrite.v1.1",
+  "name": "agent.tablewrite",
+  "version": "v1.1",
+  "where": "출제 v1.4 ③ 코드가 고른 경우(기본 · 경계 · 예외 · 되묻기)마다 사실 → 질문 · 답",
+  "parent": "agent.tablewrite.v1.0",
+  "change": "예외 문항은 ask_about(원래 결론)이 적용되는지 묻고 답을 뒤집어 씀",
+  "why": "v1.0은 '공공기관 규정 적용인데 제외되나요?'처럼 문서 문장을 그대로 물어 함정이 안 됨",
+  "file": "agent.tablewrite.v1.1.txt"
  }
 ]
