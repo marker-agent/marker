@@ -275,6 +275,8 @@ def test_cli_flags_build_reranker_and_jev(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli, "serve", lambda rt: rt)
     monkeypatch.setenv("JEV_API_KEY", "test-not-a-key")
+    rt = cli.main(["--runs", str(tmp_path), "--no-embed", "--rerank", "mcp"])
+    assert rt.reranker.model_name == "BAAI/bge-reranker-v2-m3" and rt.jev_grader is None
     rt = cli.main(
         ["--runs", str(tmp_path), "--no-embed", "--rerank", "--jev-grade", "mcp"]
     )

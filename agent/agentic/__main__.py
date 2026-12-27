@@ -8,7 +8,7 @@
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
-        [--rerank [모델]]   검색 후보 리랭크 (GPU 권장)
+        [--rerank [--rerank-model 모델]]   검색 후보 리랭크 (GPU 권장)
         [--jev-grade [--jev-threshold 0.8] [--jev-no-shadow]]   채점 1단계 Jev
 
 agent 폴더에서 실행하거나(--directory agent), PYTHONPATH에 agent를 넣어 주세요.
@@ -55,11 +55,10 @@ def main(argv=None):
     )
     ap.add_argument(
         "--rerank",
-        nargs="?",
-        const="BAAI/bge-reranker-v2-m3",
-        default="",
-        help="검색 후보를 리랭커로 다시 정렬 (모델 이름, 기본 BAAI/bge-reranker-v2-m3, GPU 권장)",
+        action="store_true",
+        help="검색 후보를 리랭커로 다시 정렬 (GPU 권장)",
     )
+    ap.add_argument("--rerank-model", default="BAAI/bge-reranker-v2-m3")
     ap.add_argument(
         "--jev-grade",
         action="store_true",
@@ -162,7 +161,7 @@ def main(argv=None):
     if a.rerank:
         from agentic.rerank import CrossReranker
 
-        reranker = CrossReranker(a.rerank, device=a.device)
+        reranker = CrossReranker(a.rerank_model, device=a.device)
     if a.jev_grade:
         from agentic.jevgrade import JevGrader
 
