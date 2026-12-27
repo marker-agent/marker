@@ -549,6 +549,9 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 #rMsg{font-size:13px;color:var(--mute)}
 #runsT .r:not(:last-child){text-align:left}
 #runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}
+.req{font-style:normal;color:var(--red)}.botrow{display:flex;gap:8px}.botrow select{flex:1;min-width:0}.botrow .tbtn{flex:none;display:inline-flex;align-items:center}
+.conn summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content;max-width:100%}.conn summary small{color:var(--dim);font-size:11.5px}.conn summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}.conn>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:12px}.conn .note{margin:0;overflow-wrap:anywhere}
+.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red)}.badd .smsg:empty{display:none}#bNo{background:none;border:1px solid var(--hair2);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -588,14 +591,16 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 
     <!-- 2 SETUP -->
     <section class="wrap" id="v-setup" hidden>
-      <div class="ph1"><div><h1>새 검사</h1><p>봇 · 질문 · 채점기를 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p></div></div>
+      <div class="ph1"><div><h1>새 검사</h1><p>봇 · 질문 · 채점기를 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요. <i class="req">*</i> 표시는 꼭 필요한 칸이에요.</p></div></div>
       <form class="form" id="setf">
-        <fieldset><legend><span>봇</span><span class="mono" id="sBotF"></span></legend>
-          <label class="wide">봇 파일<select id="sBot"></select></label>
+        <fieldset><legend><span>봇</span></legend>
+          <div class="fld wide"><label for="sBot">검사할 봇 <i class="req">*</i></label><div class="botrow"><select id="sBot" required></select><button type="button" class="tbtn" id="bNew">봇 추가</button></div><small class="pbn" id="sBotM" role="status"></small></div>
+          <details class="conn wide" id="conn"><summary>연결 정보 <small>봇 주소 · 응답 대기 · 인증 정보</small></summary><div>
           <label>연결 방식<select disabled><option>주소로 연결 (REST API)</option></select></label>
           <label>응답 대기<select id="sWait" aria-describedby="sWaitH"></select><small class="pbn" id="sWaitH" role="status"></small></label>
           <label class="wide">봇 주소<input class="mono" id="sUrl" readonly></label>
           <label class="wide"><span>인증 정보 (헤더) <small>(값은 안 보여요)</small></span><input class="mono" id="sHead" readonly></label>
+          <p class="note wide">설정 파일 <span class="mono" id="sBotF"></span></p></div></details>
           <div class="pf wide" id="pf"><div class="pfh"><b>봇 설명서</b><small>선택 · 봇에게는 안 보내고 봇 설정 파일에 적어 둬요</small><span id="pfMsg" role="status"></span><button type="button" class="tbtn" id="pfSave" disabled>저장</button></div>
            <label>주제<input data-pf="topic" maxlength="1000" placeholder="예: 실손의료보험 약관 상담"></label>
            <label>대상<input data-pf="audience" maxlength="1000" placeholder="예: 보험 용어를 잘 모르는 가입 고객"></label>
@@ -604,7 +609,7 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
             <label>하면 안 되는 것<textarea rows="3" data-pf="must_not" maxlength="1000" placeholder="예: 약관에 없는 보장을 된다고 말하지 않기"></textarea></label></div></details></div>
         </fieldset>
         <fieldset><legend><span>질문</span></legend>
-          <div class="fld wide"><label for="sQ">질문 파일 <small>(JSONL · CSV, 한 줄에 질문 + 정답)</small></label><div class="qbox"><input class="mono" id="sQ" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small></div>
+          <div class="fld wide"><label for="sQ">시험지 <i class="req">*</i> <small>(질문 파일 JSONL · CSV, 한 줄에 질문 + 정답)</small></label><div class="qbox"><input class="mono" id="sQ" aria-required="true" spellcheck="false" autocomplete="off" aria-describedby="sQh"><span class="qg mono" id="sQg" aria-hidden="true"></span><button type="button" class="qdir" id="sPick" title="파일 찾기" aria-label="파일 찾기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div><small class="bad" id="sQh" role="status"></small></div>
           <label>질문 개수<input id="sLim" inputmode="numeric" autocomplete="off" aria-describedby="sLimH"><small class="pbn" id="sLimH" role="status"></small></label>
           <label class="ck wide"><input type="checkbox" id="sClar"><span><b>되묻기 켜기</b><small id="sClarH"></small></span></label>
           <p class="note wide">문서에서 질문 자동 생성 · 저장한 세트는 준비 중이에요.</p>
@@ -702,6 +707,19 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
     </div>
   </div>
   <div class="status"><span id="sb1">대기 · 결과 파일 읽음</span><span id="sbF"></span><span class="r" id="sbE"></span><span id="sbV"></span></div>
+  <dialog class="ask badd" id="bAdd" aria-labelledby="bAddT">
+    <form class="form" id="bForm" novalidate><h2 id="bAddT">봇 추가</h2>
+     <p>봇을 올리는 게 아니라 주소만 적어 둬요. 봇은 켜져 있어야 해요.</p>
+     <label><span>이름 <i class="req">*</i></span><input name="name" required maxlength="60" autocomplete="off" placeholder="예: 보험 상담 봇"></label>
+     <label><span>봇 주소 <i class="req">*</i></span><input class="mono" name="url" required maxlength="500" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000/chat"></label>
+     <label>버전<input name="version" maxlength="60" autocomplete="off" placeholder="비워 두면 v1"></label>
+     <details class="conn"><summary>더 보기 <small>키가 필요하거나 답 모양이 다른 봇</small></summary><div>
+      <label>질문을 보낼 칸<input class="mono" name="question" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 message"></label>
+      <label>답이 오는 칸<input class="mono" name="answer" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 answer"></label>
+      <label class="wide">키 이름<input class="mono" name="key" maxlength="100" autocomplete="off" spellcheck="false" placeholder="예: MY_BOT_KEY"><small>키 값은 적지 마세요. 값은 .env에 두고, 여기엔 그 이름만 적어요</small></label></div></details>
+     <p class="smsg bad" id="bMsg" role="alert"></p>
+     <div class="acts"><button type="button" class="btn" id="bNo">취소</button><button type="submit" class="btn" id="bOk">추가</button></div></form>
+  </dialog>
   <dialog class="ask" id="rAsk" aria-labelledby="rAskT" aria-describedby="rAskP">
     <h2 id="rAskT"></h2><ul class="mono" id="rAskL"></ul>
     <p id="rAskP">목록에서 빠지고, 파일은 data/runs/.trash 폴더로 옮겨 둬요.</p>
@@ -1094,7 +1112,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
 {let last=null,busy=false;const PGL2=n=>n+"쪽";
  const api=()=>window.pywebview&&window.pywebview.api;
  window.askView=()=>{const S=DATA&&DATA.setup,sel=$("askBot");
-  if(S&&!sel.options.length)sel.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+  if(S&&!sel.options.length)sel.innerHTML=botOpts();
   const qs=(DATA&&DATA.questionSets||[])[0];
   $("sugg").setAttribute("role","group");$("sugg").setAttribute("aria-label","시험지의 앞 질문");$("sugg").innerHTML=qs?qs.rows.slice(0,3).map(r=>`<button type="button">${esc(r.text||"")}</button>`).join(""):"";
   $("askq").placeholder=qs&&qs.rows[0]?"예: "+(qs.rows[0].text||""):"봇에게 물을 질문을 적어 주세요";
@@ -1113,7 +1131,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
    <div class="acts"><button type="button" class="tbtn" id="askRe">다시 묻기</button><button type="button" class="tbtn" disabled title="준비 중">시험지에 추가 (준비 중)</button><span class="mono" style="color:var(--dim);font-size:12px;margin-left:auto">${r.verdict?esc((TYK[r.type]||r.type||"")+" · 규칙 채점 · "+r.setPath):"정답 없음"}</span></div></div>`};
  const go=async()=>{const q=$("askq").value.trim();if(!q||busy||!api())return;busy=true;window.askView();
   $("askout").innerHTML='<p class="note">봇에게 묻는 중…</p>';
-  try{last=await api().ask_bot({bot:$("askBot").value,question:q});show(last)}finally{busy=false;window.askView()}};
+  try{last=await api().ask_bot({full:(DATA.setup.bots[+$("askBot").value]||{}).full,question:q});show(last)}finally{busy=false;window.askView()}};
  $("askf").addEventListener("submit",e=>{e.preventDefault();go()});
  $("askout").addEventListener("click",e=>{if(e.target.id==="askRe")go()});
  addEventListener("pywebviewready",()=>window.askView());}
@@ -1272,8 +1290,21 @@ addEventListener("pywebviewready",()=>{const api=window.pywebview.api;document.d
  addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="KeyB"&&$("opt").hidden){e.preventDefault();set(!B.classList.contains("folded"))}})}
 /* ---- 새 검사 (#235): 진짜 봇 목록 · 키 상태 · 실행될 명령 ---- */
 const qp=s=>/\s/.test(s)?'"'+s+'"':s;let RUNNING=false;
+/* 봇 목록: 이름과 버전만. 둘 다 같은 봇이 있을 때만 파일 이름을 붙여 구분한다 */
+const botTxt=b=>(b.example?"예시 · ":"")+b.name+" · "+b.version;
+function botOpts(){const B=DATA.setup.bots,t=B.map(botTxt);return t.map((x,k)=>`<option value="${k}">${esc(t.filter(y=>y===x).length>1?x+" ("+B[k].file+")":x)}</option>`).join("")||'<option value="">아직 봇이 없어요</option>'}
+/* 봇 추가: 새 봇을 고른 채로 두고, 직접 묻기에서 고른 봇은 그대로 둔다 */
+function botSet(bots,full){const a=$("askBot"),was=DATA.setup.bots[+a.value],at=f=>Math.max(0,bots.findIndex(b=>b.full===f));DATA.setup.bots=bots;
+ $("sBot").innerHTML=botOpts();$("sBot").value=String(at(full));if(a.options.length){a.innerHTML=botOpts();a.value=String(at(was?was.full:full))}pfFill();setupFill()}
+{const D=$("bAdd"),F=$("bForm"),E=$("bMsg"),can=()=>{$("bNew").disabled=!(window.pywebview&&window.pywebview.api)};can();addEventListener("pywebviewready",can);
+ $("bNew").addEventListener("click",()=>{F.reset();E.textContent="";F.querySelector("details").open=false;D.showModal();F.elements.name.focus()});$("bNo").addEventListener("click",()=>D.close());
+ F.addEventListener("submit",async e=>{e.preventDefault();if($("bOk").disabled)return;$("bOk").disabled=true;E.textContent="";
+  try{const r=await window.pywebview.api.add_bot(Object.fromEntries(new FormData(F)));if(!r.ok){E.textContent=r.error;return}
+   D.close();botSet(r.bots,r.full);$("sBotM").textContent="봇을 추가했어요. 직접 묻기에서 한 번 물어보면 연결됐는지 알 수 있어요"}
+  catch(x){E.textContent="추가하지 못했어요. 창을 다시 열어 주세요"}finally{$("bOk").disabled=false}});
+ $("sBot").addEventListener("change",()=>{$("sBotM").textContent=""})}
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
- if(!bs.options.length){bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||'<option value="">봇 설정 없음</option>';
+ if(!bs.options.length){bs.innerHTML=botOpts();
   const j0=DATA.keys.OPENAI_API_KEY?S.defaultJudge:"m0";$("sJudge").innerHTML=S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}</option>`).join("")+'<option disabled>문서 근거로 채점 (준비 중)</option>';pfFill()}
  pfBtn();setupFill()}
 function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j),clar=$("sClar").checked;
@@ -1289,7 +1320,7 @@ function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge")
  $("sNote").textContent=(llm?"AI 채점"+(clar?"과 되묻기 판단":"")+"에 OpenAI 키로 비용이 들어요 · ":clar?"규칙 채점이지만 되묻기 판단에 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
  const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||L.bad||RUNNING;go.textContent=RUNNING?"검사 중…":"검사 시작하고 실시간 보기 →";
  $("sBot").title=b?$("sBot").selectedOptions[0].textContent:"";
- $("sWhy").textContent=RUNNING?"":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 설정 파일이 없어요":!q?"질문 파일을 골라 주세요":L.bad?"질문 개수를 고쳐 주세요":""}
+ $("sWhy").textContent=RUNNING?"":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 추가를 눌러 봇을 넣어 주세요":!q?"시험지를 골라 주세요":L.bad?"질문 개수를 고쳐 주세요":""}
 /* 응답 대기: 파일에 값이 없으면 기본(240초)을 보이고, 검사를 시작할 때 적는다. 예시 봇은 못 고쳐서 실제 값(없으면 120초)만 보인다 */
 const WAITS=[30,60,120,240,600],WAIT0=240;let WAITB="";
 function waitFill(b){const el=$("sWait"),v=b?b.timeoutSec||(b.example?120:WAIT0):WAIT0,key=b?b.full+"|"+v:"";if(el.options.length&&WAITB===key)return;WAITB=key;
@@ -1314,8 +1345,8 @@ $("pfSave").addEventListener("click",pfSave);$("sBot").addEventListener("change"
 /* 검사 시작 (#237): marker run을 창 뒤에서 돌리고, 끝나면 그 결과를 검사 목록 맨 앞에 더한다 */
 async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING)return;
  if(!await pfSave()){M.className="smsg bad";M.textContent="봇 설명서를 저장하지 못해서 시작하지 않았어요";return}
- if(!await waitSave()){M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}
- const r=await api.start_check({bot:$("sBot").value,questions:$("sQ").value,judge:$("sJudge").value,limit:limFill().n,clarify:$("sClar").checked});
+ if(!await waitSave()){$("conn").open=true;M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}
+ const r=await api.start_check({full:(pfBot()||{}).full,questions:$("sQ").value,judge:$("sJudge").value,limit:limFill().n,clarify:$("sClar").checked});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
  LASTQ=$("sQ").value.trim(); RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";
  const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");if(st.running||!st.hasResult)liveDraw(st);

@@ -22,6 +22,7 @@ import contextlib
 import filecmp
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,7 @@ from datetime import datetime
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from judge.run_m0 import (
     VERDICT_TO_BINARY,
@@ -432,6 +434,90 @@ def _write_bot(f: Path, key: str, value) -> dict | None:
     return None
 
 
+KEY_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,59}")  # .env에 적는 이름 모양
+
+
+def _bot_config(form) -> dict:
+    """봇 추가 창에 적은 값 → 봇 설정. 값이 이상하면 ValueError(화면에 보일 문구, 적은 값은 넣지 않음)."""
+    form = form if isinstance(form, dict) else {}
+    v = {k: " ".join(x.split()) for k, x in form.items() if isinstance(x, str)}
+    name, version, url = v.get("name"), v.get("version") or "v1", v.get("url")
+    if not name:
+        raise ValueError("봇 이름을 적어 주세요")
+    if len(name) > 60 or len(version) > 60:
+        raise ValueError("이름과 버전은 60자까지 적을 수 있어요")
+    if not url:
+        raise ValueError("봇 주소를 적어 주세요")
+    try:
+        u = urlsplit(url)
+        good = u.scheme in ("http", "https") and u.hostname and " " not in url
+        _ = u.port  # 포트가 숫자가 아니면 ValueError
+    except ValueError:
+        good = False
+    if not good:
+        raise ValueError(
+            "봇 주소는 http:// 또는 https://로 시작해요. 예: http://localhost:8000/chat"
+        )
+    if u.username or u.password:
+        raise ValueError("주소에 아이디나 비밀번호를 넣지 마세요")
+    bot = {"name": name, "version": version, "url": url}
+    if v.get("key"):
+        if not KEY_NAME.fullmatch(v["key"]):
+            raise ValueError(
+                "키 값이 아니라 .env에 적은 이름을 적어 주세요. 예: MY_BOT_KEY"
+            )
+        bot["headers"] = {"Authorization": f"Bearer ${{{v['key']}}}"}
+    bot["request"] = {"question_field": v.get("question") or "message"}
+    if v.get("answer"):
+        bot["response"] = {"answer_path": v["answer"]}
+    return bot
+
+
+def add_bot(form, bots_dir=None, base: Path | None = None) -> dict:
+    """새 검사의 "봇 추가" (#346): base/bots/에 봇 설정 파일을 만들고 새 봇 목록을 돌려준다.
+
+    키 값은 받지 않는다 (.env에 적은 이름만). 있는 파일은 덮어쓰지 않는다.
+    bots/는 레포에서 .gitignore라 커밋에 딸려 가지 않는다."""
+    from marker_cli import BOTS_FOLDER
+
+    base = _places().base if base is None else base
+    try:
+        bot = _bot_config(form)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    same = (bot["name"], bot["version"])
+    if any((b["name"], b["version"]) == same for b in bot_options(bots_dir, base)):
+        return {
+            "ok": False,
+            "error": "이름과 버전이 같은 봇이 이미 있어요. 버전을 다르게 적어 주세요",
+        }
+    folder = base / BOTS_FOLDER
+    stem = re.sub(r"[^\w.-]+", "-", "-".join(same)).strip("-.") or "bot"
+    f, n = folder / f"{stem}.json", 2
+    while f.exists():
+        f, n = folder / f"{stem}-{n}.json", n + 1
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with f.open("x", encoding="utf-8") as fp:
+            fp.write(json.dumps(bot, ensure_ascii=False, indent=2) + "\n")
+    except OSError:
+        return {"ok": False, "error": f"{BOTS_FOLDER} 폴더에 저장하지 못했어요"}
+    return {"ok": True, "full": str(f), "bots": bot_options(bots_dir, base)}
+
+
+def _picked_bot(bots: list[dict], opts: dict) -> dict:
+    """화면에서 고른 봇. 파일 경로(full)로 찾는다: 창을 연 뒤 봇 파일이 늘면 번호가 밀려 다른 봇에 묻게 된다."""
+    if opts.get("full"):
+        bot = next((b for b in bots if b["full"] == opts["full"]), None)
+        if bot is None:
+            raise ValueError("봇 설정 파일이 없어졌어요. 창을 다시 열어 주세요")
+        return bot
+    try:
+        return bots[int(opts.get("bot"))]
+    except (TypeError, ValueError, IndexError):
+        raise ValueError("봇을 골라 주세요") from None
+
+
 def setup_options(bots_dir=None) -> dict:
     """새 검사 화면(#235)에 넣는 값: 봇 목록 · 고를 수 있는 채점기 · 기본 모델 (marker run과 같은 값)."""
     from pipeline.run import (
@@ -761,9 +847,9 @@ def ask_once(
         return {"ok": False, "error": "질문을 적어 주세요"}
     bots = bot_options(bots_dir, base)
     try:
-        b = bots[int(opts.get("bot"))]
-    except (TypeError, ValueError, IndexError):
-        return {"ok": False, "error": "봇을 골라 주세요"}
+        b = _picked_bot(bots, opts)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
     try:
         bot = load_bot(Path(b["full"]))
         r = (asker or ask)(bot, text, env=env)
@@ -888,10 +974,7 @@ class CheckRunner:
         from pipeline.run import JUDGES, default_out_dir
 
         bots = bot_options(self.bots_dir, self.here.base)
-        try:
-            bot = bots[int(opts.get("bot"))]
-        except (TypeError, ValueError, IndexError):
-            raise ValueError("봇을 골라 주세요") from None
+        bot = _picked_bot(bots, opts)
         q = str(opts.get("questions") or "").strip()
         if not q:
             raise ValueError("질문 파일을 적어 주세요")
@@ -1191,6 +1274,10 @@ class WindowApi:
     def save_profile(self, full, profile):
         r = self._runner
         return save_profile(str(full), profile, r.bots_dir, r.here.base)
+
+    def add_bot(self, form):
+        r = self._runner
+        return add_bot(form, r.bots_dir, r.here.base)
 
     def save_timeout(self, full, seconds):
         r = self._runner

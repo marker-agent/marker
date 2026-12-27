@@ -1761,3 +1761,133 @@ def test_runs_밖의_파일과_이름이_어긋난_줄은_안_지운다(tmp_path
     r = api.delete_runs([{"i": 0, "name": "b"}])
     assert r["n"] == 0 and "목록이 바뀌었어요" in r["error"]
     assert (runs / "a" / "verdicts.jsonl").is_file()
+
+
+# ── 검사할 봇 고르기 · 봇 추가 (#346) ──
+def test_봇_추가는_bots에_설정_파일을_만들고_목록에_바로_넣는다(tmp_path):
+    from connect.http_bot import _parse, build_request
+    from connect.run_ask import load_bot
+    from ui.dashboard import add_bot
+
+    dirs = ((tmp_path / "bots", False),)
+    got = add_bot(
+        {"name": " 보험 봇 ", "url": "http://localhost:8000/chat"}, dirs, tmp_path
+    )
+    f = tmp_path / "bots" / "보험-봇-v1.json"
+    assert got["ok"] and got["full"] == str(f)
+    assert [(b["name"], b["version"], b["full"]) for b in got["bots"]] == [
+        ("보험 봇", "v1", str(f))
+    ]
+    assert json.loads(build_request(load_bot(f), "질문", {})[0]) == {"message": "질문"}
+
+    form = {
+        "name": "../../밖",
+        "version": "v2",
+        "url": "https://bot.test/ask",
+        "question": "query",
+        "answer": "data.reply",
+        "key": "MY_BOT_KEY",
+    }
+    got = add_bot(form, dirs, tmp_path)
+    bot = load_bot(Path(got["full"]))
+    assert Path(got["full"]).parent == tmp_path / "bots"  # 이름으로 폴더를 못 벗어난다
+    body, headers = build_request(bot, "질문", {"MY_BOT_KEY": "k"})
+    assert json.loads(body) == {"query": "질문"}
+    assert headers["Authorization"] == "Bearer k"
+    raw = '{"data":{"reply":"답"}}'.encode()
+    assert _parse(raw, bot["response"])["answer"] == "답"
+
+
+def test_봇_추가는_이상한_값을_안_받고_있는_파일을_안_덮는다(tmp_path):
+    from ui.dashboard import add_bot
+
+    dirs = ((tmp_path / "bots", False),)
+    ok = {"name": "a b", "url": "http://localhost:1/chat"}
+    for bad in (
+        None,
+        {},
+        {**ok, "name": " "},
+        {**ok, "url": ""},
+        {**ok, "url": "localhost:8000/chat"},
+        {**ok, "url": "file:///c:/x"},
+        {**ok, "url": "http://localhost:포트/"},
+        {**ok, "url": "http://id:pw@localhost/"},
+        {**ok, "name": "가" * 61},
+    ):
+        assert not add_bot(bad, dirs, tmp_path)["ok"], bad
+    secret = add_bot({**ok, "key": "sk-secret-123"}, dirs, tmp_path)
+    assert not secret["ok"] and "secret" not in secret["error"]
+    assert not (tmp_path / "bots").exists()
+
+    first = Path(add_bot(ok, dirs, tmp_path)["full"])
+    before = first.read_bytes()
+    assert not add_bot(ok, dirs, tmp_path)["ok"]  # 이름과 버전이 같은 봇
+    second = add_bot({**ok, "name": "a-b"}, dirs, tmp_path)  # 파일 이름만 겹침
+    assert Path(second["full"]).name == "a-b-v1-2.json"
+    assert first.read_bytes() == before
+
+
+def test_고른_봇은_번호가_밀려도_그_봇이다(tmp_path):
+    from ui.dashboard import _picked_bot, add_bot, bot_options
+
+    dirs = ((tmp_path / "bots", False),)
+    url = "http://localhost:1/chat"
+    mine = add_bot({"name": "나", "url": url}, dirs, tmp_path)["full"]
+    add_bot({"name": "가", "url": url}, dirs, tmp_path)
+    bots = bot_options(dirs, tmp_path)
+    assert bots[0]["full"] != mine
+    assert _picked_bot(bots, {"full": mine, "bot": "0"})["name"] == "나"
+    with pytest.raises(ValueError):
+        _picked_bot(bots, {"full": str(tmp_path / "없음.json"), "bot": "0"})
+
+
+BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
+ const o={},$=i=>document.getElementById(i),B=(name,version,full)=>({name,version,full,file:full,path:"bots/"+full,url:"http://"+full,headers:[],example:false,profile:{}}),sent=[];
+ const txt=()=>[...$("sBot").options].map(x=>x.textContent),two=[B("나","v1","b.json"),B("다","v1","c.json")];
+ window.pywebview={api:{add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
+ DATA.setup.bots=two;$("sBot").innerHTML="";$("askBot").innerHTML="";location.hash="ask";route();$("askBot").value="1";location.hash="setup";route();dispatchEvent(new Event("pywebviewready"));
+ o.list=txt();o.conn=[$("conn").open,$("conn").contains($("sUrl")),$("conn").contains($("sWait")),$("conn").contains($("sHead")),$("conn").contains($("sBot"))];
+ o.req=[...document.querySelectorAll("#v-setup .form label .req,#bForm label .req")].map(e=>e.parentNode.childNodes[0].textContent.trim());
+ $("bNew").click();o.open=$("bAdd").open;const F=$("bForm"),go=async u=>{F.elements.name.value="가";F.elements.url.value=u;F.requestSubmit();await new Promise(r=>setTimeout(r,20))};
+ await go("x");o.bad=[$("bAdd").open,$("bMsg").textContent,F.elements.name.value];await go("http://a");
+ o.added=[$("bAdd").open,txt(),$("sBot").selectedOptions[0].textContent,$("sUrl").value,$("askBot").selectedOptions[0].textContent];o.sent=Object.keys(sent[1]).sort();
+ await startCheck();DATA.setup.bots=[B("가","v1","a.json"),B("가","v1","d.json")];$("sBot").innerHTML=botOpts();o.twins=txt();
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300))</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골라진다(tmp_path):
+    import html as h
+
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(page.replace("</body>", BOT_PICK_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--window-size=1320,900",
+            "--virtual-time-budget=20000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["list"] == ["나 · v1", "다 · v1"]
+    assert o["conn"] == [False, True, True, True, False]  # 연결 정보는 접혀 있다
+    assert o["req"] == ["검사할 봇", "시험지", "이름", "봇 주소"]
+    assert o["open"] is True and o["bad"] == [True, "주소 오류", "가"]
+    # 새 봇이 골라지고, 직접 묻기에서 고른 봇은 번호가 밀려도 그대로다
+    names = ["가 · v1", "나 · v1", "다 · v1"]
+    assert o["added"] == [False, names, "가 · v1", "http://a.json", "다 · v1"]
+    assert o["sent"] == ["answer", "key", "name", "question", "url", "version"]
+    assert o["start"] == "a.json"
+    assert o["twins"] == ["가 · v1 (a.json)", "가 · v1 (d.json)"]

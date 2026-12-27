@@ -2707,5 +2707,100 @@ rep(
 </style>""",
 )
 
+# ── 검사할 봇 (#346): 파일이 아니라 봇을 고른다. 연결 정보는 접어 두고, 봇 추가 창이 bots/에 설정 파일을 만든다 ──
+rep(
+    '<legend><span>봇</span><span class="mono" id="sBotF"></span></legend>\n'
+    '          <label class="wide">봇 파일<select id="sBot"></select></label>\n'
+    "          <label>연결 방식<select disabled><option>주소로 연결 (REST API)</option></select></label>\n",
+    "<legend><span>봇</span></legend>\n"
+    '          <div class="fld wide"><label for="sBot">검사할 봇 <i class="req">*</i></label>'
+    '<div class="botrow"><select id="sBot" required></select>'
+    '<button type="button" class="tbtn" id="bNew">봇 추가</button></div>'
+    '<small class="pbn" id="sBotM" role="status"></small></div>\n'
+    '          <details class="conn wide" id="conn"><summary>연결 정보 '
+    "<small>봇 주소 · 응답 대기 · 인증 정보</small></summary><div>\n"
+    "          <label>연결 방식<select disabled><option>주소로 연결 (REST API)</option></select></label>\n",
+)
+rep(
+    '<input class="mono" id="sHead" readonly></label>\n',
+    '<input class="mono" id="sHead" readonly></label>\n'
+    '          <p class="note wide">설정 파일 <span class="mono" id="sBotF"></span></p></div></details>\n',
+)
+rep(
+    '<label for="sQ">질문 파일 <small>(JSONL · CSV, 한 줄에 질문 + 정답)</small></label>',
+    '<label for="sQ">시험지 <i class="req">*</i> <small>(질문 파일 JSONL · CSV, 한 줄에 질문 + 정답)</small></label>',
+)
+rep('<input class="mono" id="sQ" ', '<input class="mono" id="sQ" aria-required="true" ')
+rep(
+    '아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요.</p></div></div>\n      <form',
+    '아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요. '
+    '<i class="req">*</i> 표시는 꼭 필요한 칸이에요.</p></div></div>\n      <form',
+)
+rep('"질문 파일을 골라 주세요"', '"시험지를 골라 주세요"')
+rep('"봇 설정 파일이 없어요"', '"봇 추가를 눌러 봇을 넣어 주세요"')
+rep(
+    '  <dialog class="ask" id="rAsk"',
+    """  <dialog class="ask badd" id="bAdd" aria-labelledby="bAddT">
+    <form class="form" id="bForm" novalidate><h2 id="bAddT">봇 추가</h2>
+     <p>봇을 올리는 게 아니라 주소만 적어 둬요. 봇은 켜져 있어야 해요.</p>
+     <label><span>이름 <i class="req">*</i></span><input name="name" required maxlength="60" autocomplete="off" placeholder="예: 보험 상담 봇"></label>
+     <label><span>봇 주소 <i class="req">*</i></span><input class="mono" name="url" required maxlength="500" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000/chat"></label>
+     <label>버전<input name="version" maxlength="60" autocomplete="off" placeholder="비워 두면 v1"></label>
+     <details class="conn"><summary>더 보기 <small>키가 필요하거나 답 모양이 다른 봇</small></summary><div>
+      <label>질문을 보낼 칸<input class="mono" name="question" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 message"></label>
+      <label>답이 오는 칸<input class="mono" name="answer" maxlength="100" autocomplete="off" spellcheck="false" placeholder="비워 두면 answer"></label>
+      <label class="wide">키 이름<input class="mono" name="key" maxlength="100" autocomplete="off" spellcheck="false" placeholder="예: MY_BOT_KEY"><small>키 값은 적지 마세요. 값은 .env에 두고, 여기엔 그 이름만 적어요</small></label></div></details>
+     <p class="smsg bad" id="bMsg" role="alert"></p>
+     <div class="acts"><button type="button" class="btn" id="bNo">취소</button><button type="submit" class="btn" id="bOk">추가</button></div></form>
+  </dialog>
+  <dialog class="ask" id="rAsk\"""",
+)
+rep(
+    'bs.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.file)} · ${esc(b.name)} ${esc(b.version)}</option>`).join("")||\'<option value="">봇 설정 없음</option>\';',
+    "bs.innerHTML=botOpts();",
+)
+rep(
+    'sel.innerHTML=S.bots.map((b,k)=>`<option value="${k}">${b.example?"예시 · ":""}${esc(b.name)} ${esc(b.version)}</option>`).join("")||\'<option value="">봇 설정 없음</option>\';',
+    "sel.innerHTML=botOpts();",
+)
+rep(
+    "function setupView(){",
+    """/* 봇 목록: 이름과 버전만. 둘 다 같은 봇이 있을 때만 파일 이름을 붙여 구분한다 */
+const botTxt=b=>(b.example?"예시 · ":"")+b.name+" · "+b.version;
+function botOpts(){const B=DATA.setup.bots,t=B.map(botTxt);return t.map((x,k)=>`<option value="${k}">${esc(t.filter(y=>y===x).length>1?x+" ("+B[k].file+")":x)}</option>`).join("")||'<option value="">아직 봇이 없어요</option>'}
+/* 봇 추가: 새 봇을 고른 채로 두고, 직접 묻기에서 고른 봇은 그대로 둔다 */
+function botSet(bots,full){const a=$("askBot"),was=DATA.setup.bots[+a.value],at=f=>Math.max(0,bots.findIndex(b=>b.full===f));DATA.setup.bots=bots;
+ $("sBot").innerHTML=botOpts();$("sBot").value=String(at(full));if(a.options.length){a.innerHTML=botOpts();a.value=String(at(was?was.full:full))}pfFill();setupFill()}
+{const D=$("bAdd"),F=$("bForm"),E=$("bMsg"),can=()=>{$("bNew").disabled=!(window.pywebview&&window.pywebview.api)};can();addEventListener("pywebviewready",can);
+ $("bNew").addEventListener("click",()=>{F.reset();E.textContent="";F.querySelector("details").open=false;D.showModal();F.elements.name.focus()});$("bNo").addEventListener("click",()=>D.close());
+ F.addEventListener("submit",async e=>{e.preventDefault();if($("bOk").disabled)return;$("bOk").disabled=true;E.textContent="";
+  try{const r=await window.pywebview.api.add_bot(Object.fromEntries(new FormData(F)));if(!r.ok){E.textContent=r.error;return}
+   D.close();botSet(r.bots,r.full);$("sBotM").textContent="봇을 추가했어요. 직접 묻기에서 한 번 물어보면 연결됐는지 알 수 있어요"}
+  catch(x){E.textContent="추가하지 못했어요. 창을 다시 열어 주세요"}finally{$("bOk").disabled=false}});
+ $("sBot").addEventListener("change",()=>{$("sBotM").textContent=""})}
+function setupView(){""",
+)
+# 고른 봇은 번호가 아니라 파일로 넘긴다 (창을 연 뒤 봇 파일이 늘면 번호가 밀린다)
+rep(
+    'api.start_check({bot:$("sBot").value,',
+    "api.start_check({full:(pfBot()||{}).full,",
+)
+rep(
+    'ask_bot({bot:$("askBot").value,',
+    'ask_bot({full:(DATA.setup.bots[+$("askBot").value]||{}).full,',
+)
+# 접혀 있는 응답 대기를 저장하지 못하면 펴서 까닭을 보인다
+rep(
+    "if(!await waitSave()){M.className",
+    'if(!await waitSave()){$("conn").open=true;M.className',
+)
+rep(
+    "</style>",
+    """.req{font-style:normal;color:var(--red)}.botrow{display:flex;gap:8px}.botrow select{flex:1;min-width:0}.botrow .tbtn{flex:none;display:inline-flex;align-items:center}
+.conn summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content;max-width:100%}.conn summary small{color:var(--dim);font-size:11.5px}.conn summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:3px}.conn>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:12px}.conn .note{margin:0;overflow-wrap:anywhere}
+.badd{width:min(520px,calc(100% - 48px));max-height:calc(100% - 48px);overflow:auto}.badd .form{margin:0;gap:14px;grid-template-columns:minmax(0,1fr)}.badd .form input{width:100%;box-sizing:border-box}.badd .acts{margin-top:4px}.badd .smsg{color:var(--red)}.badd .smsg:empty{display:none}#bNo{background:none;border:1px solid var(--hair2);color:var(--ink)}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
