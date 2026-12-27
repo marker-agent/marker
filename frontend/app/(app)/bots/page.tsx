@@ -5,6 +5,7 @@ import { latestDone, newestFirst, percent } from "@/lib/runs";
 import NewBot from "@/components/NewBot";
 import { PageLink } from "@/components/PageSwap";
 import RunStatusLabel, { RunLink } from "@/components/RunStatus";
+import AgainIcon from "@/components/AgainIcon";
 import ui from "@/components/ui.module.css";
 
 export const metadata = { title: "내 봇 · MARKER" };
@@ -86,7 +87,7 @@ export default async function BotsPage() {
                           className={ui.go}
                           aria-label={`${run.botName} ${run.botVersion} 다시 검사`}
                         >
-                          다시 검사 →
+                          다시 검사 <AgainIcon />
                         </PageLink>
                       )}
                       <RunLink run={run} />

@@ -101,6 +101,28 @@
   }
 }
 
+.again {
+  margin-left: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .go:hover > .again,
+  .go:focus-visible > .again {
+    animation: again 0.6s ease-in-out;
+  }
+}
+
+@keyframes again {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* 한 줄에 여러 개일 때 주로 누르는 것 */
 .goMain {
   composes: go;

@@ -30,12 +30,6 @@
   line-height: 1.55;
 }
 
-.sample {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-ink-muted);
-}
-
 @media (max-width: 900px) {
   .desk {
     padding: 0;

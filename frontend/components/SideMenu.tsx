@@ -94,9 +94,15 @@ export default function SideMenu() {
   return (
     <aside className={styles.side}>
       <div className={styles.inner}>
-        <PageLink href="/" className={styles.logo}>
-          MARKER<b>.</b>
-        </PageLink>
+        <div className={styles.top}>
+          <PageLink href="/" className={styles.logo}>
+            MARKER<b>.</b>
+          </PageLink>
+          {/* 가짜 데이터로 볼 때는 숫자가 진짜 점수처럼 보이지 않게 꼭 알려 줘요 */}
+          {process.env.NEXT_PUBLIC_USE_FAKE === "true" && (
+            <span className={styles.sample}>예시 데이터</span>
+          )}
+        </div>
 
         <nav ref={nav} aria-label="주 메뉴" className={styles.nav}>
           {GROUPS.map((group) => (
