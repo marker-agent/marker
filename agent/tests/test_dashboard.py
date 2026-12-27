@@ -1585,7 +1585,7 @@ def test_형광펜은_칠할_곳이_있을_때만_색_설명과_함께(tmp_path)
 
 
 MARK_JS = """<script>addEventListener("load",()=>{location.hash="results";setTimeout(()=>{
- const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:m("#mkR").map(x=>x[1]),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
+ const m=s=>[...document.querySelectorAll(s+" mark")].map(e=>[e.className,e.textContent]),o={a:m("#rowsR .a"),g:m("#rowsR .g"),key:["dark","light"].map(t=>{document.documentElement.dataset.theme=t;return[...document.querySelectorAll("#mkR mark")].map(e=>e.innerText)}),hidden:document.getElementById("mkR").hidden,text:(document.querySelector("#rowsR .a")||{}).textContent};
  liveDraw({running:false,done:true,hasResult:true,lines:[],outDir:"x",asked:1,judged:1,meta:{total:1},items:DATA.runs[0].items.map(x=>({...x,judged:true}))});o.live=m("#feed");
  {const F=document.getElementById("feed"),T=i=>document.getElementById(i).textContent,N=(n,extra)=>({running:true,lines:[],outDir:"y",meta:{total:200},current:{id:"z",question:"지금 묻는 질문"},items:Array.from({length:n},(_,i)=>({id:"q"+i,question:"질문 "+i+" 긴 글".repeat(60),answer:"긴 봇 답",gold:"정답 글",reason:"판정 이유",verdict:i%4?"grounded":"contradiction",judged:true})),...extra}),n=()=>F.querySelectorAll("[data-i]").length;
   location.hash="live";route();liveDraw(N(3));const kept=F.querySelector("[data-i]");o.row=[n(),F.querySelector(".now").textContent,F.textContent.includes("판정 이유"),new Set([...F.querySelectorAll(".lr")].map(e=>Math.round(e.offsetHeight))).size];
@@ -1630,7 +1630,7 @@ def test_화면의_봇_답과_정답에_형광펜이_칠해진다(tmp_path):
     assert o["lng"] == [1, True, True, True, 1]
     # 120개여도 최근 50개만 그리고, 위 숫자는 전체를 센다
     assert o["many"] == [50, "70", True, "120/200", "30", 30, True, 0, 50, "70"]
-    assert o["key"] == ["빨강", "노랑"] and o["hidden"] is False
+    assert o["key"] == [["분홍", "노랑"], ["빨강", "노랑"]] and o["hidden"] is False
     assert "<b>" in o["text"]  # 봇 답의 태그는 글자로
 
 

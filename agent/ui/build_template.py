@@ -4252,5 +4252,15 @@ rep(
     'addEventListener("resize",runBar);new ResizeObserver(runBar).observe($("runsT"));',
 )
 
+# 어두운 화면의 형광펜
+rep(
+    ":root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}",
+    '/* 어두운 화면: 진짜 형광펜처럼 글자 전체를 칠하고 글자는 검정. 로고의 연두는 "맞음"처럼 보여서 쓰지 않는다 */\n:root:not([data-theme=light]) mark.mk{color:#111;font-weight:600;border-radius:2px;padding:1px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:#ff8fb1}:root:not([data-theme=light]) mark.mk.extra{background:#ffe94a}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:#6fe3b0}:root[data-theme=light] .ndk,:root:not([data-theme=light]) .nlt{display:none}',
+)
+rep(
+    '<mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note',
+    '<mark class="mk ${c}">${c==="miss"?`<span class="nlt">${esc(n)}</span><span class="ndk">분홍</span>`:esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

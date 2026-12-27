@@ -460,7 +460,8 @@ pre .k{color:var(--good)}
 .fi .turns{margin-top:8px;cursor:default}.fi .turn p{font-size:13.5px}.fi .tk{margin-top:5px;font-size:12px;color:var(--mute)}.fi:not(.open) .turns,.fi.open .tk{display:none}
 mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.mk.miss,:root[data-theme=light] mark.mk.miss{background:rgba(242,107,107,.38);color:var(--ink)}mark.mk.extra,:root[data-theme=light] mark.mk.extra{background:rgba(232,191,106,.42);color:var(--ink)}mark.mk.hit,:root[data-theme=light] mark.mk.hit{background:rgba(70,180,120,.34);color:var(--ink)}
 .mkkey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}.mkkey[hidden]{display:none}
-:root:not([data-theme=light]) mark.mk{color:#f1f1ec;border-radius:0;padding:1px 0}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 70%,#e5304c 70%)}:root:not([data-theme=light]) :is(mark.mk.extra){background:linear-gradient(transparent 70%,#b08400 70%)}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 70%,#0f9f57 70%)}
+/* 어두운 화면: 진짜 형광펜처럼 글자 전체를 칠하고 글자는 검정. 로고의 연두는 "맞음"처럼 보여서 쓰지 않는다 */
+:root:not([data-theme=light]) mark.mk{color:#111;font-weight:600;border-radius:2px;padding:1px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}:root:not([data-theme=light]) :is(mark.mk.miss,mark.mk.wrong){background:#ff8fb1}:root:not([data-theme=light]) mark.mk.extra{background:#ffe94a}:root:not([data-theme=light]) :is(mark.mk.hit,mark.mk.right){background:#6fe3b0}:root[data-theme=light] .ndk,:root:not([data-theme=light]) .nlt{display:none}
 :root[data-theme=light] mark.mk{border-radius:0;padding:1px 0 2px}
 :root[data-theme=light] :is(mark.mk.miss,mark.mk.wrong){background:linear-gradient(transparent 55%,#f0b7b1 55%)}:root[data-theme=light] :is(mark.mk.extra){background:linear-gradient(transparent 55%,#ecd7a0 55%)}:root[data-theme=light] :is(mark.mk.hit,mark.mk.right){background:linear-gradient(transparent 55%,#b3dcc2 55%)}
 .side2 .lb{gap:4px 12px;flex-wrap:wrap}.side2 .lb>span:first-child{overflow-wrap:anywhere}
@@ -955,7 +956,7 @@ function results(){$("v-results").classList.toggle("none",!DATA.runs.length);
  if(!DATA.runs.length){$("rDone").innerHTML='아직 검사 결과가 없어요. <a href="#setup">새 검사</a>에서 시작하면 여기에 나와요.';return}
  const r=DATA.runs[RUN],s=r.summary,st=r.setup;
  $("rT").textContent=r.bots.join(", ")||r.name;
- $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
+ $("mkR").hidden=!r.legend.colors.length;$("mkR").innerHTML=r.legend.colors.map(([c,n,t])=>`<span><mark class="mk ${c}">${c==="miss"?`<span class="nlt">${esc(n)}</span><span class="ndk">분홍</span>`:esc(n)}</mark> ${esc(t)}</span>`).join("")+(r.legend.note?`<span>${esc(r.legend.note)}</span>`:"");
  $("rDone").innerHTML=[r.modified,"답 "+s.n+"개",r.times&&"걸린 시간 "+dur(r.times.totalSeconds)].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")+(st.mixed?'<span class="bad">채점 설정이 섞임</span>':"");
  $("rSetup").innerHTML=[["검사 폴더",r.name],["결과 파일",r.file],["걸린 시간",r.times&&`봇 ${dur(r.times.botSeconds)} · 채점 ${dur(r.times.judgeSeconds)} · 그 밖 ${dur(r.times.otherSeconds)}`],["채점기",judgeName(r.markerVersion)],["모델",st.model],["effort",st.reasoning_effort],["프롬프트",st.prompt],["숫자 대조",st.grep]].filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
  $("rWrong").innerHTML=s.wrong+"<s>/"+s.n+"</s>";$("rWrong").parentElement.classList.toggle("zero",!s.wrong);$("rPart").innerHTML=s.partial+"<s>/"+s.n+"</s>";
