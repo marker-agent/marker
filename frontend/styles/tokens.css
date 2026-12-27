@@ -4,10 +4,10 @@
   /* 포인트 색 (형광펜 · 선택된 메뉴) */
   --color-point: #c6f432;
 
-  /* 형광펜 색: 판정을 나눌 때만 써요 (12/12 영동 결정) */
-  --marker-wrong: var(--color-point); /* 오답 · 모른다고 함 */
+  /* 형광펜 색: 판정을 나눌 때만 써요 (12/12 결정, 12/27 정답 연두 · 오답 연한 빨강으로 바꿈) */
+  --marker-wrong: #ffb4aa; /* 오답 · 모른다고 함 (연한 빨강) */
   --marker-partial: #d8ccfb; /* 부분 답 */
-  --marker-ok: var(--color-chip); /* 맞음 (형광펜 없이 회색) */
+  --marker-ok: var(--color-point); /* 맞음 (형광 연두) */
 
   /* 글자 · 바탕 */
   --color-ink: #141414; /* 기본 글자, 선택된 메뉴 바탕 */
