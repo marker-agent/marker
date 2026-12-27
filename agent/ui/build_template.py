@@ -3697,5 +3697,83 @@ rep(
     'dname=$("dcn").value="";if(!rdocs().list.some(x=>x.d.path===f)){dbot="";dname=$("dcn").value=DOCS().find(d=>d.path===f).name}dgo(f,true)}',
 )
 
+# 봇 고르는 칸에는 봇만 · 정답에 쓴 질문 수는 줄이 맞는 칸 하나로 · 안 붙은 문서는 목록 아래에서
+rep(
+    " let RC={};const inRun=()=>!!dbot&&!!DATA.runs[RUN]&&rbot(DATA.runs[RUN])===dbot;\n const rdocs=()=>{const run=inRun(),r=run?DATA.runs[RUN]:null,l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.n===DNEW.size&&RC.b===dbot&&RC.q===DATA.questionSets)return RC;\n  const mine=dbot?DOCS().filter(d=>d.linked&&d.bots.includes(dbot)):DOCS().filter(d=>!d.linked),loose=dbot?DOCS().filter(d=>!d.linked):[],src=new Set();let none=0,used=[];\n",
+    ' let RC={},AT={},dback="";const inRun=()=>!!dbot&&!!DATA.runs[RUN]&&rbot(DATA.runs[RUN])===dbot;\n /* 직접 추가한 문서가 어느 봇의 것인지: 추가할 때 고른 봇 + 그 봇의 검사가 근거로 쓴 문서 */\n const datt=()=>{const r=DATA.runs,l=DATA.documents;if(AT.r===r&&AT.n===r.length&&AT.l===l)return AT.m;const by=new Map(),m=new Map();\n  r.forEach(x=>{const b=rbot(x);if(!by.has(b))by.set(b,new Set());x.items.forEach(it=>{by.get(b).add(it.goldSource);(it.sources||[]).forEach(s=>by.get(b).add(s.source))})});\n  DOCS().forEach(d=>{if(!d.linked)m.set(d.path,new Set([...(d.bots||[]),...[...by].filter(([,S])=>[...S].some(s=>s&&dhit(d,s))).map(([b])=>b)]))});AT={r,n:r.length,l,m};return m};\n const dfree=()=>{const m=datt();return DOCS().filter(d=>!d.linked&&!m.get(d.path).size)};\n const rdocs=()=>{const run=inRun(),r=run?DATA.runs[RUN]:null,l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.b===dbot&&RC.q===DATA.questionSets&&RC.k===DATA.runs.length)return RC;\n  const at=datt(),mine=dbot?DOCS().filter(d=>(d.bots||[]).includes(dbot)):dfree(),names=new Set(mine.map(d=>dnorm(d.name))),loose=dbot?DOCS().filter(d=>!d.linked&&!mine.includes(d)&&at.get(d.path).has(dbot)):[],src=new Set();let none=0,used=[];\n',
+)
+rep(
+    "  loose.forEach(d=>{if(DNEW.has(d.path)&&!used.includes(d))used.push(d)});\n",
+    "",
+)
+rep(
+    "...mine.filter(d=>!U.has(d)).map(",
+    "...[...mine,...loose.filter(d=>!names.has(dnorm(d.name)))].filter(d=>!U.has(d)).map(",
+)
+rep(
+    "RC={r,l,n:DNEW.size,b:dbot,",
+    "RC={r,l,k:DATA.runs.length,b:dbot,",
+)
+rep(
+    "own=DOCS().filter(d=>!d.linked).length,mr=",
+    "free=dfree().length,mr=",
+)
+rep(
+    '$("dcV").hidden=!B.length;',
+    'if(dbot)dback=dbot;$("dcV").hidden=!B.length||!dbot;$("dcFree").hidden=!dbot||!free;$("dcFree").textContent=`봇에 안 붙은 문서 ${free}개 보기`;',
+)
+rep(
+    'put("dcBot",[...B.map(b=>[b,b]),["",`직접 추가한 문서 (${own}개)`]].map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join(""));$("dcBot").value=dbot;',
+    'put("dcBot",B.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join(""));if(dbot)$("dcBot").value=dbot;',
+)
+rep(
+    '${run&&x.use.length?`<span class="duse">${x.use.some(q=>q.own)?"정답에 쓰임":"봇이 참고함"}</span>`:""}',
+    "",
+)
+rep(
+    '<span class="m">질문 ${x.u}개</span><span>${dst(x)}</span>',
+    "${duN(x)}<span>${dst(x)}</span>",
+)
+rep(
+    " const dvis=()=>",
+    ' const duN=x=>{const n=x.use.filter(q=>q.own).length;return n?`<span>정답에 쓴 질문 ${n}개</span>`:x.use.length?\'<span class="m">봇이 참고만 함</span>\':\'<span class="m" title="정답에 쓰이지 않았어요">–</span>\'};\n const dvis=()=>',
+)
+rep(
+    ".duse{margin-left:8px;padding:2px 7px;border:1px solid var(--hair2);border-radius:4px;font-size:11.5px;color:var(--ink);white-space:nowrap}",
+    ".dlist button{grid-template-columns:minmax(0,1.4fr) 60px 150px minmax(0,1.5fr)}.dcfree{all:unset;cursor:pointer;display:table;margin-top:12px;font-size:13px;color:var(--mute);text-decoration:underline}.dcfree:focus-visible{outline:2px solid var(--lime)}",
+)
+rep(
+    '<button type="button" class="tbtn" id="dcFx">연결 끊기</button></div>',
+    '<button type="button" class="tbtn" id="dcFx">연결 끊기</button><button type="button" class="tbtn" id="dcBack">돌아가기</button></div>',
+)
+rep(
+    '$("dcF").hidden=!dbot;X.hidden=!f;',
+    '$("dcF").hidden=!dbot&&!dback;L.hidden=!dbot;$("dcBack").hidden=!!dbot;X.hidden=!f;',
+)
+rep(
+    'put("dcFT",!f?',
+    'put("dcFT",!dbot?"<b>어느 봇에도 안 붙은 문서예요.</b> 예전에 넣었지만 아직 어떤 봇의 검사에도 쓰이지 않았어요.":!f?',
+)
+rep(
+    ' $("dcBot").addEventListener("change",e=>{dbot=e.target.value;',
+    ' $("dcFree").addEventListener("click",()=>{dbot="";dname=$("dcn").value="";dgo(null,false);drawDocs();document.querySelector(".main").scrollTop=0});$("dcBack").addEventListener("click",()=>{$("dcBot").value=dback;$("dcBot").dispatchEvent(new Event("change"))});\n $("dcBot").addEventListener("change",e=>{dbot=e.target.value;',
+)
+rep(
+    "await api.add_documents()",
+    'await api.add_documents(dbot||"")',
+)
+rep(
+    'dbot="";dname=$("dcn").value=DOCS().find(d=>d.path===f).name}',
+    'dbot=[...(datt().get(f)||[])][0]||"";drun=DATA.runs[RUN];dname=$("dcn").value=DOCS().find(d=>d.path===f).name}',
+)
+rep(
+    '<p class="dcmsg" id="dcNone" hidden>',
+    '<p class="dcmsg" id="dcNone" hidden>',
+)
+rep(
+    '<p class="m" id="dcMore"></p><p class="m" id="dcNo"></p><h2 ',
+    '<button type="button" class="dcfree" id="dcFree" hidden></button><p class="m" id="dcMore"></p><p class="m" id="dcNo"></p><h2 ',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

@@ -922,7 +922,7 @@ def document_files(base: Path | None = None) -> list[dict]:
     """문서 화면: base/data/ 아래 PDF 목록 (결과 폴더 data/runs/는 빼고). 여기서는 이름만, 읽기는 read_document."""
     base = _places().base if base is None else base
     root = base / "data"
-    linked = _linked_docs(base)
+    linked, owners = _linked_docs(base), _doc_bots(base)
     if not root.is_dir():
         return [*linked]
     return [
@@ -930,6 +930,7 @@ def document_files(base: Path | None = None) -> list[dict]:
             "name": f.stem,
             "path": f.relative_to(base).as_posix(),
             "dir": f.parent.relative_to(base).as_posix(),
+            **owners.get(f.relative_to(base).as_posix(), {}),
         }
         for f in sorted(root.rglob("*"))
         if f.suffix.lower() == ".pdf" and "runs" not in f.relative_to(root).parts[:1]
@@ -953,6 +954,29 @@ def _doc_folders(base: Path) -> dict[str, str]:
         return {}
     got = got if isinstance(got, dict) else {}
     return {b: p for b, p in got.items() if isinstance(p, str) and p}
+
+
+def _bots_file(base: Path) -> Path:
+    return base / "data" / ".doc-bots.json"
+
+
+def _doc_bots(base: Path) -> dict[str, dict]:
+    """ "문서 추가"로 넣은 문서가 어느 봇의 것인지: 문서 경로 → {bots: [봇 이름]}. 이 PC에만 남는다."""
+    try:
+        got = json.loads(_bots_file(base).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    got = got if isinstance(got, dict) else {}
+    return {p: {"bots": [str(b) for b in x]} for p, x in got.items() if type(x) is list}
+
+
+def _own_docs(bot: str, paths: list[str], base: Path) -> None:
+    owners = {p: x["bots"] for p, x in _doc_bots(base).items()}
+    for p in paths:
+        owners[p] = list(dict.fromkeys([*owners.get(p, []), bot]))
+    _bots_file(base).write_text(
+        json.dumps(owners, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
 
 
 def _linked_docs(base: Path) -> list[dict]:
@@ -1183,7 +1207,7 @@ def document_find(path: str, q: str, base: Path | None = None) -> dict:
     return {"pages": [p["page"] for p in pages if q in p["text"].lower()]}
 
 
-def add_documents(files, base: Path | None = None) -> dict:
+def add_documents(files, base: Path | None = None, bot: str = "") -> dict:
     """문서 화면의 "문서 추가": 고른 PDF를 base/data/에 복사한다. 원본은 그대로 두고, 있는 파일은 덮어쓰지 않는다.
 
     이름이 같은 문서가 data/ 아래 어디든 있으면 복사하지 않는다 (내용까지 같으면 same, 다르면 errors).
@@ -1233,6 +1257,11 @@ def add_documents(files, base: Path | None = None) -> dict:
             errors.append(
                 {"name": name, "error": f"파일을 넣지 못했어요 ({type(e).__name__})"}
             )
+    if bot and (added or same):
+        try:
+            _own_docs(bot, [*added, *(x["path"] for x in same)], base)
+        except OSError:  # 문서는 이미 들어갔다. 봇에 못 붙이면 "안 붙은 문서"로 보인다
+            pass
     return {
         "added": added,
         "same": same,
@@ -1953,7 +1982,7 @@ class WindowApi:
     def document_find(self, path, q):
         return document_find(str(path), str(q))
 
-    def add_documents(self):
+    def add_documents(self, bot=""):
         """문서 화면의 "문서 추가": PDF를 여러 개 고를 수 있다. 취소하면 None."""
         import webview
 
@@ -1962,7 +1991,7 @@ class WindowApi:
             allow_multiple=True,
             file_types=("PDF 파일 (*.pdf)",),
         )
-        return add_documents(got, self._runner.here.base) if got else None
+        return add_documents(got, self._runner.here.base, str(bot)) if got else None
 
     def linked_documents(self, sig, bot):
         return linked_documents(str(sig), bot, self._runner.here.base)
