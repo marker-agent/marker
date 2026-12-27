@@ -777,7 +777,7 @@ const GOOD=new Set(["grounded","unknown_ok","clarified"]),BAD=new Set(["contradi
 const cls=v=>GOOD.has(v)?"v-good":v==="partial"?"v-part":BAD.has(v)?"v-bad":"v-none";
 /*LANGMAPS*/
 const VK={grounded:"문서와 맞음",unknown_ok:"없다고 잘 답함",clarified:"잘 되물음",partial:"일부 빠짐",contradiction:"문서와 다름",hallucination:"지어냄",missed:"있는데 모른다고 함"};
-const TYK={short:"짧은 질문",condition:"조건 붙은 질문",trap:"문서에 없는 질문",ambiguous:"애매한 질문"};
+const TYK={short:"바로 찾기",condition:"조건 따지기",trap:"문서에 없는 것",ambiguous:"애매한 질문",false_premise:"틀린 말 바로잡기"};
 const JK={rule:"규칙으로 채점",llm:"AI가 채점",jev:"Jev가 채점"};
 /* 주의 딱지(flags)의 쉬운 이름. 코드 이름은 영어 화면에서만 보인다 */
 const WN={not_in_bot_sources:"봇이 본 문서에는 근거가 없음",no_answer:"봇 답이 비었음",style_issue:"말투가 안 맞음",off_question:"물은 것과 답이 다름"};
@@ -1177,7 +1177,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
   const F=[["all","전체"],...[...new Set(rows.map(r=>r.type).filter(Boolean))].map(t=>[t,TYK[t]||t])];
   if(!F.some(f=>f[0]===qf))qf="all";
   const vis=rows.filter(r=>qf==="all"||r.type===qf);
-  $("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("");
+  $("qchips").hidden=new Set(rows.map(r=>r.type||"")).size<2;$("qchips").innerHTML=F.map(([k,l])=>`<button class="chip" type="button" data-k="${esc(k)}" aria-pressed="${qf===k}">${esc(l)}<em>${rows.filter(r=>k==="all"||r.type===k).length}</em></button>`).join("");
   $("qsMeta").textContent=set.path;
   $("qhead").innerHTML=`<tr><th style="width:${idW(vis)+6}px">ID</th><th>질문</th><th>유형</th><th>정답</th><th>근거</th><th></th></tr>`;qvis=vis;
   $("qrows").innerHTML=vis.map((r,i)=>`<tr data-i="${i}"><td class="mono" style="color:var(--mute)">${esc(r.id)}</td><td><button type="button" aria-haspopup="dialog"><span class="cl4">${esc(r.text||"")}</span></button></td><td style="color:var(--mute)">${esc(TYK[r.type]||r.kind||r.type||"—")}</td><td class="exp"><span class="cl4">${esc(goldT(r))}</span>${r.facts.length?`<span class="gn">${factN(r)}</span>`:""}</td><td style="color:var(--mute)"><span class="cl4">${esc(srcT(r))}</span></td><td aria-hidden="true">›</td></tr>`).join("")};
@@ -1271,7 +1271,7 @@ const AT_FALLBACK="그 내용은 이 약관에서 다루지 않아 안내드리�
   $("dcNo").textContent=run&&rdocs().none?`질문 ${rdocs().none}개는 시험지에 근거 문서 이름이 없어서 여기서 확인할 수 없어요.`:"";
   const inuse=!run&&runs.length?new Set(dused().map(x=>x.d.path)):null;$("dcList").classList.toggle("long",vis.length>DSHOW);put("dcList",vis.map(x=>{const r=DR[x.d.path];return`<li><button type="button" data-p="${esc(x.d.path)}" aria-pressed="${x===cur}"><span>${esc(x.d.name)}${DNEW.has(x.d.path)?'<span class="dnew">방금 추가</span>':""}${inuse&&!inuse.has(x.d.path)?'<span class="dnot">이 검사에 안 쓰임</span>':""}</span><span class="m">${r&&r.n?r.n+"쪽":""}</span><span class="m">질문 ${x.u}개</span><span>${dst(x)}</span></button></li>`}).join("")||`<li class="m">${dname?"이름이 맞는 문서가 없어요.":"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."}</li>`);
   $("dcName").textContent=cur?cur.d.name:"";document.querySelector("#v-docs .dcgrid").hidden=!cur;if(!cur){if(!again)dload();return}
-  const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=$("dcg").hidden=!r||!r.n;
+  const d=cur.d,r=DR[dsel],see=()=>$("dcName").scrollIntoView({block:"start"});$("dcq").hidden=!r||!r.n;$("dcg").hidden=!r||!(r.n>100);
   if(!r||r.error){put("chunks",`<p class="dcmsg">${d.miss?'이 문서가 PC에 없어서 볼 수 없어요. 오른쪽 위 "문서 추가"로 같은 이름의 PDF를 넣어 주세요.':r?esc(r.error)+". 다른 프로그램에서 열리는 파일인지 확인해 주세요.":window.pywebview?"읽는 중이에요.":"쪽 미리보기는 marker ui 창에서 볼 수 있어요."}</p>`);
    const show=d.miss||r;$("chunkD").hidden=!show;if(show)put("chunkD",`<div class="dh"><span>이 문서를 쓴 질문</span></div><div class="db">${uses(cur.use,null)}</div>`);if(dwant!=null){setTimeout(see);if(show)dwant=null}if(!again)dload();return}
   let go=false;if(dwant!=null){const w=dwant;dwant=null;go=true;dmiss=w>r.n?`이 문서는 ${r.n}쪽까지라서 ${w}쪽이 없어요. 시험지의 쪽 번호를 확인해 주세요.`:"";if(w>0)dpg=w}

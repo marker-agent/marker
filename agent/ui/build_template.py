@@ -3555,5 +3555,19 @@ rep(
     ".dnot{margin-left:8px;padding:2px 7px;border:1px solid var(--hair2);border-radius:4px;font-size:11.5px;color:var(--mute);white-space:nowrap}.dcl .dh{padding:0 12px;gap:10px}",
 )
 
+# 질문 종류는 쉬운 이름으로 · 고를 것이 하나뿐인 단추와 짧은 문서의 쪽 번호 칸은 숨긴다
+rep(
+    'const TYK={short:"짧은 질문",condition:"조건 붙은 질문",trap:"문서에 없는 질문",ambiguous:"애매한 질문"}',
+    'const TYK={short:"바로 찾기",condition:"조건 따지기",trap:"문서에 없는 것",ambiguous:"애매한 질문",false_premise:"틀린 말 바로잡기"}',
+)
+rep(
+    '$("qchips").innerHTML=F.map(',
+    '$("qchips").hidden=new Set(rows.map(r=>r.type||"")).size<2;$("qchips").innerHTML=F.map(',
+)
+rep(
+    '$("dcq").hidden=$("dcg").hidden=!r||!r.n;',
+    '$("dcq").hidden=!r||!r.n;$("dcg").hidden=!r||!(r.n>100);',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))

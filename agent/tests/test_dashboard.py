@@ -1755,7 +1755,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.length?Math.round(s.querySelector(".ph1").getBoundingClientRect().bottom-Math.max(...a.map(e=>e.getBoundingClientRect().bottom))):null]});
  {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
  {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();document.querySelector("#dcView [data-k=all]").click();
-  let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;DATA.questionSets=Q}
+  let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;location.hash="questions";route();o.qch=[$("qchips").hidden];DATA.questionSets[0].rows[1].type="trap";drawQS();o.qch.push($("qchips").hidden,[...$("qchips").children].map(e=>e.textContent));DATA.questionSets=Q}
  {const D=DATA.documents,R0=DATA.runs,api=window.pywebview.api,wait=f=>new Promise((ok,no)=>{let n=0;const t=setInterval(()=>{if(f()){clearInterval(t);ok()}else if(++n>200){clearInterval(t);no(Error("wait "+f))}},10)});
   const pg=(n,bad)=>({pages:Array.from({length:n},(_,i)=>({page:i+1,text:"쪽 글 "+(i+1),ocr:bad.includes(i+1),why:bad.includes(i+1)?["글자 층 없음"]:[]}))}),read=[];
   const docs={"data/가.pdf":pg(4,[]),"data/나.pdf":pg(5,[4]),"data/남.pdf":pg(2,[1])};const D1=p=>docs[p]||pg(1,[]),asked=[];let slow=0;
@@ -1770,13 +1770,13 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   /* 1,800쪽: 화면에는 보이는 쪽만 있고, 멀리 있는 쪽도 바로 열린다 */
   {const D0=DATA.documents,R1=DATA.runs,C=$("chunks"),G=$("dcg"),body=()=>$("chunkD").textContent,at=()=>C.querySelector("[aria-pressed=true]")?.dataset.c,go=v=>{G.value=v;G.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}))};
    docs["data/큰.pdf"]=pg(1800,[1700]);DATA.documents=[...D0,{name:"큰",path:"data/큰.pdf",dir:"data"}];slow=2;asked.length=0;document.querySelector("#dcView [data-k=all]").click();await wait(()=>document.querySelector('#dcList [data-p="data/큰.pdf"]'));document.querySelector('#dcList [data-p="data/큰.pdf"]').click();
-   await wait(()=>body().includes("쪽 글 1"));o.big=[$("dcList").textContent.includes("확인하는 중")];go("1200");await wait(()=>body().includes("쪽 글 1200")&&/쪽 글 1200/.test(C.querySelector("[aria-pressed=true]")?.textContent));
+   await wait(()=>body().includes("쪽 글 1"));o.dcg=[G.hidden];o.big=[$("dcList").textContent.includes("확인하는 중")];go("1200");await wait(()=>body().includes("쪽 글 1200")&&/쪽 글 1200/.test(C.querySelector("[aria-pressed=true]")?.textContent));
    const a=C.querySelector("[aria-pressed=true]").getBoundingClientRect(),b=C.getBoundingClientRect();o.big.push(at(),a.top>=b.top-1&&a.bottom<=b.bottom+1,C.querySelectorAll(".chunk").length<80,Math.max(...asked)<80);
    go("1801");o.big.push(body().includes("이 문서는 1800쪽까지라서 1801쪽이 없어요"),at());C.scrollTop=1e9;await wait(()=>/쪽 글 1800/.test(C.lastElementChild.textContent));o.big.push(C.lastElementChild.dataset.c);
    $("dcq").value="글 17";$("dcq").dispatchEvent(new Event("input"));await wait(()=>body().includes("쪽 글 17")&&at()==="17");o.big.push(C.querySelector(".chunk:nth-of-type(2)").dataset.c);await wait(()=>!$("dcList").textContent.includes("확인하는 중"));
    const tag=n=>[...document.querySelectorAll("#dcList button")].find(b=>b.dataset.p===`data/${n}.pdf`).textContent.includes("안 쓰임");o.dNot=[tag("가"),tag("큰")];
    /* PC의 문서가 모두 쓰였으면 고르는 단추가 없다 */
-   DATA.runs=[{...R1[0],items:R1[0].items.filter(x=>x.goldSource==="가.pdf")},R1[1]];DATA.documents=D0.slice(0,1);drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length,$("dcView").textContent);DATA.runs=R1;loadRun(0);DATA.documents=D0;drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length);
+   DATA.runs=[{...R1[0],items:R1[0].items.filter(x=>x.goldSource==="가.pdf")},R1[1]];DATA.documents=D0.slice(0,1);drawDocs();o.dcg.push(G.hidden,$("dcq").hidden);o.dNot.push(document.querySelectorAll("#dcView .chip").length,$("dcView").textContent);DATA.runs=R1;loadRun(0);DATA.documents=D0;drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length);
    document.querySelector("#dcView [data-k=run]").click();await wait(()=>!rows().some(x=>x.includes("읽기 전")))}
   {const C=$("chunks"),pick=()=>C.querySelector("[aria-pressed=true]"),q=$("dcq"),find=v=>{q.value=v;q.dispatchEvent(new Event("input"))},seen=()=>{const a=pick().getBoundingClientRect(),b=C.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1};let H;
    const was=document.querySelector("#dcList [aria-pressed=true]").dataset.p,go=p=>document.querySelector(`#dcList [data-p="${p}"]`).click(),z=document.documentElement.style;go("data/가.pdf");H=[...document.querySelectorAll("#v-docs .dcgrid .dh")].map(e=>e.getBoundingClientRect());z.setProperty("--fz","1.4");C.style.maxHeight="110px";
@@ -1904,6 +1904,8 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     # 쪽 찾기: 찾은 쪽이 오른쪽에도 뜨고, 찾기를 지워도, 글자를 키워도 고른 쪽이 목록에서 보인다. 두 머리 줄은 높이가 같다
+    assert o["dcg"] == [False, True, False]  # 쪽 번호 칸은 100쪽 넘는 문서에서만
+    assert o["qch"] == [True, False, ["전체2", "바로 찾기1", "문서에 없는 것1"]]
     assert o["dNot"] == [
         False,
         True,
@@ -1948,7 +1950,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["score"] == [
         "정답률 50% → 100% +50%p",
         "오답 1 → 0 -1",
-        "짧은 질문 중 오답 1 → 0 -1",
+        "바로 찾기 중 오답 1 → 0 -1",
     ]
     # 메뉴: 좁은 창에서는 접혀 있고, 펴면 본문을 밀지 않고 겹쳐 뜬다. 메뉴나 바깥을 누르면 접힌다. 넓히면 원래대로
     narrow, wide = o["menu"]
