@@ -25,11 +25,17 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from agentic.report import summarize
 from agentic.runtime import Runtime
 from agentic.state import Budget
+
+WAIT_MAX, WAIT_STEP = (
+    120,
+    2.0,
+)  # get_status(wait_seconds): 기다릴 수단이 없는 호스트용 (12/27 e2e: 0/10에서 포기)
 
 
 def load_json(path: str):
@@ -165,9 +171,19 @@ class Tools:
             "total": len(s["questions"]),
         }
 
-    def get_status(self, run_id: str) -> dict:
-        """실행 진행 상태: 물은 수 · 틀린 수 · 약점 수 · 비용 · 오류."""
-        return self.rt.status(run_id)
+    def get_status(self, run_id: str, wait_seconds: int = 0) -> dict:
+        """실행 진행 상태: 물은 수 · 틀린 수 · 약점 수 · 비용 · 오류.
+        봇 한 문항에 1~2분 걸릴 수 있어요. 기다릴 도구가 없으면 wait_seconds=120으로 부르세요:
+        물은 수가 늘거나 실행이 끝날 때까지(최대 120초) 기다렸다가 답합니다. 실행은 MCP 연결이 살아 있는 동안만 돌아요."""
+        st = self.rt.status(run_id)
+        until = time.monotonic() + max(0, min(int(wait_seconds or 0), WAIT_MAX))
+        while st.get("status") == "running" and time.monotonic() < until:
+            time.sleep(WAIT_STEP)
+            now = self.rt.status(run_id)
+            if now.get("asked") != st.get("asked") or now.get("status") != "running":
+                return now
+            st = now
+        return st
 
     def get_report(self, run_id: str, full: bool = False) -> dict:
         """끝난 실행의 리포트 요약: 판정 분포, 약점 이름과 예시 문항 id, 확인이 필요한 문항, 비용, 결과 파일 경로.

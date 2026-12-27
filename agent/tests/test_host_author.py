@@ -283,3 +283,17 @@ def test_cli_flags_build_reranker_and_jev(tmp_path, monkeypatch):
     assert rt.reranker.model_name == "BAAI/bge-reranker-v2-m3"
     assert rt.jev_grader.shadow and rt.jev_grader.threshold == 0.8
     assert rt.load_docs  # 리랭커는 쓸 때만 모델을 불러옴
+
+
+def test_get_status_waits_until_progress(tmp_path, monkeypatch):
+    from agentic import mcp_server
+
+    rt = Runtime(tmp_path, page_reader=lambda _: PAGES, use_embed=False)
+    seq = iter([0, 0, 0, 1])
+    monkeypatch.setattr(
+        rt, "status", lambda rid: {"status": "running", "asked": next(seq)}
+    )
+    monkeypatch.setattr(mcp_server, "WAIT_STEP", 0)
+    assert Tools(rt).get_status("r", wait_seconds=60)["asked"] == 1
+    monkeypatch.setattr(rt, "status", lambda rid: {"status": "running", "asked": 0})
+    assert Tools(rt).get_status("r")["asked"] == 0  # 기본은 바로 답함
