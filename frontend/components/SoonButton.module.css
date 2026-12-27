@@ -15,3 +15,26 @@
 .box [role="status"]:not(:empty) {
   margin-right: var(--space-3);
 }
+
+/* 휴대폰: 왼쪽에 자리가 없어서 알림이 버튼 아래에 떠요 */
+@media (max-width: 600px) {
+  .box {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+  }
+
+  .box [role="status"] {
+    order: 0;
+    max-width: 200px;
+    text-align: right;
+  }
+
+  .box [role="status"]:not(:empty) {
+    margin-right: 0;
+  }
+
+  .box [role="status"]:empty {
+    display: none;
+  }
+}
