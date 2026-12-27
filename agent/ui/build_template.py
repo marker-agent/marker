@@ -3448,15 +3448,89 @@ rep(
 )
 rep(
     '  <dialog class="ask" id="qxAsk"',
-    '  <dialog class="ask badd mk" id="mkD" aria-labelledby="mkT">\n    <form class="form" id="mkF" novalidate><h2 id="mkT">질문 직접 쓰기</h2>\n     <p>질문과 정답만 있으면 돼요. 저장할 때는 봇에게 묻지 않아서 돈이 들지 않아요.</p>\n     <div class="mk2"><label>저장할 곳<select id="mkTo"></select></label><label id="mkNL"><span>새 시험지 이름 <i class="req">*</i></span><input id="mkN" maxlength="60" autocomplete="off" placeholder="예: 주차 안내 질문"></label></div>\n     <ol id="mkL" aria-label="적어 둔 질문"></ol>\n     <label><span>질문 <i class="req">*</i></span><textarea id="mkQ" rows="2" maxlength="2000" placeholder="예: 1회용 컵 보증금은 얼마예요?"></textarea></label>\n     <label><span>정답 <i class="req">*</i></span><textarea id="mkA" rows="2" maxlength="2000" placeholder="예: 1개에 300원"></textarea></label>\n     <div class="mk2 mkd"><label>근거 문서 <input id="mkS" list="mkDocs" autocomplete="off" placeholder="안 적어도 돼요"></label><label>쪽 <input id="mkP" maxlength="60" autocomplete="off" placeholder="예: 11 또는 3, 4"></label></div><datalist id="mkDocs"></datalist>\n     <p class="smsg bad" id="mkM" role="status"></p>\n     <div class="acts"><button type="button" class="tbtn" id="mkMore" title="Ctrl+Enter">하나 더 쓰기</button><button type="button" class="btn" id="mkNo">닫기</button><button type="submit" class="btn" id="mkOk">저장</button></div></form>\n  </dialog>\n  <dialog class="ask" id="qxAsk"',
+    '  <dialog class="ask badd mk" id="mkD" aria-labelledby="mkT">\n    <form class="form" id="mkF" novalidate><h2 id="mkT">질문 직접 쓰기</h2>\n     <p>질문과 정답만 있으면 돼요. 저장할 때는 봇에게 묻지 않아서 돈이 들지 않아요.</p>\n     <div class="mk2"><label>저장할 곳<select id="mkTo"></select></label><label id="mkNL"><span>새 시험지 이름 <i class="req">*</i></span><input id="mkN" maxlength="60" autocomplete="off" placeholder="예: 주차 안내 질문"></label></div>\n     <ol id="mkL" aria-label="적어 둔 질문"></ol>\n     <label><span>질문 <i class="req">*</i></span><textarea id="mkQ" rows="2" maxlength="2000" placeholder="예: 1회용 컵 보증금은 얼마예요?"></textarea></label>\n     <label><span>정답 <i class="req">*</i></span><textarea id="mkA" rows="2" maxlength="2000" placeholder="예: 1개에 300원"></textarea></label>\n     <div class="mk2 mkd"><label>근거 문서 <input id="mkS" list="mkDocs" autocomplete="off" placeholder="안 적어도 돼요"></label><label>쪽 <input id="mkP" maxlength="60" autocomplete="off" placeholder="예: 11 또는 3, 4"></label></div><datalist id="mkDocs"></datalist>\n     <p class="smsg bad" id="mkM" role="status"></p>\n     <div class="acts"><button type="button" class="tbtn" id="mkMore" title="Ctrl+Enter">하나 더 쓰기</button><button type="button" class="btn ghost" id="mkNo">닫기</button><button type="submit" class="btn" id="mkOk">저장</button></div></form>\n  </dialog>\n  <dialog class="ask" id="qxAsk"',
 )
 rep(
     ".qmsg{font-size:12.5px;",
-    ".btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair2)}.mk{width:min(680px,calc(100% - 48px))}.mk .acts .tbtn{margin-right:auto}.mk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.mk2.mkd{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.mk textarea{resize:vertical;width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--hair);padding:9px 14px;color:var(--ink);font:13.5px/1.5 var(--ff),system-ui,sans-serif}#mkL{margin:0;padding:0;list-style:none;max-height:190px;overflow:auto;border:1px solid var(--hair);border-radius:6px;font-size:13px}#mkL:empty{display:none}#mkL li{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 6px 4px 12px}#mkL li+li{border-top:1px solid var(--hair)}#mkL span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mkL :is(i,.a){font-style:normal;color:var(--mute)}#mkL button{all:unset;cursor:pointer}#mkL button:focus-visible{outline:2px solid var(--lime)}#mkL .lnk{font-size:12px;color:var(--mute);text-decoration:underline}#mkL .bx{width:28px;height:28px;display:grid;place-items:center}.qmsg{font-size:12.5px;",
+    ".btn.btn.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair2)}.mk{width:min(680px,calc(100% - 48px))}.mk .acts .tbtn{margin-right:auto}.mk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.mk2.mkd{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.mk textarea{resize:vertical;width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--hair);padding:9px 14px;color:var(--ink);font:13.5px/1.5 var(--ff),system-ui,sans-serif}#mkL{margin:0;padding:0;list-style:none;max-height:190px;overflow:auto;border:1px solid var(--hair);border-radius:6px;font-size:13px}#mkL:empty{display:none}#mkL li{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 6px 4px 12px}#mkL li+li{border-top:1px solid var(--hair)}#mkL span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mkL :is(i,.a){font-style:normal;color:var(--mute)}#mkL button{all:unset;cursor:pointer}#mkL button:focus-visible{outline:2px solid var(--lime)}#mkL .lnk{font-size:12px;color:var(--mute);text-decoration:underline}#mkL .bx{width:28px;height:28px;display:grid;place-items:center}.qmsg{font-size:12.5px;",
 )
 rep(
     "/* 질문 개수: 직접 적는다",
     '/* 질문 직접 쓰기: 여러 개를 적어 두었다가 한 번에 저장한다 (write_questions). 저장 전에 닫아도 적은 것은 남는다 */\n{const D=$("mkD"),M=$("mkM"),B=$("qsMake"),F=["mkQ","mkA","mkS","mkP"].map($),can=()=>{B.disabled=!(window.pywebview&&window.pywebview.api)};can();addEventListener("pywebviewready",can);\n let L=[],busy=false;const say=m=>{M.textContent=m||"";if(m)M.scrollIntoView({block:"nearest"})},docN=d=>d.path.split("/").pop();\n const list=()=>{$("mkL").innerHTML=L.map((r,i)=>`<li><i>${i+1}</i><span title="${esc(r.text)}">${esc(r.text)}</span><span class="a" title="${esc(r.gold)}">${esc(r.gold)}</span><button type="button" class="lnk" data-e="${i}">고치기</button><button type="button" class="bx" data-x="${i}" aria-label="${i+1}번 빼기" title="빼기">×</button></li>`).join("");const n=L.length+(F.some(e=>e.value.trim())?1:0);$("mkOk").textContent=n?n+"개 저장":"저장"};\n const to=()=>{$("mkNL").hidden=!!$("mkTo").value};\n /* 지금 칸에 적은 것을 목록으로. 칸이 모두 비었으면 할 일이 없다 */\n const take=()=>{const [q,a,s,p]=F.map(e=>e.value.trim());if(!q&&!a&&!s&&!p)return true;\n  const bad=!q?["질문을 적어 주세요",0]:!a?["정답을 적어 주세요",1]:L.some(r=>r.text===q)?["같은 질문을 이미 적었어요",0]:null,d=s&&(DATA.documents||[]).find(d=>docN(d)===s||d.name===s);\n  const b2=bad||(s&&!d?["문서 목록에 있는 이름을 골라 주세요",2]:p&&!s?["쪽을 적으려면 근거 문서도 골라 주세요",2]:p&&!/^[\\d\\s,쪽]*\\d[\\d\\s,쪽]*$/.test(p)?["쪽은 숫자로 적어 주세요 (예: 3, 4)",3]:null);\n  if(b2){say(b2[0]);F[b2[1]].focus();return false}\n  L.push({text:q,gold:a,source:d?docN(d):"",pages:(p.match(/\\d+/g)||[]).map(Number)});F.forEach(e=>e.value="");say("");list();return true};\n const more=()=>{if(F.every(e=>!e.value.trim())){say("질문을 적어 주세요");F[0].focus();return}if(take()){F[0].focus();$("mkL").scrollTop=1e6}};\n B.addEventListener("click",()=>{const was=$("mkTo").value,S=qSets(),T=qTxt();\n  $("mkTo").innerHTML=\'<option value="">새 시험지</option>\'+S.map((s,i)=>/\\.csv$/i.test(s.path)?`<option disabled>${esc(T[i])} (CSV는 엑셀에서 고쳐 주세요)</option>`:`<option value="${esc(s.path)}">${esc(T[i])}에 더하기</option>`).join("");\n  if(S.some(s=>s.path===was))$("mkTo").value=was;$("mkDocs").innerHTML=(DATA.documents||[]).map(d=>`<option value="${esc(docN(d))}"></option>`).join("");to();say("");list();D.showModal();(!$("mkTo").value&&!$("mkN").value?$("mkN"):F[0]).focus()});\n $("mkTo").addEventListener("change",()=>{to();say("")});$("mkF").addEventListener("input",list);$("mkNo").addEventListener("click",()=>D.close());$("mkMore").addEventListener("click",more);\n $("mkF").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();more()}else if(e.key==="Enter"&&e.target.tagName==="INPUT")e.preventDefault()});\n $("mkL").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const r=L[+(b.dataset.x??b.dataset.e)];\n  if(b.dataset.e!=null){if(!take())return;[r.text,r.gold,r.source,r.pages.join(", ")].forEach((v,i)=>F[i].value=v)}L=L.filter(x=>x!==r);list();F[0].focus()});\n $("mkF").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const path=$("mkTo").value,name=$("mkN").value.trim();\n  if(!path&&!name){say("새 시험지 이름을 적어 주세요");$("mkN").focus();return}if(!take())return;if(!L.length){say("질문을 적어 주세요");F[0].focus();return}\n  busy=true;$("mkOk").disabled=true;try{const n=L.length,r=await window.pywebview.api.write_questions(path,name,L);if(!r.ok){say(r.error);return}\n   DATA.questionSets=r.sets;qPut(r.path);window.pickQS(r.path);L=[];$("mkN").value="";$("mkTo").value="";D.close();$("qsAddM").classList.remove("bad");$("qsAddM").textContent=`질문 ${n}개를 저장했어요. 새 검사에 이 시험지가 골라져 있어요`}\n  catch(x){say("저장하지 못했어요. 창을 다시 열어 주세요")}finally{busy=false;$("mkOk").disabled=false}})}\n/* 질문 개수: 직접 적는다',
+)
+
+# 쪽이 아주 많은 문서: 보이는 쪽만 파이썬에서 받아 그린다 · 쪽 번호로 바로 가기
+rep(
+    '<input type="search" id="dcq" class="dcsearch">',
+    '<input type="search" id="dcq" class="dcsearch"><input id="dcg" class="dcsearch" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="쪽 번호" aria-label="쪽 번호로 바로 가기" title="쪽 번호를 적으면 바로 가요">',
+)
+rep(
+    ".dcl .dh{padding:0 12px}",
+    ".dcl .dh{padding:0 12px;gap:10px}.dcl #dcq{flex:1;min-width:0}.dcl #dcg{flex:none;width:92px;min-width:0;margin:0;background:var(--bg)}#chunks{overflow-anchor:none}.dcl .chunk{height:48px;align-items:center;overflow:hidden}",
+)
+rep(
+    "hard=d=>{const r=DR[d.path];return r&&r.pages?r.pages.filter(p=>p.ocr):[]}",
+    "hard=d=>(DR[d.path]||{}).hard||[],done=d=>d.miss||(DR[d.path]&&!DR[d.path].wait)",
+)
+rep(
+    "t.push(x.bad===r.pages.length?",
+    "t.push(x.bad===r.n?",
+)
+rep(
+    "const h=hard(x.d),t=[];if(x.bad)",
+    "if(r.wait)return'<span class=\"st\">확인하는 중</span>';const h=hard(x.d),t=[];if(x.bad)",
+)
+rep(
+    "n=sel&&!DR[dsel]?sel:(dvis().find(x=>!x.d.miss&&!DR[x.d.path])||{}).d;if(!n)break;",
+    "l=dvis(),n=sel&&!DR[dsel]?sel:(l.find(x=>!x.d.miss&&!DR[x.d.path])||l.find(x=>!done(x.d))||{}).d;if(!n)break;const was=DR[n.path];if(was)await new Promise(r=>setTimeout(r,500));",
+)
+rep(
+    'DR[n.path]={error:"읽지 못했어요"}}drawDocs(true)}}',
+    'DR[n.path]={error:"읽지 못했어요"}}if(!was||!DR[n.path].wait)drawDocs(true)}}',
+)
+rep(
+    " window.drawDocs=again=>{",
+    ' /* 쪽이 천 개가 넘는 문서도 있어서, 글은 파이썬이 들고 있고 화면은 보이는 쪽만 받아 그린다 */\n const RH=48,FD=new Map(),SN=new Map(),TX=new Map();let CUR=null,nbusy=false;\n const dk=(...a)=>[dsel,...a].join("\\n"),dql=()=>dq.trim().toLowerCase(),dlist=()=>{const q=dql();return q?FD.get(dk(q)):Array.from({length:CUR.r.n},(_,i)=>i+1)};\n const span=ps=>{const b=$("chunks"),a=Math.max(0,Math.floor(b.scrollTop/RH/10)*10-10);return[Math.min(a,Math.max(0,ps.length-1)),Math.min(ps.length,a+Math.ceil(b.clientHeight/RH)+30)]};\n const paint=()=>{const ps=dlist(),b=$("chunks"),top=b.scrollTop;if(!ps)return put("chunks",\'<p class="dcmsg">찾는 중이에요.</p>\');if(!ps.length)return put("chunks",\'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>\');\n  const q=dql(),H=new Map(hard(CUR.d).map(p=>[p.page,p])),[a,z]=span(ps);\n  put("chunks",`<div style="height:${a*RH}px"></div>`+ps.slice(a,z).map(p=>{const n=on(CUR.use,p).length,s=SN.get(dk(p,q));return`<button type="button" class="chunk" data-c="${p}" aria-pressed="${p===dpg}"><span class="id">${p}쪽${dtag(H.get(p))}</span><span class="tx">${s==null?"":esc(s)||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")+(z<ps.length?`<div style="height:${(ps.length-z)*RH}px"></div>`:""));b.scrollTop=top};\n const dtag=p=>p?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";\n /* 지금 보이는 데 없는 것을 하나씩 받아 온다. 늘 지금 화면 기준이라, 빨리 넘기면 지나간 쪽은 안 받는다 */\n async function need(){const api=window.pywebview&&window.pywebview.api;if(nbusy||!api)return;nbusy=true;\n  try{while(CUR&&!$("v-docs").hidden){const d=dsel,q=dql(),p=dpg,ps=dlist(),tk=dk(p),fk=dk(q),miss=ps?ps.slice(...span(ps)).filter(p=>!SN.has(dk(p,q))):[];\n   if(p&&!TX.has(tk)){let v=null;try{v=(await api.document_text(d,p)).text}catch(e){}TX.set(tk,v);drawDocs(true)}\n   else if(miss.length){let v={};const ks=miss.map(p=>dk(p,q));try{v=(await api.document_rows(d,miss,q)).rows||{}}catch(e){}miss.forEach((p,i)=>SN.set(ks[i],v[p]??"읽지 못했어요"));if(d===dsel)paint()}\n   else if(!ps){let v={pages:[]};try{v=await api.document_find(d,q)}catch(e){}if(v.wait)await new Promise(r=>setTimeout(r,300));else{FD.set(fk,v.pages||[]);drawDocs(true)}}\n   else break}}finally{nbusy=false}}\n $("chunks").addEventListener("scroll",()=>{if(CUR&&dlist()){paint();need()}});\n {let tm;const G=$("dcg"),jump=()=>{clearTimeout(tm);const p=+G.value.replace(/\\D/g,"");if(!p||!CUR)return;dpick=true;if(p>CUR.r.n)dmiss=`이 문서는 ${CUR.r.n}쪽까지라서 ${p}쪽이 없어요.`;else{dmiss="";dpg=p;const ps=dlist();if(!ps||!ps.includes(p))dq=$("dcq").value="";$("chunks").dataset.at=""}drawDocs()};\n  G.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(jump,500)});G.addEventListener("keydown",e=>{if(e.key==="Enter")jump()})}\n window.drawDocs=again=>{CUR=null;',
+)
+rep(
+    "const wait=vis.filter(x=>!x.d.miss&&!DR[x.d.path]).length;",
+    "const wait=vis.filter(x=>!done(x.d)).length;",
+)
+rep(
+    '${r&&r.pages?r.pages.length+"쪽":""}',
+    '${r&&r.n?r.n+"쪽":""}',
+)
+rep(
+    '$("dcq").hidden=!r||!r.pages;',
+    '$("dcq").hidden=$("dcg").hidden=!r||!r.n;',
+)
+rep(
+    "dmiss=w>0&&!r.pages.some(p=>p.page===w)?`이 문서는 ${r.pages.length}쪽까지라서",
+    "dmiss=w>r.n?`이 문서는 ${r.n}쪽까지라서",
+)
+rep(
+    '  if(!r.pages.some(p=>p.page===dpg)){const h=hard(d);dpg=(h.find(p=>on(cur.use,p.page).length)||r.pages.find(p=>on(cur.use,p.page).length)||h[0]||r.pages[0]||{}).page}\n  const ql=dq.trim().toLowerCase(),ps=r.pages.filter(p=>!ql||p.text.toLowerCase().includes(ql)),top=$("chunks").scrollTop,found=ql&&ps.length&&!ps.some(p=>p.page===dpg)&&(dpg=ps[0].page),tag=p=>p.ocr?`<span class="ocr">${pic(p)?"그림 많음":"못 읽음"}</span>`:"";\n  put("chunks",ps.map(p=>{const n=on(cur.use,p.page).length,at=ql?Math.max(0,p.text.toLowerCase().indexOf(ql)-20):0;return`<button type="button" class="chunk" data-c="${p.page}" aria-pressed="${p.page===dpg}"><span class="id">${p.page}쪽${tag(p)}</span><span class="tx">${esc(p.text.slice(at,at+160).replace(/\\s+/g," "))||"(읽은 글자 없음)"}</span><span class="u">${n?"질문 "+n:""}</span></button>`}).join("")||\'<p class="dcmsg">찾는 글자가 있는 쪽이 없어요.</p>\');$("chunks").scrollTop=top;{const k=[dsel,dpg,ql].join("|"),b=$("chunks"),c=b.querySelector("[aria-pressed=true]");if(c&&b.dataset.at!==k){b.dataset.at=k;const y=c.offsetTop-b.firstElementChild.offsetTop,h=c.offsetHeight;if(y<b.scrollTop||y+h>b.scrollTop+b.clientHeight)b.scrollTop=y-h}}\n  const p=r.pages.find(x=>x.page===dpg);$("chunkD").hidden=!p;if(p){const us=on(cur.use,p.page),bad=us.some(x=>x.run!=null&&x.gold.includes(p.page)&&wrong(x.verdict));\n  put("chunkD",`<div class="dh"><span>${p.page}쪽${tag(p)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${p.ocr?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${p.ocr?`<p class="note" style="color:var(--amber)">${esc(p.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${esc(p.text)||"(읽은 글자 없음)"}</div></div>\n   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p.page)}</div></div>`)}\n',
+    '  const use=cur.use,has1=p=>on(use,p).length>0;if(!(dpg>=1&&dpg<=r.n)){const h=hard(d);dpg=(h.find(p=>has1(p.page))||{}).page||Math.min(...use.flatMap(x=>[...x.gold,...x.bot]).filter(p=>p>=1&&p<=r.n),Infinity);if(dpg===Infinity)dpg=(h[0]||{page:1}).page}\n  CUR={d,r,use};const ql=dql(),ps=dlist();if(ql&&ps&&ps.length&&!ps.includes(dpg))dpg=ps[0];\n  paint();if(ps&&ps.length){const k=[dsel,dpg,ql].join("|"),b=$("chunks"),y=ps.indexOf(dpg)*RH;if(b.dataset.at!==k&&b.clientHeight){b.dataset.at=k;if(y<b.scrollTop||y+RH>b.scrollTop+b.clientHeight){b.scrollTop=y-RH;paint()}}}\n  {const p=dpg,o=hard(d).find(x=>x.page===p),us=on(use,p),tx=TX.get(dk(p)),bad=!r.wait&&us.some(x=>x.run!=null&&x.gold.includes(p)&&wrong(x.verdict));$("chunkD").hidden=false;\n  put("chunkD",`<div class="dh"><span>${p}쪽${dtag(o)}</span><button type="button" class="tbtn" disabled>쪽 그림 (준비 중)</button></div><div class="db">${dmiss?`<p class="dcwho">${dmiss}</p>`:""}${bad?`<p class="dcwho" id="dcWho">${o?"틀린 답의 정답 쪽인데 글자가 빠졌을 수 있어요. <b>문서 탓일 수 있으니</b> 원본 PDF를 확인해 보세요.":"틀린 답의 정답 쪽인데 글자는 읽혔어요. 아래 글에 정답이 있으면 <b>봇이 틀렸을 가능성이 커요.</b>"}</p>`:""}<div class="blk"><div class="lb"><span>MARKER가 읽은 글</span></div>${o?`<p class="note" style="color:var(--amber)">${esc(o.why.join(", "))}. 글자가 빠졌을 수 있어요. 그림에서 글자를 읽는 기능은 준비 중이에요.</p>`:""}<div class="dctext" tabindex="0">${tx===undefined?"읽는 중이에요.":tx===null?"이 쪽을 읽지 못했어요.":esc(tx)||"(읽은 글자 없음)"}</div></div>\n   <div class="blk"><div class="lb"><span>이 쪽을 근거로 쓴 질문</span><span>${us.length}</span></div>${uses(us,p)}</div></div>`)}\n  need();\n',
+)
+rep(
+    'dpg=null;dmiss="";dq=$("dcq").value="";$("chunks").scrollTop=0}',
+    'dpg=null;dmiss="";dq=$("dcq").value=$("dcg").value="";[FD,SN,TX].forEach(m=>m.clear());$("chunks").scrollTop=0}',
+)
+rep(
+    'dpg=+b.dataset.c;dmiss="";drawDocs()',
+    'dpg=+b.dataset.c;dpick=true;dmiss="";drawDocs()',
+)
+rep(
+    '$("dcq").addEventListener("input",e=>{dq=e.target.value;drawDocs()})',
+    '$("dcq").addEventListener("input",e=>{dq=e.target.value;$("chunks").scrollTop=0;$("chunks").dataset.at="";drawDocs()})',
+)
+rep(
+    '$("mkDocs").innerHTML=(DATA.documents||[]).map(d=>`<option value="${esc(docN(d))}"></option>`).join("");to()',
+    "names();to()",
+)
+rep(
+    ' const to=()=>{$("mkNL").hidden',
+    ' const names=()=>{const q=$("mkS").value.trim().normalize("NFC").toLowerCase();$("mkDocs").innerHTML=(DATA.documents||[]).filter(d=>docN(d).normalize("NFC").toLowerCase().includes(q)).slice(0,20).map(d=>`<option value="${esc(docN(d))}"></option>`).join("")};$("mkS").addEventListener("input",names);\n const to=()=>{$("mkNL").hidden',
 )
 
 out.write_text(t, encoding="utf-8")

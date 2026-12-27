@@ -944,6 +944,29 @@ def test_문서_목록은_data_아래_PDF만이고_결과_폴더는_뺀다(tmp_p
     assert [d["path"] for d in document_files(tmp_path)] == ["data/docs/안내.pdf"]
 
 
+def _pdf(path, texts):
+    """쪽마다 영어 한 줄이 있는 PDF."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    w = PdfWriter()
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    for text in texts:
+        page, body = w.add_blank_page(300, 200), DecodedStreamObject()
+        body.set_data(f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode())
+        page[NameObject("/Contents")] = w._add_object(body)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+    w.write(path)
+
+
 def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_안_연다(tmp_path):
     from pypdf import PdfWriter
     from ui.dashboard import read_document
@@ -956,12 +979,41 @@ def test_문서_읽기는_쪽마다_글과_OCR_표시를_주고_목록_밖은_�
     w.write(tmp_path / "밖.pdf")
     (tmp_path / "data" / "깨짐.pdf").write_bytes(b"not a pdf")
 
-    pages = read_document("data/빈쪽.pdf", tmp_path)["pages"]
-    assert [(p["page"], p["ocr"]) for p in pages] == [(1, True), (2, True)]
-    assert "글자 층 없음" in pages[0]["why"]
+    got = read_document("data/빈쪽.pdf", tmp_path)
+    assert (got["n"], got["wait"]) == (2, False)
+    assert [p["page"] for p in got["hard"]] == [1, 2]
+    assert "글자 층 없음" in got["hard"][0]["why"]
     assert "열지 못했어요" in read_document("data/깨짐.pdf", tmp_path)["error"]
     for bad in ("밖.pdf", "data/../밖.pdf", "data/없음.pdf"):
         assert "없는 문서" in read_document(bad, tmp_path)["error"]
+
+
+def test_큰_문서는_다_읽기_전에도_고른_쪽을_주고_찾기는_다_읽은_뒤에_한다(
+    tmp_path, monkeypatch
+):
+    import threading
+    import time
+
+    from ui import dashboard as d
+
+    (tmp_path / "data").mkdir()
+    _pdf(tmp_path / "data" / "큰.pdf", [f"page {i} Body" for i in range(1, 8)])
+    monkeypatch.setattr(d, "BIG_DOC", 3)
+    gate, real = threading.Event(), d._read_big
+    monkeypatch.setattr(d, "_read_big", lambda f, rec: (gate.wait(20), real(f, rec)))
+    path = "data/큰.pdf"
+    assert d.read_document(path, tmp_path) == {"n": 7, "wait": True, "hard": []}
+    assert d.document_text(path, 6, tmp_path) == {"text": "page 6 Body"}
+    assert d.document_rows(path, [2, 99], "", tmp_path)["rows"] == {2: "page 2 Body"}
+    assert d.document_find(path, "body", tmp_path) == {"wait": True}
+    gate.set()
+    end = time.time() + 60
+    while (got := d.read_document(path, tmp_path)).get("wait"):
+        assert time.time() < end
+        time.sleep(0.05)
+    assert got["n"] == 7 and "error" not in got
+    assert d.document_find(path, "page 6 body", tmp_path) == {"pages": [6]}
+    assert d.document_text(path, 6, tmp_path) == {"text": "page 6 Body"}
 
 
 def test_문서_추가는_data에_복사하고_있는_문서는_덮어쓰지_않는다(tmp_path):
@@ -1706,15 +1758,26 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;DATA.questionSets=Q}
  {const D=DATA.documents,R0=DATA.runs,api=window.pywebview.api,wait=f=>new Promise((ok,no)=>{let n=0;const t=setInterval(()=>{if(f()){clearInterval(t);ok()}else if(++n>200){clearInterval(t);no(Error("wait "+f))}},10)});
   const pg=(n,bad)=>({pages:Array.from({length:n},(_,i)=>({page:i+1,text:"쪽 글 "+(i+1),ocr:bad.includes(i+1),why:bad.includes(i+1)?["글자 층 없음"]:[]}))}),read=[];
-  const docs={"data/가.pdf":pg(4,[]),"data/나.pdf":pg(5,[4]),"data/남.pdf":pg(2,[1])};api.read_document=async p=>{read.push(p);return docs[p]||pg(1,[])};
+  const docs={"data/가.pdf":pg(4,[]),"data/나.pdf":pg(5,[4]),"data/남.pdf":pg(2,[1])};const D1=p=>docs[p]||pg(1,[]),asked=[];let slow=0;
+  api.read_document=async p=>{read.push(p);const x=D1(p),w=p.includes("큰")&&slow-->0;return{n:x.pages.length,wait:w,hard:w?[]:x.pages.filter(y=>y.ocr)}};
+  api.document_text=async(p,n)=>({text:D1(p).pages[n-1].text});api.document_rows=async(p,ns)=>{asked.push(ns.length);return{rows:Object.fromEntries(ns.map(n=>[n,D1(p).pages[n-1].text]))}};
+  api.document_find=async(p,q)=>slow>0?{wait:true}:{pages:D1(p).pages.filter(y=>y.text.includes(q)).map(y=>y.page)};
   DATA.documents=["가","나","남"].map(n=>({name:n,path:`data/${n}.pdf`,dir:"data"}));
   const q=(id,v,s,p,type)=>({id,type:type||"short",question:"질문 "+id,answer:"답",verdict:v,goldSource:s,goldPages:p,sources:[]});
   DATA.runs=[{...R0[0],items:[q("a","grounded","가.pdf",[2]),q("b","contradiction","나.pdf",[4]),q("c","contradiction","가.pdf",[3]),q("d","contradiction","없는 문서.pdf",[9]),q("e","grounded",null,[]),q("t","grounded",null,[],"trap"),q("f","contradiction","가.pdf",[99])]},{...R0[0],name:"딴 검사",items:[q("z","grounded","남.pdf",[1])]}];
   loadRun(0);location.hash="docs";route();document.querySelector("#dcView [data-k=run]").click();const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
   await wait(()=>!rows().some(x=>x.includes("읽기 전")));o.dRun={rows:rows(),read:[...read],none:$("dcNo").textContent,miss:$("chunks").textContent,sel:$("dcName").textContent};
+  /* 1,800쪽: 화면에는 보이는 쪽만 있고, 멀리 있는 쪽도 바로 열린다 */
+  {const D0=DATA.documents,R1=DATA.runs,C=$("chunks"),G=$("dcg"),body=()=>$("chunkD").textContent,at=()=>C.querySelector("[aria-pressed=true]")?.dataset.c,go=v=>{G.value=v;G.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}))};
+   docs["data/큰.pdf"]=pg(1800,[1700]);DATA.documents=[...D0,{name:"큰",path:"data/큰.pdf",dir:"data"}];slow=2;asked.length=0;document.querySelector("#dcView [data-k=all]").click();await wait(()=>document.querySelector('#dcList [data-p="data/큰.pdf"]'));document.querySelector('#dcList [data-p="data/큰.pdf"]').click();
+   await wait(()=>body().includes("쪽 글 1"));o.big=[$("dcList").textContent.includes("확인하는 중")];go("1200");await wait(()=>body().includes("쪽 글 1200")&&/쪽 글 1200/.test(C.querySelector("[aria-pressed=true]")?.textContent));
+   const a=C.querySelector("[aria-pressed=true]").getBoundingClientRect(),b=C.getBoundingClientRect();o.big.push(at(),a.top>=b.top-1&&a.bottom<=b.bottom+1,C.querySelectorAll(".chunk").length<80,Math.max(...asked)<80);
+   go("1801");o.big.push(body().includes("이 문서는 1800쪽까지라서 1801쪽이 없어요"),at());C.scrollTop=1e9;await wait(()=>/쪽 글 1800/.test(C.lastElementChild.textContent));o.big.push(C.lastElementChild.dataset.c);
+   $("dcq").value="글 17";$("dcq").dispatchEvent(new Event("input"));await wait(()=>body().includes("쪽 글 17")&&at()==="17");o.big.push(C.querySelector(".chunk:nth-of-type(2)").dataset.c);await wait(()=>!$("dcList").textContent.includes("확인하는 중"));
+   DATA.documents=D0;document.querySelector("#dcView [data-k=run]").click();await wait(()=>!rows().some(x=>x.includes("읽기 전")))}
   {const C=$("chunks"),pick=()=>C.querySelector("[aria-pressed=true]"),q=$("dcq"),find=v=>{q.value=v;q.dispatchEvent(new Event("input"))},seen=()=>{const a=pick().getBoundingClientRect(),b=C.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1};let H;
    const was=document.querySelector("#dcList [aria-pressed=true]").dataset.p,go=p=>document.querySelector(`#dcList [data-p="${p}"]`).click(),z=document.documentElement.style;go("data/가.pdf");H=[...document.querySelectorAll("#v-docs .dcgrid .dh")].map(e=>e.getBoundingClientRect());z.setProperty("--fz","1.4");C.style.maxHeight="110px";
-   find("쪽 글 4");o.dFind=[pick()?.dataset.c,$("chunkD").textContent.startsWith("4쪽")];C.scrollTop=0;find("");o.dFind.push(pick().dataset.c,seen(),H[0].height===H[1].height);C.style.maxHeight="";z.removeProperty("--fz");go(was);
+   find("쪽 글 4");await wait(()=>$("chunkD").textContent.startsWith("4쪽"));o.dFind=[pick()?.dataset.c,$("chunkD").textContent.startsWith("4쪽")];C.scrollTop=0;find("");o.dFind.push(pick().dataset.c,seen(),H[0].height===H[1].height);C.style.maxHeight="";z.removeProperty("--fz");go(was);
    o.dLine=[...$("dcMini").children].map(e=>getComputedStyle(e).paddingLeft)}
   const open=async(i,k)=>{location.hash="results";route();R.open.add(i);R.render();document.querySelector(`#rowsR [data-i="${i}"] .gp`).click();o[k+"0"]=document.querySelector(`#rowsR [data-i="${i}"]`).classList.contains("open");await wait(()=>!$("v-docs").hidden);await new Promise(r=>setTimeout(r,30));return[$("dcName").textContent,document.querySelector("#chunks [aria-pressed=true]")?.dataset.c,($("dcWho")||{}).textContent||"",$("chunkD").textContent]};
   o.dBad=await open(1,"dBad");o.dGood=await open(2,"dGood");o.dMiss=await open(3,"dMiss");o.dOver=await open(6,"dOver");
@@ -1838,6 +1901,17 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     # 쪽 찾기: 찾은 쪽이 오른쪽에도 뜨고, 찾기를 지워도, 글자를 키워도 고른 쪽이 목록에서 보인다. 두 머리 줄은 높이가 같다
+    assert o["big"] == [
+        True,
+        "1200",
+        True,
+        True,
+        True,
+        True,
+        "1200",
+        "1800",
+        "170",
+    ]
     assert o["dFind"] == ["4", True, "4", True, True]
     assert o["dLine"] == ["12px"] * 4
     assert o["dOther"][0] == 1

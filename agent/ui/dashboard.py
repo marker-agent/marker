@@ -934,40 +934,134 @@ def document_files(base: Path | None = None) -> list[dict]:
     ]
 
 
-_DOC_CACHE: dict[tuple, dict] = {}  # (경로, 고친 시각) → 읽은 결과. 창이 떠 있는 동안만
+BIG_DOC = 150  # 이보다 쪽이 많으면 따로 읽고, 화면은 그동안 보이는 쪽만 먼저 받는다
+_DOCS: dict[
+    str, dict
+] = {}  # 연 문서 → {key, n, pages(다 읽기 전에는 None), error}. 창이 떠 있는 동안만
+_DOC_LOCK = threading.Lock()  # PyMuPDF는 스레드 여럿이 한꺼번에 쓰면 안 된다
+
+
+def _read_pages(f: Path) -> list[dict]:
+    """모든 쪽의 글 + OCR이 필요한 쪽 표시 (evidence.reader 규칙). 그림까지 봐서 1,800쪽이면 10초쯤 걸린다."""
+    from evidence.reader import read_pdf
+
+    return [
+        {
+            "page": p["page"],
+            "text": p["text"].strip(),
+            "ocr": p["scan"]["needs_ocr"] or p["scan"]["image_rich"],
+            "why": p["scan"]["reason"]
+            or (["그림이 많은 쪽"] if p["scan"]["image_rich"] else []),
+        }
+        for p in read_pdf(f, tables=False)
+    ]
+
+
+def _peek_pages(f: Path, pages=()) -> tuple[int, dict[int, str]]:
+    """(쪽 수, 고른 쪽의 글). 그 쪽만 읽어서 문서가 커도 바로 나온다. 글은 _read_pages와 같다."""
+    from evidence.reader import available_engine
+
+    with _DOC_LOCK:
+        if available_engine() == "pymupdf":
+            import pymupdf
+
+            with pymupdf.open(f) as doc:
+                n = len(doc)
+                got = {p: doc[p - 1].get_text() for p in pages if 1 <= p <= n}
+        else:
+            from pypdf import PdfReader
+
+            with f.open("rb") as fp:
+                doc = PdfReader(fp).pages
+                n = len(doc)
+                got = {p: doc[p - 1].extract_text() or "" for p in pages if 1 <= p <= n}
+    return n, {p: x.strip() for p, x in got.items()}
+
+
+def _read_big(f: Path, rec: dict) -> None:
+    """큰 문서는 다른 프로세스에서 읽는다: 읽는 동안에도 창이 안 멈추고 보이는 쪽을 먼저 받게."""
+    code = (
+        "import json,sys;from pathlib import Path;sys.path.insert(0,sys.argv[1]);"
+        "from ui.dashboard import _read_pages;x=_read_pages(Path(sys.argv[2]));"
+        "print();print(json.dumps(x))"
+    )
+    try:
+        out = subprocess.run(
+            [sys.executable, "-c", code, str(Path(__file__).parents[1]), str(f)],
+            capture_output=True,
+            check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+        rec["pages"] = json.loads(out.decode("ascii", "replace").splitlines()[-1])
+    except (OSError, subprocess.CalledProcessError, ValueError, IndexError):
+        rec["error"] = "파일을 끝까지 읽지 못했어요"
 
 
 def read_document(path: str, base: Path | None = None) -> dict:
-    """PDF 하나를 쪽마다 읽는다: 글 + OCR이 필요한 쪽 표시 (evidence.reader 규칙). LLM · 키 없이.
+    """PDF 하나를 읽고 {n: 쪽 수, wait: 아직 읽는 중, hard: 못 읽는 쪽 · 그림이 많은 쪽}만 준다. LLM · 키 없이.
 
+    글은 여기 두고 document_rows · document_text · document_find가 필요한 만큼만 화면에 보낸다.
     목록에 있는 파일만 연다. 표 찾기는 쪽당 0.3초라 끈다 (채점이 읽는 글은 표가 정리돼 있어 조금 다를 수 있다)."""
-    from evidence.reader import read_pdf
-
     base = _places().base if base is None else base
     if path not in {d["path"] for d in document_files(base)}:
         return {"error": "data/ 아래에 없는 문서예요"}
     f = base / path
-    key = (str(f), f.stat().st_mtime_ns)
-    if key not in _DOC_CACHE:
+    key = f.stat().st_mtime_ns
+    rec = _DOCS.get(str(f))
+    if rec is None or rec["key"] != key:
         try:
-            pages = read_pdf(f, tables=False)
+            n, _ = _peek_pages(f)
+            pages = None
+            if n <= BIG_DOC:
+                with _DOC_LOCK:
+                    pages = _read_pages(f)
         except (
             Exception
         ) as e:  # 깨진 파일 · 암호 걸린 파일: 화면에 "읽기 실패"로 보인다
             return {"error": f"파일을 열지 못했어요 ({type(e).__name__})"}
-        _DOC_CACHE[key] = {
-            "pages": [
-                {
-                    "page": p["page"],
-                    "text": p["text"].strip(),
-                    "ocr": p["scan"]["needs_ocr"] or p["scan"]["image_rich"],
-                    "why": p["scan"]["reason"]
-                    or (["그림이 많은 쪽"] if p["scan"]["image_rich"] else []),
-                }
-                for p in pages
-            ]
-        }
-    return _DOC_CACHE[key]
+        rec = _DOCS[str(f)] = {"key": key, "n": n, "pages": pages, "error": None}
+        if pages is None:
+            threading.Thread(target=_read_big, args=(f, rec), daemon=True).start()
+    if rec["error"]:
+        return {"error": rec["error"]}
+    return {
+        "n": rec["n"],
+        "wait": rec["pages"] is None,
+        "hard": [
+            {"page": p["page"], "why": p["why"]} for p in rec["pages"] or [] if p["ocr"]
+        ],
+    }
+
+
+def _doc_texts(path: str, pages: list[int], base: Path | None) -> dict[int, str]:
+    """read_document로 연 문서에서 고른 쪽의 글."""
+    f = (_places().base if base is None else base) / path
+    rec = _DOCS[str(f)]
+    if rec["pages"] is None:
+        return _peek_pages(f, pages)[1]
+    return {p: rec["pages"][p - 1]["text"] for p in pages if 1 <= p <= rec["n"]}
+
+
+def document_text(path: str, page: int, base: Path | None = None) -> dict:
+    return {"text": _doc_texts(path, [page], base)[page]}
+
+
+def document_rows(path: str, pages, q: str = "", base: Path | None = None) -> dict:
+    """왼쪽 쪽 목록에 보일 앞 글 160자. 찾는 글자가 있으면 그 둘레를 준다. 한 번에 200쪽까지."""
+    out = {}
+    for p, x in _doc_texts(path, pages[:200], base).items():
+        at = max(0, x.lower().find(q) - 20) if q else 0
+        out[p] = re.sub(r"\s+", " ", x[at : at + 160])
+    return {"rows": out}
+
+
+def document_find(path: str, q: str, base: Path | None = None) -> dict:
+    """글자가 있는 쪽 번호. 문서를 다 읽기 전이면 wait."""
+    f = (_places().base if base is None else base) / path
+    pages = _DOCS[str(f)]["pages"]
+    if pages is None:
+        return {"wait": True}
+    return {"pages": [p["page"] for p in pages if q in p["text"].lower()]}
 
 
 def add_documents(files, base: Path | None = None) -> dict:
@@ -1729,6 +1823,15 @@ class WindowApi:
 
     def read_document(self, path):
         return read_document(str(path))
+
+    def document_text(self, path, page):
+        return document_text(str(path), int(page))
+
+    def document_rows(self, path, pages, q):
+        return document_rows(str(path), [int(p) for p in pages], str(q))
+
+    def document_find(self, path, q):
+        return document_find(str(path), str(q))
 
     def add_documents(self):
         """문서 화면의 "문서 추가": PDF를 여러 개 고를 수 있다. 취소하면 None."""
