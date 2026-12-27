@@ -21,6 +21,7 @@ import ast
 import contextlib
 import csv
 import filecmp
+import hashlib
 import io
 import json
 import os
@@ -921,8 +922,9 @@ def document_files(base: Path | None = None) -> list[dict]:
     """문서 화면: base/data/ 아래 PDF 목록 (결과 폴더 data/runs/는 빼고). 여기서는 이름만, 읽기는 read_document."""
     base = _places().base if base is None else base
     root = base / "data"
+    linked = _linked_docs(base)
     if not root.is_dir():
-        return []
+        return [*linked]
     return [
         {
             "name": f.stem,
@@ -931,7 +933,121 @@ def document_files(base: Path | None = None) -> list[dict]:
         }
         for f in sorted(root.rglob("*"))
         if f.suffix.lower() == ".pdf" and "runs" not in f.relative_to(root).parts[:1]
-    ]
+    ] + linked
+
+
+LINK_MAX = 10000  # 연결한 폴더에서 보는 PDF 수. C드라이브 전체를 골라도 끝나게
+LINK_SECONDS = 20
+_LINKED: dict[str, dict[str, tuple[dict, list[dict]]]] = {}  # base → 봇 → (폴더, 문서)
+
+
+def _link_file(base: Path) -> Path:
+    """봇 이름 → 문서 폴더. 이 PC의 경로라서 봇 설정 파일이 아니라 커밋되지 않는 data/에 둔다."""
+    return base / "data" / ".doc-folders.json"
+
+
+def _doc_folders(base: Path) -> dict[str, str]:
+    try:
+        got = json.loads(_link_file(base).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    got = got if isinstance(got, dict) else {}
+    return {b: p for b, p in got.items() if isinstance(p, str) and p}
+
+
+def _linked_docs(base: Path) -> list[dict]:
+    """훑어 둔 문서. 두 봇이 같은 폴더를 쓰면 한 번만 나오고 bots에 둘 다 적힌다."""
+    out: dict[str, dict] = {}
+    for bot, (_, docs) in _LINKED.get(str(base), {}).items():
+        for d in docs:
+            out.setdefault(d["path"], {**d, "bots": []})["bots"].append(bot)
+    return list(out.values())
+
+
+def _scan_folder(root: Path, skip: Path) -> tuple[list[tuple[Path, str]], bool]:
+    """폴더 아래 PDF의 (경로, 고친 표시)와, 너무 많아서 멈췄는지. 못 여는 폴더 · 숨은 폴더 · skip은 지나간다."""
+    out, todo, end = [], [str(root)], time.monotonic() + LINK_SECONDS
+    while todo:
+        here = todo.pop()
+        try:
+            with os.scandir(here) as it:
+                for e in it:
+                    if len(out) >= LINK_MAX or time.monotonic() > end:
+                        return sorted(out), True
+                    if e.name.startswith((".", "$", "~$")):
+                        continue
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            if Path(e.path) != skip:
+                                todo.append(e.path)
+                        elif e.name.lower().endswith(".pdf"):
+                            st = e.stat()
+                            v = f"{st.st_mtime_ns}-{st.st_size}"
+                            out.append((Path(e.path), v))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return sorted(out), False
+
+
+def linked_documents(sig: str, bot: str | None, base: Path) -> dict:
+    """봇에 연결한 폴더를 다시 훑는다 (bot이 None이면 모두). 화면이 가진 목록(sig)과 같으면 documents는 안 보낸다.
+
+    파일은 읽기만 한다. 폴더가 없어졌으면 gone만 알리고 연결은 남긴다 (USB를 다시 꽂으면 돌아온다)."""
+    links, kept = _doc_folders(base), _LINKED.get(str(base), {})
+    now = {}
+    for b, path in links.items():
+        if bot not in (None, b) and b in kept and kept[b][0]["path"] == path:
+            now[b] = kept[b]
+            continue
+        root, docs = Path(path), []
+        folder = {"path": path, "name": root.name or path, "gone": not root.is_dir()}
+        if not folder["gone"]:
+            files, more = _scan_folder(root, base / "data" / "runs")
+            for f, v in files:
+                rel = f.parent.relative_to(root).as_posix()
+                docs.append(
+                    {
+                        "name": f.stem,
+                        "path": f.as_posix(),
+                        "dir": folder["name"] + ("" if rel == "." else "/" + rel),
+                        "linked": True,
+                        "v": v,
+                    }
+                )
+            folder |= {"n": len(files), "more": more}
+        now[b] = (folder, docs)
+    _LINKED[str(base)] = now
+    every = document_files(base)
+    mark = hashlib.sha1(json.dumps(every).encode()).hexdigest()
+    return {
+        "folders": {b: folder for b, (folder, _) in now.items()},
+        "sig": mark,
+        "documents": None if mark == sig else every,
+    }
+
+
+def link_folder(bot: str, path: str | None, base: Path) -> dict:
+    """문서 화면의 "문서 폴더 연결"(path) · "연결 끊기"(None). 다음에 창을 열어도 남는다. 폴더 안의 파일은 안 건드린다."""
+    links = _doc_folders(base)
+    try:
+        if not bot:
+            raise ValueError("봇을 먼저 골라 주세요")
+        if path is None:
+            links.pop(bot, None)
+        elif not Path(path).is_dir():
+            raise ValueError("폴더를 찾을 수 없어요")
+        else:
+            links[bot] = str(Path(path))
+        f = _link_file(base)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(links, ensure_ascii=False, indent=1), encoding="utf-8")
+    except ValueError as e:
+        return {"error": str(e)}
+    except OSError as e:
+        return {"error": f"연결을 저장하지 못했어요 ({type(e).__name__})"}
+    return linked_documents("", bot, base)
 
 
 BIG_DOC = 150  # 이보다 쪽이 많으면 따로 읽고, 화면은 그동안 보이는 쪽만 먼저 받는다
@@ -1006,7 +1122,10 @@ def read_document(path: str, base: Path | None = None) -> dict:
     if path not in {d["path"] for d in document_files(base)}:
         return {"error": "data/ 아래에 없는 문서예요"}
     f = base / path
-    key = f.stat().st_mtime_ns
+    try:
+        key = f.stat().st_mtime_ns
+    except OSError:  # 연결한 폴더에서 방금 지웠거나 옮긴 파일
+        return {"error": "파일이 지워졌거나 옮겨졌어요"}
     rec = _DOCS.get(str(f))
     if rec is None or rec["key"] != key:
         try:
@@ -1081,7 +1200,8 @@ def add_documents(files, base: Path | None = None) -> dict:
             twins = [
                 d
                 for d in document_files(base)
-                if unicodedata.normalize("NFC", Path(d["path"]).name).casefold()
+                if not d.get("linked")
+                and unicodedata.normalize("NFC", Path(d["path"]).name).casefold()
                 == name.casefold()
             ]
             twin = next(
@@ -1843,6 +1963,22 @@ class WindowApi:
             file_types=("PDF 파일 (*.pdf)",),
         )
         return add_documents(got, self._runner.here.base) if got else None
+
+    def linked_documents(self, sig, bot):
+        return linked_documents(str(sig), bot, self._runner.here.base)
+
+    def link_folder(self, bot):
+        """문서 화면의 "문서 폴더 연결". 취소하면 None."""
+        import webview
+
+        got = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        if not got:
+            return None
+        path = got if isinstance(got, str) else got[0]
+        return link_folder(str(bot), path, self._runner.here.base)
+
+    def unlink_folder(self, bot):
+        return link_folder(str(bot), None, self._runner.here.base)
 
     def ask_bot(self, opts):
         return self._used(opts, ask_once(opts or {}))

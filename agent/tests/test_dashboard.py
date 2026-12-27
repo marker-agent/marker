@@ -1043,6 +1043,58 @@ def test_문서_추가는_data에_복사하고_있는_문서는_덮어쓰지_않
     assert again["added"] == [] and again["errors"][0]["name"] == "없음.pdf"
 
 
+def test_봇마다_폴더를_연결하면_복사_없이_보이고_새_PDF도_나온다(tmp_path, monkeypatch):
+    from ui import dashboard as d
+
+    base, far = tmp_path / "marker", tmp_path / "내 문서"
+    (base / "data").mkdir(parents=True)
+    (far / "안").mkdir(parents=True)
+    (far / ".숨김").mkdir()
+    _pdf(base / "data" / "가.pdf", ["mine"])
+    _pdf(far / "안" / "나.pdf", ["two"])
+    _pdf(far / ".숨김" / "다.pdf", ["x"])
+    (far / "메모.txt").write_text("x", encoding="utf-8")
+    kept = sorted(far.rglob("*"))
+
+    def names(r):
+        return [(x["name"], x["dir"], x.get("bots")) for x in r["documents"]]
+
+    mine, two = ("가", "data", None), ("나", "내 문서/안", ["봇A"])
+    r = d.link_folder("봇A", str(far), base)
+    assert names(r) == [mine, two]
+    assert (r["folders"]["봇A"]["n"], r["folders"]["봇A"]["gone"]) == (1, False)
+    path = r["documents"][1]["path"]
+    assert d.read_document(path, base)["n"] == 1  # 복사 없이 바로 읽는다
+    assert d.document_text(path, 1, base) == {"text": "two"}
+    # 두 봇이 같은 폴더를 써도 문서는 한 번만
+    r = d.link_folder("봇B", str(far), base)
+    assert names(r)[1] == ("나", "내 문서/안", ["봇A", "봇B"])
+    r = d.link_folder("봇B", None, base)
+    assert names(r) == [mine, two] and set(r["folders"]) == {"봇A"}
+    # 그대로면 목록을 다시 안 보낸다
+    assert d.linked_documents(r["sig"], "봇A", base)["documents"] is None
+    _pdf(far / "안" / "가.pdf", ["other"])  # 새 PDF · data/에 있는 것과 이름이 같다
+    d._LINKED.clear()  # 창을 다시 연 것처럼
+    r = d.linked_documents(r["sig"], None, base)
+    assert names(r) == [mine, ("가", "내 문서/안", ["봇A"]), two]
+    # 폴더가 없어져도 연결은 남고, 돌아오면 다시 보인다
+    far.rename(tmp_path / "옮김")
+    assert "옮겨졌어요" in d.read_document(path, base)["error"]
+    r = d.linked_documents(r["sig"], "봇A", base)
+    assert r["folders"]["봇A"]["gone"] and names(r) == [mine]
+    (tmp_path / "옮김").rename(far)
+    assert len(d.linked_documents("", "봇A", base)["documents"]) == 3
+    monkeypatch.setattr(d, "LINK_MAX", 1)  # 너무 많으면 멈추고 알린다
+    got = d.linked_documents("", None, base)["folders"]["봇A"]
+    assert (got["n"], got["more"]) == (1, True)
+    r = d.link_folder("봇A", None, base)
+    assert r["folders"] == {} and names(r) == [mine]
+    assert sorted(far.rglob("*")) == sorted([*kept, far / "안" / "가.pdf"])
+    assert (
+        "찾을 수 없어요" in d.link_folder("봇A", str(tmp_path / "없음"), base)["error"]
+    )
+
+
 def test_문서_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
     import sys
     import types
@@ -1754,7 +1806,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[1].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
  o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.length?Math.round(s.querySelector(".ph1").getBoundingClientRect().bottom-Math.max(...a.map(e=>e.getBoundingClientRect().bottom))):null]});
  {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
- {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();document.querySelector("#dcView [data-k=all]").click();
+ {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();$("dcBot").value="";$("dcBot").dispatchEvent(new Event("change"));
   let n=0;const N=String.prototype.normalize;String.prototype.normalize=function(f){n++;return N.call(this,f)};drawDocs();String.prototype.normalize=N;o.docs=[$("dcList").querySelector("button").textContent.slice(0,10),n];DATA.documents=D;location.hash="questions";route();o.qch=[$("qchips").hidden];DATA.questionSets[0].rows[1].type="trap";drawQS();o.qch.push($("qchips").hidden,[...$("qchips").children].map(e=>e.textContent));DATA.questionSets=Q}
  {const D=DATA.documents,R0=DATA.runs,api=window.pywebview.api,wait=f=>new Promise((ok,no)=>{let n=0;const t=setInterval(()=>{if(f()){clearInterval(t);ok()}else if(++n>200){clearInterval(t);no(Error("wait "+f))}},10)});
   const pg=(n,bad)=>({pages:Array.from({length:n},(_,i)=>({page:i+1,text:"쪽 글 "+(i+1),ocr:bad.includes(i+1),why:bad.includes(i+1)?["글자 층 없음"]:[]}))}),read=[];
@@ -1763,21 +1815,25 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   api.document_text=async(p,n)=>({text:D1(p).pages[n-1].text});api.document_rows=async(p,ns)=>{asked.push(ns.length);return{rows:Object.fromEntries(ns.map(n=>[n,D1(p).pages[n-1].text]))}};
   api.document_find=async(p,q)=>slow>0?{wait:true}:{pages:D1(p).pages.filter(y=>y.text.includes(q)).map(y=>y.page)};
   DATA.documents=["가","나","남"].map(n=>({name:n,path:`data/${n}.pdf`,dir:"data"}));
-  const q=(id,v,s,p,type)=>({id,type:type||"short",question:"질문 "+id,answer:"답",verdict:v,goldSource:s,goldPages:p,sources:[]});
+  const q=(id,v,s,p,type)=>({id,type:type||"short",question:"질문 "+id,answer:"답",verdict:v,goldSource:s,goldPages:p,sources:[],bot:"봇A"}),pickBot=b=>{$("dcBot").value=b;$("dcBot").dispatchEvent(new Event("change"))};
   DATA.runs=[{...R0[0],items:[q("a","grounded","가.pdf",[2]),q("b","contradiction","나.pdf",[4]),q("c","contradiction","가.pdf",[3]),q("d","contradiction","없는 문서.pdf",[9]),q("e","grounded",null,[]),q("t","grounded",null,[],"trap"),q("f","contradiction","가.pdf",[99])]},{...R0[0],name:"딴 검사",items:[q("z","grounded","남.pdf",[1])]}];
-  loadRun(0);location.hash="docs";route();document.querySelector("#dcView [data-k=run]").click();const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
+  loadRun(0);location.hash="docs";route();o.dBot=[$("dcBot").value,[...$("dcBot").options].at(-1).textContent,$("dcRun").options.length,$("dcFT").textContent.includes("아직 연결하지 않았어요"),$("dcFx").hidden];const rows=()=>[...document.querySelectorAll("#dcList button")].map(b=>[...b.children].map(x=>x.textContent.trim()).filter(Boolean).join("|"));
   await wait(()=>!rows().some(x=>x.includes("읽기 전")));o.dRun={rows:rows(),read:[...read],none:$("dcNo").textContent,miss:$("chunks").textContent,sel:$("dcName").textContent};
   /* 1,800쪽: 화면에는 보이는 쪽만 있고, 멀리 있는 쪽도 바로 열린다 */
   {const D0=DATA.documents,R1=DATA.runs,C=$("chunks"),G=$("dcg"),body=()=>$("chunkD").textContent,at=()=>C.querySelector("[aria-pressed=true]")?.dataset.c,go=v=>{G.value=v;G.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}))};
-   docs["data/큰.pdf"]=pg(1800,[1700]);DATA.documents=[...D0,{name:"큰",path:"data/큰.pdf",dir:"data"}];slow=2;asked.length=0;document.querySelector("#dcView [data-k=all]").click();await wait(()=>document.querySelector('#dcList [data-p="data/큰.pdf"]'));document.querySelector('#dcList [data-p="data/큰.pdf"]').click();
+   docs["data/큰.pdf"]=pg(1800,[1700]);DATA.documents=[...D0,{name:"큰",path:"data/큰.pdf",dir:"data"}];slow=2;asked.length=0;pickBot("");await wait(()=>document.querySelector('#dcList [data-p="data/큰.pdf"]'));document.querySelector('#dcList [data-p="data/큰.pdf"]').click();
    await wait(()=>body().includes("쪽 글 1"));o.dcg=[G.hidden];o.big=[$("dcList").textContent.includes("확인하는 중")];go("1200");await wait(()=>body().includes("쪽 글 1200")&&/쪽 글 1200/.test(C.querySelector("[aria-pressed=true]")?.textContent));
    const a=C.querySelector("[aria-pressed=true]").getBoundingClientRect(),b=C.getBoundingClientRect();o.big.push(at(),a.top>=b.top-1&&a.bottom<=b.bottom+1,C.querySelectorAll(".chunk").length<80,Math.max(...asked)<80);
    go("1801");o.big.push(body().includes("이 문서는 1800쪽까지라서 1801쪽이 없어요"),at());C.scrollTop=1e9;await wait(()=>/쪽 글 1800/.test(C.lastElementChild.textContent));o.big.push(C.lastElementChild.dataset.c);
    $("dcq").value="글 17";$("dcq").dispatchEvent(new Event("input"));await wait(()=>body().includes("쪽 글 17")&&at()==="17");o.big.push(C.querySelector(".chunk:nth-of-type(2)").dataset.c);await wait(()=>!$("dcList").textContent.includes("확인하는 중"));
-   const tag=n=>[...document.querySelectorAll("#dcList button")].find(b=>b.dataset.p===`data/${n}.pdf`).textContent.includes("안 쓰임");o.dNot=[tag("가"),tag("큰")];
-   /* PC의 문서가 모두 쓰였으면 고르는 단추가 없다 */
-   DATA.runs=[{...R1[0],items:R1[0].items.filter(x=>x.goldSource==="가.pdf")},R1[1]];DATA.documents=D0.slice(0,1);drawDocs();o.dcg.push(G.hidden,$("dcq").hidden);o.dNot.push(document.querySelectorAll("#dcView .chip").length,$("dcView").textContent);DATA.runs=R1;loadRun(0);DATA.documents=D0;drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length);
-   document.querySelector("#dcView [data-k=run]").click();await wait(()=>!rows().some(x=>x.includes("읽기 전")))}
+   document.querySelector('#dcList [data-p="data/가.pdf"]').click();await wait(()=>body().startsWith("2쪽"));o.dcg.push(G.hidden,$("dcq").hidden);DATA.documents=D0;pickBot("봇A");await wait(()=>!rows().some(x=>x.includes("읽기 전")));
+   /* 폴더 연결: 없던 정답 문서가 붙고, 새 PDF는 표시와 함께 나오고, 끊으면 돌아온다 */
+   {const K=(n,v,b)=>({name:n,path:`C:/f/${v}/${n}.pdf`,dir:"f/"+v,linked:true,v,bots:[b||"봇A"]}),fold=x=>({"봇A":{path:"C:/f",name:"f",gone:false,n:1,more:false,...x}});let next={folders:fold(),sig:"1",documents:[...D0,K("없는 문서","a"),K("안 쓴 것","a"),K("남의 것","a","봇B")]};
+    api.link_folder=async()=>next;api.linked_documents=async()=>next;api.unlink_folder=async()=>next;const idle=()=>new Promise(r=>setTimeout(r,60)),row=n=>rows().find(x=>x.startsWith(n))||"",top=()=>rows().map(x=>x.split("|")[0]);o.lk=[row("없는 문서").includes("이 PC에 없어요")];
+    $("dcLink").disabled=false;$("dcLink").click();await idle();o.lk.push(row("없는 문서").includes("이 PC에 없어요"),top().at(-1),top().length,$("dcFT").textContent,$("dcLink").textContent);
+    next={folders:fold({n:4}),sig:"2",documents:[...next.documents,K("새것","b"),K("안 쓴 것","b")]};await lookDocs();await idle();o.lk.push(top().slice(-3),$("dcFT").textContent.includes("새 PDF 2개가 생겼어요"));
+    next={folders:fold({gone:true}),sig:"3",documents:D0};await lookDocs();o.lk.push($("dcFT").textContent.startsWith("연결한 폴더를 찾을 수 없어요"),row("없는 문서").includes("이 PC에 없어요"));
+    next={folders:{},sig:"4",documents:D0};$("dcFx").click();await idle();o.lk.push($("dcFx").hidden,$("dcLink").textContent);delete api.linked_documents;await wait(()=>!rows().some(x=>x.includes("읽기 전")))}}
   {const C=$("chunks"),pick=()=>C.querySelector("[aria-pressed=true]"),q=$("dcq"),find=v=>{q.value=v;q.dispatchEvent(new Event("input"))},seen=()=>{const a=pick().getBoundingClientRect(),b=C.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1};let H;
    const was=document.querySelector("#dcList [aria-pressed=true]").dataset.p,go=p=>document.querySelector(`#dcList [data-p="${p}"]`).click(),z=document.documentElement.style;go("data/가.pdf");H=[...document.querySelectorAll("#v-docs .dcgrid .dh")].map(e=>e.getBoundingClientRect());z.setProperty("--fz","1.4");C.style.maxHeight="110px";
    find("쪽 글 4");await wait(()=>$("chunkD").textContent.startsWith("4쪽"));o.dFind=[pick()?.dataset.c,$("chunkD").textContent.startsWith("4쪽")];C.scrollTop=0;find("");o.dFind.push(pick().dataset.c,seen(),H[0].height===H[1].height);C.style.maxHeight="";z.removeProperty("--fz");go(was);
@@ -1787,7 +1843,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
   $("chunkD").querySelector(".go")?.click();
   location.hash="docs";route();api.add_documents=async()=>null;$("dcAdd").disabled=false;$("dcAdd").click();await 0;o.dCancel=$("dcAddM").textContent;
   api.add_documents=async()=>({added:["data/새것.pdf"],same:[],errors:[{name:"<b>.pdf",error:"PDF 파일이 아니에요"}],documents:[...DATA.documents,{name:"새것",path:"data/새것.pdf",dir:"data"}]});$("dcAdd").click();await wait(()=>rows()[0].includes("모두 읽었어요"));o.dAdd=[rows()[0],$("dcAddM").textContent,$("dcName").textContent];
-  $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남|2쪽")));o.dOther=[RUN,rows()];
+  $("dcRun").value="1";$("dcRun").dispatchEvent(new Event("change"));await wait(()=>rows().some(x=>x.startsWith("남정답에 쓰임|2쪽")));o.dOther=[RUN,rows()];
   DATA.documents=D;DATA.runs=R0;loadRun(0)}
  {$("optOpen").click();const f=document.querySelector(".otree input"),c=getComputedStyle(f);o.find=[f.placeholder==="옵션 검색",c.backgroundImage.includes("svg"),parseFloat(c.paddingLeft)>=parseFloat(c.backgroundPositionX)+parseFloat(c.backgroundSize)+4];document.querySelector("#opt .x").click()}
  {const D=document.documentElement,was=D.dataset.theme,box=document.createElement("div");box.innerHTML='<div class="pick"><select><option>가</option><option disabled>나</option><option>다</option></select></div><div class="form"><input type="text"><input type="number"></div><div class="askf"><textarea></textarea></div>';document.body.append(box);o.ring={};
@@ -1883,12 +1939,12 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     }  # 오른쪽 위 버튼: 구분선 바로 위, 같은 간격
     assert len(gaps) == 1 and gaps <= {10, 11, 12}, o["heads"]
     # 문서: 근거로 쓴 문서가 먼저 나오고, 다시 그릴 때 2,000개를 다시 세지 않는다 (세면 한 번에 0.3초씩 멈춤)
-    assert o["docs"] == ["문서 7이 검사에 ", 0]
+    assert o["docs"] == ["문서 7질문 2개읽", 0]
     # 문서: 고른 검사에 쓰인 것만, 문제 있는 것이 위로. 딴 검사의 문서(남)는 안 읽는다
     assert o["dRun"]["rows"] == [
-        "없는 문서|질문 1개|이 PC에 없어요",
-        "나|5쪽|질문 1개|못 읽는 쪽 1개 이 쪽을 쓴 질문 1개",
-        "가|4쪽|질문 3개|모두 읽었어요",
+        "없는 문서정답에 쓰임|질문 1개|이 PC에 없어요",
+        "나정답에 쓰임|5쪽|질문 1개|못 읽는 쪽 1개 이 쪽을 쓴 질문 1개",
+        "가정답에 쓰임|4쪽|질문 3개|모두 읽었어요",
     ]
     assert sorted(o["dRun"]["read"]) == ["data/가.pdf", "data/나.pdf"]
     assert "질문 1개는" in o["dRun"]["none"]  # 문서에 없는 질문(trap)은 안 센다
@@ -1904,15 +1960,27 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     # 쪽 찾기: 찾은 쪽이 오른쪽에도 뜨고, 찾기를 지워도, 글자를 키워도 고른 쪽이 목록에서 보인다. 두 머리 줄은 높이가 같다
+    assert o["dBot"] == ["봇A", "직접 추가한 문서 (3개)", 2, True, True]
+    assert o["lk"] == [
+        True,
+        False,
+        "안 쓴 것",
+        4,
+        "문서 폴더 f · PDF 1개 · 새 PDF는 알아서 나와요",
+        "폴더 바꾸기",
+        [
+            "새것새로 생김",
+            "안 쓴 것새로 생김이름이 같은 문서가 또 있어요 · 위치 f/b",
+            "안 쓴 것이름이 같은 문서가 또 있어요 · 위치 f/a",
+        ],
+        True,
+        True,
+        True,
+        True,
+        "문서 폴더 연결",
+    ]
     assert o["dcg"] == [False, True, False]  # 쪽 번호 칸은 100쪽 넘는 문서에서만
     assert o["qch"] == [True, False, ["전체2", "바로 찾기1", "문서에 없는 것1"]]
-    assert o["dNot"] == [
-        False,
-        True,
-        0,
-        "PC에 있는 문서 1개가 모두 이 검사에 쓰였어요.",
-        2,
-    ]
     assert o["big"] == [
         True,
         "1200",
@@ -1927,7 +1995,10 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dFind"] == ["4", True, "4", True, True]
     assert o["dLine"] == ["12px"] * 4
     assert o["dOther"][0] == 1
-    assert [x.split("|")[0] for x in o["dOther"][1]] == ["새것방금 추가", "남"]
+    assert [x.split("|")[0] for x in o["dOther"][1]] == [
+        "새것방금 추가",
+        "남정답에 쓰임",
+    ]
     # 눌렀을 때 테두리: 밝은 테마는 버튼 초록, 어두운 테마 둘은 형광 한 가지
     assert o["ring"] == {
         "light": ["solid rgb(31, 122, 77)"],

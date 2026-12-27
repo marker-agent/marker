@@ -3569,5 +3569,133 @@ rep(
     '$("dcq").hidden=!r||!r.n;$("dcg").hidden=!r||!(r.n>100);',
 )
 
+# 문서 폴더 연결: 복사하지 않고 읽고, 새 PDF는 알아서 목록에
+rep(
+    '<div class="acts"><button class="btn" type="button" id="dcAdd">문서 추가</button></div></div>',
+    '<div class="acts"><button class="btn ghost" type="button" id="dcLink" title="폴더를 한 번 골라 두면 그 안의 PDF가 알아서 나와요. 파일은 복사하지 않아요.">폴더 연결</button><button class="btn" type="button" id="dcAdd">문서 추가</button></div></div><p class="dcf" id="dcF" hidden><span id="dcFT" role="status"></span><button type="button" id="dcFx">연결 끊기</button></p>',
+)
+rep(
+    ".dnot{margin-left",
+    ".dcf{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:14px 0 0;font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}.dcf b{color:var(--ink);font-weight:600}.dcf .bad{color:var(--red)}.dcf button{all:unset;cursor:pointer;text-decoration:underline;color:var(--mute)}.dcf button:focus-visible{outline:2px solid var(--lime)}.dwh{display:block;font-size:11.5px;color:var(--mute);overflow-wrap:anywhere}.dnot{margin-left",
+)
+rep(
+    "u:DNEW.has(d.path)?1e9:c.get(d.path)||0",
+    "u:DNEW.has(d.path)?1e9:DAUTO.has(d.path)?1e8:c.get(d.path)||0",
+)
+rep(
+    "dsame=()=>{",
+    "DAUTO=new Set(),dtwin=()=>{const l=DOCS();if(TW.l!==l){const m=new Map();l.forEach(d=>{const k=dnorm(d.name);m.set(k,(m.get(k)||0)+1)});TW={l,m}}return TW.m},dsame=()=>{",
+)
+rep(
+    " const dused=()=>",
+    " let TW={};const dused=()=>",
+)
+rep(
+    "const inuse=!run&&runs.length",
+    "const twin=dtwin(),inuse=!run&&runs.length",
+)
+rep(
+    '이 검사에 안 쓰임</span>\':""}</span>',
+    '이 검사에 안 쓰임</span>\':""}${DAUTO.has(x.d.path)&&!DNEW.has(x.d.path)?\'<span class="dnew">새로 생김</span>\':""}${twin.get(dnorm(x.d.name))>1?`<span class="dwh">이름이 같은 문서가 또 있어요 · 위치 ${esc(x.d.dir)}</span>`:""}</span>',
+)
+rep(
+    ' $("dcView").addEventListener("click"',
+    ' /* 폴더 연결: 파일은 복사하지 않고 파이썬이 폴더를 훑는다. 문서 화면을 보는 동안 다시 훑어 새 PDF를 목록에 넣는다 */\n {const L=$("dcLink"),F=$("dcF"),api=()=>window.pywebview&&window.pywebview.api;let sig="",folder=null,tm,busy=false,first=true;\n  const say=(f,add)=>{folder=f;F.hidden=!f;L.textContent=f?"폴더 바꾸기":"폴더 연결";if(!f)return;const got=DATA.runs.length?dused().filter(x=>x.d.linked).length:0;\n   $("dcFT").innerHTML=f.gone?`<span class="bad">연결한 폴더를 찾을 수 없어요. 옮겼거나 이름을 바꿨는지 확인해 주세요.</span> ${esc(f.path)}`:`연결한 폴더 <b title="${esc(f.path)}">${esc(f.name)}</b> · PDF ${f.n}개${f.more?" (너무 많아서 여기까지만 봐요)":""}${got?` · 이 검사의 문서 ${got}개를 찾았어요`:""}${add?` · 새 PDF ${add}개가 생겼어요`:" · 새 PDF는 알아서 나와요"}`};\n  const take=r=>{let add=0;if(r.documents){const old=new Map(DOCS().map(d=>[d.path,d.v])),now=new Set(r.documents.map(d=>d.path));\n    r.documents.forEach(d=>{if(!d.linked)return;if(!old.has(d.path)){if(!first){DAUTO.add(d.path);add++}}else if(old.get(d.path)!==d.v){delete DR[d.path];if(d.path===dsel)[FD,SN,TX].forEach(m=>m.clear())}});\n    old.forEach((v,p)=>{if(!now.has(p)){delete DR[p];DAUTO.delete(p)}});DATA.documents=r.documents;sig=r.sig}\n   first=!r.folder;if(r.documents||JSON.stringify(folder)!==JSON.stringify(r.folder))say(r.folder,add);if(r.documents&&!$("v-docs").hidden)drawDocs()};\n  const look=async()=>{clearTimeout(tm);const A=api();if(busy||!A||!A.linked_documents)return;busy=true;const t=Date.now();try{take(await A.linked_documents(sig))}catch(e){}finally{busy=false}\n   if(folder)tm=setTimeout(()=>$("v-docs").hidden||document.hidden?wake():look(),Math.max(5000,(Date.now()-t)*10))};\n  const wake=()=>{clearTimeout(tm);tm=setTimeout(()=>$("v-docs").hidden||document.hidden?wake():look(),1000)};\n  const change=async f=>{const A=api();if(!A||L.disabled)return;L.disabled=true;clearTimeout(tm);const was=L.textContent;L.textContent="찾는 중";try{const r=await f(A);if(r&&r.error){$("dcAddM").innerHTML=`<span class="bad">${esc(r.error)}</span>`}else if(r){$("dcAddM").textContent="";DAUTO.clear();first=true;folder=null;take(r)}}\n   catch(e){$("dcAddM").innerHTML=\'<span class="bad">폴더를 연결하지 못했어요. 다시 해 주세요.</span>\'}finally{L.disabled=false;if(L.textContent==="찾는 중")L.textContent=was;look()}};\n  L.disabled=!api();addEventListener("pywebviewready",()=>{L.disabled=false;look()});L.addEventListener("click",()=>change(A=>A.link_folder()));$("dcFx").addEventListener("click",()=>change(A=>A.unlink_folder()));window.lookDocs=look}\n $("dcView").addEventListener("click"',
+)
+rep(
+    '오른쪽 위 "문서 추가"로 PDF를 넣어 주세요.</p><div id="dcBody">',
+    '오른쪽 위 "문서 추가"로 PDF를 넣거나 "폴더 연결"로 PDF가 있는 폴더를 골라 주세요.</p><div id="dcBody">',
+)
+
+# 봇마다 문서 폴더 하나: 봇을 고르면 그 봇의 문서만
+rep(
+    '<button class="btn ghost" type="button" id="dcLink" title="폴더를 한 번 골라 두면 그 안의 PDF가 알아서 나와요. 파일은 복사하지 않아요.">폴더 연결</button>',
+    "",
+)
+rep(
+    '<p class="dcf" id="dcF" hidden><span id="dcFT" role="status"></span><button type="button" id="dcFx">연결 끊기</button></p>',
+    "",
+)
+rep(
+    '<div class="chips" id="dcView"></div><label id="dcRunL">검사 <select id="dcRun"></select></label></div>',
+    '<label class="dcs">봇 <select id="dcBot"></select></label><label class="dcs" id="dcRunL">검사 <select id="dcRun"></select></label></div><div class="dcf" id="dcF" hidden><span id="dcFT" role="status"></span><button type="button" class="tbtn" id="dcLink">문서 폴더 연결</button><button type="button" class="tbtn" id="dcFx">연결 끊기</button></div>',
+)
+rep(
+    "#dcRunL{display:flex;",
+    ".dcs{display:flex;",
+)
+rep(
+    "#dcRun{max-width:340px;",
+    ".dcs select{max-width:340px;",
+)
+rep(
+    ".dcf{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:14px 0 0;font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}.dcf b{color:var(--ink);font-weight:600}.dcf .bad{color:var(--red)}.dcf button{all:unset;cursor:pointer;text-decoration:underline;color:var(--mute)}.dcf button:focus-visible{outline:2px solid var(--lime)}",
+    ".dcf{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px;padding:12px 16px;border:1px solid var(--hair);border-radius:6px;background:var(--bg2);font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}.dcf>span{flex:1 1 320px;min-width:0}.dcf b{color:var(--ink);font-weight:600}.dcf .bad{color:var(--red)}",
+)
+rep(
+    ".dnot{margin-left:8px;padding:2px 7px;border:1px solid var(--hair2);border-radius:4px;font-size:11.5px;color:var(--mute);white-space:nowrap}",
+    ".duse{margin-left:8px;padding:2px 7px;border:1px solid var(--hair2);border-radius:4px;font-size:11.5px;color:var(--ink);white-space:nowrap}",
+)
+rep(
+    'PDF를 넣거나 "폴더 연결"로 PDF가 있는 폴더를 골라 주세요.</p>',
+    "PDF를 넣어 주세요.</p>",
+)
+rep(
+    'dview="run",drun=null;',
+    "drun=null,dbot=null;const LF={},DAUTO=new Set();",
+)
+rep(
+    ' /* 고른 검사에 쓰인 문서: 정답 근거 + 봇이 참고한 문서. PC에 없는 것도 이름으로 넣고, 방금 추가한 것은 늘 보인다 */\n let RC={};const inRun=()=>dview==="run"&&DATA.runs.length>0,rdocs=()=>{const r=DATA.runs[RUN],l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.n===DNEW.size)return RC;\n  const src=new Set();let none=0;r.items.forEach(it=>{if(it.goldSource)src.add(it.goldSource);else if(it.type!=="trap")none++;(it.sources||[]).forEach(s=>s.source&&src.add(s.source))});\n  const S=[...src].sort((a,b)=>b.length-a.length),list=DOCS().filter(d=>DNEW.has(d.path)||S.some(s=>dhit(d,s)));\n  S.forEach(s=>{if(!list.some(d=>dhit(d,s)))list.push({name:String(s).split(/[\\\\/]/).pop().replace(/\\.pdf$/i,""),path:"?"+s,miss:true})});\n  RC={r,l,n:DNEW.size,none,list:list.map(d=>({d,use:duse(d,RUN)}))};return RC};\n',
+    ' /* 봇마다 그 봇의 문서만: 연결한 폴더의 문서 + (검사가 있으면) 그 검사가 근거로 쓴 문서. v1 · v2는 이름이 같으니 한 봇이다. dbot이 ""면 직접 추가한 문서 */\n const rbot=r=>(r.items.find(x=>x.bot)||{}).bot||r.name,bruns=b=>DATA.runs.map((r,k)=>k).filter(k=>rbot(DATA.runs[k])===b),dbots=()=>[...new Set([...DATA.runs.map(rbot),...((DATA.setup||{}).bots||[]).map(b=>b.name),...Object.keys(LF)].filter(Boolean))];\n let RC={};const inRun=()=>!!dbot&&!!DATA.runs[RUN]&&rbot(DATA.runs[RUN])===dbot;\n const rdocs=()=>{const run=inRun(),r=run?DATA.runs[RUN]:null,l=DATA.documents;if(RC.r===r&&RC.l===l&&RC.n===DNEW.size&&RC.b===dbot&&RC.q===DATA.questionSets)return RC;\n  const mine=dbot?DOCS().filter(d=>d.linked&&d.bots.includes(dbot)):DOCS().filter(d=>!d.linked),loose=dbot?DOCS().filter(d=>!d.linked):[],src=new Set();let none=0,used=[];\n  if(run){r.items.forEach(it=>{if(it.goldSource)src.add(it.goldSource);else if(it.type!=="trap")none++;(it.sources||[]).forEach(s=>s.source&&src.add(s.source))});\n   /* 봇의 폴더에서 먼저 찾고, 없으면 직접 추가한 문서에서 찾는다 */\n   const add=d=>{if(!used.includes(d))used.push(d)};[...src].sort((a,b)=>b.length-a.length).forEach(s=>{const hit=d=>dhit(d,s),got=mine.filter(hit);(got.length?got:loose.filter(hit)).forEach(add);\n    if(!used.some(hit))used.push({name:String(s).split(/[\\\\/]/).pop().replace(/\\.pdf$/i,""),path:"?"+s,miss:true})})}\n  loose.forEach(d=>{if(DNEW.has(d.path)&&!used.includes(d))used.push(d)});\n  const U=new Set(used),c=run?null:dcount(),list=[...used.map(d=>({d,use:run?duse(d,RUN):[]})),...mine.filter(d=>!U.has(d)).map(d=>({d,use:[],n:c?c.get(d.path)||0:0}))],twin=new Map();\n  list.forEach(({d})=>{const k=dnorm(d.name);twin.set(k,(twin.get(k)||0)+1)});RC={r,l,n:DNEW.size,b:dbot,q:DATA.questionSets,none,list,twin};return RC};\n',
+)
+rep(
+    " const dvis=()=>{const q=dnorm(dname),ok=d=>!q||dnorm(d.name).includes(q);let l;if(inRun())l=rdocs().list.filter(x=>ok(x.d)).map(x=>({...x}));\n  else{const c=dcount();l=DOCS().filter(ok).map(d=>({d,u:DNEW.has(d.path)?1e9:DAUTO.has(d.path)?1e8:c.get(d.path)||0})).sort((a,b)=>b.u-a.u).slice(0,DSHOW).map(({d})=>({d,use:duse(d)}))}\n  return l.map(drank).sort((a,b)=>b.k-a.k||b.rel-a.rel||b.bad-a.bad||b.u-a.u)};\n",
+    " /* 방금 추가 → 정답에 쓰인 문서 → 봇이 참고한 문서 → 새로 생긴 문서 → 나머지. 나머지는 DSHOW개까지만 */\n const dfirst=x=>DNEW.has(x.d.path)?4:x.use.some(q=>q.own)?3:x.use.length||x.d.miss?2:DAUTO.has(x.d.path)?1:0;\n const dvis=()=>{const q=dnorm(dname),run=inRun(),l=rdocs().list.filter(x=>!q||dnorm(x.d.name).includes(q)).map(x=>({...x,p:dfirst(x)})).sort((a,b)=>b.p-a.p||(b.n||0)-(a.n||0)),top=l.filter(x=>x.p>1).length;\n  return l.slice(0,Math.max(top,DSHOW)).map(x=>run||x.use.length?x:{...x,use:duse(x.d)}).map(drank).sort((a,b)=>b.p-a.p||b.k-a.k||b.rel-a.rel||b.bad-a.bad||b.u-a.u)};\n",
+)
+rep(
+    " let TW={};const dused=()=>rdocs().list.filter(x=>x.d.miss||x.use.length),DAUTO=new Set(),dtwin=()=>{const l=DOCS();if(TW.l!==l){const m=new Map();l.forEach(d=>{const k=dnorm(d.name);m.set(k,(m.get(k)||0)+1)});TW={l,m}}return TW.m},dsame=()=>{const l=dused();return l.length===DOCS().length&&!l.some(x=>x.d.miss)};\n ",
+    "",
+)
+rep(
+    'window.drawDocs=again=>{CUR=null;if(DATA.runs.length&&dview==="all"&&dsame())dview="run";const all=DOCS(),runs=DATA.runs,run=inRun();if(run&&drun!==runs[RUN]){drun=runs[RUN];if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}\n  const vis=dvis(),has=all.length>0||vis.length>0||run;$("dcV").hidden=!runs.length;$("dcBody").hidden=!has;$("dcNone").hidden=has;if(!has)return;\n  if(runs.length){$("dcView").innerHTML=dsame()?`<span class="m">PC에 있는 문서 ${all.length}개가 모두 이 검사에 쓰였어요.</span>`:[["run","이 검사에 쓰인 문서",dused().length],["all","PC에 있는 전체 문서",all.length]].map(([k,l,n])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${dview===k}">${l}<em>${n}</em></button>`).join("");\n   $("dcRunL").hidden=!run;$("dcRun").innerHTML=runs.map((r,k)=>`<option value="${k}"${k===RUN?" selected":""}>${esc(r.name)}</option>`).join("")}\n',
+    'window.drawDocs=again=>{CUR=null;const runs=DATA.runs,B=dbots();if(runs.length&&drun!==runs[RUN]){drun=runs[RUN];dbot=rbot(drun);if(dwant==null&&!dpick)dsel=null;else if(dsel&&!rdocs().list.some(x=>x.d.path===dsel)){dsel=null;dpick=false}}\n  if(dbot==null)dbot=B[0]||"";const run=inRun(),all=rdocs().list,vis=dvis(),has=all.length>0||run,own=DOCS().filter(d=>!d.linked).length,mr=bruns(dbot);$("dcV").hidden=!B.length;$("dcBody").hidden=!has;$("dcNone").hidden=has||!!dbot;\n  put("dcBot",[...B.map(b=>[b,b]),["",`직접 추가한 문서 (${own}개)`]].map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join(""));$("dcBot").value=dbot;\n  $("dcRunL").hidden=!run;put("dcRun",mr.map(k=>`<option value="${k}">${esc(runs[k].name)}</option>`).join(""));if(run)$("dcRun").value=RUN;dbar();if(!has)return;\n',
+)
+rep(
+    '[[vis.length,(run?"문서":"보이는 문서")+(gone?',
+    '[[vis.length,(all.length>vis.length?`보이는 문서 (전체 ${all.length}개)`:"문서")+(gone?',
+)
+rep(
+    "(run?rdocs().list.length:all.length)<=DSHOW",
+    "all.length<=DSHOW",
+)
+rep(
+    '[!run&&all.length>DSHOW?`${all.length}개 중 ${vis.length}개를 보여요. 질문이 근거로 쓴 문서가 먼저 나와요.`:""',
+    '[all.length>vis.length&&!dname?`${all.length}개 중 ${vis.length}개를 보여요. 정답에 쓰인 문서가 먼저 나와요. 나머지는 이름으로 찾아 주세요.`:""',
+)
+rep(
+    "const twin=dtwin(),inuse=!run&&runs.length?new Set(dused().map(x=>x.d.path)):null;",
+    "const twin=rdocs().twin;",
+)
+rep(
+    '${inuse&&!inuse.has(x.d.path)?\'<span class="dnot">이 검사에 안 쓰임</span>\':""}',
+    '${run&&x.use.length?`<span class="duse">${x.use.some(q=>q.own)?"정답에 쓰임":"봇이 참고함"}</span>`:""}',
+)
+rep(
+    '"이 검사에는 근거 문서가 적혀 있지 않아요. 전체 문서에서 볼 수 있어요."',
+    '"이 검사에는 근거 문서가 적혀 있지 않아요."',
+)
+rep(
+    'window.openDoc=(src,page)=>{dview="run";',
+    "window.openDoc=(src,page)=>{dbot=rbot(DATA.runs[RUN]);",
+)
+rep(
+    ' {const L=$("dcLink"),F=$("dcF"),api=()=>window.pywebview&&window.pywebview.api;let sig="",folder=null,tm,busy=false,first=true;\n  const say=(f,add)=>{folder=f;F.hidden=!f;L.textContent=f?"폴더 바꾸기":"폴더 연결";if(!f)return;const got=DATA.runs.length?dused().filter(x=>x.d.linked).length:0;\n   $("dcFT").innerHTML=f.gone?`<span class="bad">연결한 폴더를 찾을 수 없어요. 옮겼거나 이름을 바꿨는지 확인해 주세요.</span> ${esc(f.path)}`:`연결한 폴더 <b title="${esc(f.path)}">${esc(f.name)}</b> · PDF ${f.n}개${f.more?" (너무 많아서 여기까지만 봐요)":""}${got?` · 이 검사의 문서 ${got}개를 찾았어요`:""}${add?` · 새 PDF ${add}개가 생겼어요`:" · 새 PDF는 알아서 나와요"}`};\n  const take=r=>{let add=0;if(r.documents){const old=new Map(DOCS().map(d=>[d.path,d.v])),now=new Set(r.documents.map(d=>d.path));\n    r.documents.forEach(d=>{if(!d.linked)return;if(!old.has(d.path)){if(!first){DAUTO.add(d.path);add++}}else if(old.get(d.path)!==d.v){delete DR[d.path];if(d.path===dsel)[FD,SN,TX].forEach(m=>m.clear())}});\n    old.forEach((v,p)=>{if(!now.has(p)){delete DR[p];DAUTO.delete(p)}});DATA.documents=r.documents;sig=r.sig}\n   first=!r.folder;if(r.documents||JSON.stringify(folder)!==JSON.stringify(r.folder))say(r.folder,add);if(r.documents&&!$("v-docs").hidden)drawDocs()};\n  const look=async()=>{clearTimeout(tm);const A=api();if(busy||!A||!A.linked_documents)return;busy=true;const t=Date.now();try{take(await A.linked_documents(sig))}catch(e){}finally{busy=false}\n   if(folder)tm=setTimeout(()=>$("v-docs").hidden||document.hidden?wake():look(),Math.max(5000,(Date.now()-t)*10))};\n  const wake=()=>{clearTimeout(tm);tm=setTimeout(()=>$("v-docs").hidden||document.hidden?wake():look(),1000)};\n  const change=async f=>{const A=api();if(!A||L.disabled)return;L.disabled=true;clearTimeout(tm);const was=L.textContent;L.textContent="찾는 중";try{const r=await f(A);if(r&&r.error){$("dcAddM").innerHTML=`<span class="bad">${esc(r.error)}</span>`}else if(r){$("dcAddM").textContent="";DAUTO.clear();first=true;folder=null;take(r)}}\n   catch(e){$("dcAddM").innerHTML=\'<span class="bad">폴더를 연결하지 못했어요. 다시 해 주세요.</span>\'}finally{L.disabled=false;if(L.textContent==="찾는 중")L.textContent=was;look()}};\n  L.disabled=!api();addEventListener("pywebviewready",()=>{L.disabled=false;look()});L.addEventListener("click",()=>change(A=>A.link_folder()));$("dcFx").addEventListener("click",()=>change(A=>A.unlink_folder()));window.lookDocs=look}\n $("dcView").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b||b.dataset.k===dview)return;dview=b.dataset.k;dname=$("dcn").value="";dgo(null,false);$("dcList").scrollTop=0;drawDocs()});\n',
+    ' {const L=$("dcLink"),X=$("dcFx"),api=()=>window.pywebview&&window.pywebview.api;let sig="",tm,busy=false,on=false,news={};\n  window.dbar=()=>{const f=LF[dbot];$("dcF").hidden=!dbot;X.hidden=!f;if(!on)L.textContent=f?"폴더 바꾸기":"문서 폴더 연결";\n   put("dcFT",!f?"<b>이 봇의 문서 폴더를 아직 연결하지 않았어요.</b> 봇이 쓰는 PDF가 있는 폴더를 한 번만 골라 두면, 그 문서가 여기에 나와요. 파일은 복사하지 않아요.":f.gone?`<span class="bad">연결한 폴더를 찾을 수 없어요. 옮겼거나 이름을 바꿨는지 확인해 주세요.</span> ${esc(f.path)}`:`문서 폴더 <b title="${esc(f.path)}">${esc(f.name)}</b> · PDF ${f.n}개${f.more?" (너무 많아서 여기까지만 봐요)":""} · ${news[dbot]?`새 PDF ${news[dbot]}개가 생겼어요`:"새 PDF는 알아서 나와요"}`)};\n  /* quiet: 처음 받은 목록이면 "새로 생김"을 붙이지 않는다 */\n  const take=(r,quiet)=>{const had={...LF};Object.keys(LF).forEach(b=>delete LF[b]);Object.assign(LF,r.folders);\n   if(r.documents){const old=new Map(DOCS().map(d=>[d.path,d.v])),now=new Set(r.documents.map(d=>d.path));\n    r.documents.forEach(d=>{if(!d.linked)return;if(!old.has(d.path)){const b=d.bots.find(b=>had[b]&&!had[b].gone&&had[b].path===LF[b].path);if(!quiet&&b){DAUTO.add(d.path);news[b]=(news[b]||0)+1}}else if(old.get(d.path)!==d.v){delete DR[d.path];if(d.path===dsel)[FD,SN,TX].forEach(m=>m.clear())}});\n    old.forEach((v,p)=>{if(!now.has(p)){delete DR[p];DAUTO.delete(p)}});DATA.documents=r.documents;sig=r.sig}\n   if(!$("v-docs").hidden)r.documents?drawDocs():dbar()};\n  const look=async all=>{clearTimeout(tm);const A=api();if(busy||on||!A||!A.linked_documents)return;busy=true;const t=Date.now();try{const r=await A.linked_documents(sig,all===true?null:dbot||null);if(!on)take(r,all===true)}catch(e){}finally{busy=false}wake(Math.max(5000,(Date.now()-t)*10))};\n  const wake=n=>{clearTimeout(tm);tm=setTimeout(()=>$("v-docs").hidden||document.hidden||!LF[dbot]?wake(1000):look(),n)};\n  const change=async f=>{const A=api();if(!A||on||!dbot)return;const b=dbot,m=$("dcAddM");on=L.disabled=X.disabled=true;L.textContent="찾는 중";try{const r=await f(A,b);if(r&&r.error)m.innerHTML=`<span class="bad">${esc(r.error)}</span>`;else if(r){m.textContent="";delete news[b];dpick=false;take(r,true)}}\n   catch(e){m.innerHTML=\'<span class="bad">폴더를 연결하지 못했어요. 다시 해 주세요.</span>\'}finally{on=L.disabled=X.disabled=false;dbar();wake(5000)}};\n  L.disabled=!api();addEventListener("pywebviewready",()=>{L.disabled=false;look(true)});L.addEventListener("click",()=>change((A,b)=>A.link_folder(b)));X.addEventListener("click",()=>change((A,b)=>A.unlink_folder(b)));window.lookDocs=look}\n $("dcBot").addEventListener("change",e=>{dbot=e.target.value;const k=bruns(dbot);if(k.length&&!k.includes(RUN))loadRun(k[0]);drun=DATA.runs[RUN];dname=$("dcn").value="";dgo(null,false);$("dcList").scrollTop=0;drawDocs()});\n',
+)
+rep(
+    'if(!r.added.length&&inRun()&&!rdocs().list.some(x=>x.d.path===f))dview="all",dname=$("dcn").value=DOCS().find(d=>d.path===f).name;else dname=$("dcn").value="";dgo(f,true)}',
+    'dname=$("dcn").value="";if(!rdocs().list.some(x=>x.d.path===f)){dbot="";dname=$("dcn").value=DOCS().find(d=>d.path===f).name}dgo(f,true)}',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
