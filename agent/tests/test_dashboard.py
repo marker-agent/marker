@@ -1774,7 +1774,10 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
    const a=C.querySelector("[aria-pressed=true]").getBoundingClientRect(),b=C.getBoundingClientRect();o.big.push(at(),a.top>=b.top-1&&a.bottom<=b.bottom+1,C.querySelectorAll(".chunk").length<80,Math.max(...asked)<80);
    go("1801");o.big.push(body().includes("이 문서는 1800쪽까지라서 1801쪽이 없어요"),at());C.scrollTop=1e9;await wait(()=>/쪽 글 1800/.test(C.lastElementChild.textContent));o.big.push(C.lastElementChild.dataset.c);
    $("dcq").value="글 17";$("dcq").dispatchEvent(new Event("input"));await wait(()=>body().includes("쪽 글 17")&&at()==="17");o.big.push(C.querySelector(".chunk:nth-of-type(2)").dataset.c);await wait(()=>!$("dcList").textContent.includes("확인하는 중"));
-   DATA.documents=D0;document.querySelector("#dcView [data-k=run]").click();await wait(()=>!rows().some(x=>x.includes("읽기 전")))}
+   const tag=n=>[...document.querySelectorAll("#dcList button")].find(b=>b.dataset.p===`data/${n}.pdf`).textContent.includes("안 쓰임");o.dNot=[tag("가"),tag("큰")];
+   /* PC의 문서가 모두 쓰였으면 고르는 단추가 없다 */
+   DATA.runs=[{...R1[0],items:R1[0].items.filter(x=>x.goldSource==="가.pdf")},R1[1]];DATA.documents=D0.slice(0,1);drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length,$("dcView").textContent);DATA.runs=R1;loadRun(0);DATA.documents=D0;drawDocs();o.dNot.push(document.querySelectorAll("#dcView .chip").length);
+   document.querySelector("#dcView [data-k=run]").click();await wait(()=>!rows().some(x=>x.includes("읽기 전")))}
   {const C=$("chunks"),pick=()=>C.querySelector("[aria-pressed=true]"),q=$("dcq"),find=v=>{q.value=v;q.dispatchEvent(new Event("input"))},seen=()=>{const a=pick().getBoundingClientRect(),b=C.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1};let H;
    const was=document.querySelector("#dcList [aria-pressed=true]").dataset.p,go=p=>document.querySelector(`#dcList [data-p="${p}"]`).click(),z=document.documentElement.style;go("data/가.pdf");H=[...document.querySelectorAll("#v-docs .dcgrid .dh")].map(e=>e.getBoundingClientRect());z.setProperty("--fz","1.4");C.style.maxHeight="110px";
    find("쪽 글 4");await wait(()=>$("chunkD").textContent.startsWith("4쪽"));o.dFind=[pick()?.dataset.c,$("chunkD").textContent.startsWith("4쪽")];C.scrollTop=0;find("");o.dFind.push(pick().dataset.c,seen(),H[0].height===H[1].height);C.style.maxHeight="";z.removeProperty("--fz");go(was);
@@ -1880,7 +1883,7 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     }  # 오른쪽 위 버튼: 구분선 바로 위, 같은 간격
     assert len(gaps) == 1 and gaps <= {10, 11, 12}, o["heads"]
     # 문서: 근거로 쓴 문서가 먼저 나오고, 다시 그릴 때 2,000개를 다시 세지 않는다 (세면 한 번에 0.3초씩 멈춤)
-    assert o["docs"] == ["문서 7질문 2개읽", 0]
+    assert o["docs"] == ["문서 7이 검사에 ", 0]
     # 문서: 고른 검사에 쓰인 것만, 문제 있는 것이 위로. 딴 검사의 문서(남)는 안 읽는다
     assert o["dRun"]["rows"] == [
         "없는 문서|질문 1개|이 PC에 없어요",
@@ -1901,6 +1904,13 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert o["dAdd"][0].startswith("새것방금 추가") and o["dAdd"][2] == "새것"
     assert "<b>.pdf: PDF 파일이 아니에요" in o["dAdd"][1]
     # 쪽 찾기: 찾은 쪽이 오른쪽에도 뜨고, 찾기를 지워도, 글자를 키워도 고른 쪽이 목록에서 보인다. 두 머리 줄은 높이가 같다
+    assert o["dNot"] == [
+        False,
+        True,
+        0,
+        "PC에 있는 문서 1개가 모두 이 검사에 쓰였어요.",
+        2,
+    ]
     assert o["big"] == [
         True,
         "1200",

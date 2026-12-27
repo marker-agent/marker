@@ -3533,5 +3533,27 @@ rep(
     ' const names=()=>{const q=$("mkS").value.trim().normalize("NFC").toLowerCase();$("mkDocs").innerHTML=(DATA.documents||[]).filter(d=>docN(d).normalize("NFC").toLowerCase().includes(q)).slice(0,20).map(d=>`<option value="${esc(docN(d))}"></option>`).join("")};$("mkS").addEventListener("input",names);\n const to=()=>{$("mkNL").hidden',
 )
 
+# 두 문서 목록의 차이가 바로 보이게: 같으면 하나만, 다르면 안 쓰인 문서를 표시
+rep(
+    "window.drawDocs=again=>{CUR=null;",
+    'const dused=()=>rdocs().list.filter(x=>x.d.miss||x.use.length),dsame=()=>{const l=dused();return l.length===DOCS().length&&!l.some(x=>x.d.miss)};\n window.drawDocs=again=>{CUR=null;if(DATA.runs.length&&dview==="all"&&dsame())dview="run";',
+)
+rep(
+    '$("dcView").innerHTML=[["run","이 검사에 쓰인 문서",rdocs().list.filter(x=>x.d.miss||x.use.length).length],["all","전체 문서",all.length]].map(',
+    '$("dcView").innerHTML=dsame()?`<span class="m">PC에 있는 문서 ${all.length}개가 모두 이 검사에 쓰였어요.</span>`:[["run","이 검사에 쓰인 문서",dused().length],["all","PC에 있는 전체 문서",all.length]].map(',
+)
+rep(
+    '$("dcList").classList.toggle("long",vis.length>DSHOW);',
+    'const inuse=!run&&runs.length?new Set(dused().map(x=>x.d.path)):null;$("dcList").classList.toggle("long",vis.length>DSHOW);',
+)
+rep(
+    '<span class="dnew">방금 추가</span>\':""}</span>',
+    '<span class="dnew">방금 추가</span>\':""}${inuse&&!inuse.has(x.d.path)?\'<span class="dnot">이 검사에 안 쓰임</span>\':""}</span>',
+)
+rep(
+    ".dcl .dh{padding:0 12px;gap:10px}",
+    ".dnot{margin-left:8px;padding:2px 7px;border:1px solid var(--hair2);border-radius:4px;font-size:11.5px;color:var(--mute);white-space:nowrap}.dcl .dh{padding:0 12px;gap:10px}",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
