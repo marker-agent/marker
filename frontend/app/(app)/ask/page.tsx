@@ -1,3 +1,4 @@
+// 지금은 메뉴에서 뺀 화면이에요. 다시 쓸 수 있어서 남겨 둬요 (주소로만 열려요).
 // 직접 물어보기 (주소 /ask): 마지막으로 검사한 봇에게 질문해 보고, 좋은 질문은 시험지에 담아요
 import { getJudgeRuns } from "@/lib/api";
 import { newestFirst } from "@/lib/runs";
