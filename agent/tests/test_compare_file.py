@@ -40,7 +40,7 @@ def test_바뀐_방향과_점수를_센다():
     table = {name: (x, y) for name, x, y, *_ in rows(PAIRS)}
     assert table["정답률"] == (20, 20) and table["오답"] == (2, 2)
     assert table["부분"] == (1, 1) and table["판정 실패"] == (1, 1)
-    assert table["짧은 질문 중 오답"] == (2, 2)
+    assert table["바로 찾기 중 오답"] == (2, 2)
 
 
 def test_파일_하나로_열리고_남의_글은_글자로만_보인다():

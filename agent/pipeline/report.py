@@ -34,10 +34,11 @@ GROUP_NAME = {
 }
 ORDER = ["wrong", "missed", "partial", "correct", None]  # 고칠 것이 먼저 보이게
 TYPE_NAME = {
-    "short": "짧은 질문",
-    "condition": "조건 붙은 질문",
-    "trap": "문서에 없는 질문",
+    "short": "바로 찾기",
+    "condition": "조건 따지기",
+    "trap": "문서에 없는 것",
     "ambiguous": "애매한 질문",
+    "false_premise": "틀린 말 바로잡기",
 }
 
 
