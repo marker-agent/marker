@@ -1,5 +1,6 @@
 // 가짜 API. client.ts와 함수 이름 · 모양을 똑같이 맞춰요.
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
+import { addedBots, saveBots } from "./fakeBots";
 import type {
   ApiError,
   Bot,
@@ -109,6 +110,7 @@ const makeBase = () =>
 const LIVE_FROM = Date.parse("2026-12-01T00:00:00+09:00");
 const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검사
 const TURN_MS = 400;
+const FIRST_NEW_BOT = 4; // 1~3은 정해진 예시 봇
 const GENERATED_SET = 2; // 문서로 만든 질문
 
 const newLiveId = (botId: number, questionSetId: number) =>
@@ -181,9 +183,15 @@ const findReport = (id: number) => {
   return REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
 };
 
+/** 화면에서 등록한 봇의 검사면 그 봇의 이름과 버전을 보여 줘요 */
+async function named(found: Report): Promise<Report> {
+  const bot = (await addedBots()).find((b) => b.botId === found.bot.botId);
+  return bot ? { ...found, bot: { ...found.bot, name: bot.name, version: bot.version } } : found;
+}
+
 export async function getReport(judgeRunId: number): Promise<Report> {
   await wait(300);
-  return findReport(judgeRunId);
+  return named(findReport(judgeRunId));
 }
 
 export async function getTurn(judgeRunId: number, turnId: number): Promise<TurnDetail> {
@@ -255,8 +263,8 @@ function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
   };
 }
 
-function liveRun(id: number): JudgeRun {
-  const run = doneRun(liveReport(id));
+async function liveRun(id: number): Promise<JudgeRun> {
+  const run = doneRun(await named(liveReport(id)));
   const done = liveDone(id);
   if (done >= run.total) return run;
   return { ...run, status: "running", judged: done, correctRate: null, wrong: 0, missed: 0 };
@@ -277,7 +285,19 @@ export async function getJudgeRuns(): Promise<JudgeRun[]> {
     missed: 0,
     startedAt: STARTED[9],
   };
-  return [...[...liveRuns].map(liveRun), running, doneRun(REPORTS[7]), doneRun(REPORTS[5])];
+  // 새로 등록한 봇은, 등록한 뒤에 시작한 검사만 그 봇의 것이에요
+  const added = await addedBots();
+  const mine = [...liveRuns].filter((id) => {
+    const botId = Math.floor(id / 10) % 10;
+    const bot = added.find((b) => b.botId === botId);
+    return botId < FIRST_NEW_BOT || (bot && liveStart(id) >= bot.addedAt * 1000);
+  });
+  return [
+    ...(await Promise.all(mine.map(liveRun))),
+    running,
+    doneRun(REPORTS[7]),
+    doneRun(REPORTS[5]),
+  ];
 }
 
 export async function getRun(runId: number): Promise<Run> {
@@ -322,7 +342,7 @@ const toSide = (r: Report) => ({
 
 export async function getCompare(base: number, target: number): Promise<Compare> {
   await wait(300);
-  const [before, after] = [findReport(base), findReport(target)];
+  const [before, after] = await Promise.all([base, target].map((id) => named(findReport(id))));
   const changedTurns = after.turns.flatMap((turn) => {
     const old = before.turns.find((t) => t.questionId === turn.questionId);
     if (!old?.grade || !turn.grade || RANK[old.grade] === RANK[turn.grade]) return [];
@@ -368,6 +388,8 @@ export async function askBot(
 ): Promise<BotAnswer> {
   await wait(700);
   signal?.throwIfAborted();
+  if (question === "안녕하세요")
+    return { question, answer: "안녕하세요! 도서관 이용을 도와드릴게요.", sources: [] };
   const asked = pairs(question);
   const [best] = report.turns
     .filter((t) => t.answer !== null)
@@ -383,11 +405,11 @@ export async function askBot(
   return { question, answer, sources };
 }
 
-// ── 봇 등록 · 시험지 올리기 · 검사 시작 (저장하지 않고 된 것처럼만 답해요) ──
+// ── 봇 등록 · 시험지 올리기 · 검사 시작 (봇 이름만 쿠키에 적고, 나머지는 된 것처럼만 답해요) ──
 
 export async function getBots(): Promise<Bot[]> {
   const runs = await getJudgeRuns();
-  const bots = new Map(
+  const bots = new Map<number, Bot>(
     runs.map((run) => [
       run.botId,
       {
@@ -398,12 +420,22 @@ export async function getBots(): Promise<Bot[]> {
       },
     ]),
   );
+  for (const { botId, name, version } of await addedBots())
+    bots.set(botId, { botId, name, version });
   return [...bots.values()];
 }
 
 export async function createBot({ name, version }: NewBot): Promise<Bot> {
   await wait(300);
-  return { botId: 3, name, version };
+  const [added, all] = await Promise.all([addedBots(), getBots()]);
+  if (all.some((bot) => bot.name === name && bot.version === version))
+    fail("bot_version_taken", "같은 이름과 버전의 봇이 이미 있어요");
+  // 검사 번호에 봇 번호를 한 자리로 담아서(newLiveId) 9번까지만 돼요
+  const botId = FIRST_NEW_BOT + added.length;
+  if (botId > 9) fail("fake_full", "예시 화면에서는 봇을 6개까지만 등록할 수 있어요.");
+  const bot = { botId, name, version };
+  saveBots([...added, { ...bot, addedAt: Math.floor(Date.now() / 1000) }]);
+  return bot;
 }
 
 export async function uploadQuestionSet(name: string): Promise<QuestionSet> {

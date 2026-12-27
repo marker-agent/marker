@@ -9,13 +9,12 @@ import ui from "@/components/ui.module.css";
 
 export const metadata = { title: "시험지 · MARKER" };
 
-export default async function ExamPage({ searchParams }) {
+export default async function ExamPage() {
   const [runs, bots] = await Promise.all([getJudgeRuns(), getBots()]);
   const [latest] = newestFirst(runs);
-  const asked = Number((await searchParams).bot); // 내 봇의 "검사하기"로 오면 그 봇을 골라 둬요
-  // 아니면 검사가 끝난 봇 가운데 마지막 것. 지금 검사 중인 봇을 또 시작하지 않게요
+  // 검사가 끝난 봇 가운데 마지막 것. 지금 검사 중인 봇을 또 시작하지 않게요
   const ready = newestFirst(runs).find((run) => run.status === "done") ?? latest;
-  const firstBot = bots.find((bot) => bot.botId === asked)?.botId ?? ready?.botId;
+  const firstBot = ready?.botId;
   const questions = latest ? await orSoon(getQuestions(latest.questionSetId)) : [];
   if (!questions) return <ComingSoon title="시험지" />;
 

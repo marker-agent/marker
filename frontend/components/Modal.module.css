@@ -1,0 +1,92 @@
+.dialog {
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: inherit;
+  white-space: normal;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: rgb(20 20 20 / 45%);
+}
+
+.small {
+  width: min(560px, calc(100% - 32px));
+}
+
+.form {
+  width: min(600px, calc(100% - 32px));
+}
+
+/* 내용이 길어 창 안에서 넘겨도 제목과 닫기는 늘 보여요 */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 18px 26px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--color-paper);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+
+.body {
+  padding: 0 26px 18px;
+}
+
+.form .body {
+  padding: 0;
+}
+
+@media (max-width: 600px) {
+  .head {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .body {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .form {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  /* 칸이 적어도 아래 버튼은 화면 맨 아래에 */
+  .form[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .form .body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+}

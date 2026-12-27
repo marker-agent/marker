@@ -5,7 +5,6 @@ import { shortDate } from "@/lib/date";
 import { newestFirst, percent, previousOf } from "@/lib/runs";
 import RunStatusLabel, { RunLink } from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
-import styles from "./page.module.css";
 
 export const metadata = { title: "검사 기록 · MARKER" };
 
@@ -24,7 +23,7 @@ export default async function RunsPage() {
       {runs.length > 0 && (
         <section aria-label="검사 목록" className={ui.tableCard}>
           <div className={ui.scroll}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stack}`}>
               <thead>
                 <tr>
                   <th scope="col">날짜</th>
@@ -51,7 +50,7 @@ export default async function RunsPage() {
                         {run.questionSetName}
                         <span className={ui.sub}>질문 {run.total}개</span>
                       </td>
-                      <td className={ui.nowrap}>
+                      <td className={ui.nowrap} data-label="정답률">
                         {done ? (
                           <>
                             <span className={ui.rate}>{percent(run.correctRate)}</span>
@@ -61,14 +60,14 @@ export default async function RunsPage() {
                           "–"
                         )}
                       </td>
-                      <td className={ui.nowrap}>
+                      <td className={ui.nowrap} data-label={done ? "오답" : undefined}>
                         {done ? run.wrong + run.missed : `${run.judged} / ${run.total} 채점`}
                       </td>
                       <td>
                         <RunStatusLabel status={run.status} />
                       </td>
                       <td>
-                        <div className={styles.links}>
+                        <div className={ui.rowActions}>
                           {previous && (
                             <Link
                               href={`/compare?base=${previous.judgeRunId}&target=${run.judgeRunId}`}

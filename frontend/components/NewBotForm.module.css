@@ -1,33 +1,15 @@
 .form {
-  max-width: 760px;
-  border-radius: var(--radius);
-  background: var(--color-paper);
-  overflow: hidden;
-}
-
-/* 단계 사이는 두꺼운 회색 띠로 나눠요 */
-.step {
-  padding: 22px 26px;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+}
+
+.fields {
+  flex: 1;
+  padding: 14px 26px 20px;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  border-bottom: 8px solid var(--color-soft);
-}
-
-.step h2 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.step h2 span {
-  margin-right: 10px;
-  font-family: var(--font-mono);
-  font-weight: 400;
-}
-
-.step > p {
-  margin: 0;
 }
 
 .pair {
@@ -48,15 +30,14 @@
   cursor: pointer;
 }
 
-.more[open] summary {
+.more[open] > summary {
   margin-bottom: var(--space-3);
 }
 
-.act {
+.inside {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  flex-direction: column;
+  gap: 14px;
 }
 
 .result:empty {
@@ -64,6 +45,7 @@
 }
 
 .result {
+  scroll-margin-bottom: 130px; /* 아래에 붙은 버튼 줄에 가리지 않게 */
   padding: 14px 16px;
   border-radius: var(--radius-btn);
   background: var(--color-soft);
@@ -79,16 +61,27 @@
   margin-top: 6px;
 }
 
+/* 칸이 길어져도 버튼은 늘 아래에 보여요 */
 .foot {
+  position: sticky;
+  bottom: 0;
+  padding: 14px 26px;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: 14px 26px;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-paper);
 }
 
-@media (max-width: 480px) {
-  .step,
+.foot > span {
+  flex: 1 1 220px;
+}
+
+@media (max-width: 600px) {
+  .fields,
   .foot {
     padding-left: var(--space-4);
     padding-right: var(--space-4);
@@ -98,59 +91,12 @@
   .half {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-/* 두 가지 중에 고르기. 고른 쪽은 검은 테두리 */
-.choices {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: var(--space-3);
-}
+  .foot > span {
+    flex-basis: 100%;
+  }
 
-.choices legend {
-  margin-bottom: 10px;
-  padding: 0;
-}
-
-.choice {
-  padding: 14px 16px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-btn);
-  cursor: pointer;
-}
-
-.choice:has(:checked) {
-  border-color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
-}
-
-.choice:has(:disabled) {
-  background: var(--color-soft);
-  cursor: default;
-}
-
-.choice input {
-  width: 18px;
-  height: 18px;
-  margin: 3px 0 0;
-  accent-color: var(--color-ink);
-}
-
-.choice span {
-  font-size: 0.9375rem;
-}
-
-.choice b {
-  display: block;
-  font-size: 1rem;
-}
-
-.choice small {
-  margin: var(--space-1) 0 0;
+  .foot > button {
+    flex: 1;
+  }
 }

@@ -1,25 +1,14 @@
 "use client";
-// 봇 등록 폼: 설명서 → 연결 → 문서 → 시험지 → 질문 확인(문서로 만들 때) 또는 검사 시작.
+// 봇 등록 칸: 꼭 필요한 이름 · 버전 · 주소만 먼저 보이고, 나머지는 펼쳐서 적어요.
 // 서버의 연결 확인은 등록된 봇에만 할 수 있어서, "연결 확인"을 누르면 봇을 먼저 등록해요.
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  askBot,
-  canMakeQuestions,
-  createBot,
-  makeQuestions,
-  startRun,
-  uploadQuestionSet,
-  type BotAnswer,
-  type NewBot,
-} from "@/lib/api";
+import { askBot, createBot, type Bot, type BotAnswer, type NewBot } from "@/lib/api";
 import { errorText } from "@/lib/errorText";
 import BriefFields from "./BriefFields";
 import ui from "./ui.module.css";
 import styles from "./NewBotForm.module.css";
 
 const PROFILE = ["topic", "audience", "instructions"] as const;
-const UPLOAD = "upload"; // 시험지 고르는 칸에서 "새 파일 올리기"
 
 function readBot(form: HTMLFormElement): NewBot {
   const data = new FormData(form);
@@ -36,104 +25,64 @@ function readBot(form: HTMLFormElement): NewBot {
   };
 }
 
-type Exam = { questionSetId: number; name: string };
-
-export default function NewBotForm({ exams }: { exams: Exam[] }) {
-  const router = useRouter();
+export default function NewBotForm({ onDone }: { onDone: (bot: Bot) => void }) {
   const form = useRef<HTMLFormElement>(null);
-  // 이미 등록한 봇 · 올린 시험지. 다시 눌러도 같은 내용이면 또 만들지 않아요
-  const registered = useRef<{ content: string; botId: number } | null>(null);
-  const uploaded = useRef<{ file: File; name: string; questionSetId: number } | null>(null);
+  // 이미 등록한 봇. 다시 눌러도 같은 내용이면 또 만들지 않아요
+  const registered = useRef<{ content: string; bot: Bot } | null>(null);
+  const result = useRef<HTMLDivElement>(null);
   const testing = useRef<AbortController>(null);
-  const [busy, setBusy] = useState<"test" | "start" | null>(null);
+  const [busy, setBusy] = useState<"test" | "save" | null>(null);
   const [reply, setReply] = useState<BotAnswer | null>(null);
-  const [testError, setTestError] = useState("");
-  const [startError, setStartError] = useState("");
-  const [exam, setExam] = useState(exams.length > 0 ? String(exams[0].questionSetId) : UPLOAD);
+  const [error, setError] = useState("");
 
-  // 문서로 질문 만들기(make) 또는 내 시험지(own)
-  const [source, setSource] = useState<"make" | "own">(canMakeQuestions ? "make" : "own");
-  const making = source === "make";
-
-  // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록 · 검사 시작은 서버에 남는 일이라 취소하지 않아요)
+  // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록은 서버에 남는 일이라 취소하지 않아요)
   useEffect(() => () => testing.current?.abort(), []);
 
-  async function register(): Promise<number> {
+  // 칸을 많이 펼쳤을 때도 결과가 바로 보이게 해요
+  useEffect(() => {
+    if (reply || error) result.current?.scrollIntoView({ block: "nearest" });
+  }, [reply, error]);
+
+  async function register(): Promise<Bot> {
     const bot = readBot(form.current);
     const content = JSON.stringify(bot);
-    if (registered.current?.content !== content) {
-      const { botId } = await createBot(bot);
-      registered.current = { content, botId };
-    }
-    return registered.current.botId;
-  }
-
-  async function pickExam(): Promise<number> {
-    if (exam !== UPLOAD) return Number(exam);
-    const data = new FormData(form.current);
-    const file = data.get("examFile") as File;
-    const name = String(data.get("examName")).trim() || file.name.replace(/\.[^.]+$/, "");
-    if (uploaded.current?.file !== file || uploaded.current.name !== name) {
-      const { questionSetId } = await uploadQuestionSet(name, file);
-      uploaded.current = { file, name, questionSetId };
-    }
-    return uploaded.current.questionSetId;
+    if (registered.current?.content !== content)
+      registered.current = { content, bot: await createBot(bot) };
+    return registered.current.bot;
   }
 
   async function test() {
-    // 시험지는 아직 안 골라도 되니, 봇 칸만 채웠는지 봐요
-    const fields = ["name", "version", "endpoint"].map(
-      (name) => form.current.elements.namedItem(name) as HTMLInputElement,
-    );
-    if (!fields.every((field) => field.reportValidity())) return;
+    if (!form.current.reportValidity()) return;
     setBusy("test");
     setReply(null);
-    setTestError("");
+    setError("");
     const controller = new AbortController();
     testing.current = controller;
     try {
-      setReply(await askBot(await register(), undefined, controller.signal));
-    } catch (error) {
+      const { botId } = await register();
+      setReply(await askBot(botId, undefined, controller.signal));
+    } catch (e) {
       if (controller.signal.aborted) return;
-      setTestError(errorText(error));
+      setError(errorText(e));
     }
     setBusy(null);
   }
 
-  async function start(event: React.FormEvent) {
+  async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy("start");
-    setStartError("");
+    setBusy("save");
+    setError("");
     try {
-      if (making) {
-        const botId = await register();
-        const { draftId } = await makeQuestions(botId);
-        router.push(`/bots/${botId}/questions/${draftId}`);
-        return;
-      }
-      const questionSetId = await pickExam();
-      const { runId } = await startRun(await register(), questionSetId);
-      router.push(`/runs/${runId}`);
-    } catch (error) {
-      setStartError(errorText(error));
+      onDone(await register());
+    } catch (e) {
+      setError(errorText(e));
       setBusy(null);
     }
   }
 
   return (
-    <form ref={form} className={styles.form} onSubmit={start}>
-      <section aria-labelledby="s1" className={styles.step}>
-        <h2 id="s1">
-          <span>01</span>봇 설명서
-        </h2>
-        <p>어떤 봇인지 알려 주세요. 모두 선택이라 비워 둬도 돼요.</p>
-        <BriefFields />
-      </section>
-
-      <section aria-labelledby="s2" className={styles.step}>
-        <h2 id="s2">
-          <span>02</span>봇 연결
-        </h2>
+    <form ref={form} className={styles.form} onSubmit={save}>
+      <div className={styles.fields}>
         <div className={styles.pair}>
           <label className={ui.field}>
             이름
@@ -174,6 +123,12 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
           />
         </label>
         <details className={styles.more}>
+          <summary>봇 설명서 (선택)</summary>
+          <div className={styles.inside}>
+            <BriefFields />
+          </div>
+        </details>
+        <details className={styles.more}>
           <summary>연결이 안 되면: 질문과 답이 오가는 칸 이름</summary>
           <div className={styles.half}>
             <label className={ui.field}>
@@ -190,14 +145,8 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
             </label>
           </div>
         </details>
-        <div className={styles.act}>
-          <button type="button" className={ui.btn} onClick={test} disabled={busy !== null}>
-            {busy === "test" ? "확인하는 중…" : "연결 확인"}
-          </button>
-          <span className={ui.note}>누르면 봇을 등록하고 인사말을 한 번 보내요.</span>
-        </div>
-        <div role="status" className={styles.result}>
-          {testError && <p>{testError}</p>}
+        <div ref={result} role="status" className={styles.result}>
+          {error && <p>{error}</p>}
           {reply && (
             <>
               <b>연결됐어요. 봇이 이렇게 답했어요.</b>
@@ -205,91 +154,16 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
             </>
           )}
         </div>
-      </section>
-
-      <section aria-labelledby="s3" className={styles.step}>
-        <h2 id="s3">
-          <span>03</span>문서 <small className={ui.soon}>준비 중</small>
-        </h2>
-        <p>
-          문서 올리기는 준비 중이에요.{" "}
-          {canMakeQuestions ? "지금은 예시 문서로 질문을 만들어요." : "지금은 넘어가도 돼요."}
-        </p>
-      </section>
-
-      <section aria-labelledby="s4" className={styles.step}>
-        <h2 id="s4">
-          <span>04</span>시험지
-        </h2>
-        <fieldset className={styles.choices}>
-          <legend>어떤 질문으로 검사할까요?</legend>
-          <label className={styles.choice}>
-            <input
-              type="radio"
-              name="source"
-              checked={making}
-              onChange={() => setSource("make")}
-              disabled={!canMakeQuestions}
-            />
-            <span>
-              <b>문서로 질문 만들기</b>
-              {canMakeQuestions ? (
-                "MARKER가 질문 30개를 만들어요"
-              ) : (
-                <small className={ui.soon}>준비 중</small>
-              )}
-            </span>
-          </label>
-          <label className={styles.choice}>
-            <input type="radio" name="source" checked={!making} onChange={() => setSource("own")} />
-            <span>
-              <b>내 시험지로 검사</b>
-              만들어 둔 질문을 그대로 써요
-            </span>
-          </label>
-        </fieldset>
-        {!making && (
-          <label className={ui.field}>
-            어떤 시험지로 검사할까요?
-            <select
-              className={ui.input}
-              value={exam}
-              onChange={(event) => setExam(event.target.value)}
-            >
-              {exams.map(({ questionSetId, name }) => (
-                <option key={questionSetId} value={questionSetId}>
-                  {name}
-                </option>
-              ))}
-              <option value={UPLOAD}>새 시험지 파일 올리기</option>
-            </select>
-          </label>
-        )}
-        {!making && exam === UPLOAD && (
-          <div className={styles.half}>
-            <label className={ui.field}>
-              <span>
-                시험지 파일 <small>한 줄에 질문 하나인 JSONL</small>
-              </span>
-              <input className={ui.input} name="examFile" type="file" accept=".jsonl" required />
-            </label>
-            <label className={ui.field}>
-              <span>
-                시험지 이름 <small>비우면 파일 이름</small>
-              </span>
-              <input className={ui.input} name="examName" maxLength={100} />
-            </label>
-          </div>
-        )}
-      </section>
+      </div>
 
       <div className={styles.foot}>
-        <button type="submit" className={ui.btnDark} disabled={busy !== null}>
-          {busy === "start" ? "시작하는 중…" : making ? "질문 만들기 →" : "검사 시작 →"}
+        <span className={ui.note}>연결 확인을 누르면 봇을 등록하고 인사말을 한 번 보내요.</span>
+        <button type="button" className={ui.btn} onClick={test} disabled={busy !== null}>
+          {busy === "test" ? "확인하는 중…" : "연결 확인"}
         </button>
-        <p role="status" className={ui.note}>
-          {startError}
-        </p>
+        <button type="submit" className={ui.btnDark} disabled={busy !== null}>
+          {busy === "save" ? "등록하는 중…" : "등록"}
+        </button>
       </div>
     </form>
   );
