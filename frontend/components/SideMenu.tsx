@@ -1,5 +1,6 @@
 "use client";
 // 왼쪽 메뉴. 지금 주소를 알아야 해서(usePathname) 브라우저에서 그려요.
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./SideMenu.module.css";
@@ -81,6 +82,13 @@ function Icon({ path }: { path: string }) {
 
 export default function SideMenu() {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+
+  // 좁은 화면에서는 메뉴가 옆으로 길어서, 지금 화면의 메뉴가 보이게 넘겨 둬요
+  useEffect(() => {
+    const here = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (here) nav.current.scrollLeft = here.offsetLeft - nav.current.offsetLeft - 48;
+  }, [pathname]);
 
   return (
     <aside className={styles.side}>
@@ -89,7 +97,7 @@ export default function SideMenu() {
           MARKER<b>.</b>
         </Link>
 
-        <nav aria-label="주 메뉴" className={styles.nav}>
+        <nav ref={nav} aria-label="주 메뉴" className={styles.nav}>
           {GROUPS.map((group) => (
             <div key={group.name} className={styles.group}>
               <span className={styles.groupName}>{group.name}</span>

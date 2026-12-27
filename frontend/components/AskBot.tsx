@@ -36,6 +36,11 @@ export default function AskBot({ botId, botName }: { botId: number; botName: str
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, waiting]);
 
+  // 추가 칸을 열면 "시험지에 넣기" 버튼까지 보이게 내려요
+  useEffect(() => {
+    if (open !== null) list.current?.querySelector("form")?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
   // 화면을 떠나면 기다리던 답을 취소해요
   useEffect(() => () => asking.current?.abort(), []);
 

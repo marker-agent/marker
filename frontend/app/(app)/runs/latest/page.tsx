@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getJudgeRuns } from "@/lib/api";
 import { newestFirst } from "@/lib/runs";
 
+export const metadata = { title: "실시간 테스트 · MARKER" };
+
 export default async function LatestRunPage() {
   const [latest] = newestFirst(await getJudgeRuns());
   redirect(latest ? `/runs/${latest.runId}` : "/runs");

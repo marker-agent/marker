@@ -18,7 +18,7 @@ import BriefFields from "./BriefFields";
 import ui from "./ui.module.css";
 import styles from "./NewBotForm.module.css";
 
-const PROFILE = ["topic", "audience", "must", "must_not", "instructions"] as const;
+const PROFILE = ["topic", "audience", "instructions"] as const;
 const UPLOAD = "upload"; // 시험지 고르는 칸에서 "새 파일 올리기"
 
 function readBot(form: HTMLFormElement): NewBot {
@@ -57,13 +57,6 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
 
   // 화면을 떠나면 기다리던 연결 확인을 취소해요 (봇 등록 · 검사 시작은 서버에 남는 일이라 취소하지 않아요)
   useEffect(() => () => testing.current?.abort(), []);
-
-  function pickSource(next: "make" | "own") {
-    setSource(next);
-    // 앞에서 "적어 주세요"라고 막아 둔 칸이 남아 있으면, 선택으로 바뀌어도 못 넘어가서 풀어 줘요
-    for (const name of ["topic", "audience"])
-      (form.current.elements.namedItem(name) as HTMLInputElement).setCustomValidity("");
-  }
 
   async function register(): Promise<number> {
     const bot = readBot(form.current);
@@ -133,12 +126,8 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
         <h2 id="s1">
           <span>01</span>봇 설명서
         </h2>
-        <p>
-          {making
-            ? "주제와 대상을 보고 질문을 만들어요. 나머지는 비워 둬도 돼요."
-            : "어떤 봇인지 알려 주세요. 다 선택이라 비워 두고 넘어가도 돼요."}
-        </p>
-        <BriefFields needTopic={making} />
+        <p>어떤 봇인지 알려 주세요. 모두 선택이라 비워 둬도 돼요.</p>
+        <BriefFields />
       </section>
 
       <section aria-labelledby="s2" className={styles.step}>
@@ -239,7 +228,7 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
               type="radio"
               name="source"
               checked={making}
-              onChange={() => pickSource("make")}
+              onChange={() => setSource("make")}
               disabled={!canMakeQuestions}
             />
             <span>
@@ -252,12 +241,7 @@ export default function NewBotForm({ exams }: { exams: Exam[] }) {
             </span>
           </label>
           <label className={styles.choice}>
-            <input
-              type="radio"
-              name="source"
-              checked={!making}
-              onChange={() => pickSource("own")}
-            />
+            <input type="radio" name="source" checked={!making} onChange={() => setSource("own")} />
             <span>
               <b>내 시험지로 검사</b>
               만들어 둔 질문을 그대로 써요

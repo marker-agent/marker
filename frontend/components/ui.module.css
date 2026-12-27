@@ -119,11 +119,12 @@
   white-space: nowrap;
 }
 
-/* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요 */
+/* 요약 한 줄: 숫자 여러 개를 세로줄로 나눠요. 줄이 바뀌면 맨 앞 세로줄은 카드 밖으로 밀려 안 보여요 */
 .sum {
   composes: card;
   margin: 0;
-  padding: var(--space-3) 6px;
+  padding: var(--space-3) 0;
+  overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -132,12 +133,9 @@
 }
 
 .sum > div {
-  padding: 0 18px;
+  margin-left: -1px;
+  padding: 0 22px;
   border-left: 1px solid var(--color-line);
-}
-
-.sum > div:first-child {
-  border-left: 0;
 }
 
 .sum b {

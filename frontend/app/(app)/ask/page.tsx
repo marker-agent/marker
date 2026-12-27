@@ -4,6 +4,8 @@ import { newestFirst } from "@/lib/runs";
 import AskBot from "@/components/AskBot";
 import ui from "@/components/ui.module.css";
 
+export const metadata = { title: "직접 물어보기 · MARKER" };
+
 export default async function AskPage() {
   const runs = newestFirst(await getJudgeRuns());
   const bot = runs.find((run) => run.status === "done") ?? runs[0];

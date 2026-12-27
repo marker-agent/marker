@@ -5,6 +5,8 @@ import { usedExams } from "@/lib/runs";
 import NewBotForm from "@/components/NewBotForm";
 import ui from "@/components/ui.module.css";
 
+export const metadata = { title: "봇 등록 · MARKER" };
+
 export default async function NewBotPage() {
   const exams = usedExams(await getJudgeRuns());
 

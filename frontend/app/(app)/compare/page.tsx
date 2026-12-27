@@ -21,6 +21,8 @@ const fixCount = (report: Report, type: string) => {
   return row ? row.partial + row.wrong + row.missed : 0;
 };
 
+export const metadata = { title: "비교 · MARKER" };
+
 export default async function ComparePage({ searchParams }) {
   const query = await searchParams;
   const runs = newestFirst(await getJudgeRuns()).filter((run) => run.status === "done");

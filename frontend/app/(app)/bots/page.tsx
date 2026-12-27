@@ -9,6 +9,8 @@ import RunStatusLabel, { RunLink } from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
+export const metadata = { title: "내 봇 · MARKER" };
+
 export default async function BotsPage() {
   const [judgeRuns, all] = await Promise.all([getJudgeRuns(), getBots()]);
   const runs = newestFirst(judgeRuns);

@@ -97,7 +97,7 @@ const makeBase = () =>
     {
       judgeRunId: 5,
       runId: 2,
-      bot: { ...report.bot, botId: 1, version: "v0-demo" },
+      bot: { ...report.bot, botId: 1, version: "v1" },
       questionSet: report.questionSet,
     },
     withChanges(baseChanges),
@@ -162,7 +162,7 @@ function liveReport(id: number): Report {
     {
       judgeRunId: id,
       runId: id,
-      bot: { ...report.bot, botId, version: `v${botId - 1}-demo` },
+      bot: { ...report.bot, botId, version: `v${botId}` },
       questionSet: generated
         ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
         : report.questionSet,
@@ -269,7 +269,7 @@ export async function getJudgeRuns(): Promise<JudgeRun[]> {
     judgeRunId: 9,
     runId: 4,
     botId: 3,
-    botVersion: "v2-demo",
+    botVersion: "v3",
     status: "running",
     judged: DONE,
     correctRate: null,
@@ -374,10 +374,12 @@ export async function askBot(
     .map((turn) => ({ turn, same: [...pairs(turn.question)].filter((p) => asked.has(p)).length }))
     .sort((a, b) => b.same - a.same);
   if (best.same < 3) return { question, answer: "그건 이용 안내에서 찾지 못했어요.", sources: [] };
-  const { answer, evidence } = best.turn;
-  const sources = evidence
-    ? [{ source: evidence.filename, page: evidence.page, text: evidence.text }]
-    : [];
+  const { answer, evidence, grade } = best.turn;
+  // 모른다고 한 답에는 봇이 댄 근거가 없어요
+  const sources =
+    evidence && grade !== "missed"
+      ? [{ source: evidence.filename, page: evidence.page, text: evidence.text }]
+      : [];
   return { question, answer, sources };
 }
 

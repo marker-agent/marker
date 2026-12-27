@@ -26,6 +26,8 @@ function tickStyle(turn: RunTurn): string | undefined {
   return turn.grade === "correct" ? styles.correct : styles.none;
 }
 
+export const metadata = { title: "실시간 테스트 · MARKER" };
+
 export default async function RunPage({ params, searchParams }) {
   const base = Number((await searchParams).base);
   const runId = Number((await params).runId);

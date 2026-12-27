@@ -11,6 +11,8 @@ import styles from "./page.module.css";
 // 질문 앞에 붙는 이름. 첫 질문(null)은 그냥 "질문"
 const ASK_NAMES = { clarify: "봇이 되물어서 알려 준 말", followup: "한 번 더 물어본 말" };
 
+export const metadata = { title: "답 자세히 보기 · MARKER" };
+
 export default async function TurnPage({ params }) {
   const { judgeRunId, turnId } = await params;
   const turn = await orNotFound(getTurn(Number(judgeRunId), Number(turnId)));

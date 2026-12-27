@@ -12,6 +12,8 @@ const STATUS: Record<RunStatus, string> = {
   failed: "글자를 못 읽었어요",
 };
 
+export const metadata = { title: "문서 · MARKER" };
+
 export default async function DocumentsPage() {
   const documents = await orSoon(getDocuments());
   if (!documents) return <ComingSoon title="문서" />;

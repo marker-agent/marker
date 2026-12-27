@@ -7,6 +7,8 @@ import RunStatusLabel, { RunLink } from "@/components/RunStatus";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
+export const metadata = { title: "검사 기록 · MARKER" };
+
 export default async function RunsPage() {
   const runs = newestFirst(await getJudgeRuns());
 

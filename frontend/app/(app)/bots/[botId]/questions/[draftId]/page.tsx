@@ -6,6 +6,8 @@ import ComingSoon from "@/components/ComingSoon";
 import QuestionReview from "@/components/QuestionReview";
 import ui from "@/components/ui.module.css";
 
+export const metadata = { title: "질문 확인 · MARKER" };
+
 export default async function QuestionsPage({ params }) {
   const { botId, draftId } = await params;
   const draft = await orNotFound(orSoon(getQuestionDraft(Number(botId), Number(draftId))));

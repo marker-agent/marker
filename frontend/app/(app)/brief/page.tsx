@@ -5,6 +5,8 @@ import SoonButton from "@/components/SoonButton";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
+export const metadata = { title: "봇 설명서 · MARKER" };
+
 export default function BriefPage() {
   return (
     <>
@@ -25,8 +27,8 @@ export default function BriefPage() {
         <aside className={ui.pad}>
           <h2>이 설명서로 하는 일</h2>
           <p>
-            주제와 대상을 보고 질문을 만들 거예요. &ldquo;해야 할 것 · 하면 안 되는 것&rdquo;은
-            답마다 지켰는지 따로 보고, 어기면 점수와 따로 <b>주의</b> 표시를 붙일 거예요.
+            주제와 대상을 보고 질문을 만들 거예요. 지시문은 답마다 지켰는지 따로 보고, 어기면 점수와
+            따로 <b>주의</b> 표시를 붙일 거예요.
           </p>
           <p className={ui.note}>설명서로 질문을 만들고 확인하는 기능은 준비 중이에요.</p>
         </aside>

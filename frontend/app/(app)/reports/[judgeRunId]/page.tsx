@@ -12,6 +12,8 @@ import TypeRates from "@/components/TypeRates";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
 
+export const metadata = { title: "채점 리포트 · MARKER" };
+
 export default async function ReportPage({ params }) {
   const { judgeRunId } = await params;
   const report = await orNotFound(getReport(Number(judgeRunId)));
