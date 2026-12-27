@@ -263,7 +263,7 @@
 
 .h1 {
   margin: 0;
-  font-size: clamp(2.125rem, 5vw, 4.5rem);
+  font-size: clamp(min(2.125rem, 9.4vw), 5vw, 4.5rem); /* 글자를 키워도 휴대폰에서 안 잘리게 */
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.12;
@@ -350,6 +350,31 @@
 .right .dArrow2 {
   left: 150px;
   bottom: 6px;
+}
+
+/* 자리가 정해진 꾸밈 그림이라, 브라우저 글자를 키워도 서로 겹치지 않게 크기를 묶어 둬요 */
+.right .hand {
+  font-size: 34px;
+}
+
+.right .fcard {
+  font-size: min(1.0625rem, 20px);
+}
+
+.right .mono {
+  font-size: min(1rem, 19px);
+}
+
+.right .badgeDark {
+  font-size: min(0.9375rem, 18px);
+}
+
+.right .fcardLabel {
+  font-size: min(0.8125rem, 16px);
+}
+
+.right .limeChip {
+  font-size: min(0.875rem, 17px);
 }
 
 .handTop {
