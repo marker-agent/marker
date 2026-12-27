@@ -2,11 +2,9 @@
 // 폴더 이름 [judgeRunId]가 주소의 7을 받아요. Next 16에서 params는 기다려야(await) 꺼낼 수 있어요.
 import { PageLink } from "@/components/PageSwap";
 import { getReport } from "@/lib/api";
-import { devMemo } from "@/lib/devMemo";
 import { orNotFound } from "@/lib/orNotFound";
 import FixList from "@/components/FixList";
 import ScoreCard from "@/components/ScoreCard";
-import SendToDev from "@/components/SendToDev";
 import TurnTable from "@/components/TurnTable";
 import TypeRates from "@/components/TypeRates";
 import ui from "@/components/ui.module.css";
@@ -31,7 +29,6 @@ export default async function ReportPage({ params }) {
           <PageLink href={`/compare?target=${report.judgeRunId}`} className={ui.go}>
             다른 버전과 비교 →
           </PageLink>
-          <SendToDev memo={devMemo(report)} />
         </div>
       </header>
 
