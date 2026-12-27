@@ -1870,7 +1870,15 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  {const mk=(name,bot,v,ids,m)=>({name,file:"",modified:"",markerVersion:m||"m2",bots:[bot],botVersions:[bot+" "+v],items:ids.map(i=>({id:"T"+i,type:"short",question:"질문"+i,answer:"답",verdict:"grounded"}))}),A=[1,2,3];
   DATA.runs=[mk("가-v1-다시","가","v1",A),mk("나-v1","나","v1",A),mk("가-v10","가","v10",A),mk("가-v2","가","v2",A),mk("가-딴 시험지","가","v3",[8,9]),mk("가-v10-일부","가","v10",[1]),mk("가-v1","가","v1",A)];location.hash="compare";route();$("cA").dataset.n="";compareView();
   const nm=s=>DATA.runs[+$(s).value].name,gs=()=>[...$("cB").children].map(g=>[g.label,...[...g.children].map(x=>DATA.runs[+x.value].name)]),pickA=n=>{$("cA").value=DATA.runs.findIndex(r=>r.name===n);$("cA").dispatchEvent(new Event("change"))};
-  o.cmp=[[nm("cA"),nm("cB")]];pickA("나-v1");o.cmp.push(nm("cB"));pickA("가-v1");o.cmp.push(nm("cB"),gs());pickA("가-v10");o.cmp.push(nm("cB"));pickA("가-딴 시험지");o.cmp.push(gs().length,$("fair").textContent)}
+  o.cmp=[[nm("cA"),nm("cB")]];pickA("나-v1");o.cmp.push(nm("cB"));pickA("가-v1");o.cmp.push(nm("cB"),gs());pickA("가-v10");o.cmp.push(nm("cB"));pickA("가-딴 시험지");o.cmp.push(gs().length,$("fair").textContent);
+  /* 검사 고르는 칸: 알아볼 수 있는 이름 · 봇별 묶음 · 찾기 */
+  const now=new Date(),dd=k=>{const d=new Date(now);d.setDate(d.getDate()-k);return String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")};
+  DATA.runs=Array.from({length:30},(_,i)=>({...mk("폴더"+i,i%3?"가":"나","v"+(i%2+1),A),modified:dd(i)+" 09:0"+i%10}));DATA.runs[1].items[0].verdict="contradiction";$("cA").dataset.n="";compareView();$("cA").value="1";$("cA").dispatchEvent(new Event("change"));
+  const K=$("cAK"),P=$("cAP"),sh=()=>[...P.querySelectorAll("[data-k]")].map(x=>x.textContent),ky=(e,k)=>e.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true}));
+  o.rp=[K.textContent,K.title];K.click();const I=P.querySelector("input");o.rp.push([...P.querySelectorAll(".pg")].map(x=>x.textContent),sh().length,sh()[0],P.scrollHeight>P.clientHeight,document.activeElement===I);
+  I.value="나 v1";I.dispatchEvent(new Event("input"));o.rp.push(sh().length,sh().every(x=>x.startsWith("나 v1")));ky(I,"ArrowDown");ky(I,"Enter");o.rp.push(P.hidden,DATA.runs[+$("cA").value].name,K.textContent.startsWith("나 v1"),$("cBT").textContent.startsWith("나 v2"));
+  K.click();P.querySelector("input").value="없는 봇";P.querySelector("input").dispatchEvent(new Event("input"));o.rp.push(P.textContent);ky(P.querySelector("input"),"Escape");o.rp.push(P.hidden,document.activeElement===K);
+  DATA.runs=DATA.runs.slice(0,2);compareView();K.click();o.rp.push(P.querySelectorAll("input").length,P.querySelectorAll(".pg").length);K.click()}
  location.hash="compare";route();o.nav={};cmp(5,[2]);o.nav.few=ls();
  cmp(1000,[3,40,997]);DATA.runs[1].items[39].verdict="contradiction";DATA.runs[1].items[6].verdict="partial";DATA.runs=DATA.runs.map(r=>({...r}));$("cA").dataset.n="";compareView();
  const top=()=>{const[a,b,c]=ls();return[a.slice(0,5),b,c]};o.nav.first=top();o.nav.n=[...document.querySelectorAll("#qnF em")].map(x=>+x.textContent);
@@ -1945,6 +1953,26 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
         "가-v2",
         1,
         "시험지가 달라요",
+    ]
+    assert o["rp"] == [
+        "가 v2 · 질문 3개 · 정답률 67% · 어제 09:01",
+        "폴더1",
+        ["나", "가"],
+        30,
+        "나 v1 · 질문 3개 · 정답률 100% · 오늘 09:00",
+        True,
+        True,
+        5,
+        True,
+        True,
+        "폴더6",
+        True,
+        True,
+        "맞는 검사가 없어요",
+        True,
+        True,
+        0,
+        2,
     ]
     nav = o["nav"]
     assert nav["few"] == [[2, 1, 3, 4, 5], 2, True]

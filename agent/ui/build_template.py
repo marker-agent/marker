@@ -3793,5 +3793,55 @@ rep(
     '$("cA").addEventListener("change",()=>{cmpAfter();',
 )
 
+# 검사 고르기: 폴더 이름 대신 봇 · 질문 수 · 정답률 · 때를 보여 주고, 많으면 찾는 칸이 나온다
+rep(
+    '<label><span>이전</span><select id="cA"></select></label><i aria-hidden="true">→</i><label><span>이후</span><select id="cB"></select></label>',
+    '<div class="rpk"><span id="cAL">이전</span><div class="botpick runpick"><select id="cA" hidden></select><button type="button" class="pickb" id="cAK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cAL cAT"><span id="cAT"></span></button><div class="pickp" id="cAP" hidden></div></div></div><i aria-hidden="true">→</i><div class="rpk"><span id="cBL">이후</span><div class="botpick runpick"><select id="cB" hidden></select><button type="button" class="pickb" id="cBK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cBL cBT"><span id="cBT"></span></button><div class="pickp" id="cBP" hidden></div></div></div>',
+)
+rep(
+    '<label class="dcs" id="dcRunL">검사 <select id="dcRun"></select></label>',
+    '<div class="dcs" id="dcRunL"><span id="dcRunN">검사</span><div class="botpick runpick"><select id="dcRun" hidden></select><button type="button" class="pickb" id="dcRunK" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="dcRunN dcRunT"><span id="dcRunT"></span></button><div class="pickp" id="dcRunP" hidden></div></div></div>',
+)
+rep(
+    ".pickp[hidden]{display:none}",
+    ".pickp[hidden]{display:none}.rpk{display:grid;gap:6px;min-width:0}.runpick{width:100%}.dcs .runpick{width:min(400px,60vw)}.dcs .pickb{min-height:30px;font-size:13px}.runpick .pickp{padding-top:0}.runpick .pickp>input{position:sticky;top:0;z-index:1;box-sizing:border-box;width:100%;height:38px;padding:0 11px;border:0;border-bottom:1px solid var(--hair);background:var(--bg);color:var(--ink);font:13.5px var(--ff);outline:none}.runpick .pg{padding:10px 11px 4px;font-size:12px;color:var(--mute)}.runpick .pn{margin:0;padding:12px 11px;font-size:13px;color:var(--mute)}",
+)
+rep(
+    "/* ---- compare ---- */\n",
+    '/* ---- 검사 고르기: 이전 · 이후 · 문서의 검사 칸이 같은 모양을 쓴다 ---- */\nconst botOf=r=>(r.bots||r.botVersions).join(", ");\n/* 폴더 이름 대신 알아볼 수 있는 말로: 봇과 버전 · 질문 수 · 정답률 · 언제. 채점기는 섞여 있을 때만 붙인다 */\nfunction runText(r){const p=n=>String(n).padStart(2,"0"),day=k=>{const d=new Date();d.setDate(d.getDate()-k);return p(d.getMonth()+1)+"/"+p(d.getDate())},[d,h]=String(r.modified||"").split(" "),n=r.items.length;\n const when=d&&h?(d===day(0)?"오늘":d===day(1)?"어제":d)+" "+h:"";\n return[botText(r),"질문 "+n+"개",n&&"정답률 "+Math.round(100*r.items.filter(x=>GOOD.has(x.verdict)).length/n)+"%",when,new Set(DATA.runs.map(x=>x.markerVersion)).size>1&&judgeText(r.markerVersion)].filter(Boolean).join(" · ")}\nconst runOpt=k=>`<option value="${k}" title="${esc(DATA.runs[k].name)}">${esc(runText(DATA.runs[k]))}</option>`;\n/* 봇별로 묶는다. 묶음도 그 안도 최근 것부터 (DATA.runs가 최신 순서). 봇이 하나면 묶음 이름은 없다 */\nfunction runOpts(ks){const g=new Map();ks.forEach(k=>{const b=botOf(DATA.runs[k]);g.set(b,[...g.get(b)||[],k])});return g.size<2?ks.map(runOpt).join(""):[...g].map(([b,x])=>`<optgroup label="${esc(b)}">${x.map(runOpt).join("")}</optgroup>`).join("")}\n/* 고른 값은 숨긴 select가 들고 있고, 화면에는 단추와 목록을 그린다. 8개부터 찾는 칸이 나온다 */\nconst runSync=()=>["cA","cB","dcRun"].forEach(i=>{const s=$(i),o=s.selectedOptions[0];$(i+"T").textContent=o?o.textContent:"";$(i+"K").disabled=s.disabled;$(i+"K").title=o?o.title:""});\nfunction runPick(id){const s=$(id),B=$(id+"K"),P=$(id+"P"),W=P.parentElement;let at=0;const rows=()=>[...P.querySelectorAll("[data-k]")],inp=()=>P.querySelector("input");\n const mark=i=>{const r=rows();at=Math.max(0,Math.min(r.length-1,i));r.forEach((x,k)=>x.classList.toggle("on",k===at));const f=inp()||B;if(!r.length){f.removeAttribute("aria-activedescendant");return}f.setAttribute("aria-activedescendant",r[at].id);r[at].scrollIntoView({block:"nearest"})};\n const shut=back=>{P.hidden=true;B.setAttribute("aria-expanded","false");B.removeAttribute("aria-activedescendant");if(back)B.focus()};\n const list=q=>{const w=q.normalize("NFC").toLowerCase().split(/\\s+/).filter(Boolean),L=P.querySelector("[role=listbox]"),row=(o,g)=>{const h=(o.textContent+" "+g+" "+o.title).normalize("NFC").toLowerCase();return w.every(x=>h.includes(x))?`<div role="option" id="${id}-${o.index}" data-k="${o.index}" aria-selected="${o.selected}" title="${esc(o.title)}"><span>${esc(o.textContent)}</span></div>`:""};\n  L.innerHTML=[...s.children].map(e=>{if(e.tagName!=="OPTGROUP")return row(e,"");const r=[...e.children].map(o=>row(o,e.label)).join("");return r&&`<div role="group" aria-label="${esc(e.label)}"><div class="pg" aria-hidden="true">${esc(e.label)}</div>${r}</div>`}).join("")||\'<p class="pn">맞는 검사가 없어요</p>\';mark(Math.max(0,rows().findIndex(r=>r.getAttribute("aria-selected")==="true")))};\n const open=()=>{P.innerHTML=(s.options.length>7?`<input type="text" role="combobox" aria-expanded="true" aria-controls="${id}L" aria-label="검사 찾기" placeholder="봇 이름으로 찾기" autocomplete="off" spellcheck="false">`:"")+`<div role="listbox" id="${id}L" aria-label="검사 목록"></div>`;P.hidden=false;B.setAttribute("aria-expanded","true");list("");const i=inp();if(i){i.addEventListener("input",()=>list(i.value));i.focus({preventScroll:true})}};\n const set=r=>{if(!r)return;const k=+r.dataset.k;shut(true);if(k===s.selectedIndex)return;s.selectedIndex=k;s.dispatchEvent(new Event("change"));runSync()};\n B.addEventListener("click",()=>P.hidden?open():shut());W.addEventListener("focusout",e=>{if(!W.contains(e.relatedTarget))shut()});\n P.addEventListener("mousedown",e=>{if(e.target.tagName!=="INPUT")e.preventDefault()});P.addEventListener("mousemove",e=>{const i=rows().indexOf(e.target.closest("[data-k]"));if(i>=0&&i!==at)mark(i)});P.addEventListener("click",e=>set(e.target.closest("[data-k]")));\n W.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.isComposing)return;const go={ArrowDown:1,ArrowUp:-1,PageDown:8,PageUp:-8}[e.key];\n  if(P.hidden){if(go){e.preventDefault();open()}return}\n  if(go){e.preventDefault();mark(at+go)}else if(e.key==="Enter"||e.key===" "&&!inp()){e.preventDefault();set(rows()[at])}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();shut(true)}})}\n["cA","cB","dcRun"].forEach(runPick);\n\n/* ---- compare ---- */\n',
+)
+rep(
+    'A.dataset.n="";$("fair").innerHTML=\'<span class="bad">비교하려면',
+    'A.dataset.n="";runSync();$("fair").innerHTML=\'<span class="bad">비교하려면',
+)
+rep(
+    'const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runs[0].name+" · "+judgeText(runs[0].markerVersion):"아직 결과가 없어요")',
+    'const o=t=>`<option>${esc(t)}</option>`;A.innerHTML=o(runs[0]?runText(runs[0]):"아직 결과가 없어요")',
+)
+rep(
+    'const o=runs.map((r,k)=>`<option value="${k}">${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>`).join("");A.innerHTML=o;',
+    "A.innerHTML=runOpts(runs.map((_,k)=>k));",
+)
+rep(
+    '${G[i].map(({k,r})=>`<option value="${k}">${esc(r.name)} · ${esc(judgeText(r.markerVersion))}</option>`).join("")}',
+    '${G[i].map(({k})=>runOpt(k)).join("")}',
+)
+rep(
+    "function compareDraw(){cmpSaveBtn();",
+    "function compareDraw(){cmpSaveBtn();runSync();",
+)
+rep(
+    'const ps=cmpPairs().slice(0,3),nm=r=>botText(r)+" · "+judgeText(r.markerVersion)+" · "+r.modified;',
+    "const ps=cmpPairs().slice(0,3),nm=runText;",
+)
+rep(
+    " → ${esc(nm(DATA.runs[p[1]]))} · ${p[2]}문항</button>",
+    " → ${esc(nm(DATA.runs[p[1]]))}</button>",
+)
+rep(
+    'put("dcRun",mr.map(k=>`<option value="${k}">${esc(runs[k].name)}</option>`).join(""));if(run)$("dcRun").value=RUN;',
+    'put("dcRun",mr.map(runOpt).join(""));if(run)$("dcRun").value=RUN;runSync();',
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
