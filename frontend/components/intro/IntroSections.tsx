@@ -3,6 +3,7 @@
 // 화면에 보이면 한 번 움직여요 (useInView). 움직임은 CSS의 [data-in]이 맡아요.
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Logo from "../Logo";
 import styles from "./Intro.module.css";
 import { useInView } from "./useInView";
 
@@ -342,7 +343,7 @@ export function Footer() {
       <div className={styles.footGrid}>
         <div>
           <span className={styles.logo}>
-            MARKER<span className={styles.arrow}>.</span>
+            <Logo />
           </span>
           <span className={`${styles.mono} ${styles.soft}`}>Proof, not opinion.</span>
         </div>
@@ -366,7 +367,7 @@ export function Footer() {
         </div>
       </div>
       <div aria-hidden="true" className={styles.bigWord}>
-        MARKER<span className={styles.arrow}>.</span>
+        <Logo />
       </div>
       <div className={styles.footBottom}>
         <span className={`${styles.mono} ${styles.soft}`}>© 2026 MARKER</span>

@@ -45,9 +45,6 @@
 .devLink > span {
   margin-right: 8px;
 }
-.point {
-  color: var(--color-point);
-}
 .header {
   position: sticky;
   top: 0;

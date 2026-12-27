@@ -1523,7 +1523,7 @@ SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTime
  for(const v of ["","5","5개","40","99","0","열 개","-3","2.5"]){set($("sLim"),v);o.lim[v]=[($("sCmd").textContent.match(/--limit (\\d+)/)||[])[1]||"",$("sGo").disabled,$("sLimH").textContent]}
  DATA.questionSets=["q1","T-FIN-W2-02","긴-문항-번호-"+"9".repeat(40)].map(id=>({name:"s",path:id,dir:"d",n:1,rows:[{id,text:"질문",type:"short",facts:[],pages:[],gold:"답"}]}));
  location.hash="questions";route();o.over=[0,1,2].map(i=>{document.querySelectorAll("#qsets button")[i].click();const c=document.querySelector("#qrows td"),r=document.createRange();r.selectNodeContents(c);return[Math.round(r.getBoundingClientRect().right-document.querySelector("#qrows td:nth-child(2) button").getBoundingClientRect().left)<=0,r.getClientRects().length]});
- DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[0].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
+ DATA.runs=[DATA.runs[0],{...DATA.runs[0],name:"둘째"}];location.hash="checks";route();runsTable();o.row=[location.hash];const y0=document.querySelectorAll("#runs tr")[1].offsetTop;document.querySelectorAll("#runs tr")[1].cells[1].click();const rb=()=>{const b=$("runBar");return[y0>0&&b.style.transform===`translateY(${y0}px)`,!b.hidden]};o.bar=rb();await new Promise(r=>setTimeout(r,400));o.row.push(location.hash,RUN);location.hash="checks";route();o.bar2=rb();
  o.heads=["checks","setup","live","results","compare","questions","docs","ask"].map(v=>{location.hash=v;route();const s=$("v-"+v),h=s.querySelector("h1").getBoundingClientRect(),m=document.querySelector(".main");m.scrollTop=0;const a=[...s.querySelectorAll(".ph1 .acts>*")].filter(e=>e.offsetParent);const d=s.querySelector(".ph1 p"),k=[...s.querySelectorAll(".ph1~*,.dlist")].filter(e=>e.offsetParent&&e.offsetWidth);return[v,Math.round(h.top),d&&d.offsetParent&&d.textContent?Math.round(d.getBoundingClientRect().top):0,new Set([h.left,...k.map(e=>e.getBoundingClientRect().left)].map(Math.round)).size,a.length?Math.round(s.querySelector(".ph1").getBoundingClientRect().bottom-Math.max(...a.map(e=>e.getBoundingClientRect().bottom))):null]});
  {const R=DATA.runs;DATA.runs=[R[0],{...R[0],name:"이전"}];DATA.runs[0]={...R[0],items:R[0].items.map(x=>({...x,answer:"긴 답이에요. ".repeat(900)}))};$("cA").dataset.n="";location.hash="compare";route();const M=document.querySelector(".main"),b=e=>e.getBoundingClientRect().bottom,m=b(M),d=$("qd"),g=$("qg");o.fill=[M.scrollHeight-M.clientHeight<=1,m-b(d)>0&&m-b(d)<30,Math.abs(b(d)-b(g))<=1,d.scrollHeight>d.clientHeight,$("dt").offsetHeight<90,/→/.test($("dt").textContent)];{const mk=(n,v)=>({...R[0],name:n,items:v.map((x,i)=>({id:"z"+i,type:"short",question:"질문",answer:"답",verdict:x}))});DATA.runs=[mk("후",["grounded","grounded"]),mk("전",["grounded","contradiction"])];$("cA").dataset.n="";compareView();o.score=[...$("dt").children].map(e=>e.textContent)}DATA.runs=R;$("cA").dataset.n=""}
  {const D=DATA.documents,Q=DATA.questionSets;DATA.documents=Array.from({length:2000},(_,i)=>({name:"문서 "+i,path:"data/"+i+".pdf",dir:"data"}));DATA.questionSets=[{name:"s",path:"s",dir:"d",n:2,rows:[{id:"a",text:"가",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"},{id:"b",text:"나",type:"short",facts:[],pages:[1],gold:"답",source:"문서 7.pdf"}]}];location.hash="docs";route();document.querySelector("#dcView [data-k=all]").click();
@@ -1701,3 +1701,63 @@ def test_새_검사_설명서는_네_칸이고_질문_개수는_직접_적는다
     assert {k: v[0] for k, v in lim.items() if v[0]} == {"5": "5", "5개": "5"}
     assert [k for k, v in lim.items() if v[1]] == ["0", "열 개", "-3", "2.5"]
     assert "40문항만 있어서 전부" in lim["99"][2] and "숫자로" in lim["0"][2]
+
+
+# ── 검사 목록에서 지우기 (12/26): 폴더를 .trash로 옮길 뿐 지우지 않는다 ──
+def _runs_api(tmp_path, *names):
+    import types
+
+    from ui.dashboard import WindowApi
+
+    files = []
+    for name in names:
+        d = tmp_path / "data" / "runs" / name
+        d.mkdir(parents=True)
+        files.append(write(d, "verdicts.jsonl", [verdict("q1", "correct")]))
+        write(
+            d,
+            "answers.jsonl",
+            [{"questionId": "q1", "botVersion": "v1", "botAnswer": name}],
+        )
+    api = WindowApi()
+    api._runner = types.SimpleNamespace(out_dir=None)
+    api._sources = {
+        "verdicts": files,
+        "answers": [f.with_name("answers.jsonl") for f in files],
+        "labels": None,
+    }
+    return api, tmp_path / "data" / "runs"
+
+
+def _names(r):
+    return [x["name"] for x in r["data"]["runs"]]
+
+
+def test_검사를_골라_지우면_옮겨지고_목록에서_빠진다(tmp_path):
+    from marker_cli import find_runs
+
+    api, runs = _runs_api(tmp_path, "a", "b", "c")
+    r = api.delete_runs([{"i": 0, "name": "a"}, {"i": 2, "name": "c"}])
+    assert (r["n"], r["error"], _names(r)) == (2, None, ["b"])
+    assert (runs / ".trash" / "a" / "answers.jsonl").is_file()
+    assert [d.name for d in find_runs(runs)] == ["b"]
+
+
+def test_지운_곳에_같은_이름이_있으면_번호를_붙인다(tmp_path):
+    api, runs = _runs_api(tmp_path, "a")
+    (runs / ".trash" / "a").mkdir(parents=True)
+    assert api.delete_runs([{"i": 0, "name": "a"}])["n"] == 1
+    assert (runs / ".trash" / "a-2" / "verdicts.jsonl").is_file()
+
+
+def test_runs_밖의_파일과_이름이_어긋난_줄은_안_지운다(tmp_path):
+    api, runs = _runs_api(tmp_path, "a")
+    out = tmp_path / "밖"
+    out.mkdir()
+    f = write(out, "verdicts.jsonl", [verdict("q1", "correct")])
+    api._sources["verdicts"].append(f)
+    r = api.delete_runs([{"i": 1, "name": "밖"}])
+    assert r["n"] == 0 and "data/runs 밖" in r["error"] and f.is_file()
+    r = api.delete_runs([{"i": 0, "name": "b"}])
+    assert r["n"] == 0 and "목록이 바뀌었어요" in r["error"]
+    assert (runs / "a" / "verdicts.jsonl").is_file()

@@ -2590,5 +2590,122 @@ rep(
 </style>""",
 )
 
+# 왼쪽 메뉴 맨 위: 네모 + 글자 대신 K가 체크인 글자. 메뉴를 접으면 체크만 보인다
+# 체크 색은 테마를 따라간다 (밝으면 초록, 어두우면 형광)
+rep(
+    "\n.brand i{width:12px;height:12px;background:var(--lime)}",
+    "",
+)
+rep(
+    '.folded .fold::before{content:"";width:12px;height:12px;background:var(--lime)}',
+    '.folded .fold::before{content:"";width:18px;height:20px;background:var(--lime);'
+    "clip-path:polygon(0 33.3%,24.2% 57.8%,65.9% 0,100% 0,27.8% 100%,0 71.9%)}",
+)
+rep(
+    '<div class="brand"><i></i><span>MARKER</span>',
+    '<div class="brand"><span><svg role="img" aria-label="MARKER" viewBox="0 0 4119 710">'
+    '<path fill="currentColor" d="M0 710V0H203L384 517L564 0H767V710H615V250L448 708H318L152 250V710H0ZM838 710 1094 0H1274L1530 710H1372L1320 559H1047L995 710H838ZM1090 434H1278L1184 160L1090 434ZM1601 710V0H1912Q1990 0 2047 26Q2104 52 2136 100Q2167 147 2167 212Q2167 277 2132 322Q2098 367 2042 384Q2147 399 2156 506L2174 710H2019L2006 530Q2003 489 1980 470Q1958 450 1904 450H1753V710H1601ZM1753 323H1895Q1950 323 1980 298Q2011 272 2011 225Q2011 177 1980 152Q1949 128 1890 128H1753V323ZM2270 0H2420V710H2270V0ZM2584 539 2670 404 2874 710H2698L2584 539ZM2946 710V0H3440V128H3098V291H3428V417H3098V582H3448V710H2946ZM3546 710V0H3857Q3935 0 3992 26Q4049 52 4080 100Q4112 147 4112 212Q4112 277 4078 322Q4043 367 3987 384Q4092 399 4101 506L4119 710H3964L3951 530Q3948 489 3926 470Q3903 450 3849 450H3698V710H3546ZM3698 323H3840Q3895 323 3926 298Q3956 272 3956 225Q3956 177 3925 152Q3894 128 3835 128H3698V323Z"/>'
+    '<path fill="var(--lime)" d="M2448 168 2556 292 2742 0H2894L2572 505L2448 363V168Z"/></svg></span>',
+)
+rep(
+    "</style>",
+    """.brand span svg{display:block;height:13px;width:auto}
+</style>""",
+)
+
+# 검사 목록: 끝난 검사의 점은 초록 (회색이면 꺼진 것처럼 보임, 12/26)
+rep(
+    '<td><span class="st">완료</span></td>',
+    '<td><span class="st ok">완료</span></td>',
+)
+# 시험지가 비었을 때 안내 글이 마지막 칸(› 화살표) 모양을 물려받아 크게 오른쪽으로 밀리던 것
+rep(
+    '<tr><td style="color:var(--mute)">질문 파일이 없어요. data/ 아래에 질문 파일(JSONL, 한 줄에 id · text · gold_answer)을 두세요.</td></tr>',
+    '<tr><td class="none" colspan="5"><b>아직 시험지가 없어요</b>'
+    "질문 파일(JSONL)을 data/ 폴더에 넣으면 여기에 보여요. 한 줄에 id · text · gold_answer를 적어요.</td></tr>",
+)
+rep(
+    "</style>",
+    """.st.ok::before{background:var(--good)}
+.qsgrid:has(.none){display:block}.qsgrid:has(.none) :is(.qsets,.phd){display:none}
+.qtab td.none{width:auto;padding:28px 0;border:0;text-align:left;font-size:14px;line-height:1.6;color:var(--mute)}
+.qtab td.none b{display:block;margin-bottom:4px;font-size:16px;font-weight:600;color:var(--ink)}
+</style>""",
+)
+# 검사 목록: 골라서 지우기 (12/26). 폴더는 지우지 않고 data/runs/.trash로 옮긴다 (dashboard.trash_run)
+# 단추는 표 머리줄 끝에 띄워 둔다 (나왔다 사라져도 표가 안 밀리게)
+rep(
+    '<th class="r">파일 시각</th><th></th>',
+    '<th class="r">파일 시각</th><th class="rdel">'
+    '<button type="button" id="rDel" hidden></button></th>',
+)
+# 지우기 전에 한 번 더 묻는 창
+rep(
+    '  <div class="scrim" id="qwin" hidden>',
+    """  <dialog class="ask" id="rAsk" aria-labelledby="rAskT" aria-describedby="rAskP">
+    <h2 id="rAskT"></h2><ul class="mono" id="rAskL"></ul>
+    <p id="rAskP">목록에서 빠지고, 파일은 data/runs/.trash 폴더로 옮겨 둬요.</p>
+    <div class="acts"><button type="button" class="btn" id="rNo" autofocus>취소</button><button type="button" class="btn" id="rYes">삭제</button></div>
+  </dialog>
+  <div class="scrim" id="qwin" hidden>""",
+)
+# 체크 칸이 앞에 생겨서 채점기 칸은 네 번째
+rep(
+    "#v-checks .tbl td:nth-child(3){white-space:nowrap}",
+    "#v-checks .tbl td:nth-child(4){white-space:nowrap}",
+)
+rep(
+    '<div class="acts"><a class="btn" href="#setup">새 검사 만들기 →</a></div>',
+    '<div class="acts"><span id="rMsg" role="status"></span>'
+    '<a class="btn" href="#setup">새 검사 만들기 →</a></div>',
+)
+rep(
+    '<table class="tbl"><thead><tr><th>검사</th><th>봇</th>',
+    '<table class="tbl" id="runsT"><thead><tr>'
+    '<th class="ckc"><input type="checkbox" id="rAll" aria-label="모두 고르기"></th><th>검사</th><th>봇</th>',
+)
+rep(
+    "판정 파일 하나가 검사 하나예요.</p>",
+    "판정 파일 하나가 검사 하나예요. 지운 검사는 data/runs/.trash 폴더로 옮겨 둬요.</p>",
+)
+rep(
+    '<tr><td colspan="8">아직 검사가 없어요.', '<tr><td colspan="9">아직 검사가 없어요.'
+)
+rep(
+    'data-k="${k}"><td class="mono">${esc(r.name)}</td>',
+    'data-k="${k}"><td class="ckc"><input type="checkbox" aria-label="${esc(r.name)} 고르기"></td>'
+    '<td class="mono">${esc(r.name)}</td>',
+)
+rep(
+    '$("runs").addEventListener("click",e=>{const tr=',
+    """/* 검사 지우기: 고른 폴더를 data/runs/.trash로 옮긴다. 지우기 전에 한 번 더 묻는다 */
+const rPick=()=>[...document.querySelectorAll("#runs .ckc input")].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
+function rSel(){const can=!!(window.pywebview&&window.pywebview.api)&&DATA.runs.length>0,n=can?rPick().length:0,a=$("rAll");$("runsT").classList.toggle("ckon",can);a.checked=n>0&&n===DATA.runs.length;a.indeterminate=n>0&&!a.checked;$("rDel").hidden=!n;$("rDel").textContent=n+"개 삭제"}
+function rSwap(r,msg){if(r.data){Object.assign(DATA,{runs:r.data.runs,answersFile:r.data.answersFile,labelsFile:r.data.labelsFile});delete $("cA").dataset.n;if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length}
+ $("rMsg").textContent=[r.n?msg:"",r.error||""].filter(Boolean).join(" ");rSel();runBar()}
+let rBusy=false;const rCall=async f=>{if(rBusy)return;rBusy=true;try{await f(window.pywebview.api)}catch(e){$("rMsg").textContent="하지 못했어요. 창을 다시 열어 주세요."}finally{rBusy=false}};
+$("rAll").addEventListener("change",e=>{document.querySelectorAll("#runs .ckc input").forEach(c=>c.checked=e.target.checked);rSel()});$("runs").addEventListener("change",rSel);
+$("rDel").addEventListener("click",()=>{const n=rPick().map(i=>DATA.runs[i].name);if(rBusy||!n.length)return;$("rAskT").textContent=`검사 ${n.length}개를 정말 삭제할까요?`;$("rAskL").replaceChildren(...n.slice(0,5).concat(n.length>5?[`외 ${n.length-5}개`]:[]).map(x=>Object.assign(document.createElement("li"),{textContent:x})));$("rAsk").showModal()});
+$("rNo").addEventListener("click",()=>$("rAsk").close());
+$("rYes").addEventListener("click",()=>{$("rAsk").close();rCall(async api=>{const r=await api.delete_runs(rPick().map(i=>({i,name:DATA.runs[i].name})));rSwap(r,r.n+"개를 삭제했어요.")})});
+addEventListener("pywebviewready",()=>{if(DATA)rSel()});
+$("runs").addEventListener("click",e=>{if(e.target.closest(".ckc")){if(e.target.tagName!=="INPUT")e.target.querySelector("input").click();return}const tr=""",
+)
+rep(
+    'loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
+    'loadRun(0);runsTable();rSel();$("rMsg").textContent="";$("mRuns").textContent=DATA.runs.length;\n  M.textContent=',
+)
+rep(
+    "</style>",
+    """.tbl .ckc{display:none;width:36px;padding-right:0}.tbl.ckon .ckc{display:table-cell}#v-checks .tbl:not(.ckon) .ckc+*{padding-left:10px}.ckc input{width:15px;height:15px;margin:0;vertical-align:-2px;accent-color:var(--lime);cursor:pointer}
+.rdel{position:relative}.rdel button{all:unset;position:absolute;right:10px;bottom:5px;cursor:pointer;font-size:13px;line-height:1.4;text-decoration:underline;text-underline-offset:4px}.rdel button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.rdel button[hidden]{display:none}#rDel{color:var(--red)}
+.ask{width:min(420px,calc(100% - 48px));box-sizing:border-box;padding:24px;border:1px solid var(--hair2);border-radius:6px;background:var(--bg);color:var(--ink);box-shadow:0 16px 48px rgba(0,0,0,.35)}.ask::backdrop{background:rgba(0,0,0,.45)}.ask h2{margin:0;font-size:17px;font-weight:600}.ask ul{margin:14px 0;padding:0;list-style:none;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.ask p{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}.ask .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}#rNo{background:none;border:1px solid var(--hair2);color:var(--ink)}#rYes{background:var(--red);border-color:var(--red);color:#fff}:root:not([data-theme=light]) #rYes{color:#111}
+#rMsg{font-size:13px;color:var(--mute)}
+#runsT .r:not(:last-child){text-align:left}
+#runsT tr>:is(:nth-child(6),:nth-child(7)):not([colspan]){text-align:center}
+</style>""",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
