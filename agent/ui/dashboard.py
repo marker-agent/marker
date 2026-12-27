@@ -1106,13 +1106,24 @@ def build(
     labels_file: Path | None = None,
     env=None,
 ) -> dict:
-    """answers_file은 여러 개여도 된다 (결과 폴더마다 하나, marker ui). (질문, 봇, 버전)으로 짝짓는다."""
+    """answers_file은 여러 개여도 된다 (결과 폴더마다 하나, marker ui). 결과 폴더는 자기 답, 그 밖은 (질문, 봇, 버전)으로 짝짓는다."""
     env = os.environ if env is None else env
     answer_files = answers_file if isinstance(answers_file, list) else [answers_file]
     answer_files = [f for f in answer_files if f]
     answers = {_key(a): a for f in answer_files for a in read_jsonl(f)}
     labels = load_labels(labels_file) if labels_file else None
-    runs = [build_run(p, answers, labels, guess_version(p)) for p in verdict_files]
+    # 같은 봇에 같은 질문을 여러 번 돌리면 키가 겹친다. 결과 폴더는 자기 답 파일만 쓴다
+    given = {Path(f).resolve() for f in answer_files}
+
+    def answers_for(p: Path) -> dict:
+        own = p.with_name("answers.jsonl")
+        if in_run_folder(p) and own.resolve() in given:
+            return {_key(a): a for a in read_jsonl(own)}
+        return answers
+
+    runs = [
+        build_run(p, answers_for(p), labels, guess_version(p)) for p in verdict_files
+    ]
     return {
         "runs": runs,
         "answersFile": ", ".join(dict.fromkeys(f.name for f in answer_files)) or None,

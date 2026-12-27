@@ -856,7 +856,7 @@ function liveDraw(st){LIVE=st;const m=st.meta||{},tot=m.total||0,run=!!st.runnin
  const n=c.good+c.part+c.bad,done=its.filter(x=>fkind(x)!=="wait").length,cost=its.reduce((a,x)=>a+(x.costUsd||0),0);
  const phase=!st.outDir?"대기":run?(its.length<tot||!tot?"검사 중":done<tot?"채점 중":"마무리 중"):st.code===0?"완료":"멈춤";
  $("lvH").textContent=st.outDir||"실시간";
- $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · 채점 ${esc(m.judge||"")}${cost?" · 비용 $"+cost.toFixed(4):""}${st.elapsed!=null?" · "+(run?"지금까지 ":"걸린 시간 ")+dur(Math.floor(st.elapsed)):""}`:"지금 돌고 있는 검사가 없어요. <a href=\"#setup\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
+ $("lvP").innerHTML=st.outDir?`${esc(m.bot||"")} · ${tot}문항 · <span class="mono">${esc(m.questions||"")}</span> · ${m.judge?judgeTag(m.judge):""}${cost?" · 비용 $"+cost.toFixed(4):""}${st.elapsed!=null?" · "+(run?"지금까지 ":"걸린 시간 ")+dur(run?Math.floor(st.elapsed):st.elapsed):""}`:"지금 돌고 있는 검사가 없어요. <a href=\"#setup\">새 검사</a>에서 시작하면 여기서 진행을 봐요.";
  $("pT").textContent=phase;$("pN").textContent=st.outDir?done+" / "+tot:"";$("pB").style.width=(tot?Math.min(100,done/tot*100):0)+"%";
  $("lv").classList.toggle("done",!run);$("pause").hidden=!run;$("lvGo").hidden=run||!st.hasResult;
  $("nDone").innerHTML=n+"<s>/"+tot+"</s>";$("nOk").textContent=c.good;$("nPart").textContent=c.part;$("nWrong").textContent=c.bad;$("nWrong").parentElement.classList.toggle("zero",!c.bad);$("nAvg").textContent=n?Math.round(c.good/n*100)+"%":"–";

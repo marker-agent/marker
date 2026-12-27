@@ -96,6 +96,31 @@ def files(tmp_path, base_url=None):
     return verdicts, answers, labels
 
 
+def test_같은_봇을_두_번_돌려도_결과마다_자기_답이_보인다(tmp_path):
+    runs = []
+    for name, text, ms in (("run1", "첫 답", 1100), ("run2", "둘째 답", 3700)):
+        d = tmp_path / name
+        d.mkdir()
+        v = write(d, "verdicts.jsonl", [verdict("Q1", "grounded")])
+        a = {
+            "questionId": "Q1",
+            "botName": "bot-a",
+            "botVersion": "v1",
+            "question": "질문",
+            "answer": text,
+            "latency_ms": ms,
+        }
+        runs.append((v, write(d, "answers.jsonl", [a])))
+    want = {"run1": ("첫 답", 1100), "run2": ("둘째 답", 3700)}
+    for order in (runs, runs[::-1]):
+        data = build([v for v, _ in order], [a for _, a in order])
+        got = {
+            r["name"]: (r["items"][0]["answer"], r["items"][0]["botLatencyMs"])
+            for r in data["runs"]
+        }
+        assert got == want
+
+
 def test_numbers_for_developer_screen(tmp_path):
     v, a, lab_csv = files(tmp_path)
     run = build([v], a, lab_csv, env={})["runs"][0]

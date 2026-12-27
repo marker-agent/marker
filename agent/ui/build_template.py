@@ -3109,5 +3109,15 @@ rep(
     ".cmpT{display:flex;align-items:center;gap:8px}",
 )
 
+# 실시간 머리말: 채점기 번호 대신 이름, 끝나면 결과 화면과 같은 시간
+rep(
+    '채점 ${esc(m.judge||"")}${cost?',
+    '${m.judge?judgeTag(m.judge):""}${cost?',
+)
+rep(
+    "dur(Math.floor(st.elapsed))",
+    "dur(run?Math.floor(st.elapsed):st.elapsed)",
+)
+
 out.write_text(t, encoding="utf-8")
 print("ok", len(src), "→", len(t))
