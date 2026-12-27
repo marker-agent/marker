@@ -7,7 +7,7 @@
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
-  animation: draw 2.4s ease-in-out infinite;
+  animation: draw 2.4s infinite;
 }
 
 /* 점은 늘 자리를 차지하고 보였다 안 보였다만 해서 글자가 흔들리지 않아요 */
@@ -29,6 +29,7 @@
   0% {
     background-size: 0 3px;
     background-position: left bottom;
+    animation-timing-function: ease-out;
   }
 
   50%,
@@ -37,9 +38,11 @@
     background-position: left bottom;
   }
 
+  /* 끝으로 갈수록 빨라져서 오른쪽 끝에 점처럼 남지 않아요 */
   65.01% {
     background-size: 100% 3px;
     background-position: right bottom;
+    animation-timing-function: ease-in;
   }
 
   100% {
@@ -55,7 +58,7 @@
   }
 
   18%,
-  88% {
+  96% {
     opacity: 1;
   }
 
@@ -71,7 +74,7 @@
   }
 
   38%,
-  88% {
+  96% {
     opacity: 1;
   }
 
@@ -87,7 +90,7 @@
   }
 
   58%,
-  88% {
+  96% {
     opacity: 1;
   }
 

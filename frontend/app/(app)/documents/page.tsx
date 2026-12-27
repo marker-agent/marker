@@ -3,7 +3,6 @@ import { getDocuments, type RunStatus } from "@/lib/api";
 import { orSoon } from "@/lib/orNotFound";
 import ComingSoon from "@/components/ComingSoon";
 import SoonButton from "@/components/SoonButton";
-import Tip from "@/components/Tip";
 import ui from "@/components/ui.module.css";
 
 const STATUS: Record<RunStatus, string> = {
@@ -24,13 +23,7 @@ export default async function DocumentsPage() {
     <>
       <header className={ui.head}>
         <div>
-          <div className={ui.titleRow}>
-            <h1 className={ui.title}>문서</h1>
-            <Tip about="못 읽는 문서">
-              종이를 스캔한 PDF는 그림이라서 글자를 못 읽을 수 있어요. 그림 속 글자 읽기는 준비
-              중이에요.
-            </Tip>
-          </div>
+          <h1 className={ui.title}>문서</h1>
           <p className={ui.meta}>답이 맞는지 볼 때 근거로 쓰는 문서예요.</p>
         </div>
         <SoonButton dark message="문서 올리기는 준비 중이에요.">

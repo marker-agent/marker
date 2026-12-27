@@ -51,17 +51,10 @@ export default async function RunsPage() {
                         <span className={ui.sub}>질문 {run.total}개</span>
                       </td>
                       <td className={ui.nowrap} data-label="정답률">
-                        {done ? (
-                          <>
-                            <span className={ui.rate}>{percent(run.correctRate)}</span>
-                            <span className={ui.sub}>질문 {run.judged}개 기준</span>
-                          </>
-                        ) : (
-                          "–"
-                        )}
+                        {done ? <span className={ui.rate}>{percent(run.correctRate)}</span> : "–"}
                       </td>
-                      <td className={ui.nowrap} data-label={done ? "오답" : undefined}>
-                        {done ? run.wrong + run.missed : `${run.judged} / ${run.total} 채점`}
+                      <td className={ui.nowrap} data-label="오답">
+                        {done ? run.wrong + run.missed : "–"}
                       </td>
                       <td>
                         <RunStatusLabel status={run.status} />

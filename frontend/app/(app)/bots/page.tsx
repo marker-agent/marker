@@ -5,7 +5,7 @@ import { latestDone, newestFirst, percent } from "@/lib/runs";
 import NewBot from "@/components/NewBot";
 import { PageLink } from "@/components/PageSwap";
 import RunStatusLabel, { RunLink } from "@/components/RunStatus";
-import AgainIcon from "@/components/AgainIcon";
+import AgainLink from "@/components/AgainLink";
 import ui from "@/components/ui.module.css";
 
 export const metadata = { title: "내 봇 · MARKER" };
@@ -59,10 +59,7 @@ export default async function BotsPage() {
                   </td>
                   <td className={ui.nowrap} data-label="정답률">
                     {run.status === "done" ? (
-                      <>
-                        <span className={ui.rate}>{percent(run.correctRate)}</span>
-                        <span className={ui.sub}>질문 {run.judged}개 기준</span>
-                      </>
+                      <span className={ui.rate}>{percent(run.correctRate)}</span>
                     ) : (
                       "–"
                     )}
@@ -70,25 +67,15 @@ export default async function BotsPage() {
                   <td data-label="오답">{run.status === "done" ? run.wrong + run.missed : "–"}</td>
                   <td>
                     <RunStatusLabel status={run.status} />
-                    {run.status === "running" && (
-                      <span className={ui.sub}>
-                        {run.judged} / {run.total} 채점
-                      </span>
-                    )}
-                    {rerunOf(run) && changed(run.botId) && (
-                      <span className={ui.sub}>문서 바뀜</span>
-                    )}
                   </td>
                   <td>
                     <div className={ui.rowActions}>
                       {rerunOf(run) && (
-                        <PageLink
-                          href={`/check?bot=${run.botId}`}
-                          className={ui.go}
-                          aria-label={`${run.botName} ${run.botVersion} 다시 검사`}
-                        >
-                          다시 검사 <AgainIcon />
-                        </PageLink>
+                        <AgainLink
+                          botId={run.botId}
+                          bot={`${run.botName} ${run.botVersion}`}
+                          changed={changed(run.botId)}
+                        />
                       )}
                       <RunLink run={run} />
                     </div>

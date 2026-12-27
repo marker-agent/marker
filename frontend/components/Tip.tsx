@@ -7,12 +7,12 @@ import styles from "./Tip.module.css";
 const EDGE = 12; // 화면 끝에서 띄우는 거리
 const GAP = 10; // "?"와 말풍선 사이
 
-export default function Tip({ about, children }: { about: string; children: React.ReactNode }) {
+/** target에 붙일 것(on)과 말풍선(bubble)을 줘요. "?"와 "다시 검사"가 같이 써요 */
+export function useBubble<T extends HTMLElement>(text: React.ReactNode) {
   const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
+  const target = useRef<T>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   const leaving = useRef<number>(undefined);
-  const wasOpen = useRef(false); // 누르기 직전에 떠 있었나 (누르는 순간 브라우저가 먼저 닫아요)
   const [open, setOpen] = useState(false);
 
   const isOpen = () => bubble.current?.matches(":popover-open") ?? false;
@@ -45,7 +45,7 @@ export default function Tip({ about, children }: { about: string; children: Reac
     if (!open) return;
     function place() {
       const box = bubble.current;
-      const at = button.current.getBoundingClientRect();
+      const at = target.current.getBoundingClientRect();
       const { offsetWidth: width, offsetHeight: height } = box;
       const right = document.documentElement.clientWidth - EDGE - width;
       const left = Math.max(EDGE, Math.min(at.left - 14, right));
@@ -64,30 +64,20 @@ export default function Tip({ about, children }: { about: string; children: Reac
     };
   }, [open]);
 
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className={styles.button}
-        aria-label={`${about} 설명`}
-        aria-describedby={id}
-        data-open={open}
-        onPointerEnter={enter}
-        onPointerLeave={leave}
-        onPointerDown={(event) => {
-          wasOpen.current = event.pointerType !== "mouse" && isOpen();
-        }}
-        onFocus={(event) => event.currentTarget.matches(":focus-visible") && show()}
-        onBlur={hide}
-        onClick={() => {
-          if (wasOpen.current) hide();
-          else show();
-          wasOpen.current = false;
-        }}
-      >
-        ?
-      </button>
+  return {
+    open,
+    isOpen,
+    show,
+    hide,
+    on: {
+      ref: target,
+      "aria-describedby": id,
+      onPointerEnter: enter,
+      onPointerLeave: leave,
+      onFocus: () => target.current.matches(":focus-visible") && show(),
+      onBlur: hide,
+    },
+    bubble: (
       <span
         ref={bubble}
         id={id}
@@ -98,8 +88,36 @@ export default function Tip({ about, children }: { about: string; children: Reac
         onPointerEnter={enter}
         onPointerLeave={leave}
       >
-        {children}
+        {text}
       </span>
+    ),
+  };
+}
+
+export default function Tip({ about, children }: { about: string; children: React.ReactNode }) {
+  const { open, isOpen, show, hide, on, bubble } = useBubble<HTMLButtonElement>(children);
+  const wasOpen = useRef(false); // 누르기 직전에 떠 있었나 (누르는 순간 브라우저가 먼저 닫아요)
+
+  return (
+    <>
+      <button
+        {...on}
+        type="button"
+        className={styles.button}
+        aria-label={`${about} 설명`}
+        data-open={open}
+        onPointerDown={(event) => {
+          wasOpen.current = event.pointerType !== "mouse" && isOpen();
+        }}
+        onClick={() => {
+          if (wasOpen.current) hide();
+          else show();
+          wasOpen.current = false;
+        }}
+      >
+        ?
+      </button>
+      {bubble}
     </>
   );
 }
