@@ -404,6 +404,13 @@
   text-align: center;
 }
 
+/* 적는 중에는 바깥에 한 겹 더 그리지 않고, 원래 테두리만 진하게 */
+input.input:focus-visible,
+textarea.input:focus-visible {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
 /* 고르는 칸: 브라우저 기본 화살표는 테두리에 붙어서, 왼쪽 글자 여백(13px)과 같은 자리에 직접 그려요 */
 select.input {
   appearance: none;

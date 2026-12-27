@@ -9,6 +9,7 @@
 
 .pager button,
 .gap {
+  flex: none;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -35,7 +36,7 @@
 }
 
 .number span {
-  padding: 0 3px 2px;
+  padding: 5px 3px 2px; /* 위아래를 같게 해서 숫자가 화살표 · 점과 한 줄에 서요 */
   border-bottom: 3px solid transparent;
 }
 

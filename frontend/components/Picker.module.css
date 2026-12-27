@@ -37,6 +37,20 @@
   list-style: none;
 }
 
+/* 찾기 칸: 상자 안에 상자가 또 보이지 않게 밑줄만. 글자는 아래 목록과 같은 자리에서 시작해요 */
+.open input[type="search"] {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+}
+
+.open input[type="search"]:focus-visible {
+  outline: 0;
+  border-color: var(--color-ink);
+  box-shadow: 0 1px 0 var(--color-ink);
+}
+
 .open input + ul {
   margin-top: var(--space-1);
 }

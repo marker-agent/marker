@@ -56,8 +56,8 @@ export function usePages<T>(rows: T[], size: number, narrow = false) {
         </span>
         {slots(page, last).map((to, i) =>
           to === null ? (
-            <span key={`gap-${i}`} className={styles.gap}>
-              …
+            <span key={`gap-${i}`} aria-hidden className={styles.gap}>
+              ⋯
             </span>
           ) : (
             <button
