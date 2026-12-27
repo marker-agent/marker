@@ -72,7 +72,7 @@ export default async function RunPage({ params, searchParams }) {
 
       <div className={styles.board}>
         <div
-          className={styles.ticks}
+          className={`${styles.ticks} ${turns.length > 60 ? styles.many : ""}`}
           role="img"
           aria-label={`질문 ${run.total}개 중 ${run.judged}개 채점`}
         >

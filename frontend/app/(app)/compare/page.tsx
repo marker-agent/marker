@@ -4,7 +4,7 @@ import { PageLink } from "@/components/PageSwap";
 import { getCompare, getJudgeRuns, getReport, type Report, type Verdict } from "@/lib/api";
 import { TYPE_NAMES } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
-import { latestDone, newestFirst, percent, previousOf } from "@/lib/runs";
+import { newestFirst, percent, previousOf } from "@/lib/runs";
 import { shortDate } from "@/lib/date";
 import CompareTable from "@/components/CompareTable";
 import ComparePicker from "@/components/ComparePicker";
@@ -28,7 +28,7 @@ export default async function ComparePage({ searchParams }) {
   const runs = newestFirst(await getJudgeRuns()).filter((run) => run.status === "done");
   const target = query.target
     ? runs.find((run) => run.judgeRunId === Number(query.target))
-    : latestDone(runs);
+    : (runs.find((run) => previousOf(runs, run)) ?? runs[0]); // 비교할 수 있는 가장 최근 검사
   const base = query.base
     ? runs.find((run) => run.judgeRunId === Number(query.base))
     : target && previousOf(runs, target);

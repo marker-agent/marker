@@ -38,9 +38,16 @@
   padding: 0 17px;
 }
 
+.exam {
+  flex: 0 1 250px;
+}
+
+.exam select {
+  margin: -8px 0;
+}
+
 /* 시험지 이름 줄 끝의 "검사하기 →" */
-.check {
-  composes: go from "./ui.module.css";
+.sum .check {
   margin: -8px 0 -8px auto;
   padding: 0 22px 0 8px;
   align-self: center;
@@ -54,4 +61,14 @@
   font-family: var(--font-mono);
   color: var(--color-ink-muted);
   white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .sum > .exam {
+    flex: 1 0 100%;
+  }
+
+  .exam select {
+    margin: 0;
+  }
 }

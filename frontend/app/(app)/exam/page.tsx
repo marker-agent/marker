@@ -10,9 +10,8 @@ export const metadata = { title: "시험지 · MARKER" };
 
 export default async function ExamPage({ searchParams }) {
   const [query, runs] = await Promise.all([searchParams, getJudgeRuns()]);
-  const latest = usedExams(runs)[0];
-  const examId = Number(query.set) || latest?.questionSetId;
-  const name = usedExams(runs).find((exam) => exam.questionSetId === examId)?.name;
+  const exams = usedExams(runs);
+  const examId = Number(query.set) || exams[0]?.questionSetId;
   const questions = examId ? await orSoon(orNotFound(getQuestions(examId))) : [];
   if (!questions) return <ComingSoon title="시험지" />;
 
@@ -24,11 +23,7 @@ export default async function ExamPage({ searchParams }) {
           <p className={ui.meta}>봇에게 물어볼 질문과 정답이에요.</p>
         </div>
       </header>
-      <QuestionList
-        checkHref={examId ? `/check?set=${examId}` : "/check"}
-        name={name}
-        questions={questions}
-      />
+      <QuestionList key={examId} examId={examId} exams={exams} questions={questions} />
     </>
   );
 }

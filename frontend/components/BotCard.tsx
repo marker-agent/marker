@@ -7,6 +7,8 @@ import RunStatusLabel, { RunLink } from "./RunStatus";
 import ui from "./ui.module.css";
 import styles from "./BotCard.module.css";
 
+const SHOWN = 4; // 버전이 많으면 최근 것만 보여 줘요
+
 /** versions: 먼저 등록한 것부터. runs: 이 봇의 모든 검사 */
 export default function BotCard({ versions, runs }: { versions: Bot[]; runs: JudgeRun[] }) {
   const rows = versions.map((bot) => {
@@ -23,14 +25,21 @@ export default function BotCard({ versions, runs }: { versions: Bot[]; runs: Jud
       <h2>{bot.name}</h2>
       {shown ? (
         <p className={styles.rate}>
-          <b>{percent(shown.done.correctRate)}</b> {shown.bot.version} 정답률
+          {shown.done.correctRate === null ? (
+            <b className={styles.none}>{shown.bot.version}은 채점하지 못했어요</b>
+          ) : (
+            <>
+              <b>{percent(shown.done.correctRate)}</b> {shown.bot.version} 정답률
+            </>
+          )}
         </p>
       ) : (
         <p className={styles.rate}>{!last && "아직 검사 안 했어요"}</p>
       )}
 
       <ol aria-label="버전" className={styles.versions}>
-        {rows.map((row) => (
+        {rows.length > SHOWN && <li>이전 {rows.length - SHOWN}개</li>}
+        {rows.slice(-SHOWN).map((row) => (
           <li key={row.bot.botId}>
             {row.bot.version}{" "}
             {row.last && row.last.status !== "done" ? (

@@ -10,6 +10,8 @@
 /* 설명이 길어도 버튼은 늘 제목 오른쪽에 */
 .head > div:first-child {
   flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .title {
@@ -344,6 +346,23 @@
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+/* 긴 목록에서 찾는 칸과 "더 보기" (LongList) */
+.find.find {
+  width: min(280px, 100%);
+}
+
+.more {
+  padding: 14px 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-line);
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
 }
 
 /* 입력 칸: 이름 · 설명 · 칸 */

@@ -40,10 +40,12 @@ export default async function ReportPage({ params }) {
       )}
 
       <ScoreCard summary={report.summary} />
-      <div className={styles.two}>
-        <FixList turns={report.turns} />
-        <TypeRates byType={report.byType} />
-      </div>
+      {report.summary.judged > 0 && (
+        <div className={styles.two}>
+          <FixList turns={report.turns} />
+          <TypeRates byType={report.byType} />
+        </div>
+      )}
       <TurnTable judgeRunId={report.judgeRunId} turns={report.turns} />
     </>
   );

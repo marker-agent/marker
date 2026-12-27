@@ -13,6 +13,12 @@
   gap: 3px;
 }
 
+/* 질문이 많으면 여러 줄로. 한 줄에 다 넣으면 칸이 너무 얇아 안 보여요 */
+.many {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, minmax(9px, 1fr));
+}
+
 .ticks i {
   height: 14px;
   border-radius: 2px;

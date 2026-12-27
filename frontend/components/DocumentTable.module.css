@@ -1,0 +1,4 @@
+/* 띄어쓰기 없는 긴 파일 이름도 표 밖으로 안 나가게 */
+.name {
+  overflow-wrap: anywhere;
+}

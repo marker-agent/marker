@@ -2,6 +2,7 @@
 // 왼쪽 메뉴. 지금 주소를 알아야 해서(usePathname) 브라우저에서 그려요.
 import { useEffect, useRef } from "react";
 import { PageLink, useGoing } from "@/components/PageSwap";
+import SampleSwitch from "@/components/SampleSwitch";
 import { usePathname } from "next/navigation";
 import styles from "./SideMenu.module.css";
 
@@ -100,7 +101,7 @@ export default function SideMenu() {
           </PageLink>
           {/* 가짜 데이터로 볼 때는 숫자가 진짜 점수처럼 보이지 않게 꼭 알려 줘요 */}
           {process.env.NEXT_PUBLIC_USE_FAKE === "true" && (
-            <span className={styles.sample}>예시 데이터</span>
+            <SampleSwitch className={styles.sample} />
           )}
         </div>
 

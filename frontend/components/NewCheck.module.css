@@ -99,6 +99,7 @@
 
 /* 시험지가 많으면 이 안에서 넘겨 봐요 */
 .exams {
+  position: relative;
   max-height: 260px;
   margin-top: var(--space-2);
   overflow-y: auto;

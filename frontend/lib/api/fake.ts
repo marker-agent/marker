@@ -1,6 +1,7 @@
 // 가짜 API. client.ts와 함수 이름 · 모양을 똑같이 맞춰요.
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
-import { addedBots, saveBots } from "./fakeBots";
+import { addedBots, isMany, saveBots } from "./fakeBots";
+import { manyBots, manyDocuments, manyRun, manyRuns, manySets, manyTurns } from "./fakeMany";
 import type {
   ApiError,
   Bot,
@@ -45,7 +46,8 @@ function fail(code: string, message: string): never {
 const RANK: Record<Grade, number> = { correct: 2, partial: 1, wrong: 0, missed: 0 };
 const ORDER = ["wrong", "missed", "partial", "correct", null]; // 서버가 주는 순서: 틀린 것부터
 const count = (turns: ReportTurn[], grade: Grade) => turns.filter((t) => t.grade === grade).length;
-const round = (n: number) => Math.round(n * 100) / 100;
+/** 진짜 서버처럼, 채점한 답이 없으면 null */
+const rate = (n: number, all: number) => (all ? Math.round((n / all) * 100) / 100 : null);
 
 type Head = Pick<Report, "judgeRunId" | "runId" | "bot" | "questionSet">;
 
@@ -68,9 +70,9 @@ function makeReport(head: Head, turns: ReportTurn[]): Report {
       partial,
       wrong,
       missed,
-      correctRate: round(correct / judged),
-      score: round((correct + partial / 2) / judged),
-      wrongRate: round((wrong + missed) / judged),
+      correctRate: rate(correct, judged),
+      score: rate(correct + partial / 2, judged),
+      wrongRate: rate(wrong + missed, judged),
     },
     byType: types.map((type) => {
       const same = turns.filter((t) => t.type === type);
@@ -136,14 +138,15 @@ const makeOlder = () => ({
 const LIVE_FROM = Date.parse("2026-12-01T00:00:00+09:00");
 const LIVE_MIN = 1000; // 이보다 작은 번호는 위의 정해진 예시 검사
 const TURN_MS = 400;
-const FIRST_NEW_BOT = 4; // 1~3과 9는 정해진 예시 봇
+const FIRST_NEW_BOT = 500; // 이보다 작은 번호는 정해진 예시 봇
+const MAX_NEW_BOTS = 20; // 쿠키에 적을 수 있는 만큼만
 const GENERATED_SET = 2; // 문서로 만든 질문
 const UPLOADED_SET = 3; // 올린 시험지. 결과는 예시 질문으로 보여 줘요
 
 const newLiveId = (botId: number, questionSetId: number) =>
-  Math.floor((Date.now() - LIVE_FROM) / 1000) * 100 + botId * 10 + questionSetId;
+  Math.floor((Date.now() - LIVE_FROM) / 1000) * 100_000 + botId * 100 + questionSetId;
 
-const liveStart = (id: number) => LIVE_FROM + Math.floor(id / 100) * 1000;
+const liveStart = (id: number) => LIVE_FROM + Math.floor(id / 100_000) * 1000;
 const liveDone = (id: number) => Math.floor((Date.now() - liveStart(id)) / TURN_MS);
 
 /** 문서로 만든 질문의 결과. 두 개는 모른다고 한 것으로 해요 */
@@ -184,17 +187,32 @@ function generatedTurns(): ReportTurn[] {
   });
 }
 
+const liveBot = (id: number) => Math.floor(id / 100) % 1000;
+
 function liveReport(id: number): Report {
-  const botId = Math.floor(id / 10) % 10;
-  const generated = id % 10 === GENERATED_SET;
+  const botId = liveBot(id);
+  const setId = id % 100;
+  const generated = setId === GENERATED_SET;
+  const many = manyBots.find((bot) => bot.botId === botId);
+  const bot = many
+    ? { ...report.bot, botId, name: many.name, version: many.version }
+    : botId === KAKAO
+      ? KAKAO_BOT
+      : { ...report.bot, botId, version: `v${botId}` };
+  const manySet = manySets.find((set) => set.questionSetId === setId);
+  if (manySet)
+    return makeReport(
+      { judgeRunId: id, runId: id, bot, questionSet: manySet },
+      manyTurns(report.turns, manySet, id, many?.kind),
+    );
   return makeReport(
     {
       judgeRunId: id,
       runId: id,
-      bot: botId === KAKAO ? KAKAO_BOT : { ...report.bot, botId, version: `v${botId}` },
+      bot,
       questionSet: generated
         ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
-        : id % 10 === UPLOADED_SET
+        : setId === UPLOADED_SET
           ? { questionSetId: UPLOADED_SET, name: "올린 시험지" }
           : report.questionSet,
     },
@@ -207,7 +225,29 @@ const store = globalThis as { fakeLiveRuns?: Set<number> };
 const liveRuns = (store.fakeLiveRuns ??= new Set());
 
 const REPORTS: Record<number, Report> = { 7: report, 5: makeBase(), ...makeOlder() };
+
+/** "예시 많이"의 검사. 한 번 만든 것은 다시 만들지 않아요 */
+const manyReports = new Map<number, Report>();
+function manyReport(id: number): Report {
+  const { bot, set, startedAt: _, ...run } = manyRun(id);
+  const made =
+    manyReports.get(id) ??
+    makeReport(
+      {
+        judgeRunId: run.id,
+        runId: run.id,
+        bot: { ...report.bot, botId: bot.botId, name: bot.name, version: bot.version },
+        questionSet: { questionSetId: set.questionSetId, name: set.name },
+      },
+      manyTurns(report.turns, set, id, bot.kind),
+    );
+  if (bot.kind === "noDocuments") made.warnings = ["no_documents"];
+  manyReports.set(id, made);
+  return made;
+}
+
 const findReport = (id: number) => {
+  if (manyRun(id)?.status === "done") return manyReport(id);
   if (id >= LIVE_MIN && liveDone(id) >= liveReport(id).summary.total) return liveReport(id);
   return REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
 };
@@ -245,7 +285,8 @@ const STARTED = {
   7: "2026-12-15T14:00:00+09:00",
   9: "2026-12-16T10:20:00+09:00",
 };
-const startedAt = (id: number): string => STARTED[id] ?? new Date(liveStart(id)).toISOString();
+const startedAt = (id: number): string =>
+  STARTED[id] ?? manyRun(id)?.startedAt ?? new Date(liveStart(id)).toISOString();
 
 const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): JudgeRun => ({
   judgeRunId,
@@ -302,6 +343,12 @@ async function liveRun(id: number): Promise<JudgeRun> {
   return { ...run, status: "running", judged: done, correctRate: null, wrong: 0, missed: 0 };
 }
 
+function manyJudgeRun({ id, status, done }: (typeof manyRuns)[number]): JudgeRun {
+  const run = doneRun(manyReport(id));
+  if (status === "done") return run;
+  return { ...run, status, judged: done, correctRate: null, wrong: 0, missed: 0 };
+}
+
 export async function getJudgeRuns(): Promise<JudgeRun[]> {
   await wait(300);
   const running: JudgeRun = {
@@ -320,25 +367,25 @@ export async function getJudgeRuns(): Promise<JudgeRun[]> {
   // 새로 등록한 봇은, 등록한 뒤에 시작한 검사만 그 봇의 것이에요
   const added = await addedBots();
   const mine = [...liveRuns].filter((id) => {
-    const botId = Math.floor(id / 10) % 10;
+    const botId = liveBot(id);
     const bot = added.find((b) => b.botId === botId);
-    return botId < FIRST_NEW_BOT || botId === KAKAO || (bot && liveStart(id) >= bot.addedAt * 1000);
+    return botId < FIRST_NEW_BOT || (bot && liveStart(id) >= bot.addedAt * 1000);
   });
-  return [
-    ...(await Promise.all(mine.map(liveRun))),
-    running,
-    ...Object.values(REPORTS).map(doneRun),
-  ];
+  const live = await Promise.all(mine.map(liveRun));
+  if (await isMany()) return [...live, ...manyRuns.map(manyJudgeRun)];
+  return [...live, running, ...Object.values(REPORTS).map(doneRun)];
 }
 
 export async function getRun(runId: number): Promise<Run> {
   await wait(300);
   if (runId >= LIVE_MIN) liveRuns.add(runId);
+  const many = manyRun(runId);
   const run =
-    (await getJudgeRuns()).find((r) => r.runId === runId) ??
+    (many ? manyJudgeRun(many) : (await getJudgeRuns()).find((r) => r.runId === runId)) ??
     fail("run_not_found", "검사를 찾지 못했어요");
   const { judgeRunId, status, total, judged, startedAt } = run;
   const running = status === "running";
+  const ended = status === "done" || status === "failed";
   return {
     runId,
     judgeRunId,
@@ -347,13 +394,21 @@ export async function getRun(runId: number): Promise<Run> {
     answered: running ? judged + 1 : total,
     judged,
     startedAt,
-    finishedAt: running ? null : startedAt,
+    finishedAt: ended ? startedAt : null,
   };
 }
 
 export async function getRunTurns(runId: number): Promise<RunTurn[]> {
   await wait(300);
   if (runId === 4) return inOrder.map((turn, i) => toRunTurn(turn, i, DONE));
+  const many = manyRun(runId);
+  if (many)
+    return byId(manyReport(runId).turns).map((turn, i) => {
+      const row = toRunTurn(turn, i, many.done);
+      return many.status === "running" || row.state !== "judging"
+        ? row
+        : { ...row, state: "waiting" }; // 기다리거나 멈춘 검사에는 채점 중인 질문이 없어요
+    });
   if (runId >= LIVE_MIN)
     return byId(liveReport(runId).turns).map((turn, i) => toRunTurn(turn, i, liveDone(runId)));
   const done = Object.values(REPORTS).find((r) => r.runId === runId);
@@ -387,6 +442,7 @@ export async function getCompare(base: number, target: number): Promise<Compare>
 
 export async function getDocuments(): Promise<DocumentRow[]> {
   await wait(300);
+  if (await isMany()) return manyDocuments;
   return [
     { documentId: 1, filename: "도서관_이용안내.pdf", pages: 4, status: "done" },
     { documentId: 2, filename: "프로그램_안내.pdf", pages: null, status: "running" },
@@ -409,6 +465,8 @@ let uploadedQuestions: Question[] = [];
 export async function getQuestions(questionSetId: number): Promise<Question[]> {
   await wait(300);
   if (questionSetId === UPLOADED_SET) return uploadedQuestions;
+  const many = manySets.find((set) => set.questionSetId === questionSetId);
+  if (many) return manyTurns(report.turns, many, 0).map(toQuestion);
   return questionSetId === GENERATED_SET
     ? byId(generatedTurns()).map(toQuestion)
     : inOrder.map(toQuestion);
@@ -460,16 +518,19 @@ export async function askBot(
 
 export async function getBots(): Promise<Bot[]> {
   const runs = await getJudgeRuns();
+  const many = await isMany();
   const bots = new Map<number, Bot>(
-    runs.map((run) => [
-      run.botId,
-      {
-        botId: run.botId,
-        name: run.botName,
-        version: run.botVersion,
-        documentsChanged: run.botId === KAKAO, // 예시: 카톡봇은 검사한 뒤에 문서가 바뀌었어요
-      },
-    ]),
+    many
+      ? manyBots.map(({ kind: _, ...bot }) => [bot.botId, bot])
+      : runs.map((run) => [
+          run.botId,
+          {
+            botId: run.botId,
+            name: run.botName,
+            version: run.botVersion,
+            documentsChanged: run.botId === KAKAO, // 예시: 카톡봇은 검사한 뒤에 문서가 바뀌었어요
+          },
+        ]),
   );
   for (const { botId, name, version } of await addedBots())
     bots.set(botId, { botId, name, version });
@@ -482,9 +543,9 @@ export async function createBot(input: NewBot): Promise<Bot> {
   const [added, all] = await Promise.all([addedBots(), getBots()]);
   if (all.some((bot) => bot.name === name && bot.version === version))
     fail("bot_version_taken", "같은 이름과 버전의 봇이 이미 있어요");
-  // 검사 번호에 봇 번호를 한 자리로 담고(newLiveId) 9번은 예시 봇이라 8번까지만 돼요
+  if (added.length >= MAX_NEW_BOTS)
+    fail("fake_full", `예시 화면에서는 봇을 ${MAX_NEW_BOTS}개까지만 등록할 수 있어요.`);
   const botId = FIRST_NEW_BOT + added.length;
-  if (botId >= KAKAO) fail("fake_full", "예시 화면에서는 봇을 5개까지만 등록할 수 있어요.");
   const bot = { botId, name, version };
   tried.set(botId, input);
   saveBots([...added, { ...bot, addedAt: Math.floor(Date.now() / 1000) }]);

@@ -15,6 +15,7 @@ import {
 import { errorText } from "@/lib/errorText";
 import { orSoon } from "@/lib/orNotFound";
 import type { Exam } from "@/lib/runs";
+import { useFind } from "./LongList";
 import NewBot from "./NewBot";
 import { PageLink } from "./PageSwap";
 import Tip from "./Tip";
@@ -53,6 +54,10 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
   const [busy, setBusy] = useState<"upload" | "start" | null>(null);
   const [error, setError] = useState("");
 
+  const list = useRef<HTMLDivElement>(null);
+  const { find, has } = useFind("시험지 이름", exams.length, 8);
+  const found = exams.filter((e) => has(e.name));
+
   const making = source === "make";
   const exam = exams.find((e) => e.questionSetId === examId);
 
@@ -71,6 +76,16 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
     return () => {
       old = true;
     };
+  }, [making, examId]);
+
+  // 시험지가 많으면 고른 것이 목록 아래에 숨을 수 있어서, 보이는 데까지 넘겨 둬요
+  useEffect(() => {
+    const row = list.current?.querySelector<HTMLElement>("label:has(:checked)");
+    if (!row) return;
+    const { offsetTop: top, offsetHeight: height } = row;
+    const { scrollTop, clientHeight } = list.current;
+    if (top < scrollTop || top + height > scrollTop + clientHeight)
+      list.current.scrollTop = top - (clientHeight - height) / 2;
   }, [making, examId]);
 
   function pickBot(id: number) {
@@ -207,8 +222,9 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
 
           {!making && (
             <>
-              <div className={styles.exams} role="radiogroup" aria-label="시험지 고르기">
-                {exams.map(({ questionSetId, name, total }) => (
+              {find}
+              <div ref={list} className={styles.exams} role="radiogroup" aria-label="시험지 고르기">
+                {found.map(({ questionSetId, name, total }) => (
                   <label key={questionSetId}>
                     <input
                       type="radio"
@@ -225,7 +241,11 @@ export default function NewCheck({ bots, exams: used, last, askedBot, askedExam 
                     </small>
                   </label>
                 ))}
-                {exams.length === 0 && <p>아직 시험지가 없어요.</p>}
+                {found.length === 0 && (
+                  <p>
+                    {exams.length > 0 ? "찾는 이름의 시험지가 없어요." : "아직 시험지가 없어요."}
+                  </p>
+                )}
               </div>
               <p role="status" className={ui.done}>
                 {uploadMessage}

@@ -32,11 +32,27 @@
 }
 
 .sample {
+  position: relative;
   padding: 2px 7px;
   border: 1px solid var(--color-ink-muted);
   border-radius: var(--radius-chip);
+  background: none;
   font-size: 0.75rem;
   color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+/* 보이는 것보다 넓게 눌러요 */
+.sample::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.sample:hover,
+.sample[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
 }
 
 .logo b {

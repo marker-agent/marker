@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { ReportTurn } from "@/lib/api";
 import { FIXES, isFixKey, needsFix, sourceLabel, tagsOf } from "@/lib/labels";
 import GradeChip, { Tag } from "./GradeChip";
+import { useFind, useMore } from "./LongList";
 import Highlighted from "./Highlighted";
 import styles from "./TurnTable.module.css";
 
@@ -36,8 +37,14 @@ export default function TurnTable({
   const show = useSearchParams().get("show");
   // "부분"은 위 거르기와 고칠 점 카드가 같은 답이라 거르기 버튼 하나로 충분해요
   const fixKey = isFixKey(show) && show !== "partial" ? show : null;
-  const filter = FILTERS.find((f) => f.key === show) ?? FILTERS[0];
+  const filter =
+    FILTERS.find((f) => f.key === show) ??
+    // 고칠 답이 없으면 빈 표 대신 전체를 보여 줘요
+    FILTERS.find((f) => f.key === (turns.some(needsFix) ? "fix" : "all"));
   const rows = turns.filter(fixKey ? (t) => t.verdict === fixKey : filter.test);
+  const { find, has, text } = useFind("질문", turns.length);
+  const found = rows.filter((turn) => has(turn.question));
+  const { visible, more } = useMore(found, 30, `${show} ${text}`);
 
   return (
     <section id={LIST_ID} aria-label="문항별 결과" className={styles.card}>
@@ -71,6 +78,8 @@ export default function TurnTable({
         <span className={styles.hint}>질문을 누르면 왜 틀렸는지 볼 수 있어요</span>
       </div>
 
+      {find && <div className={styles.top}>{find}</div>}
+
       <div className={styles.scroll}>
         <table className={styles.table}>
           <thead>
@@ -82,7 +91,7 @@ export default function TurnTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((turn) => (
+            {visible.map((turn) => (
               <tr key={`${turn.questionId}-${turn.attempt}`}>
                 <td>
                   {/* 봇이 답하지 않은 질문은 turnId가 없어서 자세히 볼 화면도 없어요 */}
@@ -122,8 +131,9 @@ export default function TurnTable({
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className={styles.empty}>여기에 해당하는 답이 없어요.</p>}
+        {found.length === 0 && <p className={styles.empty}>여기에 해당하는 답이 없어요.</p>}
       </div>
+      {more}
     </section>
   );
 }

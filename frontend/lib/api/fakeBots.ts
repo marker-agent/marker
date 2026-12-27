@@ -15,13 +15,22 @@ const parse = (value: string | undefined): AddedBot[] => {
   }
 };
 
-export async function addedBots(): Promise<AddedBot[]> {
+async function readCookie(name: string): Promise<string | undefined> {
   if (typeof window === "undefined") {
     const { cookies } = await import("next/headers");
-    return parse((await cookies()).get(COOKIE)?.value);
+    return (await cookies()).get(name)?.value;
   }
-  const row = document.cookie.split("; ").find((text) => text.startsWith(`${COOKIE}=`));
-  return parse(row?.slice(COOKIE.length + 1));
+  const row = document.cookie.split("; ").find((text) => text.startsWith(`${name}=`));
+  return row?.slice(name.length + 1);
+}
+
+export const addedBots = async () => parse(await readCookie(COOKIE));
+
+/** 예시를 많이 넣고 보는 중인지. 메뉴의 "예시 데이터"를 눌러 바꿔요 (SampleSwitch) */
+const MANY = "fake-many";
+export const isMany = async () => (await readCookie(MANY)) === "1";
+export function setMany(on: boolean) {
+  document.cookie = `${MANY}=${on ? 1 : 0}; path=/; SameSite=Lax`;
 }
 
 export function saveBots(bots: AddedBot[]) {

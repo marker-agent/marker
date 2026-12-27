@@ -1,3 +1,9 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 18px;
+}
+
 .card {
   padding: 20px 24px 10px;
   display: flex;
@@ -28,6 +34,11 @@
   line-height: 72px;
   letter-spacing: -0.03em;
   color: var(--color-ink);
+}
+
+.rate .none {
+  font-size: 1.0625rem;
+  letter-spacing: 0;
 }
 
 /* v1 54% → v2 68% → v3 검사 중 */
