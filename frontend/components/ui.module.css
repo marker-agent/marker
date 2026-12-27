@@ -105,6 +105,13 @@
   }
 }
 
+/* 제목 위의 뒤로 가기. 누르는 자리는 위로 넓혀서 제목 높이는 그대로 두고, 제목과는 띄워요 */
+.back {
+  composes: go;
+  margin: -14px 0 2px;
+  font-size: var(--text-sm);
+}
+
 .again {
   margin-left: 5px;
   fill: none;
@@ -286,20 +293,6 @@
   padding-right: 22px;
 }
 
-/* 표 한 줄 끝의 글자들. 맨 끝 글자 자리 너비가 같아서 줄마다 같은 자리에 와요 */
-.rowActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 22px;
-  margin: -8px 0;
-  white-space: nowrap;
-}
-
-.rowActions > a:last-of-type {
-  min-width: 6.5rem;
-  justify-content: flex-end;
-}
-
 .nowrap {
   white-space: nowrap;
 }
@@ -307,12 +300,6 @@
 .right {
   text-align: right;
   white-space: nowrap;
-}
-
-.rate {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .filters {
@@ -419,7 +406,7 @@ select.input {
   cursor: pointer;
 }
 
-/* 좁은 화면: 표를 옆으로 넘기지 않게 한 줄을 카드처럼 쌓아요. 칸 이름은 data-label에 적어요 */
+/* 좁은 화면: 표를 옆으로 넘기지 않게 한 줄을 카드처럼 쌓아요. */
 @media (max-width: 600px) {
   .stack thead {
     display: none;
@@ -451,12 +438,6 @@ select.input {
     border: 0;
   }
 
-  .stack td[data-label]::before {
-    content: attr(data-label) " ";
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-  }
-
   .stack .sub {
     display: inline;
     margin-left: 6px;
@@ -465,15 +446,6 @@ select.input {
   .stack td:first-child,
   .stack td:last-child {
     flex: 1 0 100%;
-  }
-
-  .stack .rowActions {
-    justify-content: flex-start;
-    margin: 0;
-  }
-
-  .stack .rowActions > a:last-of-type {
-    min-width: 0;
   }
 }
 

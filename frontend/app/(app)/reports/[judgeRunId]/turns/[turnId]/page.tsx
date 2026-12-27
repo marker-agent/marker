@@ -1,8 +1,8 @@
 // C-1. 문항 상세 (주소 /reports/7/turns/41): 왜 틀렸는지, 문서에는 뭐라고 적혀 있는지
-import { PageLink } from "@/components/PageSwap";
 import { getTurn } from "@/lib/api";
 import { TYPE_NAMES, needsFix, sourceLabel, tagsOf } from "@/lib/labels";
 import { orNotFound } from "@/lib/orNotFound";
+import BackLink from "@/components/BackLink";
 import GradeChip, { Tag } from "@/components/GradeChip";
 import Highlighted from "@/components/Highlighted";
 import ui from "@/components/ui.module.css";
@@ -21,7 +21,7 @@ export default async function TurnPage({ params }) {
   return (
     <>
       <header>
-        <PageLink href={`/reports/${judgeRunId}`}>← 채점 리포트로</PageLink>
+        <BackLink href={`/reports/${judgeRunId}`}>리포트</BackLink>
         <h1 className={styles.question}>{turn.question}</h1>
         <p className={styles.result}>
           <GradeChip turn={turn} />

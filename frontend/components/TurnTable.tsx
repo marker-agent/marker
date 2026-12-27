@@ -2,6 +2,7 @@
 // 문항별 결과 표. 거르기를 바꾸면 주소(?show=…)가 바뀌어서 뒤로가기와 링크 공유가 돼요.
 import { PageLink } from "@/components/PageSwap";
 import { useSearchParams } from "next/navigation";
+import { rememberSpot, useReturnToSpot } from "./BackLink";
 import type { ReportTurn } from "@/lib/api";
 import { FIXES, isFixKey, needsFix, sourceLabel, tagsOf } from "@/lib/labels";
 import GradeChip, { Tag } from "./GradeChip";
@@ -31,6 +32,7 @@ export default function TurnTable({
   judgeRunId: number;
   turns: ReportTurn[];
 }) {
+  useReturnToSpot(`/reports/${judgeRunId}`);
   const show = useSearchParams().get("show");
   // "부분"은 위 거르기와 고칠 점 카드가 같은 답이라 거르기 버튼 하나로 충분해요
   const fixKey = isFixKey(show) && show !== "partial" ? show : null;
@@ -98,6 +100,7 @@ export default function TurnTable({
                     <PageLink
                       href={`/reports/${judgeRunId}/turns/${turn.turnId}`}
                       className={styles.link}
+                      onClick={rememberSpot}
                     >
                       {turn.question}
                     </PageLink>
