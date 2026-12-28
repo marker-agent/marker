@@ -1,0 +1,208 @@
+"""왜 틀렸나 1단계 (#358) 테스트. AI도 봇도 안 부른다. 예시 글은 전부 지어낸 것이다."""
+
+from judge.cause import find_cause, find_causes
+
+DOC = "가나 예금 약관.pdf"
+
+
+def src(page, text="", source=DOC):
+    return {"source": source, "page": page, "text": text}
+
+
+def run(verdict="contradiction", pages=(7,), sources=(), gold="", question="", **kw):
+    answer = {
+        "question": question,
+        "gold_source": DOC if pages else "",
+        "gold_pages": list(pages) or None,
+        "gold_answer": gold,
+        "sources": list(sources),
+    }
+    return find_cause(answer, {"verdict": verdict, **kw.pop("v", {})}, **kw)
+
+
+# ── 분석하는 답만 ─────────────────────────────────────────────
+
+
+def test_맞은_답은_분석하지_않음():
+    for v in ("grounded", "unknown_ok", "clarified", "duplicate", None):
+        assert run(v, sources=[src(7)]) is None
+
+
+def test_봇_호출이_실패한_답은_분석하지_않음():
+    assert run("missed", v={"flags": ["no_answer"]}) is None
+
+
+def test_부분과_거절도_분석():
+    for v in ("partial", "missed"):
+        assert run(v, sources=[src(5)])["cause"] == "not_found"
+
+
+# ── 못 찾음 ───────────────────────────────────────────────────
+
+
+def test_정답_쪽을_안_봤으면_못_찾음():
+    r = run(sources=[src(5), src(6)])
+    assert (r["cause"], r["sure"], r["next"]) == ("not_found", False, "agent")
+    assert (r["goldPages"], r["seenPages"], r["missingPages"]) == ([7], [5, 6], [7])
+
+
+def test_본_글을_전부_주는_봇이면_확실():
+    r = run(sources=[src(5)], full_sources=True)
+    assert (r["cause"], r["sure"], r["next"]) == ("not_found", True, "done")
+
+
+def test_다른_문서의_같은_쪽은_안_본_것():
+    r = run(sources=[src(7, source="다라 보험 약관.pdf")], full_sources=True)
+    assert r["cause"] == "not_found"
+    assert r["seenPages"] == []
+
+
+def test_정답_쪽은_아니어도_정답_값이_본_글에_있으면_확실하지_않음():
+    # 같은 내용이 다른 쪽에도 적혀 있을 수 있다
+    r = run(
+        sources=[src(5, "수수료는 3,000원")], gold="3천 원이에요", full_sources=True
+    )
+    assert (r["sure"], r["next"]) == (False, "agent")
+
+
+def test_여러_쪽_중_일부만_봤으면_빠진_쪽을_적고_넘김():
+    r = run("partial", pages=(7, 9), sources=[src(7)], full_sources=True)
+    assert (r["cause"], r["sure"], r["next"]) == ("not_found", False, "agent")
+    assert r["missingPages"] == [9]
+
+
+# ── 봤는데 잘못 씀 ────────────────────────────────────────────
+
+
+def test_정답_값이_든_글을_봤으면_잘못_씀():
+    r = run(sources=[src(7, "수수료는 3,000원")], gold="3천 원이에요")
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", True, "done")
+
+
+def test_같은_쪽이지만_정답_값이_든_조각은_못_봤을_수_있음():
+    r = run(sources=[src(7, "신청 방법 안내")], gold="3천 원이에요", full_sources=True)
+    assert (r["cause"], r["sure"], r["next"]) == ("unknown", False, "agent")
+
+
+def test_정답에_숫자가_없으면_추정():
+    r = run(sources=[src(7, "은행은 책임지지 않는다")], gold="은행은 책임지지 않아요")
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", False, "agent")
+
+
+# ── 지어냄 · 문서 문제 · 모름 ─────────────────────────────────
+
+
+def test_문서에_없는_말이면_지어냄_추정():
+    r = run("hallucination", sources=[src(7, "수수료는 3,000원")], gold="3천 원")
+    assert (r["cause"], r["sure"], r["next"]) == ("made_up", False, "agent")
+
+
+def test_함정_질문에_답하면_지어냄_추정():
+    assert run("contradiction", pages=(), sources=[src(3)])["cause"] == "made_up"
+
+
+def test_함정_질문에_거절했는데_틀림이면_사람이_확인():
+    # 문서에 답이 없으니 거절이 맞을 수 있다. 판정은 그대로 두고 표시만
+    r = run("missed", pages=(), sources=[src(3)])
+    assert (r["cause"], r["next"]) == ("unknown", "human")
+
+
+def test_정답_쪽_글자가_깨졌으면_문서_문제_추정():
+    r = run(
+        sources=[src(7, "수수료\ufffd\ufffd\ufffd 3,000원 \ue000\ue001")], gold="3천 원"
+    )
+    assert (r["cause"], r["sure"], r["next"]) == ("document", False, "agent")
+
+
+def test_봇이_본_글을_안_주면_모름():
+    r = run(sources=[])
+    assert (r["cause"], r["sure"], r["next"]) == ("unknown", False, "agent")
+
+
+def test_쪽_번호가_없는_근거는_없는_것으로():
+    assert run(sources=[{"source": DOC}])["cause"] == "unknown"
+
+
+def test_판정은_바꾸지_않음():
+    v = {"verdict": "partial", "flags": []}
+    find_cause({"gold_source": DOC, "gold_pages": [7], "sources": [src(5)]}, v)
+    assert v == {"verdict": "partial", "flags": []}
+
+
+def test_부분은_값이_보여도_추정():
+    # 빠뜨린 내용이 본 글에 있었는지는 숫자만으로 알 수 없다
+    r = run("partial", sources=[src(7, "수수료는 3,000원")], gold="3천 원이에요")
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", False, "agent")
+
+
+def test_질문에_이미_나온_값은_증거가_아님():
+    r = run(
+        sources=[src(7, "예: 3,000원을 빌리면")],
+        gold="빌린 3,000원은 없어져요",
+        question="3천 원을 빌렸는데요",
+    )
+    assert (r["cause"], r["sure"]) == ("misused", False)
+
+
+def test_거절은_봇_규칙_때문일_수_있어_늘_추정():
+    saw = run("missed", sources=[src(7, "3,000원")], gold="3천 원", full_sources=True)
+    not_saw = run("missed", sources=[src(5)], full_sources=True)
+    assert (saw["cause"], saw["sure"], saw["next"]) == ("misused", False, "agent")
+    assert (not_saw["cause"], not_saw["sure"]) == ("not_found", False)
+
+
+def test_맥에서_온_파일_이름도_같은_문서로():
+    import unicodedata
+
+    r = run(
+        sources=[src(7, "3,000원", unicodedata.normalize("NFD", DOC))], gold="3천 원"
+    )
+    assert (r["cause"], r["seenPages"]) == ("misused", [7])
+
+
+# ── 봇 규칙이 막음 ────────────────────────────────────────────
+
+RULE = "요금 질문만 받습니다. 답변드리기 어렵습니다."
+NOT_FOUND = "안내 문서에서는 찾을 수 없습니다. 답변드리기 어렵습니다."
+VAGUE = "답변드리기 어렵습니다."
+
+
+def many(texts, verdict="missed"):
+    answers = [
+        {"answer": t, "gold_source": DOC, "gold_pages": [7], "sources": [src(5)]}
+        for t in texts
+    ]
+    rows = find_causes(answers, [{"verdict": verdict}] * len(texts))
+    return [(r["cause"], r["sure"], r["next"]) for r in rows]
+
+
+def test_규칙_같은_말이_되풀이되면_추정으로_끝():
+    assert many([RULE] * 3) == [("blocked", False, "done")] * 3
+
+
+def test_규칙_같은_말이_한_번이면_더_봄():
+    assert many([RULE]) == [("blocked", False, "agent")]
+
+
+def test_애매한_거절도_되풀이되면_규칙_후보():
+    assert many([VAGUE] * 3) == [("blocked", False, "agent")] * 3
+    assert many([VAGUE] * 2) == [("not_found", False, "agent")] * 2
+
+
+def test_못_찾았다는_말은_되풀이돼도_규칙이_아님():
+    assert many([NOT_FOUND] * 5) == [("not_found", False, "agent")] * 5
+
+
+def test_되묻는_말은_규칙이_아님():
+    assert (
+        many(["어떤 상품을 말씀하시나요?"] * 3) == [("not_found", False, "agent")] * 3
+    )
+
+
+def test_거절이_아닌_답은_규칙으로_보지_않음():
+    assert many([RULE] * 3, "contradiction") == [("not_found", False, "agent")] * 3
+
+
+def test_근거를_안_주는_봇도_규칙은_알아봄():
+    a = {"answer": RULE, "gold_source": DOC, "gold_pages": [7], "sources": []}
+    assert find_cause(a, {"verdict": "missed"})["cause"] == "blocked"
