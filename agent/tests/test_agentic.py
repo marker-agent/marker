@@ -281,7 +281,8 @@ def test_jev_decider_builds_decision_api_request():
         "probe_boundary",
         0.82,
     )
-    assert sent["url"].endswith("/v1/decisions") and sent["auth"] == "Bearer test-key"
+    assert sent["url"] == "https://api.typesafe.ai/v1/systemone"
+    assert sent["auth"] == "Bearer test-key" and sent["body"]["model"] == "jev-1.14.0"
     q = sent["body"]["questions"]["next"]
     assert q["type"] == "choice" and set(q["criteria"]) == {"probe_boundary", "finish"}
 

@@ -6,6 +6,9 @@
     uv run python -m agentic personas --docs <PDF 폴더> [-n 4]   (페르소나 후보, 사용자 확인 뒤 --personas로)
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
+    uv run --extra embed python -m agentic [--jev-grade --jev-trust-ok-only] cycle --bot <봇 설정.json> --docs <PDF 폴더> --out-dir <폴더>
+        [--wiki 위키.json] [--mix 유형별개수.json] [--max-usd 3] [--robust 5,5,3] [--followup-rounds 2] [--explore 0] [--no-audit] [--no-lint]
+        (최종 구조 한 사이클: 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성 → 약한 부분 추가 질문 → 감사 → report.html)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
         [--rerank [--rerank-model 모델]]   검색 후보 리랭크 (GPU 권장)
@@ -65,6 +68,11 @@ def main(argv=None):
         help="채점 1단계에 Jev (확신 낮으면 LLM). JEV_API_KEY 필요",
     )
     ap.add_argument("--jev-threshold", type=float, default=0.8)
+    ap.add_argument(
+        "--jev-trust-ok-only",
+        action="store_true",
+        help="Jev가 확신해도 '틀림'은 LLM 채점으로 넘김 (12/28 보험 사이클: 맞는 답을 확신하며 틀렸다고 한 일 2건)",
+    )
     ap.add_argument(
         "--jev-no-shadow",
         action="store_true",
@@ -154,6 +162,34 @@ def main(argv=None):
     s = sub.add_parser("compare")
     s.add_argument("before")
     s.add_argument("after")
+    s = sub.add_parser(
+        "cycle",
+        help="최종 구조 한 사이클: 위키 → 설계서 → 출제 → 본 시험 → 강건성 → 탐색 → 감사 → 리포트",
+    )
+    s.add_argument("--bot", required=True)
+    s.add_argument("--docs", required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--wiki", default="", help="만들어 둔 위키 JSON (없으면 새로 만듦)")
+    s.add_argument("--mix", help="유형별 개수 JSON 파일 (기본 design.MIX 20개)")
+    s.add_argument("--max-usd", type=float, default=3.0)
+    s.add_argument("--robust", default="5,5,3", help="바꿔 말하기,반복,멀티턴 개수")
+    s.add_argument("--explore", type=int, default=0, help="탐색 문항 수 (0이면 안 함)")
+    s.add_argument("--no-audit", action="store_true")
+    s.add_argument("--no-lint", action="store_true", help="위키 점검 건너뛰기")
+    s.add_argument(
+        "--followup-rounds",
+        type=int,
+        default=2,
+        help="약한 부분 추가 질문 바퀴 수 (0이면 안 함)",
+    )
+    s.add_argument(
+        "--followup-signals", type=int, default=3, help="바퀴마다 약점 신호 최대 수"
+    )
+    s.add_argument(
+        "--recheck-model",
+        default=None,
+        help="출제 다시 풀기 · 감사 모델 ('same'이면 출제와 같은 모델)",
+    )
     sub.add_parser("mcp")
     a = ap.parse_args(argv)
 
@@ -165,7 +201,11 @@ def main(argv=None):
     if a.jev_grade:
         from agentic.jevgrade import JevGrader
 
-        jev_grader = JevGrader(threshold=a.jev_threshold, shadow=not a.jev_no_shadow)
+        jev_grader = JevGrader(
+            threshold=a.jev_threshold,
+            shadow=not a.jev_no_shadow,
+            trust_wrong=not a.jev_trust_ok_only,
+        )
     rt = Runtime(
         a.runs,
         use_jev=a.jev,
@@ -293,6 +333,41 @@ def main(argv=None):
             background=False,
         )
         out = rt.report(rid)
+    elif a.cmd == "cycle":
+        from agentic.runtime import RECHECK_MODEL
+
+        rm = a.recheck_model or RECHECK_MODEL
+        got = rt.cycle(
+            load_json(a.bot),
+            a.docs,
+            a.out_dir,
+            wiki_path=a.wiki or None,
+            mix=load_json(a.mix) if a.mix else None,
+            max_usd=a.max_usd,
+            robust_n=tuple(int(x) for x in a.robust.split(",")),
+            explore_n=a.explore,
+            audit_on=not a.no_audit,
+            lint_on=not a.no_lint,
+            followup_rounds=a.followup_rounds,
+            followup_signals=a.followup_signals,
+            focus_on=not a.no_focus,
+            recheck_model=None if rm == "same" else rm,
+            log=lambda x: print(x, file=sys.stderr, flush=True),
+        )
+        met = got["metrics"]
+        out = {
+            k: met[k]
+            for k in (
+                "counts",
+                "accuracy",
+                "groundedness",
+                "byType",
+                "errorCodes",
+                "cost",
+                "runs",
+            )
+        }
+        out["report"] = got["out"] + "/report.html"
     elif a.cmd == "regrade":
         rid = rt.regrade(a.run_id, a.docs, a.max_usd)
         out = {"runId": rid, **rt.compare(a.run_id, rid), "report": rt.report(rid)}

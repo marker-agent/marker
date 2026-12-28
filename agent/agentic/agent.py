@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import re
 import time
+import uuid
 from dataclasses import asdict, fields
 from typing import TypedDict
 
 from connect.clarify import converse
+from connect.http_bot import ask as bot_ask
 from evidence.index import chunk_id
 from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
@@ -106,9 +108,10 @@ class Runner:
             ):
                 return {**orig.verdict, "sameAnswerAs": orig.qid}
         c = intent.card(item)
+        gq = item.grade_question or item.question
         jv = None
         if self.jev is not None and c is not None:
-            jv = self.jev.judge(item.question, c, item.answer or "", clarified)
+            jv = self.jev.judge(gq, c, item.answer or "", clarified)
             if jv.get("confident") and not self.jev.shadow:
                 return jevgrade.apply(jv, None)
         v = self._grade_llm(item, clarified, c)
@@ -117,7 +120,8 @@ class Runner:
         return jevgrade.apply(jv, v)
 
     def _grade_llm(self, item: Item, clarified: str | None, c: dict | None) -> dict:
-        v = self.h.grade(item.question, item.answer, clarified)
+        gq = item.grade_question or item.question
+        v = self.h.grade(gq, item.answer, clarified)
         # ③ 채점 (agentic.intent): 출제 의도 카드가 있으면 의도한 답으로도 채점해 엮음
         if c is None:
             return {
@@ -125,7 +129,7 @@ class Runner:
                 "decision": intent.WRONG if v.get("verdict") in BAD else intent.OK,
             }
         iv = intent.judge_intent(
-            item.question, item.answer or "", c, self.h.chat_intent, clarified
+            gq, item.answer or "", c, self.h.chat_intent, clarified
         )
         return intent.combine(v, c, iv)
 
@@ -144,14 +148,27 @@ class Runner:
             "clarifyWith": item.clarify_with or None,
         }
         try:
+            before, extra = [], {}
+            if item.prelude:  # 멀티턴: 앞 턴을 같은 대화로 먼저 보내고 이어서 묻기
+                sid = uuid.uuid4().hex
+                for say in item.prelude:
+                    r = bot_ask(self.bot, say, sleep=self.sleep, session_id=sid)
+                    before += [
+                        {"role": "marker", "text": say},
+                        {"role": "bot", "text": r.get("answer", "")},
+                    ]
+                extra["new_session"] = lambda: sid
             got = converse(
                 self.bot,
                 q,
                 classify=self.classify,
                 sleep=self.sleep,
                 condition_for=self.h.condition_for,
+                **extra,
             )
-            item.answer, item.turns = got.get("answer"), got.get("turns", [])
+            item.answer = got.get("answer")
+            item.turns = before + got.get("turns", [])
+            item.latency_ms = int(got.get("latency_ms") or 0)
             clarified = got.get("clarifiedWith")
             item.clarified = clarified or ""
             item.clarify_count = int(got.get("clarifyCount") or 0)
@@ -417,8 +434,20 @@ class Runner:
                     Item(
                         q["qid"],
                         q["question"],
-                        "paraphrase" if q.get("origin") == "paraphrase" else "suite",
-                        parent=q.get("parent", ""),
+                        q.get("origin")
+                        if q.get("origin")
+                        in (
+                            "paraphrase",
+                            "repeat",
+                            "multiturn",
+                            "multiturn_solo",
+                            "followup",
+                        )
+                        else "suite",
+                        parent=q.get("parent") or "",
+                        prelude=list(q.get("prelude") or []),
+                        grade_question=q.get("grade_question", ""),
+                        topic=q.get("topic", ""),
                         intended=q.get("intended", ""),
                         intended_quote=q.get("intended_quote", ""),
                         chunk_id=q.get("chunk_id", ""),

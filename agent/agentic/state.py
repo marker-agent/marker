@@ -46,6 +46,13 @@ class Item:
     persona: str = ""  # 누가 묻는 질문인지 (페르소나 이름, agentic.personas)
     clarify_count: int = 0  # 봇이 되물은 횟수 (0~3, 봇 비교용)
     skill: str = ""  # 시험할 능력 = 질의 유형 (출제 의도 카드, agentic.intent.SKILLS)
+    # 12/28 최종 구조: 멀티턴 · 강건성 · 리포트용
+    prelude: list = field(
+        default_factory=list
+    )  # 이 질문 앞에 같은 대화로 먼저 보낼 말 (멀티턴)
+    grade_question: str = ""  # 채점할 때 쓸 질문 (멀티턴 두 번째 턴은 앞 맥락을 합친 질문), 없으면 question
+    topic: str = ""  # 위키 주제 id
+    latency_ms: int = 0
     answer: str | None = None
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과

@@ -11,6 +11,7 @@ Jev: JEV_API_KEY가 있고 use_jev=True면 Planner의 빠른 결정에 씀. 없�
 
 from __future__ import annotations
 
+import json
 import threading
 from dataclasses import asdict
 from pathlib import Path
@@ -538,6 +539,297 @@ class Runtime:
             "review": review,
             "summary": summary,
         }
+
+    def cycle(
+        self,
+        bot: dict,
+        docs: str,
+        out_dir: str | Path,
+        wiki_path: str | Path | None = None,
+        mix: dict | None = None,
+        max_usd: float = 3.0,
+        robust_n: tuple[int, int, int] = (5, 5, 3),
+        explore_n: int = 0,
+        audit_on: bool = True,
+        recheck_model: str | None = RECHECK_MODEL,
+        log=print,
+        lint_on: bool = True,
+        followup_rounds: int = 2,
+        followup_signals: int = 3,
+        audit_reserve: float = 0.2,
+        focus_on: bool = True,
+    ) -> dict:
+        """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
+        → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
+        단계마다 남은 돈(max_usd - 쓴 돈)을 상한으로 줌. 추가 질문은 감사 몫(audit_reserve)을 남기고 씀. 결과 파일은 out_dir에."""
+        from agentic import (
+            audit,
+            cycle,
+            design,
+            followup,
+            metrics,
+            report_html,
+            robust,
+            wiki_lint,
+        )
+        from agentic import wiki as wiki_mod
+        from agentic.author3 import author_doc
+
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+
+        def dump(name, obj):
+            (out / name).write_text(
+                json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
+
+        cost: dict[str, float] = {}
+
+        def left():
+            return max(0.0, max_usd - sum(cost.values()))
+
+        lib = self.load_docs(docs)
+        pages = lib.pages
+        by_doc: dict[str, list[dict]] = {}
+        for p in pages:
+            by_doc.setdefault(p["doc_id"], []).append(p)
+        strong = (
+            self.model_chat(recheck_model, RECHECK_EFFORT)
+            if recheck_model
+            else self.chat
+        )
+
+        # ① 위키
+        if wiki_path and Path(wiki_path).exists():
+            wiki = wiki_mod.load_wiki(wiki_path)
+            log(f"① 위키 불러옴: 주제 {len(wiki['topics'])}개")
+        else:
+            m = Meter(max_usd=left())
+            wiki = wiki_mod.build(
+                pages,
+                Metered(self.chat, m, "wiki.extract"),
+                Metered(self.chat, m, "wiki.merge"),
+                cache_dir=out / "wiki-cache",
+            )
+            wiki_mod.save(wiki, out / "wiki.json")
+            cost["wiki"] = m.snapshot()["usd"]
+            log(f"① 위키 만듦: 주제 {len(wiki['topics'])}개 ${cost['wiki']:.3f}")
+
+        # ①b 위키 점검 (이미 점검한 위키면 건너뜀)
+        if lint_on and not wiki.get("linted"):
+            m = Meter(max_usd=left())
+            got = wiki_lint.run(
+                wiki,
+                pages,
+                Metered(self.chat, m, "lint.check"),
+                Metered(self.chat, m, "lint.extract"),
+                Metered(self.chat, m, "lint.merge"),
+                cache_dir=out / "lint-cache",
+            )
+            wiki = got["wiki"]
+            wiki_mod.save(wiki, out / "wiki-linted.json")
+            dump("lint-report.json", got["report"])
+            cost["lint"] = m.snapshot()["usd"]
+            log(
+                f"①b 위키 점검: 표시 {wiki['linted']['flagged']}개 · 다시 뽑은 쪽 {wiki['linted']['reextractedPages']} · 충돌 {len(wiki['linted']['conflicts'])} ${cost['lint']:.3f}"
+            )
+
+        # ② 설계서
+        plan = design.plan(wiki, mix)
+        dump("design.json", plan)
+        log(f"② 설계서: {len(plan['rows'])}칸, 주제 {plan['coverage']['topicsUsed']}개")
+
+        # ③ 출제 (주제마다)
+        m = Meter(max_usd=left())
+        chats = {k: Metered(self.chat, m, k) for k in ("find", "write", "fix")}
+        chats["recheck"] = Metered(strong, m, "recheck")
+        results = cycle.author_topics(
+            plan["rows"],
+            by_doc,
+            lambda doc, ps, types, focus: author_doc(
+                doc, ps, types, chats, all_pages=pages, focus=focus
+            ),
+            on_error=lambda e: not isinstance(e, BudgetExceeded),
+            wiki=wiki if focus_on else None,
+        )
+        cost["author"] = m.snapshot()["usd"]
+        (out / "author-results.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results),
+            encoding="utf-8",
+        )
+        suite, counters = cycle.to_suite(
+            results, f"cycle-{out.name}", "최종 구조 한 사이클"
+        )
+        dump("suite.json", suite)
+        dump("counters.json", counters)
+        log(
+            f"③ 출제: {sum(1 for r in results if r.get('q'))}개 만듦 → 사용 {len(suite['questions'])}개 ${cost['author']:.3f}"
+        )
+        if not suite["questions"]:
+            raise RuntimeError(
+                "시험지에 쓸 문항이 없어요 (author-results.jsonl을 보세요)"
+            )
+
+        def regress(s: dict, name: str, reserve: float = 0.0) -> dict:
+            rid = self.start(
+                "regression",
+                bot,
+                docs,
+                suite=s,
+                budget=Budget(len(s["questions"]), 0, max(0.0, left() - reserve)),
+                background=False,
+            )
+            st = self.store.load(rid)
+            cost[name] = (st.get("usage") or {}).get("usd", 0.0)
+            return st
+
+        # ⑤ 본 시험
+        main = regress(suite, "regression")
+        log(
+            f"⑤ 본 시험 {main['run_id']}: 틀림 {sum(1 for i in main['items'] if (i.get('verdict') or {}).get('verdict') not in cycle.GOOD)}개 ${cost['regression']:.3f}"
+        )
+
+        # ⑥ 강건성
+        rob_items: list[dict] = []
+        rq: list[dict] = []
+        rob_run = exp_run = ""
+        if any(robust_n):
+            m = Meter(max_usd=left())
+            rq = robust.build(
+                cycle.passed(main["items"], suite["questions"]),
+                counters,
+                Metered(self.chat, m, "paraphrase"),
+                *robust_n,
+            )
+            cost["robust.make"] = m.snapshot()["usd"]
+            if rq:
+                rs = {
+                    "suite_id": suite["suite_id"] + "-robust",
+                    "personas": [],
+                    "questions": rq,
+                }
+                rs["hash"] = cycle.suite_hash(rq)
+                dump("robust-suite.json", rs)
+                st = regress(rs, "robust")
+                rob_items, rob_run = st["items"], st["run_id"]
+                log(f"⑥ 강건성 {st['run_id']}: {len(rq)}문항 ${cost['robust']:.3f}")
+
+        # ⑦ 약한 부분 추가 질문 (오류 코드 → 전략, 본 점수와 따로)
+        fu_items: list[dict] = []
+        fu_logs: list[list[dict]] = []
+        fu_runs: list[str] = []
+        pool = main["items"] + rob_items
+        asked = [it["question"] for it in pool]
+        for r in range(1, followup_rounds + 1):
+            sigs = followup.signals(pool, None, followup_signals)
+            if not sigs or left() <= audit_reserve:
+                log(
+                    f"⑦ 추가 질문 {r}바퀴: {'신호 없음' if not sigs else '예산 부족'} → 멈춤"
+                )
+                break
+            m = Meter(max_usd=max(0.0, left() - audit_reserve))
+            fchats = {k: Metered(self.chat, m, k) for k in ("find", "write", "fix")}
+            fchats["recheck"] = Metered(strong, m, "recheck")
+            qs, flog = followup.make(
+                sigs,
+                by_doc,
+                lambda doc, ps, types, focus: author_doc(
+                    doc, ps, types, fchats, all_pages=pages, focus=focus
+                ),
+                asked,
+                r,
+                on_error=lambda e: not isinstance(e, BudgetExceeded),
+                focused=focus_on,
+            )
+            cost[f"followup{r}.make"] = m.snapshot()["usd"]
+            fu_logs.append(flog)
+            dump(f"followup{r}.json", {"signals": sigs, "log": flog, "questions": qs})
+            if not qs:
+                log(f"⑦ 추가 질문 {r}바퀴: 신호 {len(sigs)}개, 쓸 문항 없음 → 멈춤")
+                break
+            fs = {
+                "suite_id": f"{suite['suite_id']}-followup{r}",
+                "personas": [],
+                "questions": qs,
+            }
+            fs["hash"] = cycle.suite_hash(qs)
+            st = regress(fs, f"followup{r}", audit_reserve)
+            fu_items += st["items"]
+            fu_runs.append(st["run_id"])
+            asked += [q["question"] for q in qs]
+            wrong_n = sum(
+                1
+                for i in st["items"]
+                if (i.get("verdict") or {}).get("verdict") not in cycle.GOOD
+            )
+            log(
+                f"⑦ 추가 질문 {r}바퀴 {st['run_id']}: 신호 {len(sigs)} → {len(qs)}문항, 틀림 {wrong_n} ${cost[f'followup{r}.make'] + cost[f'followup{r}']:.3f}"
+            )
+            pool = st["items"]  # 다음 바퀴는 이번 추가 질문에서 틀린 것만 신호로
+
+        # ⑦b 탐색 (본 점수와 따로, 기본 꺼짐)
+        exp_items: list[dict] = []
+        if explore_n:
+            seeds = cycle.seeds_from_wrong(main["items"], 3)
+            rid = self.start(
+                "explore",
+                bot,
+                docs,
+                seeds=seeds,
+                budget=Budget(explore_n, explore_n * 2, left()),
+                background=False,
+            )
+            st = self.store.load(rid)
+            cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
+            exp_items, exp_run = st["items"], rid
+            log(f"⑦ 탐색 {rid}: {len(exp_items)}문항 ${cost['explore']:.3f}")
+
+        # ⑧ 감사
+        au = {"invalid": {}, "checked": [], "okSample": {"checked": 0, "invalid": 0}}
+        if audit_on:
+            m = Meter(max_usd=left())
+            try:
+                au = audit.run(
+                    main["items"] + rob_items + fu_items,
+                    pages,
+                    Metered(strong, m, "audit"),
+                )
+            except BudgetExceeded:
+                log("⑧ 감사: 예산 소진으로 건너뜀")
+            cost["audit"] = m.snapshot()["usd"]
+            dump("audit.json", au)
+            log(
+                f"⑧ 감사: {len(au['checked'])}문항 다시 풀기 → 무효 {len(au['invalid'])}개 ${cost['audit']:.3f}"
+            )
+
+        # ⑨ 지표 · 리포트
+        items = main["items"] + rob_items + fu_items + exp_items
+        met = metrics.compute(items, au["invalid"], plan["coverage"])
+        met["followup"] = followup.summary(items, fu_logs, au["invalid"])
+        if wiki.get("linted"):
+            met["wikiLint"] = wiki["linted"]
+        met["audit"] = {"checked": len(au["checked"]), "okSample": au["okSample"]}
+        met["cost"] = {k: round(v, 4) for k, v in cost.items()} | {
+            "total": round(sum(cost.values()), 4)
+        }
+        met["runs"] = {
+            "regression": main["run_id"],
+            "robust": rob_run,
+            "explore": exp_run,
+            "followup": fu_runs,
+        }
+        dump("metrics.json", met)
+        meta = {
+            "봇": bot.get("name", ""),
+            "문서": ", ".join(sorted(by_doc)),
+            "문항": f"본 {len(main['items'])} · 강건성 {len(rob_items)} · 추가 {len(fu_items)} · 탐색 {len(exp_items)}",
+            "비용": f"${met['cost']['total']:.2f}",
+        }
+        (out / "report.html").write_text(
+            report_html.render(met, items, meta, au["invalid"]), encoding="utf-8"
+        )
+        log(f"⑨ 리포트: {out / 'report.html'} (총 ${met['cost']['total']:.3f})")
+        return {"metrics": met, "suite": suite, "out": str(out)}
 
     def stop(self, run_id: str):
         r = self.runners.get(run_id)
