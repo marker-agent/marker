@@ -635,3 +635,58 @@ def test_value_conflict_ignores_value_repeated_from_question():
     assert (
         value_conflict("30일 이내", "14일 이내", "기한이 며칠인가요?") == "30일 → 14일"
     )
+
+
+# 12/28 출제 v1.4: 계산 · 비교 · 표 읽기 (지어낸 보험 예시)
+def test_safe_eval_rounds_half_up_and_rejects_names():
+    import pytest
+    from agentic.author3 import safe_eval
+
+    assert safe_eval("round(12345 * 0.1)") == 1235  # 원 미만 사사오입
+    assert safe_eval("5,000,000 * 2") == 10000000
+    with pytest.raises(ValueError):
+        safe_eval("__import__('os')")
+
+
+def test_calc_issue_checks_result_and_number_source():
+    from agentic.author3 import calc_issue
+
+    base = {
+        "type": "계산",
+        "question": "가입금액 2,000만원으로 가입했는데 암 진단을 받으면 얼마 받나요?",
+        "answer": "1,000만원입니다. 1,000만원 기준 500만원이라 2배입니다.",
+        "evidence": [{"page": 1, "quote": "(기준: 보험가입금액1,000 만원) 500 만원"}],
+    }
+    assert calc_issue({**base, "formula": "5000000 * 20000000 / 10000000"}) == ""
+    assert "없음" in calc_issue({**base, "formula": ""})
+    assert "답의 숫자와 다름" in calc_issue({**base, "formula": "5000000 * 3"})
+    # 결과는 맞아도 지어낸 숫자로 만든 식은 버림
+    assert "질문 · 근거에 없음" in calc_issue({**base, "formula": "2500000 * 4"})
+    # 10% 할인 → 0.9
+    disc = {
+        "type": "계산",
+        "question": "월 보험료가 35,000원인데 걷기 할인을 받으면 얼마 내요?",
+        "answer": "31,500원입니다.",
+        "evidence": [{"page": 1, "quote": "보험료 합계액의10%로한다"}],
+        "formula": "round(35000 * 0.9)",
+    }
+    assert calc_issue(disc) == ""
+
+
+def test_type_issue_compare_and_table():
+    from agentic.author3 import type_issue
+
+    pages_ = [
+        {"page": 1, "text": "[표] 지급\n| 암 진단보험금 | 500 만원 |"},
+        {"page": 2, "text": "글만 있는 쪽"},
+    ]
+    one = [{"page": 1, "quote": "암 진단보험금"}]
+    assert "하나뿐" in type_issue(
+        {"type": "비교", "question": "x", "evidence": one}, pages_
+    )
+    tq = {"type": "표 읽기", "question": "암 진단받으면 얼마예요?", "evidence": one}
+    assert type_issue(tq, pages_) == ""
+    assert "'표'" in type_issue({**tq, "question": "표에서 암 진단 금액은?"}, pages_)
+    assert "표가 없음" in type_issue(
+        {**tq, "evidence": [{"page": 2, "quote": "글만"}]}, pages_
+    )

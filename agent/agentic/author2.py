@@ -35,6 +35,10 @@ TYPES = {
     "근거 연결": "short",
     "전제 교정": "false_premise",
     "문서에 없음": "trap",
+    # 12/28 하윤 "계산 비교 표읽기 유형 추가" (출제 v1.4, author3에서만 씀. 시험지 type은 기존 5개 안에서)
+    "계산": "condition",
+    "비교": "short",
+    "표 읽기": "short",
 }
 DEFAULT_MIX = {  # Codex 30문항 비율 (하윤 검수 30/30)
     "직접 확인": 4,
@@ -301,6 +305,10 @@ def to_exam(results: list[dict], genre: str) -> tuple[list[dict], list[dict]]:
             flip.get("change") or ""
         ).strip():  # 출제 v1.2 반례: 조건을 바꾸면 답이 어떻게 되나 (사람 검수 · 되묻기용)
             k["counter"] = {"change": flip["change"], "after": flip["after"]}
+        if (
+            q.get("formula") or ""
+        ).strip():  # 계산 유형: 코드로 다시 계산한 식 (사람 검수용)
+            k["formula"] = q["formula"]
         if typ == "false_premise":
             k["premise"] = q["premise"]
         if trap:

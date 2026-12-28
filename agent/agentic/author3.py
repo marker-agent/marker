@@ -28,12 +28,20 @@ v1.3 (12/24 하윤 "한 번에 제대로"): 다시 풀기 비교(mini · Claude 
     - 코드 검사: 예/아니요 답이 첫머리와 뒷문장에서 어긋남(M-14 '아니요 … 안 해도 됩니다')
     - 최종 처리(disposition): 사용 · 사람 확인 · 제외 · 예비. 시험지에는 '사용'만 (사람 확인은 review로 따로)
     - 세 칸 유형(tags): hop(단일 홉 · 멀티홉) · skill(검사할 능력) · made(출제 방식)
+
+v1.4 (12/28 하윤 "계산 비교 표읽기 유형 추가"): 보험 문서는 지급액 · 비율 · 표가 많아서 유형 셋을 더함
+    - 계산: 질문은 사례 값만, 답은 숫자. 출제자가 식(formula)을 같이 내고 코드가 다시 계산해 답의 숫자와 맞춰 봄.
+      식의 숫자는 질문 · 근거 원문에 있어야 함 (지어낸 숫자 금지)
+    - 비교: 두 대상의 같은 속성. 근거 인용 둘 이상
+    - 표 읽기: 행 × 열로 값 하나. 근거가 표가 있는 쪽이어야 하고 질문에 '표'를 쓰지 않음
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import re
+from decimal import Decimal
 
 from judge.numbers import extract_values, same_value
 from prompts import load
@@ -50,12 +58,15 @@ from agentic.author2 import (
 from agentic.llm import B, S, ask_json, obj, schema
 
 PROMPTS = {
-    "agent.find": "v1.2",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2)
-    "agent.write": "v1.2",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked / v1.2: 한 단계 · 부정 질문 · 조건만으로 답 (12/24)
-    "agent.fix": "v1.1",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2)
+    "agent.find": "v1.3",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2) / v1.3: 계산 · 비교 · 표 읽기 (12/28)
+    "agent.write": "v1.3",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked / v1.2: 한 단계 · 부정 질문 · 조건만으로 답 (12/24) / v1.3: 계산 식 · 비교 · 표 읽기 모양 (12/28)
+    "agent.fix": "v1.2",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2) / v1.2: 계산 식도 고침 (12/28)
     "agent.recheck": "v1.1",  # v1.1: 빠진 조건 · 단계 섞임 칸, 다른 답 가능 좁힘 (12/24 다시 풀기 비교)
 }
 FIND = load("agent.find", PROMPTS["agent.find"])
+# 초점이 있을 때만 쓰는 지점 찾기 (12/28 최종 구조: 설계서 주제 · 추가 질문 신호). 초점이 없으면 위 FIND 그대로
+FOCUS_PROMPT = ("agent.find", "v1.4")
+FIND_FOCUS = load(*FOCUS_PROMPT)
 WRITE = load("agent.write", PROMPTS["agent.write"])
 FIX = load("agent.fix", PROMPTS["agent.fix"])
 RECHECK3 = load("agent.recheck", PROMPTS["agent.recheck"])
@@ -117,6 +128,7 @@ QFIELDS = {
     "why_hard": S,
     "fixed": S,
     "common_knowledge": B,
+    "formula": S,  # 계산 유형만: 답의 숫자를 내는 식 (코드가 다시 계산), 나머지는 ""
 }
 WRITE_FMT = schema(
     "written",
@@ -443,8 +455,116 @@ def answer_contradicts(q: dict) -> str:
     return ""
 
 
+_CALL_OK = {"round"}
+_SMALL = {Decimal(x) for x in ("0", "1", "2", "10", "12", "100", "1000", "10000")}
+
+
+def safe_eval(formula: str) -> Decimal:
+    """숫자와 + - * / ( ) round()만 있는 식을 계산 (그 밖이 있으면 ValueError)."""
+
+    def go(n):
+        if isinstance(n, ast.Expression):
+            return go(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return Decimal(str(n.value))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            v = go(n.operand)
+            return -v if isinstance(n.op, ast.USub) else v
+        if isinstance(n, ast.BinOp) and isinstance(
+            n.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)
+        ):
+            a, b = go(n.left), go(n.right)
+            if isinstance(n.op, ast.Add):
+                return a + b
+            if isinstance(n.op, ast.Sub):
+                return a - b
+            if isinstance(n.op, ast.Mult):
+                return a * b
+            return a / b
+        if (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Name)
+            and n.func.id in _CALL_OK
+            and not n.keywords
+            and 1 <= len(n.args) <= 2
+        ):
+            v = go(n.args[0])
+            nd = int(go(n.args[1])) if len(n.args) == 2 else 0
+            # 원 미만 반올림: 사사오입 (파이썬 round의 짝수 반올림이 아님)
+            return v.quantize(Decimal(1).scaleb(-nd), rounding="ROUND_HALF_UP")
+        raise ValueError("허용되지 않는 식")
+
+    return go(ast.parse(formula.replace(",", ""), mode="eval"))
+
+
+def _nums(text: str) -> set[Decimal]:
+    """글 속 숫자: 단위를 푼 값(500만원 → 5000000)과 적힌 숫자 그대로(500) 둘 다."""
+    out = set()
+    for v in extract_values(text):
+        out.add(v.amount)
+        raw = re.sub(r"[^\d.]", "", v.text.split("만")[0].split("억")[0])
+        if raw.replace(".", "", 1).isdigit():
+            out.add(Decimal(raw))
+    for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", text):
+        out.add(Decimal(m.group(0).replace(",", "")))
+    return out
+
+
+def _close(a: Decimal, b: Decimal) -> bool:
+    return abs(a - b) <= max(Decimal("0.5"), abs(b) * Decimal("0.0001"))
+
+
+def calc_issue(q: dict) -> str:
+    """계산 유형: 식이 있나 · 계산되나 · 답 숫자와 같나 · 식의 숫자가 질문이나 근거에 있나."""
+    f = (q.get("formula") or "").strip()
+    if not f:
+        return "계산인데 식(formula)이 없음"
+    try:
+        got = safe_eval(f)
+    except (ValueError, SyntaxError, ZeroDivisionError, ArithmeticError):
+        return f"계산 식을 못 읽음: {f[:60]}"
+    if not any(_close(got, v) for v in _nums(q.get("answer") or "")):
+        return f"식 결과 {got.normalize():f}가 답의 숫자와 다름"
+    seen = _nums(q.get("question") or "")
+    for e in q.get("evidence") or []:
+        seen |= _nums(e.get("quote") or "")
+    for node in ast.walk(ast.parse(f.replace(",", ""), mode="eval")):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            n = Decimal(str(node.value))
+            if n in _SMALL or any(_close(n, s) for s in seen):
+                continue
+            if any(_close(n * 100, s) for s in seen):  # 10% → 0.1
+                continue
+            if any(_close(1 - n, s / 100) for s in seen):  # 10% 할인 → 0.9
+                continue
+            return f"식의 숫자 {n.normalize():f}가 질문 · 근거에 없음"
+    return ""
+
+
+def type_issue(q: dict, pages: list[dict]) -> str:
+    """v1.4 유형 모양 (계산 · 비교 · 표 읽기)."""
+    t = q.get("type")
+    if t == "계산":
+        return calc_issue(q)
+    if t == "비교" and len({e["quote"].strip() for e in q.get("evidence") or []}) < 2:
+        return "비교인데 근거가 하나뿐"
+    if t == "표 읽기":
+        if "표" in re.sub(
+            r"표시|대표|발표|공표|표준|표기|표현", "", q.get("question") or ""
+        ):
+            return "표 읽기인데 질문에 '표'가 있음"
+        by = {p["page"]: p for p in pages}
+        if not any(
+            "[표]" in (by.get(e.get("page")) or {}).get("text", "")
+            or "|" in (e.get("quote") or "")
+            for e in q.get("evidence") or []
+        ):
+            return "표 읽기인데 근거 쪽에 표가 없음"
+    return ""
+
+
 def _check3(q: dict, pages: list[dict]) -> str:
-    return check(q, pages) or answer_contradicts(q)
+    return check(q, pages) or answer_contradicts(q) or type_issue(q, pages)
 
 
 def _fixable(r: dict) -> bool:
@@ -499,6 +619,7 @@ def _fix(
             "question": r["q"]["question"],
             "answer": r["q"]["answer"],
             "evidence": r["q"]["evidence"],
+            "formula": r["q"].get("formula", ""),
             "problem": _problem(r),
             "flip": _flip_of(r),
         }
@@ -524,7 +645,7 @@ def _fix(
             if not r["ok"]:
                 r["why"] = f"{r['fixTried']} ({r['why']})"
             continue
-        new = {k: new[k] for k in QFIELDS}
+        new = {k: new.get(k, "") if k == "formula" else new[k] for k in QFIELDS}
         new["type"] = r["q"]["type"]  # 유형은 안 바꿈
         r["fixedFrom"] = {
             "question": r["q"]["question"],
@@ -578,11 +699,13 @@ def author_doc(
     types: list[str],
     chats: dict,
     all_pages: list[dict] | None = None,
+    focus: str = "",
 ) -> list[dict]:
     """문서 하나 → 지점 · 질문마다 {ok, doc, q, why, flags, point, clues, recheck?, fixedFrom?, spare?}.
 
     chats: {"find", "write", "recheck", "fix"} → chat (부품별 비용을 따로 세려고 나눔)
     all_pages: 등록 문서 전체 (함정 '문서에 없음' 확인용, 없으면 이 문서만)
+    focus: 이 안에서만 지점을 고름 (위키 주제의 주장 목록 · 틀린 질문과 정답 근거). 있으면 find v1.4
     """
     if not types:
         return []
@@ -592,7 +715,11 @@ def author_doc(
         f'<document id="{doc}">\n{text}\n</document>\n'
         f"<task>지점 {len(types) + SPARE}개: {want}, 그리고 예비 {SPARE}개(위 유형 중 아무거나)</task>"
     )
-    points = ask_json(chats["find"], FIND, user, FIND_FMT).get("points", [])
+    if focus.strip():
+        user += f"\n<focus>\n{focus.strip()}\n</focus>"
+    points = ask_json(
+        chats["find"], FIND_FOCUS if focus.strip() else FIND, user, FIND_FMT
+    ).get("points", [])
     prepared = prepare(points, pages, all_pages)
     recs = [
         {
@@ -647,7 +774,7 @@ def author_doc(
         if w is None:
             rec["why"] = "질문 번호가 겹침" if i in twice else "질문을 안 씀"
         else:
-            q = {k: w[k] for k in QFIELDS}
+            q = {k: w.get(k, "") if k == "formula" else w[k] for k in QFIELDS}
             q["type"] = r["point"]["type"]
             rec["q"] = q
             rec["why"] = _check3(q, pages)
@@ -676,6 +803,9 @@ SKILL = {
     "근거 연결": "규칙 연결",
     "전제 교정": "전제 교정",
     "문서에 없음": "지어냄 확인",
+    "계산": "계산",
+    "비교": "비교",
+    "표 읽기": "표 읽기",
 }
 
 
