@@ -4,7 +4,7 @@
 // ── 공통 ──────────────────────────────────────────
 
 /** 질문 종류 (data-format.md "질문") */
-export type QuestionType = "short" | "condition" | "trap" | "ambiguous";
+export type QuestionType = "short" | "condition" | "trap" | "ambiguous" | "false_premise";
 
 /** 판정 8가지 (data-format.md "verdict 종류") */
 export type Verdict =
@@ -71,15 +71,15 @@ export type Evidence = {
 
 /** 리포트의 문항 한 줄. 예전 WrongTurn이에요 (12/17부터 틀린 것만이 아니라 전부) */
 export type ReportTurn = {
-  turnId: number;
+  turnId: number | null; // 봇 응답이 없으면 null
   questionId: string;
   attempt: number;
   type: QuestionType;
   question: string;
-  answer: string;
+  answer: string | null; // 봇 응답이 없으면 null
   grade: Grade | null; // 칩에 쓰는 3칸 판정. null = 채점 못 함
   verdict: Verdict | null; // 칩 옆 작은 세부 이름
-  reason: string;
+  reason: string | null;
   highlights: Highlight[]; // 위치를 모르면 [] (지금 채점기는 늘 [])
   expectedAnswer: string | null;
   evidence: Evidence | null; // 없으면 화면이 expectedAnswer를 보여 줘요
@@ -98,4 +98,212 @@ export type Report = {
   summary: ReportSummary;
   byType: TypeRow[];
   turns: ReportTurn[]; // 채점한 문항 전부. 오답 → 모름 → 부분 → 정답 → 채점 못 함 순서
+};
+
+// ── C-1. 문항 상세  GET /api/judge-runs/{judgeRunId}/turns/{turnId} ──
+
+/** 대화 한 번. kind: null = 첫 질문, clarify = 되묻기, followup = 꼬리 질문 */
+export type ConversationTurn = {
+  seq: number;
+  kind: "clarify" | "followup" | null;
+  prompt: string; // MARKER가 보낸 말
+  answer: string | null; // 봇이 한 말
+};
+
+export type BotSource = { source: string; page: number | null; text: string | null };
+
+/** 리포트 turns 한 줄과 같은 칸 + 대화 전체 + 봇이 댄 근거 */
+export type TurnDetail = ReportTurn & {
+  conversation: ConversationTurn[];
+  botSources: BotSource[];
+};
+
+// ── B. 진행  GET /api/runs/{runId} · /turns ──
+
+export type RunStatus = "queued" | "running" | "done" | "failed";
+
+export type Run = {
+  runId: number;
+  judgeRunId: number;
+  status: RunStatus;
+  total: number;
+  answered: number;
+  judged: number;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+/** 질문마다 지금 상태. 지금 서버는 끝날 때 한꺼번에 저장해서, 도는 동안에는 모두 waiting이에요 */
+export type RunTurn = {
+  questionId: string;
+  attempt: number;
+  turnId: number | null;
+  type: QuestionType;
+  question: string;
+  state: "waiting" | "judging" | "judged" | "failed" | "excluded";
+  grade: Grade | null;
+  verdict: Verdict | null;
+  evidence: { documentId: number; filename: string; page: number } | null;
+  clarifyCount: number | null;
+  /** 봇 답. 서버는 아직 안 줘서 예시 화면에만 있어요. null이면 답을 기다리는 중 */
+  answer?: string | null;
+};
+
+// ── 검사 기록  GET /api/projects/{projectId}/judge-runs ──
+
+export type JudgeRun = {
+  judgeRunId: number;
+  runId: number;
+  botId: number;
+  botName: string;
+  botVersion: string;
+  questionSetId: number;
+  questionSetName: string;
+  status: RunStatus;
+  total: number;
+  judged: number;
+  correctRate: number | null; // 채점한 답이 없으면 null
+  wrong: number;
+  missed: number;
+  startedAt: string;
+};
+
+// ── D. 비교  GET /api/compare?base=&target= ──
+
+export type CompareSide = {
+  judgeRunId: number;
+  botVersion: string;
+  startedAt: string;
+  judged: number;
+  correctRate: number | null;
+};
+
+export type ChangedTurn = { questionId: string; result: "better" | "worse" };
+
+export type Compare = {
+  warnings: string[];
+  base: CompareSide;
+  target: CompareSide;
+  changedTurns: ChangedTurn[];
+};
+
+// ── 문서  GET /api/projects/{projectId}/documents (서버는 아직) ──
+
+export type DocumentRow = {
+  documentId: number;
+  filename: string;
+  pages: number | null; // 글자를 읽는 중이면 null
+  status: RunStatus;
+};
+
+// ── 시험지  GET /api/question-sets/{id}/questions (서버 PR 올라감) ──
+
+export type Question = {
+  questionId: string;
+  type: QuestionType;
+  text: string;
+  expectedAnswer: string | null;
+  goldSource: string | null;
+  goldPages: number[] | null;
+};
+
+// ── 봇  GET · POST /api/projects/{projectId}/bots ──
+
+/** 봇 설명서. 모두 선택이고, 칸 이름은 data-format.md "봇 설명서"와 같아요 */
+export type BotProfile = {
+  topic?: string;
+  audience?: string;
+  must?: string;
+  must_not?: string;
+  instructions?: string;
+};
+
+export type NewBot = {
+  name: string;
+  version: string;
+  endpoint: string;
+  request?: { questionField: string };
+  response?: { answerPath: string };
+  profile: BotProfile;
+};
+
+export type Bot = {
+  botId: number;
+  name: string;
+  version: string;
+  /** 서버의 봇 목록이 주는 칸. 예시 화면에서 오래된 봇은 비어 있을 수 있어요 */
+  endpoint?: string;
+  /** 봇 설명서를 하나도 안 적었으면 null */
+  profile?: BotProfile | null;
+  /** 합의 전. 마지막 검사 뒤에 문서가 바뀌었는지. 지금 서버는 안 줘요 */
+  documentsChanged?: boolean;
+};
+
+// ── 시험지 올리기  POST /api/projects/{projectId}/question-sets ──
+
+export type QuestionSet = {
+  questionSetId: number;
+  name: string;
+  total: number;
+  withAnswer: number;
+};
+
+// ── 검사 시작  POST /api/runs ──
+
+export type StartedRun = { runId: number; judgeRunId: number; status: RunStatus };
+
+// ── 직접 물어보기 · 연결 확인  POST /api/bots/{botId}/test (서버 PR 올라감) ──
+
+export type BotAnswer = { question: string; answer: string; sources: BotSource[] };
+
+// ── 질문 확인 (합의 전: 서버 API도, 아래 칸 이름도 아직 팀과 정하지 않았어요) ──
+
+/** 합의 전. 문서로 만든 질문의 종류. 화면 이름은 lib/labels.ts의 SKILL_NAMES */
+export type Skill =
+  "직접 확인" | "조건 적용" | "예외 판단" | "근거 연결" | "전제 교정" | "문서에 없음";
+
+/** 합의 전. 정답이 나온 문장. 두 쪽을 이어야 하면 두 개예요 */
+export type Quote = { source: string; page: number; text: string };
+
+/** 합의 전. 문서로 만든 질문 하나 */
+export type DraftQuestion = {
+  questionId: string;
+  skill: Skill;
+  text: string;
+  goldAnswer: string | null; // null = 문서에 없는 내용이라 모른다고 해야 맞음
+  quotes: Quote[];
+  flags: string[]; // MARKER가 자신 없는 이유. 없으면 []
+};
+
+/** 합의 전. 질문을 만드는 일 하나. running이면 questions가 비어 있어요 */
+export type QuestionDraft = {
+  draftId: number;
+  botId: number;
+  status: RunStatus;
+  questions: DraftQuestion[];
+  spares: DraftQuestion[]; // "다른 질문으로"를 누르면 쓰는 예비 질문
+};
+
+/** 합의 전. 고친 질문 하나를 다시 검사한 결과 */
+export type Recheck = {
+  matches: boolean; // 정답이 문서와 맞는지
+  documentAnswer: string | null; // 문서대로라면 이 답
+};
+
+/** 합의 전. 사용자가 고치거나 바꾼 기록 한 줄 */
+export type ReviewEvent = {
+  at: string;
+  questionId: string;
+  action: "edit" | "swap" | "drop";
+  before: { text: string; goldAnswer: string | null };
+  after: { questionId: string; text: string; goldAnswer: string | null } | null; // drop이면 null
+  documentAnswer: string | null; // 정답이 문서와 달랐을 때 문서의 답
+  keptOwnAnswer: boolean; // 문서와 달라도 내 정답을 그대로 뒀는지
+};
+
+/** 합의 전. 질문 확인을 마치고 서버에 보내는 것 */
+export type QuestionReview = {
+  questions: DraftQuestion[]; // 검사에 쓸 질문 (뺀 질문은 없음)
+  checkedIds: string[]; // 사용자가 직접 확인한 질문. 나머지는 안 봤지만 괜찮은 것으로 봐요
+  history: ReviewEvent[];
 };

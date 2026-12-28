@@ -5,5 +5,25 @@ import * as client from "./client";
 
 const api = process.env.NEXT_PUBLIC_USE_FAKE === "true" ? fake : client;
 
-export const { getReport } = api;
+export const {
+  getReport,
+  getTurn,
+  getJudgeRuns,
+  getRun,
+  getRunTurns,
+  getCompare,
+  getDocuments,
+  getQuestions,
+  askBot,
+  getBots,
+  createBot,
+  uploadQuestionSet,
+  startRun,
+  exampleRun,
+  canMakeQuestions,
+  makeQuestions,
+  getQuestionDraft,
+  recheckQuestion,
+  saveQuestionReview,
+} = api;
 export type * from "./types";

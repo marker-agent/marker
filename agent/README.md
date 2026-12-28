@@ -41,9 +41,9 @@ marker demo
 marker ui
 ```
 
-1. **새 검사** → 봇 파일 `practice-v1.json`, 질문 파일 `data/practice.jsonl`(Tab으로 채움), 채점 방식 `m0`
+1. **새 검사** → 검사할 봇 `연습봇 · v1`, 시험지 `data/practice.jsonl`(Tab으로 채움), 채점 방식 `m0`
 2. **검사 시작** → 실시간 화면에서 문항이 하나씩 채점돼요. 끝나면 "결과 보기"
-3. 봇 파일만 `practice-v2.json`으로 바꿔 한 번 더 → **비교**에서 무엇이 나아졌는지 봐요 (v1은 6개 중 2개, v2는 5개 맞혀요)
+3. 검사할 봇만 `연습봇 · v2`로 바꿔 한 번 더 → **비교**에서 무엇이 나아졌는지 봐요 (v1은 6개 중 2개, v2는 5개 맞혀요)
 
 화면 없이 명령으로만 돌릴 수도 있어요.
 
@@ -116,6 +116,7 @@ uv run python -m pipeline.run --bot connect/bots/v-public-temp1.json --questions
 ```
 
 - 질문 하나를 **대화 하나**로 물어요. 봇이 조건을 되물으면 질문 파일의 `clarifyWith`를 한 번에 주고, 같은 대화(`session_id`)로 이어서 물어요. 조건 칸이 없는 질문이면 "질문에 조건이 다 있어요"
+- **지금은 1주차 시험지(`clarifyWith`)만 돼요.** 2주차 열쇠의 `clarify.branches`는 아직 못 읽어서, 2주차 시험지로 돌리면 봇이 잘 되물어도 "질문에 조건이 다 있어요"라고 답해요 (#287)
 - 되물었는지는 **MARKER가 LLM으로 판단**해요 (기본 `gpt-5.4-mini` low, `--clarify-model`로 바꿈). 외부 봇은 답 종류 표시를 안 주니까요. 봇이 주는 표시(`meta.status` 등)는 기록만 해요. 판단은 `answers.clarify-cache.jsonl`에 남아서 다시 돌려도 같아요
 - 되묻기는 3번까지. 4번째도 되물으면 멈추고 `missed`
 - 판정: 애매한 질문에 되물은 뒤 맞게 답함 → `clarified`, 일부만 · 틀림은 그대로 `partial` · `hallucination`. 판정마다 `clarifyCount`
@@ -183,7 +184,7 @@ uv run python -m judge.run_m1 --answers ... --out ... --model <모델> --labels 
 - 판정이 `partial`이 아닌데 LLM이 `missingPoints`를 채우면 코드가 `[]`로 비워요 (판정 이름은 그대로, 영동님 12/8 결정). 비운 답 수는 요약 `cleared_missing_points`
 - **gpt-5 계열처럼 temperature를 못 받는 모델**: `--temperature none --reasoning-effort low` (생각 단계. 12/11 실험에서 minimal보다 low가 재현율 +3~4문항)
 - **캐시**: LLM 답을 `<out>.cache.jsonl`에 저장해요. 같은 입력(모델 · 설정 · 프롬프트 · 몇 번째 시도)이면 다시 안 부르고 저장한 답을 써서, 같은 답에는 같은 판정이 나오고 돈도 안 들어요 (요약 `cost.cached_tries`). 끄려면 `--no-cache`, 다른 곳에 두려면 `--cache <경로>`
-- **프롬프트 (#197)**: 프롬프트 글은 `prompts/`의 `이름.버전.txt`에서 읽어요 (`judge.system` v1.3 · `judge.type-note` v1.0 · m2 `grep-warning.head` v1.0 · 모범 답안 `expected.system` v3.1). 쓰는 버전은 `judge/llm.py` · `judge/grep_warn.py`의 `PROMPTS`에 있고, 실행마다 `<out>.config.json`(= DB `judge_run.config`)의 `"prompts"`에 남아요. 바꿀 땐 새 버전 파일을 더하고 `registry.json`에 왜 · 결과를 적은 뒤 `PROMPTS` 번호만 올려요 (옛 파일은 지우지 않기)
+- **프롬프트 (#197)**: 프롬프트 글은 `prompts/`의 `이름.버전.txt`에서 읽어요 (`judge.system` v1.4 · `judge.type-note` v1.1 · `judge.clarify-note` v1.0 · 되묻기 판단 `clarify.classifier` v1.0 · m2 `grep-warning.head` v1.0 · 모범 답안 `expected.system` v3.1). 쓰는 버전은 `judge/llm.py` · `judge/grep_warn.py`의 `PROMPTS`에 있고, 실행마다 `<out>.config.json`(= DB `judge_run.config`)의 `"prompts"`에 남아요. 바꿀 땐 새 버전 파일을 더하고 `registry.json`에 왜 · 결과를 적은 뒤 `PROMPTS` 번호만 올려요 (옛 파일은 지우지 않기)
 - **심판 모델 (12/14)**: 원래 공식이던 gpt-5-mini가 12/11에 종료돼서(API 404) **gpt-5.4-mini · low**로 바꿨어요. 대체 후보 비교(korag 164, 사람 라벨 r4, m2, 각 2회): gpt-5.4-mini low 재현율 94.6% · 정밀도 81.5% · $0.24 / gpt-5.4-nano low 94.6% · 약 75% · $0.07 / gpt-4.1-mini 91~93% · 67% (바닥선 70% 아래) · $0.09
 
 ```bash
@@ -199,13 +200,16 @@ uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../d
 
 - 경고 두 가지: `missing`(정답에 있는데 봇 답에 없음) · `extra`(봇 답에만 있음, **missing이 있을 때만** 줌. 맞는 설명을 덧붙인 경우가 많아서)
 - 경고가 없는 답은 m1과 프롬프트가 똑같아요 (캐시를 같이 쓰고, 차이는 경고 효과뿐)
-- 규칙(m0) 판정과 경고는 판정의 `detail`에 같이 남아요 (최종 판정에는 안 씀, m5 비교용)
+- 규칙(m0) 판정과 경고는 판정의 `detail`에 같이 남아요 (최종 판정에는 안 씀, m6 Jev 비교용)
 - 판정 표시(setup)에 `grep: g-해시`가 붙어요. 경고 규칙을 바꾸면 예전 결과 파일에 이어 쓰지 않고 멈춰요
 
 | gpt-5.4-mini · low, korag 162 (r4), 각 2회 | 재현율 | 정밀도 | 3단계 일치 | 흔들림 (두 회차 사이 3단계 / 이진) |
 | --- | --- | --- | --- | --- |
 | m1 | 94.6% · 92.9% | 84.1% · 77.6% | 132 · 125 | 12 / 8 |
 | m2 (`--grep`) | 94.6% · 94.6% | 81.5% · 81.5% | 131 · 131 | 6 / 4 |
+| m2, 프롬프트 v1.4 (m4 #173, 12/23) | 94.6% · 94.6% | 82.8% · 81.5% | 133 · 130 | 16 / 7 |
+
+공공 80(사람 최종 라벨, 각 2회, 12/23)으로도 확인: v1.3 89.5% · 94.7% / 77.3% · 66.7% / 일치 71 · 66 / 흔들림 6 · 5, v1.4 84.2% · 94.7% / 64.0% · 75.0% / 일치 65 · 69 / 흔들림 7 · 7. 차이는 흔들림 안이고, 대화 없이 받은 답에 `clarified`를 붙인 경우는 v1.3 3번 → v1.4 0번 (v1.4의 목적).
 
 모델을 바꾼 뒤로 m1과 m2의 재현율 · 정밀도 차이는 흔들림 안이에요 (두 회차 모두 같은 쪽으로 바뀐 문항 0개). m2는 **판정이 덜 흔들려요** (두 회차 사이 바뀐 판정이 절반).
 
@@ -271,7 +275,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 
 ## ui: 개발자 화면 (#213)
 
-서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 모든 메뉴(검사 목록 · 새 검사 · 실시간 · 결과 · 비교 · 시험지 · 문서 · 직접 묻기)가 실제 값이에요.
+서버 · DB 없이, 채점 결과 파일만 읽어서 `marker ui` 창에 그려요 (`docs/judging.md` "③ 개발자 화면"). 모든 메뉴(검사 목록 · 새 검사 · 실시간 · 결과 · 비교 · 시험지 · 문서)가 실제 값이에요.
 
 ```bash
 uv sync --extra ui    # 창(pywebview). 없으면 브라우저로 열어요
@@ -281,7 +285,8 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 
 - 판정 파일을 여러 개 주면 첫 파일이 지금 검사, 나머지는 검사 목록에 나와요. "결과 보기 →"를 누르면 그 검사 결과로 바뀌어요
 - 문서: `data/` 아래 PDF를 화면을 열 때 하나씩 읽어요 (`evidence/reader.py`, 표 찾기는 끔). 쪽 글 · OCR이 필요한 쪽 · 그 쪽을 근거로 쓴 문항(`gold_source` · `gold_pages`, 봇의 `sources`)이 보여요. 문서 이름은 `gold_source`와 맞춰요
-- 보여 주는 것: 오답 · 부분 · LLM으로 넘긴 비율 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
+- 판정은 쉬운 이름과 코드 이름을 같이 보여 줘요 ("문서와 다름" + `contradiction`)
+- 보여 주는 것: 오답 · 부분 · LLM이 채점한 답 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
 - 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
 - 새 검사의 봇 칸에서 봇 설명서를 적을 수 있어요. "저장"이나 "검사 시작"을 누르면 봇 설정 파일의 `profile`에 들어가요 (설치본의 예시 봇은 못 고쳐요)
 - 옵션 창에서 바꿀 수 있는 것은 테마 · 글꼴 크기 · 밀도예요. `~/.marker/ui.json`에 저장돼서 창을 다시 열어도 남아요. 나머지 줄은 지금 쓰는 값을 보여 주거나 "준비 중"이에요. 영어 화면도 준비 중이에요

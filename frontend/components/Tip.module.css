@@ -1,0 +1,68 @@
+.button {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  background: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: help;
+}
+
+/* 보이는 네모는 작아도 누르는 자리는 44px */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+
+.button[data-open="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.bubble {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  margin: 0;
+  padding: 12px 16px;
+  overflow: visible;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-btn);
+  background: var(--color-paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+}
+
+/* "?"를 가리키는 꼬리 */
+.bubble::before {
+  content: "";
+  position: absolute;
+  bottom: -5.5px;
+  left: calc(var(--tail, 26px) - 5px);
+  width: 9px;
+  height: 9px;
+  border: solid var(--color-line);
+  border-width: 0 1px 1px 0;
+  background: var(--color-paper);
+  transform: rotate(45deg);
+}
+
+.bubble[data-below="true"]::before {
+  top: -5.5px;
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}

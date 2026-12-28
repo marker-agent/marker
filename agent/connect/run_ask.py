@@ -33,6 +33,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from judge.llm import LLMFatal, LLMUnavailable
+
 from connect.clarify import converse
 from connect.http_bot import BotBadResponseError, BotFatalError, BotGaveUpError, ask
 
@@ -108,13 +110,13 @@ def run(
     *,
     sleep=time.sleep,
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
-    on_row=None,
     classify=None,
+    on_row=None,
 ) -> dict:
     """질문을 하나씩 묻고 out에 한 줄씩 덧붙인다. 요약 dict를 돌려준다.
 
-    on_row: 답 한 줄을 저장할 때마다 그 줄로 부른다 (받는 대로 채점할 때, pipeline.run).
     classify: 되묻기 판단 함수 (question, reply) -> (되묻기인가, 이유). 주면 대화로 묻는다 (m4). 없으면 한 번만 묻는다.
+    on_row: 답 한 줄을 저장할 때마다 그 줄로 부른다 (받는 대로 채점할 때, pipeline.run).
     """
     name, version = bot["name"], bot["version"]
     # 이어 하기: 이 봇(이름 + 버전)이 이미 답한 질문만 건너뛴다. 버전만 보면 같은 버전의 다른 봇 답을 제 것으로 착각한다
@@ -134,10 +136,13 @@ def run(
         "ok": 0,
         "failed": 0,
         "stopped": None,
+        # 되묻기 판단 LLM이 끊겨 이번엔 저장하지 않은 질문 (봇 잘못 아님 → 답 파일에 안 씀, 다시 돌리면 이어서 물음)
+        "llmSkipped": [],
     }
 
     out.parent.mkdir(parents=True, exist_ok=True)
     streak = 0  # 연달아 실패한 질문 수
+    llm_streak = 0  # 되묻기 판단 LLM이 연달아 끊긴 수 (run_m1과 같은 방식)
     with out.open("a", encoding="utf-8") as fp:
         for q in todo:
             text = q.get("text") or q.get("question")
@@ -155,10 +160,24 @@ def run(
                     )
                 row.update(got)
                 summary["ok"] += 1
-                streak = 0
+                streak = llm_streak = 0
             except BotFatalError as e:
                 summary["stopped"] = f"fatal: {e}"
                 break
+            except (
+                LLMFatal
+            ) as e:  # 키 · 크레딧 등: 다시 해도 안 됨 → 이유를 남기고 멈춤
+                summary["stopped"] = f"되묻기 판단 LLM 멈춤: {e}"
+                break
+            except LLMUnavailable as e:  # 잠깐 끊김: 이 질문만 저장하지 않고 건너뜀
+                summary["llmSkipped"].append({"id": q["id"], "error": str(e)[:200]})
+                llm_streak += 1
+                if llm_streak >= max_consecutive_failures:
+                    summary["stopped"] = (
+                        f"{llm_streak}문항 연달아 되묻기 판단 LLM 연결 실패 (서버가 멈췄을 수 있음)"
+                    )
+                    break
+                continue
             except (BotGaveUpError, BotBadResponseError) as e:
                 row.update(
                     {"answer": None, "llm": None, "sources": [], "error": str(e)[:300]}

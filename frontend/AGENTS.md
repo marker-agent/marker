@@ -75,6 +75,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - [ ] tab만으로 모든 링크 · 버튼 · 입력칸에 갈 수 있고, 지금 어디 있는지 포커스 테두리가 보이는지
 - [ ] 모든 입력칸에 `<label>` (자리 표시 글자 `placeholder`는 라벨 대신이 아님)
 
+**이름** (배포하기 전에)
+- [ ] 페이지 제목 · 글 · 이미지에 팀원 이름과 본인 이름이 안 보이는지
+
 ## 검사 (커밋 전에)
 
 ```bash

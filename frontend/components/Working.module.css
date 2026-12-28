@@ -1,0 +1,113 @@
+.working {
+  padding-bottom: 5px;
+  display: inline-block;
+  background: linear-gradient(var(--color-point), var(--color-point)) left bottom / 100% 3px
+    no-repeat;
+  font-size: var(--text);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  animation: draw 2.4s infinite;
+}
+
+/* 점은 늘 자리를 차지하고 보였다 안 보였다만 해서 글자가 흔들리지 않아요 */
+.dots i {
+  font-style: normal;
+  animation: dot 2.4s linear infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-name: dot2;
+}
+
+.dots i:nth-child(3) {
+  animation-name: dot3;
+}
+
+/* 왼쪽부터 칠하고, 잠깐 두었다가, 왼쪽부터 걷혀요. 한꺼번에 사라지지 않아서 깜빡이지 않아요 */
+@keyframes draw {
+  0% {
+    background-size: 0 3px;
+    background-position: left bottom;
+    animation-timing-function: ease-out;
+  }
+
+  50%,
+  65% {
+    background-size: 100% 3px;
+    background-position: left bottom;
+  }
+
+  /* 끝으로 갈수록 빨라져서 오른쪽 끝에 점처럼 남지 않아요 */
+  65.01% {
+    background-size: 100% 3px;
+    background-position: right bottom;
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    background-size: 0 3px;
+    background-position: right bottom;
+  }
+}
+
+@keyframes dot {
+  0%,
+  8% {
+    opacity: 0;
+  }
+
+  18%,
+  96% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dot2 {
+  0%,
+  28% {
+    opacity: 0;
+  }
+
+  38%,
+  96% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dot3 {
+  0%,
+  48% {
+    opacity: 0;
+  }
+
+  58%,
+  96% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.still,
+.still .dots i {
+  animation: none;
+}
+
+/* 움직임을 줄인 사람에게는 다 그은 줄과 점 세 개로 멈춰 있어요 */
+@media (prefers-reduced-motion: reduce) {
+  .working,
+  .dots i {
+    animation: none;
+  }
+}

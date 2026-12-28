@@ -109,6 +109,7 @@ def converse(
     turns와 sessionId를 예외의 turns · session_id에 붙인다.
     봇 줄마다 latency_ms · sources를 남긴다 (봇을 한 번 부른 값. 맨 위 latency_ms는 대화 전체 합, sources는 마지막 답).
     """
+    # 지금은 1주차 시험지의 clarifyWith만 읽음. 2주차 열쇠의 clarify.branches는 아직 못 읽음 (#287)
     exam = (question.get("clarifyWith") or "").strip()
     chosen, source = exam, ("exam" if exam else None)
     picked = bool(exam)  # MARKER가 조건을 고르는 건 봇이 처음 되물을 때 한 번만

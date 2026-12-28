@@ -1,0 +1,5 @@
+.card {
+  max-width: 600px;
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}

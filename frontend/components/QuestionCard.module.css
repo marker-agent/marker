@@ -1,0 +1,125 @@
+.card {
+  min-width: 0;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  scroll-margin: var(--space-6) 0 120px; /* 아래에 붙은 줄에 가리지 않게 */
+}
+
+.checked {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.card h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.done {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.card > span {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+.answer {
+  margin: 0;
+}
+
+.answer small {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.quote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  background: var(--color-soft);
+  font-size: var(--text);
+}
+
+.quote blockquote {
+  margin: 0;
+}
+
+.quote figcaption {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.flag {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-btn);
+  background: var(--marker-partial);
+  font-size: var(--text);
+}
+
+.card [role="status"]:empty {
+  display: none;
+}
+
+.actions {
+  margin-top: auto;
+}
+
+.form,
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.conflict dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+
+.conflict dt {
+  color: var(--color-ink-muted);
+}
+
+.conflict dd {
+  margin: 0;
+}
+
+.conflict mark {
+  padding: 1px 2px;
+  background: var(--color-point);
+  color: inherit;
+}
+
+.dropped {
+  padding: 20px 22px;
+  border: 1px dashed var(--color-ink-muted);
+  border-radius: var(--radius);
+}
+
+.dropped p {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+}
+
+.dropped s {
+  color: var(--color-ink-muted);
+}

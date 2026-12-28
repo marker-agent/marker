@@ -1,6 +1,6 @@
 """결과 보기(리포트 · 문항 상태 · 비교)의 계산. DB를 부르지 않는 순수 함수만 둔다 (테스트하기 쉽게).
 
-기준은 docs/api.md "판정 칸" · "리포트" · "비교"와 docs/team-context.md "MARKER 채점기 지표".
+기준은 docs/api.md "판정 칸" · "리포트" · "비교"와 docs/evaluation.md "MARKER 채점기 지표".
 - grade는 verdict에서 계산한다 (DB에 저장하지 않음)
 - 합계 · 비율은 저장하지 않고 띄울 때 센다 (docs/db.md)
 

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import parse_qsl, urlparse
 
 SUPPORTED_CONNECTORS = ("http",)
 
@@ -121,12 +122,15 @@ def question_to_engine(row: dict) -> dict:
     """DB question 줄 → 엔진 질문 dict. id는 질문 코드(q48)를 쓴다 (DB id가 아님).
 
     row: {code, type, text, expected_answer, gold_source, gold_pages, clarify_with}
+    함정(trap)의 정답 칸 글은 사람이 읽는 이유라 엔진에는 비워서 넘긴다 (#279). 그대로 넘기면 규칙
+    채점(m0)이 이유 속 숫자 · 단어를 정답의 핵심값으로 보고 답과 맞춰 봐서 판정이 바뀐다.
     """
+    qtype = row.get("type") or "short"
     q = {
         "id": row["code"],
-        "type": row.get("type") or "short",
+        "type": qtype,
         "text": row["text"],
-        "gold_answer": row.get("expected_answer") or "",
+        "gold_answer": "" if qtype == "trap" else row.get("expected_answer") or "",
         "gold_source": row.get("gold_source") or "",
         "gold_pages": list(row.get("gold_pages") or []),
     }
@@ -216,3 +220,86 @@ def verdict_to_row(v: dict) -> dict:
 def pick_llm(answers: list[dict]) -> str | None:
     """run.llm: 봇이 알려 준 LLM 이름 (처음 나온 것). 안 줬으면 None."""
     return next((a["llm"] for a in answers if a.get("llm")), None)
+
+
+# ---------- 봇 등록 · 연결 시험에서 쓰는 검사 ----------
+
+
+def env_names_missing(bot: dict, env) -> list[str]:
+    """엔진 봇 설정의 ${이름} 중 env(.env)에 값이 없는 이름들. 값은 읽기만 하고 돌려주지 않는다."""
+    names = {m.group(1) for text in _strings(bot) for m in _ENV_REF_RE.finditer(text)}
+    return sorted(n for n in names if not env.get(n))
+
+
+# 키를 ${이름} 대신 그대로 적은 것처럼 보이는 글 (봇 등록에서 막음, 값은 메시지에 안 넣음)
+_KEY_LIKE = [
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"),  # OpenAI 계열 키 모양
+    re.compile(r"(?i)\b(bearer|basic|token)\s+[A-Za-z0-9._~+/=\-]{8,}"),
+]
+# 길고 영어와 숫자가 섞인 글 (키 · 토큰 모양). 주소 · 문장은 / . 공백에서 끊겨 잘 안 걸린다
+_LONG_TOKEN = re.compile(r"[A-Za-z0-9_\-]{24,}")
+# 이름이 이렇게 생긴 헤더 · 본문 칸 · 주소 쿼리는 값이 ${이름}이어야 한다
+_SECRET_NAME = re.compile(
+    r"(?i)(authorization|api[-_]?key|access[-_]?token|token|secret|password|passwd|cookie|^key$)"
+)
+# Authorization 값 앞의 방식 이름은 키가 아님 ("Bearer ${BOT_KEY}")
+_AUTH_SCHEME = re.compile(r"(?i)^\s*(bearer|basic|token)\s+")
+
+
+def _looks_like_key(text: str) -> bool:
+    rest = _ENV_REF_RE.sub("", text)
+    if any(p.search(rest) for p in _KEY_LIKE):
+        return True
+    for m in _LONG_TOKEN.finditer(rest):
+        s = m.group(0)
+        if any(c.isdigit() for c in s) and any(c.isalpha() for c in s):
+            return True
+    return False
+
+
+def _literal_left(text: str) -> bool:
+    """${이름}과 방식 이름(Bearer …)을 빼고도 글자가 남나 (= 값을 그대로 적음)."""
+    rest = _AUTH_SCHEME.sub("", _ENV_REF_RE.sub("", text)).strip()
+    return bool(rest)
+
+
+def _walk(value, path: str):
+    """(위치, 칸 이름, 글) 목록. 칸 이름은 dict 키 (목록 안이면 위 칸 이름)."""
+    if isinstance(value, str):
+        yield path, path.rsplit(".", 1)[-1], value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _walk(v, f"{path}.{k}")
+    elif isinstance(value, (list, tuple)):
+        for i, v in enumerate(value):
+            for p, _, text in _walk(v, f"{path}.{i}"):
+                yield p, path.rsplit(".", 1)[-1], text
+
+
+def literal_secrets(endpoint: str | None, config: dict | None) -> list[str]:
+    """봇 설정에서 키를 ${이름} 대신 그대로 적은 것처럼 보이는 곳(위치만, 값은 안 돌려줌).
+
+    - 헤더 · request.body 어디든: sk-… · "Bearer 긴글" · 영어와 숫자가 섞인 24자 넘는 글
+    - 이름이 Authorization · *key* · *token* · secret · password · cookie인 헤더 · 본문 칸 ·
+      주소 쿼리는 ${이름}(과 Bearer 같은 방식 이름) 말고 다른 글이 있으면 키로 본다
+    - 주소(endpoint)는 경로에 긴 id가 흔해서 sk-… 모양과 쿼리 이름만 본다
+    """
+    config = config or {}
+    found: list[str] = []
+    for path, name, text in _walk(config.get("headers") or {}, "headers"):
+        if _looks_like_key(text) or (_SECRET_NAME.search(name) and _literal_left(text)):
+            found.append(path)
+    body = (config.get("request") or {}).get("body")
+    for path, name, text in _walk(body, "request.body"):
+        if text == "{question}":
+            continue
+        if _looks_like_key(text) or (_SECRET_NAME.search(name) and _literal_left(text)):
+            found.append(path)
+    if endpoint:
+        rest = _ENV_REF_RE.sub("", endpoint)
+        query = parse_qsl(urlparse(rest).query, keep_blank_values=True)
+        if _KEY_LIKE[0].search(rest) or any(
+            _SECRET_NAME.search(k) and v.strip() for k, v in query
+        ):
+            found.append("endpoint")
+    return found

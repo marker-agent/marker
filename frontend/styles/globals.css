@@ -9,8 +9,23 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  /* 한국어는 낱말 가운데가 아니라 띄어쓰기에서 줄을 바꿔요. 한 줄보다 긴 주소 같은 글만 끊어요 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 a {
   color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* tab으로 옮겨 다닐 때 지금 어디 있는지 보이게 */
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-paper); /* 어두운 바탕에서는 이 흰 테두리가 보여요 */
 }
