@@ -448,7 +448,7 @@ pre .k{color:var(--good)}
 #v-setup .submit{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:12px 0}#v-setup .submit>div{min-width:0}#v-setup .cmd{overflow-wrap:anywhere}#v-setup .submit .btn{flex:none}#v-setup .submit .smsg:not(:empty){margin-top:6px}#v-setup .submit .smsg:not(.bad){color:var(--ink)}#v-setup{padding-bottom:16px}#v-setup .ph1{border-bottom:0;padding-bottom:0}.form legend{padding:0;align-items:baseline;gap:12px}.form legend>span:first-child,.pfh b{font-size:15px;font-weight:700;color:var(--ink)}.form legend .mono{overflow-wrap:anywhere}.goB{display:flex;align-items:center;justify-content:flex-end;gap:8px 14px;flex-wrap:wrap;flex:none;max-width:60%}.goB small{font-size:13px;color:var(--ink)}.goB small:empty{display:none}
 .app #v-todo{padding-left:32px}.app .todo{margin-left:0;margin-right:0}
 .fi p{max-width:110ch}.ph1 p{max-width:90ch}
-@media(min-width:1440px){.form{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;align-items:start;grid-template-rows:auto 1fr}.form fieldset:nth-of-type(3){grid-column:2;grid-row:1/3}.form .jgf{grid-template-columns:repeat(2,minmax(0,1fr))}.form .jgf>label{grid-column:1/-1}.form>.submit,.form>.smsg,.form>.slog{grid-column:1/-1}}
+@media(min-width:1440px){.form{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;align-items:start;grid-template-rows:auto 1fr}.form fieldset:nth-of-type(3){grid-column:2;grid-row:1/3}.form .jgf{grid-template-columns:repeat(2,minmax(0,1fr))}.form>.submit,.form>.smsg,.form>.slog{grid-column:1/-1}}
 
 .form .fld label{display:block}.form .fld small.bad{color:var(--red)}.fld small.bad:empty{display:none}
 .ri .tag,.fi .tag{white-space:normal;flex-wrap:wrap;gap:1px 6px}.ri .tag code,.fi .tag code{flex-basis:100%;padding-left:13px;line-height:1.3}
@@ -521,7 +521,7 @@ mark.mk{border-radius:3px;padding:1px 3px;font-weight:500;color:var(--ink)}mark.
 #opt .soon{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:var(--bg3);color:var(--mute);font-size:11.5px;line-height:1.5;white-space:nowrap}#opt .ogrp{margin-top:24px;font-size:13.5px;font-weight:600;color:var(--ink)}#opt .ogrp:first-child{margin-top:14px}#opt .ogrp::after{display:none}
 .sw{position:relative;display:block;width:36px;height:20px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sw i{display:block;height:100%;border-radius:10px;background:var(--dim);pointer-events:none;transition:background .15s}.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked+i{background:var(--bar)}.sw input:checked+i::after{background:var(--knob)}.sw input:checked+i::after{transform:translateX(16px)}.sw input:focus-visible+i{outline:2px solid var(--lime);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.35}@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
 #onav button{display:flex;align-items:center;gap:10px;padding:8px 10px}#onav svg{flex:none;color:var(--mute)}#onav [aria-selected=true] svg{color:inherit}
-@media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
+#opt .ctl:has([data-key]){flex-wrap:wrap;align-items:center;gap:6px 8px}#opt #okey{width:200px;height:30px;padding:0 8px;background:var(--bg2);border:1px solid var(--hair);color:var(--ink);font-size:13px}#opt .okm{flex-basis:100%;color:var(--red);font-size:12.5px}#opt .okm:empty{display:none}@media(max-width:760px){#opt .orow{grid-template-columns:minmax(0,1fr) auto}}
 button,.btn,.tbtn,.chip,.pg,.side,.sw,summary,.status,.tbl th,.qtab th{-webkit-user-select:none;user-select:none}.rq,.qi,.chunk,.dlist button,#qrows button{-webkit-user-select:text;user-select:text}
 :focus-visible{outline-color:var(--lime)!important}button:focus-visible{outline-style:solid!important;outline-width:2px}:is(input:not([type=checkbox],[type=radio]),select,textarea):focus-visible{border-color:var(--lime)!important;outline:1.5px solid var(--lime)!important;outline-offset:-1px!important}
 @supports (appearance:base-select){:root select,:root ::picker(select){appearance:base-select}:root select{align-items:center;white-space:nowrap;overflow:hidden;min-block-size:0}:root select:is(:focus,:open){border-color:var(--lime);outline:1.5px solid var(--lime);outline-offset:-1px}select::picker-icon{display:none}::picker(select){box-sizing:border-box;margin:4px 0;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--hair2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:min(320px,60vh);overflow:auto}
@@ -596,7 +596,7 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
 
     <!-- 2 SETUP -->
     <section class="wrap" id="v-setup" hidden>
-      <div class="ph1"><div><h1>새 검사</h1><p>봇 · 질문 · 채점기를 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요. <i class="req">*</i> 표시는 꼭 필요한 칸이에요.</p></div></div>
+      <div class="ph1"><div><h1>새 검사</h1><p>봇과 질문을 골라요. 아래 <span class="mono">marker run</span> 명령과 똑같이 돌아요. <i class="req">*</i> 표시는 꼭 필요한 칸이에요.</p></div></div>
       <form class="form" id="setf">
         <fieldset><legend><span>봇</span></legend>
           <div class="fld wide"><label for="sBotB" id="sBotL">검사할 봇 <i class="req">*</i></label><div class="botrow"><div class="botpick"><select id="sBot" hidden></select><button type="button" class="pickb" id="sBotB" role="combobox" aria-haspopup="listbox" aria-controls="botPop" aria-expanded="false" aria-required="true" aria-labelledby="sBotL sBotT"><span id="sBotT"></span></button><div class="pickp" id="botPop" role="listbox" aria-labelledby="sBotL" hidden></div></div><button type="button" class="tbtn" id="bNew">봇 추가</button></div><small class="pbn" id="sBotM" role="status"></small></div>
@@ -609,8 +609,7 @@ input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none;widt
            <details><summary>더 보기 <small>봇에 넣은 프롬프트</small></summary><div>
             <label class="wide">지시문<textarea rows="7" data-pf="instructions" maxlength="4000" aria-describedby="pfInH" placeholder="봇에 넣은 프롬프트를 그대로 붙여 넣으세요 (예: 너는 보험 상담원이야. 해요체로 답하고, 약관에 없으면 모른다고 해.)"></textarea></label><p class="pfn wide" id="pfInH">4,000자까지 돼요. 비밀번호나 키는 지우고 넣어 주세요.</p><p class="pfn wide" id="pfOld"></p></div></details></div>
         </fieldset>
-        <fieldset class="jgf"><legend class="lgt"><span>채점</span><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span><u>규칙 채점</u> 정답의 숫자와 글자가 봇 답에도 있는지 코드로 봐요. 무료예요.</span><span><u>AI 채점</u> 뜻이 같은지 AI가 읽고, 숫자는 코드로 한 번 더 봐요. OpenAI 키로 비용이 조금 들어요.</span><span><u>문서 근거로 채점</u> 문서를 다시 읽고 확인해요. 준비 중이라 지금은 시험지의 정답으로 채점해요.</span></span></span></legend>
-          <label>채점기<select id="sJudge"></select></label>
+        <fieldset class="jgf"><legend class="lgt"><span>채점</span><span class="tipw" id="jgTip"><button type="button" class="qm" aria-label="채점 도움말" aria-expanded="false" aria-describedby="jgTipT">?</button><span class="tip" role="tooltip" id="jgTipT"><b>맞고 틀림을 누가 볼까요?</b><span>AI가 정답과 봇 답의 뜻이 같은지 읽고, 숫자와 날짜는 코드로 한 번 더 봐요.</span><span>OpenAI 키가 있어야 하고 비용이 조금 들어요.</span></span></span></legend>
           <div class="fld">LLM<div class="keyrow"><span id="sModel"></span></div></div>
           <div class="fld">LLM 키<div class="keyrow" id="sKey"></div></div>
         </fieldset>
@@ -1132,6 +1131,11 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  const sel=(k,opts)=>`<select data-k="${k}">${opts.map(o=>`<option value="${o[0]}">${T(o[1])}</option>`).join("")}</select>`;
  const swi=(k,l)=>`<span class="sw"><input type="checkbox" role="switch" ${k?`data-k="${k}"`:"disabled"} aria-label="${l}"><i></i></span>`;
  const SU=(DATA&&DATA.setup)||{},KY=(DATA&&DATA.keys)||{},AB=(DATA&&DATA.about)||{},val=x=>`<span class="oval">${esc(x??"")}</span>`,SOON=`<span class="soon">${T({en:"Coming soon",ko:"준비 중"})}</span>`;
+ /* API 키 (#355): 여기서 붙여 넣으면 .env에만 적힌다. 저장한 값은 다시 안 보인다. 창(pywebview)이 아니면 보기만 */
+ const keyCtl=(edit,msg="")=>{const api=window.pywebview&&window.pywebview.api;
+  return KY.OPENAI_API_KEY&&!edit?`<span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span>${api?`<button type="button" class="tbtn" data-key="edit">${T({en:"Change",ko:"바꾸기"})}</button>`:""}`
+   :!api?val(T({en:"Not set",ko:"없음"})):`<input type="password" id="okey" maxlength="400" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="${T({en:"OpenAI API key",ko:"OpenAI API 키"})}" aria-describedby="okeyM"><button type="button" class="tbtn" data-key="save">${T({en:"Save",ko:"저장"})}</button><small class="okm" id="okeyM" role="status">${esc(msg)}</small>`};
+ const KEYR=[{en:"API key",ko:"API 키"},keyCtl(),{en:"Your OpenAI key. It is saved only in the .env file of this folder and is never shown again. Do not upload that file.",ko:"OpenAI에서 받은 키를 붙여 넣으세요. 이 폴더의 .env 파일에만 저장되고 다시 보여 주지 않아요. 그 파일은 남에게 주거나 올리지 마세요."}];
  /* 한 줄: [이름, 오른쪽 값이나 조작, 설명, 준비 중인가] */
  const S=[
  {id:"appearance",n:{en:"Appearance",ko:"화면"},g:[
@@ -1144,12 +1148,12 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  {id:"models",n:{en:"Models",ko:"모델"},g:[
   [{en:"LLM",ko:"LLM"},[
    [{en:"Judge model",ko:"채점 모델"},val("OpenAI "+SU.model+" · effort "+SU.effort),{en:"Picking another provider or model is coming soon.",ko:"다른 회사 · 모델 고르기는 준비 중이에요."}],
-   [{en:"API key",ko:"API 키"},KY.OPENAI_API_KEY?`<span class="ok">${T({en:"Set ✓",ko:"설정됨 ✓"})}</span>`:val(T({en:"Not set",ko:"없음"})),{en:"Write OPENAI_API_KEY in the .env file of this folder, then reopen the window. The value is never shown here.",ko:"이 폴더의 .env 파일에 OPENAI_API_KEY로 적고 창을 다시 열어 주세요. 값은 여기에 안 보여요."}],
+   KEYR,
    [{en:"Connection test",ko:"연결 테스트"},"",{en:"Checks that the key works.",ko:"키가 제대로 되는지 눌러서 확인해요."},true],
    [{en:"VLM key",ko:"그림 읽는 AI 키 (VLM)"},"",{en:"For documents with many images or tables.",ko:"그림이나 표가 많은 문서를 읽을 때 쓸 키예요."},true],
    [{en:"Jev key",ko:"Jev 키"},"",{en:"A small judge model that will look before the LLM.",ko:"작은 채점 모델이에요. 나중에 LLM보다 먼저 답을 볼 거예요."},true]]],
   [{en:"Judge",ko:"채점"},[
-   [{en:"Default judge",ko:"기본 채점"},val(judgeText(SU.defaultJudge)),{en:"You can pick another one in New check.",ko:"새 검사 화면에서 검사마다 바꿀 수 있어요."}]]]]},
+   [{en:"Judge",ko:"채점 방식"},val(judgeText(SU.defaultJudge)),{en:"Every check is judged the same way.",ko:"모든 검사를 같은 방식으로 채점해요."}]]]]},
  {id:"run",n:{en:"Run defaults",ko:"실행 기본값"},g:[
   [null,[
    [{en:"Timeout",ko:"응답 대기"},val(T({en:"Per bot",ko:"봇마다 따로"})),{en:"Change it in New check.",ko:"새 검사 화면에서 봇마다 바꿔요."}],
@@ -1164,7 +1168,7 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
    [{en:"Scanned pages",ko:"스캔된 쪽"},"",{en:"Marked in Documents. OCR itself is not built in yet.",ko:"문서 화면에 \"못 읽음\"으로 표시해요. 그림에서 글자를 읽는 기능은 아직 없어요."}]]]]},
  {id:"privacy",n:{en:"Privacy",ko:"개인정보"},g:[
   [null,[
-   [{en:"Where data goes",ko:"데이터 위치"},"",{en:"Documents and results stay on this machine. Questions go to the bot you test. With AI judging, the text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, AI로 채점하면 채점할 글이 OpenAI로도 가요."}],
+   [{en:"Where data goes",ko:"데이터 위치"},"",{en:"Documents and results stay on this machine. Questions go to the bot you test. The text being judged also goes to OpenAI.",ko:"문서와 결과는 이 PC에만 남아요. 질문은 검사할 봇으로 가고, 채점할 글은 OpenAI로도 가요."}],
    [{en:"De-identify",ko:"개인정보 가리기"},swi(null,"개인정보 가리기 · 준비 중"),{en:"Text is sent as it is for now. Do not use documents or questions with personal data.",ko:"지금은 가리지 않고 그대로 보내요. 개인정보가 든 문서나 질문은 쓰지 마세요."},true],
    [{en:"Logs",ko:"기록"},"",{en:"Question and answer text is kept in the runs folder.",ko:"질문과 답 원문이 결과 폴더에 남아요."}]]]]},
  {id:"notify",n:{en:"Notifications",ko:"알림"},g:[
@@ -1202,9 +1206,17 @@ const LANG=document.documentElement.lang.startsWith("ko")?"ko":"en";
  const set=(k,v)=>{cur[k]=v;if(k==="theme"||k==="face"||k==="font"||k==="compact")applyLook(cur);if(!first)commit();if(k==="lang")draw()};
  body.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(b){set(b.parentElement.dataset.k,b.dataset.v);b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}});
  body.addEventListener("change",e=>{const el=e.target;if(!el.dataset.k)return;set(el.dataset.k,el.type==="checkbox"?el.checked:el.type==="number"?+el.value:el.value)});
+ const keyDraw=(edit,msg)=>{KEYR[1]=keyCtl(edit,msg);draw();const i=$("okey");if(i&&edit)i.focus()};
+ const keySave=async()=>{const i=$("okey"),b=body.querySelector("[data-key=save]");if(!i||b.disabled)return;b.disabled=true;let r;
+  try{r=await window.pywebview.api.save_key(i.value)}catch(_){r={ok:false,error:"저장하지 못했어요. 창을 다시 열어 주세요"}}
+  if(!r.ok){b.disabled=false;$("okeyM").textContent=r.error;i.focus();return}
+  i.value="";KY.OPENAI_API_KEY=true;keyDraw(false);keyMark();if(DATA.setup&&$("sBot").options.length)setupFill()};
+ body.addEventListener("click",e=>{const b=e.target.closest("[data-key]");if(b)b.dataset.key==="edit"?keyDraw(true):keySave()});
+ body.addEventListener("keydown",e=>{if(e.target.id==="okey"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();keySave()}});
+ window.openKey=()=>{open(false);page="models";keyDraw(true)};
  nav.addEventListener("click",e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;draw()}});
  $("oq").addEventListener("input",e=>{q=e.target.value;draw()});
- const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";$("optS").hidden=!f;$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;opt.hidden=false;draw();$("oq").focus()};
+ const open=f=>{first=f;cur={...saved};q="";$("oq").value="";page="appearance";KEYR[1]=keyCtl();$("optS").hidden=!f;$("optX").hidden=f;opt.querySelector(".dlgf").hidden=!f;opt.hidden=false;draw();$("oq").focus()};
  const close=()=>{applyLook(saved);opt.hidden=true};
  const commit=()=>{saved={...cur};applyLook(saved);const api=window.pywebview&&window.pywebview.api;if(api)api.save_look(saved)};
  $("optT").textContent=T(UI.title);$("optS").textContent=T(UI.welcome);$("oq").placeholder=T(UI.search);$("oq").setAttribute("aria-label",T(UI.search));
@@ -1499,24 +1511,26 @@ function botSet(bots,full){const a=$("askBot"),was=DATA.setup.bots[+a.value],at=
  $("sBot").addEventListener("change",()=>{$("sBotM").textContent=""})}
 function setupView(){const S=DATA.setup;if(!S)return;const bs=$("sBot");
  if(!bs.options.length){bs.innerHTML=botOpts();
-  const j0=DATA.keys.OPENAI_API_KEY?S.defaultJudge:"m0";$("sJudge").innerHTML="<button><selectedcontent></selectedcontent></button>"+S.judges.filter(j=>!j.hidden).map(j=>`<option value="${esc(j.name)}"${j.name===j0?" selected":""}>${esc(j.label)}${j.name===S.defaultJudge?" (기본)":""}${j.hint?`<small> · ${esc(j.hint)}</small>`:""}</option>`).join("")+'<option disabled>문서 근거로 채점 (준비 중)<small> · 문서를 다시 읽고 확인</small></option>';if(!$("sQ").value&&qSets().length)$("sQ").value=qSets()[0].path;pfFill()}
+  if(!$("sQ").value&&qSets().length)$("sQ").value=qSets()[0].path;pfFill()}
  pfBtn();setupFill()}
 /* 고른 시험지 미리보기: 앞의 3개 질문과 정답 */
 function qPrev(q,s){const E=$("qPv"),rows=(s&&s.rows||[]).slice(0,3),key=rows.length?q+"|"+s.n:"";if(E.dataset.key===key)return;E.dataset.key=key;E.hidden=!rows.length;
  E.innerHTML=!rows.length?"":`<div class="qpt"><b>질문 ${s.n}개</b><button type="button" class="lnk" id="qPvAll">시험지 전체 보기 →</button></div><ol>${rows.map(r=>{const g=r.gold||(r.type==="trap"?"문서에 없음":"정답 없음");return`<li><span class="pq" title="${esc(r.text||"")}">${esc(r.text||"")}</span><span class="pa" title="${esc(g)}">${esc(g)}</span></li>`}).join("")}</ol>`}
-function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],j=$("sJudge").value,llm=S.llmJudges.includes(j),clar=$("sClar").checked;
+const keyMark=()=>{$("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>'};
+$("sKey").addEventListener("click",e=>{if(e.target.id==="sKeyGo")openKey()});
+function setupFill(){const S=DATA.setup,b=S.bots[+$("sBot").value],key=DATA.keys.OPENAI_API_KEY,clar=$("sClar").checked;
  botBtn();$("sBotF").textContent=b?b.path:"";$("sUrl").textContent=b?b.url:"";waitFill(b);
  $("sHead").textContent=!b?"":!b.headers.length?"필요 없음":((b.keys||[]).join(", ")||"있음")+" (값은 안 보여요)";
- $("sModel").textContent=llm?S.model+" · effort "+S.effort:"쓰지 않음 (규칙만)";
- $("sKey").innerHTML=!llm&&!clar?'<span style="color:var(--mute)">필요 없음</span>':DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><small>.env에 OPENAI_API_KEY</small>';
+ $("sModel").textContent=S.model+" · effort "+S.effort;
+ $("sKey").innerHTML=key?'<span class="ok">설정됨 ✓</span><small>.env</small>':'<span class="no">없음</span><button type="button" id="sKeyGo">키 넣기</button>';
  const L=limFill();qBtn();const q=$("sQ").value.trim(),n=L.n;
- $("sCmd").textContent="= "+(S.command||"uv run marker")+" run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+j+(n?" --limit "+n:"")+(clar?" --clarify":"");
+ $("sCmd").textContent="= "+(S.command||"uv run marker")+" run --bot "+(b?qp(b.path):"<봇.json>")+" --questions "+(q?qp(q):"<질문.jsonl>")+" --judge "+S.defaultJudge+(n?" --limit "+n:"")+(clar?" --clarify":"");
  const qs=(DATA.questionSets||[]).find(x=>x.path===q);qPrev(q,qs);
- $("sClarH").textContent="봇이 조건을 되물으면, 질문 파일에 적힌 조건을 주고 이어서 물어요. 규칙 채점이어도 OpenAI 키가 필요해요."+(!qs?"":qs.conditions?" 이 파일에는 조건이 적힌 질문이 "+qs.conditions+"개 있어요.":' 이 파일에는 적힌 조건이 없어서, 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.');
- $("sNote").textContent=(llm?"AI 채점"+(clar?"과 되묻기 판단":"")+"에 OpenAI 키로 비용이 들어요 · ":clar?"규칙 채점이지만 되묻기 판단에 OpenAI 키로 비용이 들어요 · ":"규칙 채점이라 키 · 비용 없이 돌아요 · ")+(n?"앞 "+n+"문항":"질문 파일 전부");
- const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!b||!q||L.bad||RUNNING||byDocs();go.textContent=RUNNING?"검사 중…":"검사 시작하고 실시간 보기 →";
+ $("sClarH").textContent="봇이 조건을 되물으면, 질문 파일에 적힌 조건을 주고 이어서 물어요."+(!qs?"":qs.conditions?" 이 파일에는 조건이 적힌 질문이 "+qs.conditions+"개 있어요.":' 이 파일에는 적힌 조건이 없어서, 봇이 되물으면 "질문에 조건이 다 있어요"라고만 답해요.');
+ $("sNote").textContent="AI 채점"+(clar?"과 되묻기 판단":"")+"에 OpenAI 키로 비용이 들어요 · "+(n?"앞 "+n+"문항":"질문 파일 전부");
+ const api=window.pywebview&&window.pywebview.api,go=$("sGo");go.disabled=!api||!key||!b||!q||L.bad||RUNNING||byDocs();go.textContent=RUNNING?"검사 중…":"검사 시작하고 실시간 보기 →";
  $("sBot").title=b?$("sBot").selectedOptions[0].textContent:"";
- $("sWhy").textContent=RUNNING?"":byDocs()?"문서로 질문 만들기는 준비 중이에요":!api?"marker ui 창에서만 시작할 수 있어요":!b?"봇 추가를 눌러 봇을 넣어 주세요":!q?(qSets().length?"시험지를 골라 주세요":"시험지 추가를 눌러 파일을 넣어 주세요"):L.bad?"질문 개수를 고쳐 주세요":""}
+ $("sWhy").textContent=RUNNING?"":byDocs()?"문서로 질문 만들기는 준비 중이에요":!api?"marker ui 창에서만 시작할 수 있어요":!key?"OpenAI 키를 먼저 넣어 주세요":!b?"봇 추가를 눌러 봇을 넣어 주세요":!q?(qSets().length?"시험지를 골라 주세요":"시험지 추가를 눌러 파일을 넣어 주세요"):L.bad?"질문 개수를 고쳐 주세요":""}
 /* 응답 대기: 파일에 값이 없으면 기본(240초)을 보이고, 검사를 시작할 때 적는다. 예시 봇은 못 고쳐서 실제 값(없으면 120초)만 보인다 */
 const WAITS=[30,60,120,240,600],WAIT0=240;let WAITB="";
 function waitFill(b){const el=$("sWait"),v=b?b.timeoutSec||(b.example?120:WAIT0):WAIT0,key=b?b.full+"|"+v:"";if(el.options.length&&WAITB===key)return;WAITB=key;
@@ -1559,7 +1573,7 @@ $("qdL").addEventListener("change",e=>{const v=e.target.value;e.target.checked?Q
 async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$("sMsg");if(!api||RUNNING||byDocs())return;
  if(!await pfSave()){M.className="smsg bad";M.textContent="봇 설명서를 저장하지 못해서 시작하지 않았어요";return}
  if(!await waitSave()){$("conn").open=true;M.className="smsg bad";M.textContent="응답 대기를 저장하지 못해서 시작하지 않았어요";return}
- const r=await api.start_check({full:(pfBot()||{}).full,questions:$("sQ").value,judge:$("sJudge").value,limit:limFill().n,clarify:$("sClar").checked});
+ const r=await api.start_check({full:(pfBot()||{}).full,questions:$("sQ").value,limit:limFill().n,clarify:$("sClar").checked});
  if(!r.ok){M.className="smsg bad";M.textContent=r.error;return}
  if(r.bots)botSet(r.bots,(pfBot()||{}).full);if(r.sets)DATA.questionSets=r.sets;RUNNING=true;setupFill();M.className="smsg";M.textContent="검사 중 · "+r.outDir;$("sLog").textContent="";LIVE=null;location.hash="live";
  const tick=async()=>{const st=await api.check_status();$("sLog").textContent=st.lines.join("\n");if(st.running||!st.hasResult)liveDraw(st);
@@ -1571,7 +1585,7 @@ async function startCheck(){const api=window.pywebview&&window.pywebview.api,M=$
   M.textContent="끝났어요"+(st.code?" · 중간에 멈춰서 받은 답까지만 채점했어요":"")+"";liveDraw(st)};
  tick()}
 addEventListener("pywebviewready",()=>{if(DATA&&DATA.setup)setupView()});
-["sBot","sJudge","sQ","sLim","sClar"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sQ"){$("sQh").innerHTML="";$("sQh").classList.remove("bad")}setupFill()}));
+["sBot","sQ","sLim","sClar"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sQ"){$("sQh").innerHTML="";$("sQh").classList.remove("bad")}setupFill()}));
 /* 시험지 고르기: 시험지 화면과 같은 목록(DATA.questionSets). 이름이 같은 게 둘이면 경로로 구분한다. 고른 경로는 숨긴 칸(sQ)에 */
 const qSets=()=>DATA.questionSets||[],qTxt=()=>{const S=qSets();return S.map(s=>(S.filter(x=>x.name===s.name).length>1?s.path:s.name)+" · 질문 "+s.n+"개")},qAt=()=>qSets().findIndex(s=>s.path===$("sQ").value);
 function qBtn(){const k=qAt(),n=qSets().length;$("sQT").textContent=k>=0?qTxt()[k]:$("sQ").value||(n?"시험지를 골라 주세요":"아직 시험지가 없어요");$("sQB").title=$("sQ").value;$("sQB").disabled=!n}
@@ -1619,7 +1633,7 @@ function limFill(){const el=$("sLim"),h=$("sLimH"),q=$("sQ").value.trim(),s=(DAT
  h.textContent=bad?"1 이상의 숫자로 적어 주세요. 비워 두면 전체를 물어요":!k?"비워 두면 전체를 물어요":max&&k>max?"이 파일에는 "+max+"문항만 있어서 전부 물어요":all?"전부 물어요":"앞에서부터 "+k+"문항만 물어요";
  return{n:bad||all?"":String(k),bad}}
 if(DATA){if(DATA.runs.length)loadRun(0);runsTable();$("mRuns").textContent=DATA.runs.length;
- $("mKey").innerHTML=DATA.keys.OPENAI_API_KEY?'<span class="ok">설정됨 ✓</span>':'<span style="color:var(--mute)">없음</span>';
+ keyMark();
  $("sbF").textContent=[DATA.runs[0]&&DATA.runs[0].file,DATA.answersFile,DATA.labelsFile].filter(Boolean).join(" · ");$("sbE").textContent="marker ui "+location.host;$("sbV").textContent="v"+DATA.about.version;$("mDir").textContent=DATA.about.folder;$("mDir").title=DATA.about.base;$("mdot").hidden=true;
  if(!location.hash)location.hash=DATA.runs.length?"results":"checks";route()}
 else{document.querySelector(".main").innerHTML='<section class="wrap"><div class="todo"><h1>결과 파일이 없어요</h1><p>uv run python -m ui.dashboard &lt;판정.jsonl&gt; --answers &lt;답.jsonl&gt;</p></div></section>'}

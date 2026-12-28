@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -315,16 +316,6 @@ def guess_version(path: Path) -> str:
             return version
     head = path.stem.split("_")[0]
     return head if head[:1] == "m" else "?"
-
-
-# 새 검사의 채점기 칸 아래에 보일 설명. 이름은 report.JUDGE_NAMES (리포트와 같이 씀)
-JUDGE_NOTES = {
-    "m0": "무료, 키 없이 돼요. 숫자와 단어만 맞춰 봐요.",
-    "m2": "AI가 뜻까지 보고 채점해요. OpenAI 키가 필요해요.",
-}
-# 고르는 목록에서 이름 옆에 붙는 한마디
-JUDGE_HINTS = {"m0": "글자와 숫자만 비교, 무료", "m2": "뜻까지 비교"}
-HIDDEN_JUDGES = {"m1"}  # 새로 고를 때만 숨김. 예전 결과는 그대로 열린다
 
 
 def _places():
@@ -731,29 +722,21 @@ def _picked_bot(bots: list[dict], opts: dict) -> dict:
 
 
 def setup_options(bots_dir=None) -> dict:
-    """새 검사 화면(#235)에 넣는 값: 봇 목록 · 고를 수 있는 채점기 · 기본 모델 (marker run과 같은 값)."""
+    """새 검사 화면(#235)에 넣는 값: 봇 목록 · 최종 채점기 · 모델 (marker run의 기본값).
+
+    채점기는 고르게 하지 않는다 (#355). judges는 예전 결과의 채점기 이름을 보여 줄 때만 쓴다.
+    """
     from pipeline.run import (
         DEFAULT_EFFORT,
         DEFAULT_JUDGE,
         DEFAULT_MODEL,
         JUDGES,
-        LLM_JUDGES,
     )
 
     return {
         "bots": bot_options(bots_dir),
-        "judges": [
-            {
-                "name": n,
-                "label": JUDGE_NAMES.get(n, n),
-                "note": JUDGE_NOTES.get(n, ""),
-                "hint": JUDGE_HINTS.get(n, ""),
-                "hidden": n in HIDDEN_JUDGES,
-            }
-            for n in JUDGES
-        ],
+        "judges": [{"name": n, "label": JUDGE_NAMES.get(n, n)} for n in JUDGES],
         "defaultJudge": DEFAULT_JUDGE,
-        "llmJudges": sorted(LLM_JUDGES),
         "model": DEFAULT_MODEL,
         "effort": DEFAULT_EFFORT,
         "command": _places().command,  # 레포 uv run marker, 설치본 marker
@@ -1427,7 +1410,8 @@ def render(data: dict) -> str:
 class CheckRunner:
     """새 검사 화면의 "검사 시작" (#237): marker run(pipeline.run)을 따로 띄우고 진행 줄을 모은다.
 
-    셸을 거치지 않고 인자 목록으로만 부른다. 봇은 봇 목록에 있는 파일만, 채점기는 JUDGES 이름만 받는다.
+    셸을 거치지 않고 인자 목록으로만 부른다. 봇은 봇 목록에 있는 파일만 받는다.
+    채점기는 화면이 보내지 않고 늘 marker run의 기본값이다 (#355). judge는 테스트에서 규칙 채점을 돌릴 때만 넘긴다.
     """
 
     def __init__(self, bots_dir=None, runs_dir: Path | None = None, here=None):
@@ -1446,7 +1430,7 @@ class CheckRunner:
 
     def command(self, opts: dict) -> tuple[list[str], Path]:
         """화면에서 고른 값 → (실행할 명령, 결과 폴더). 값이 이상하면 ValueError(화면에 보일 문구)."""
-        from pipeline.run import JUDGES, default_out_dir
+        from pipeline.run import DEFAULT_JUDGE, JUDGES, LLM_JUDGES, default_out_dir
 
         bots = bot_options(self.bots_dir, self.here.base)
         bot = _picked_bot(bots, opts)
@@ -1460,9 +1444,14 @@ class CheckRunner:
             )  # 레포면 레포 맨 위, 설치본이면 지금 폴더 기준
         if not questions.is_file():
             raise ValueError(f"질문 파일이 없어요: {q}")
-        judge = opts.get("judge")
+        judge = opts.get("judge") or DEFAULT_JUDGE
         if judge not in JUDGES:
             raise ValueError(f"모르는 채점 방식이에요: {judge}")
+        clarify = opts.get("clarify") is True
+        if (judge in LLM_JUDGES or clarify) and not os.environ.get("OPENAI_API_KEY"):
+            raise ValueError(
+                "OpenAI 키를 먼저 넣어 주세요 (옵션 → 모델 → API 키). 채점에 필요해요"
+            )
         bot_file = Path(bot["full"])
         out_dir = default_out_dir(bot, datetime.now())
         if self.runs_dir != out_dir.parent:
@@ -1486,11 +1475,7 @@ class CheckRunner:
             if not limit.isdigit() or int(limit) < 1:
                 raise ValueError("앞에서 몇 개만은 1 이상의 숫자예요")
             cmd += ["--limit", limit]
-        if opts.get("clarify") is True:
-            if not os.environ.get("OPENAI_API_KEY"):
-                raise ValueError(
-                    "되묻기를 켜려면 .env에 OPENAI_API_KEY가 필요해요. 넣은 뒤 이 창을 다시 열어 주세요"
-                )
+        if clarify:
             cmd.append("--clarify")
         try:
             rows = _read_rows(questions)
@@ -1884,6 +1869,46 @@ def trash_run(verdicts: Path) -> Path:
     return to
 
 
+OPENAI_KEY = re.compile(r"sk-[A-Za-z0-9_\-]{16,390}")
+
+
+def save_key(value, env_file: Path) -> dict:
+    """옵션 창의 "API 키": .env의 OPENAI_API_KEY 줄만 바꾸고 이 창에도 바로 쓴다 (#355).
+
+    다른 줄은 그대로 둔다. 키 값은 돌려주는 값 · 오류 문구에 넣지 않는다.
+    """
+    key = str(value or "").strip()
+    if not OPENAI_KEY.fullmatch(key):
+        return {"ok": False, "error": "OpenAI 키 모양이 아니에요. sk-로 시작해요"}
+    env_file = env_file.resolve()  # 바로가기(링크)면 진짜 파일을 고친다
+    tmp = None
+    try:
+        old = env_file.read_bytes().decode("utf-8-sig") if env_file.is_file() else ""
+        end = "\r\n" if "\r\n" in old else "\n"
+        line, rows, done = f"OPENAI_API_KEY={key}", [], False
+        for row in old.splitlines():
+            if re.match(r"\s*(export\s+)?OPENAI_API_KEY\s*=", row):
+                if done:
+                    continue  # 같은 이름이 또 있으면 뒤의 것이 이겨서, 하나만 남긴다
+                row, done = line, True
+            rows.append(row)
+        if not done:
+            rows.append(line)
+        # 임시 파일에 다 쓴 뒤 바꿔 끼운다. 중간에 꺼져도 원래 .env가 남는다
+        fd, tmp = tempfile.mkstemp(prefix=".env.", dir=env_file.parent)
+        with os.fdopen(fd, "wb") as f:
+            f.write((end.join(rows) + end).encode("utf-8"))
+        os.replace(tmp, env_file)
+        tmp = None
+    except (OSError, UnicodeDecodeError):
+        return {"ok": False, "error": ".env 파일에 저장하지 못했어요"}
+    finally:
+        if tmp:
+            Path(tmp).unlink(missing_ok=True)
+    os.environ["OPENAI_API_KEY"] = key
+    return {"ok": True}
+
+
 class WindowApi:
     """화면의 제목줄 버튼 · 새 검사가 부르는 것 (pywebview js_api). 밑줄로 시작하는 이름은 화면에 안 열림."""
 
@@ -1962,6 +1987,9 @@ class WindowApi:
 
     def save_look(self, look):
         return save_look(look)
+
+    def save_key(self, value):
+        return save_key(value, self._runner.here.env_file)
 
     def save_profile(self, full, profile):
         r = self._runner
