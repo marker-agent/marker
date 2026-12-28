@@ -35,10 +35,14 @@
 | `bot_unreachable` | 502 | 봇 주소에 연결하지 못함 |
 | `documents_required` | 400 | 문서 없이 질문을 만들려고 함 |
 | `nothing_to_judge` | 400 | 문서도 정답도 없이 평가를 시작하려고 함 |
-| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함 |
+| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함. **서버에는 아직 없어요** (아래 "문서 목록") |
 | `no_documents_not_confirmed` | 409 | 문서 없이 시작하는데 사용자가 확인하지 않음 |
 | `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
+| `document_not_found` | 404 | 그 id의 문서가 없음 |
+| `document_already_exists` | 409 | 같은 프로젝트에 같은 파일이 이미 있음 |
+| `unsupported_file_type` | 400 | 올린 파일이 PDF가 아님 |
+| `storage_unavailable` | 503 | 서버 디스크에 파일을 쓰지 못함 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
 | `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
 | `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
@@ -64,7 +68,7 @@
 | POST | `/api/projects/{projectId}/bots` | bot | 봇 등록 | 먼저 |
 | GET | `/api/projects/{projectId}/bots` | bot | 봇 목록 | 먼저 |
 | POST | `/api/bots/{botId}/test` | (저장 안 함) | 연결 시험: 질문 하나를 보내고 받은 답을 그대로 보여 줌 | 먼저 |
-| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (파일 · URL) → `202` | 먼저 |
+| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (지금은 PDF 파일만, URL은 나중) → `202` (아래 "문서 올리기") | 먼저 |
 | GET | `/api/projects/{projectId}/documents` | document | 문서 목록. 문서가 없으면 경고창을 띄우는 데 써요 | 먼저 |
 | GET | `/api/documents/{documentId}` | document, chunk | 문서 하나의 처리 상태. 아래 "문서 목록"의 한 줄과 같은 칸 | 먼저 |
 | DELETE | `/api/documents/{documentId}` | document, chunk, question_set, run | 문서 지우기. 그 문서로 만든 시험지와 평가도 같이 지워요 (아래 "문서 지우기") | 먼저 |
@@ -141,17 +145,24 @@
 - 키 값은 받지도 저장하지도 않아요. `${이름}`만 저장하고 실제 값은 서버 `.env`에 둬요.
 - `connector`: `http` · `web`(웹 위젯) · `adb`(앱). 지금은 `http`만 돼요.
 
+### 문서 올리기 `POST /api/projects/{projectId}/documents`
+
+- 폼 칸 `file`에 PDF 파일 하나를 보내요. 돌려주는 모양은 아래 "문서 목록"의 한 줄과 같아요 (`status`는 `queued`).
+- 지금은 PDF만, 하나에 50MB까지예요. PDF가 아니면 `400 unsupported_file_type`, 50MB를 넘으면 `400 file_too_large`예요.
+- 같은 프로젝트에 같은 파일이 이미 있으면 `409 document_already_exists`예요. 그 문서가 `failed`면 `409` 대신 같은 `documentId`로 처음부터 다시 처리해요 (`202`).
+- URL로 올리기는 나중에 만들어요. 내부망 주소를 막는 일(#275)이 먼저예요.
+
 ### 문서 목록 `GET /api/projects/{projectId}/documents`
 
 ```json
-[ { "documentId": 1, "filename": "약관.pdf", "pages": 24, "status": "done", "chunks": 38, "chunksDone": 38 },
-  { "documentId": 2, "filename": "상품설명서.pdf", "pages": 100, "status": "running", "chunks": 158, "chunksDone": 60 } ]
+[ { "documentId": 1, "filename": "약관.pdf", "pages": 24, "status": "done", "chunks": 38, "chunksDone": 0 },
+  { "documentId": 2, "filename": "상품설명서.pdf", "pages": null, "status": "running", "chunks": null, "chunksDone": 0 } ]
 ```
 
-- 문서는 **올릴 때 한 번만** 처리해요 (글자 읽기 · 자르기 · 임베딩). 평가할 때마다 다시 하지 않아요.
-- 처리는 시간이 걸려요 (PC의 CPU로 재 보니 100쪽에 약 4분, 스캔 문서는 더 걸려요). 화면은 `status`가 `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아요. 그래도 시작 요청이 오면 서버가 `409 documents_not_ready`를 돌려줘요.
-- `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 화면은 이 둘로 "60 / 158"처럼 얼마나 됐는지 보여 줘요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
-- `failed`면 그 문서를 빼거나 다시 올려야 시작할 수 있어요.
+- 문서는 **올릴 때 한 번만** 처리해요. 평가할 때마다 다시 하지 않아요. 지금은 글자 읽기 · 자르기까지 하면 `done`이에요. 임베딩은 꺼 두었고, 최종 채점기를 붙일 때 켤 예정이에요.
+- 처리는 시간이 걸려요. 화면은 `status`로 진행을 보여 줘요. `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아야 해요. 처리 중에 온 시작 요청을 서버가 `409 documents_not_ready`로 막는 것은 아직 없어요.
+- `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 지금은 임베딩을 꺼 두어서 `chunksDone`은 `done`이어도 `0`이에요. 진행 표시에 쓰지 않아요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
+- `failed`면 그 문서를 지우거나 같은 파일을 다시 올려요. 다시 올리면 같은 `documentId`로 다시 처리해요. 글자가 하나도 없는 스캔 PDF는 다시 올려도 `failed`예요.
 
 ### 문서 지우기 `DELETE /api/documents/{documentId}`
 

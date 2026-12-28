@@ -18,10 +18,13 @@ DEFAULT_REDIS_URL = (
 class Settings:
     database_url: str | None  # 없으면 서버는 뜨지만 /health가 503
     redis_url: str  # 작업 큐(RQ)가 쓰는 Redis
+    document_embed: bool = False  # 문서 임베딩 켜기 (.env DOCUMENT_EMBED). 기본은 꺼짐
 
 
 def get_settings() -> Settings:
     return Settings(
         database_url=os.environ.get("DATABASE_URL") or None,
         redis_url=os.environ.get("REDIS_URL") or DEFAULT_REDIS_URL,
+        document_embed=os.environ.get("DOCUMENT_EMBED", "").strip().lower()
+        in ("1", "true", "on"),
     )

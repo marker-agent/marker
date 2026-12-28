@@ -10,11 +10,14 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `worker.py` | 작업 큐 (RQ + Redis `REDIS_URL`). 큐 이름 · 시간 제한 상수, `enqueue_evaluation`, 작업자(`MarkerWorker`, `python -m server.worker`) |
 | `tasks.py` | 작업자가 부르는 함수. `run_evaluation(run_id)`: 평가 하나를 뒤에서 끝까지 · `fail_stale_on_start()`: 오래된 running 정리 |
 | `evaluation.py` | 평가 흐름: DB에서 봇 · 질문 읽기 → 엔진(`agent/`) 실행 → 결과 저장. DB 일과 엔진은 밖에서 넣음 |
+| `documents.py` | 문서 처리 흐름: PDF 읽기 → 자르기 → 저장, 임베딩(따로, 기본 꺼짐). 원본을 두는 폴더(`UPLOAD_DIR`) · 조각 번호 |
+| `documents_db.py` | document · chunk · chunk_embedding SQL, 문서 지우는 순서 (API와 작업자가 같이 씀) |
 | `engine.py` | 엔진(`agent/pipeline/run.py`의 `run_pipeline`)을 고치지 않고 불러 씀. 지원 채점기 버전(`m0`) |
 | `convert.py` | DB 줄 ↔ 엔진 모양 바꾸기 (순수 함수) |
 | `runs_db.py` | run · judge_run · turn · verdict SQL (API와 작업자가 같이 씀) |
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
 | `routes/bots.py` | 프로젝트 · 봇 등록 · 봇 목록 · 연결 시험 (아래 "봇 등록") |
+| `routes/documents.py` | 문서 올리기 · 목록 · 상태 · 지우기 (아래 "문서") |
 | `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
 | `routes/results.py` | 결과 보기 (읽기만): 리포트 · 문항 상세 · 질문마다 상태 · 지난 채점 · 비교 (아래 "결과 보기") |
 | `results_db.py` | 결과 보기 SQL (읽기만) |
@@ -114,6 +117,42 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 - 한 트랜잭션이라 하나라도 틀리면 아무것도 안 들어가요. 파일은 하나에 5MB까지 (`MAX_FILE_BYTES`)
 - 400 `invalid_jsonl`(몇 번째 줄) · `invalid_question` · `duplicate_question_id` · `question_key_mismatch` · `file_too_large` · `source_chunk_not_found`, 404 `project_not_found`, 409 `question_set_name_taken`
 - 사람이 올린 시험지는 문서와 잇지 않아요 (`question_set_document`는 질문 만들기에서만)
+
+## 문서
+
+모양은 [docs/api.md](../docs/api.md) "문서 목록" · "문서 지우기"를 따라요. [010 SQL](sql/010_document_progress.sql)의 칸을 써요 (AWS DB 반영 완료 2026-12-24). 로컬 DB를 따로 쓰면 010까지 돌려야 해요.
+
+| API | 무엇 |
+| --- | --- |
+| `POST /api/projects/{projectId}/documents` | `multipart/form-data`의 `file` (PDF, 50MB까지) → `202`와 문서 한 줄 |
+| `GET /api/projects/{projectId}/documents` | 문서 목록 (올린 순서) |
+| `GET /api/documents/{documentId}` | 문서 하나의 처리 상태 |
+| `DELETE /api/documents/{documentId}` | 같이 지워질 것이 있으면 `409 delete_not_confirmed` + `willDelete`, `?confirm=true`면 지우고 `204` |
+
+작업자 켜기 (평가 작업자와 따로예요. 큐 이름 `marker-documents`):
+
+- 도커: `docker compose up --build document-worker` (임베딩 부품은 안 들어가요, 약 1.8GB)
+- 리눅스 · 맥에서 직접: `uv run --extra pymupdf python -m server.worker documents`
+- 원본은 `data/uploads/{documentId}.pdf`에 둬요 (git에 안 올라감). **API 서버와 문서 작업자가 같은 폴더를 봐야 해요.** 리눅스에서는 도커가 이 폴더를 root 것으로 만들지 않게 먼저 `mkdir -p data/uploads`를 해요.
+
+처리 흐름: `queued` → `running` → 쪽마다 읽기 → 자른 조각 저장 → `done`. 임베딩을 안 해서 `chunksDone`은 0이에요.
+
+- 조각은 근거 검색(`agent/evidence/`)이 임베딩하는 조각과 똑같아요 (자르는 크기 · 겹침을 거기서 불러 씀, 테스트로 확인).
+- 실패하면 `failed`이고 이유는 `document.fail_reason`에 있어요: `no_text`(스캔한 PDF) · `file_missing` · `queue_unavailable` · `worker_killed`(메모리 부족 등) · `stale_running`(2시간 10분 넘게 `running`) · `read_failed: 에러 종류`처럼 단계와 종류.
+- 같은 파일이 이미 있으면 `409 document_already_exists`. 그 문서가 `failed`면 같은 `documentId`로 처음부터 다시 처리해요.
+- 일부 쪽만 스캔이면 글자가 있는 쪽만 조각이 되고 `done`이에요 (OCR은 #221).
+- 에러: 400 `invalid_request` · `unsupported_file_type` · `file_too_large`, 404 `project_not_found` · `document_not_found`, 409 `run_in_progress`, 503 `db_unavailable` · `queue_unavailable` · `storage_unavailable`(디스크에 못 씀)
+- 아직 안 하는 것: URL로 올리기(#275 먼저), 평가 시작 때 `409 documents_not_ready`.
+
+### 문서 임베딩 (기본 꺼짐, 최종 채점기를 붙일 때 켬)
+
+켜는 곳은 `.env`의 `DOCUMENT_EMBED=1` 하나예요. 끄려면 비워요. 적은 뒤 문서 작업자를 다시 만들어 켜요: `docker compose up --build document-worker` (이때만 torch가 이미지에 들어가요. 직접 켜면 `--extra embed`도 붙여요).
+
+- 따로 도는 작업이에요 (큐 `marker-embeddings`). 문서가 `done`이 된 뒤에 들어가고, 같은 작업자가 읽을 문서가 없을 때 해요.
+- 작업자가 켜질 때 `done`인 문서 중 벡터가 빈 것을 모두 찾아 채워요. 있는 벡터는 건너뛰어서 여러 번 돌려도 겹치지 않아요.
+- 실패하거나 메모리가 모자라 죽어도 문서는 `done`, 조각도 그대로예요. 이유는 RQ 실패 기록에 있고, 작업자를 다시 켜면 남은 것만 이어서 해요.
+- 모델은 `agent/evidence/embed.py`의 기본값(`dragonkue/BGE-m3-ko`)이에요. 처음 한 번 약 2.2GB를 받아 `hf-cache`에 둬요.
+- 잰 값 (12/24, 유능한 PC의 리눅스 컨테이너, CPU 2개, 16개씩): 500자 글 조각은 최대 2.4GB · 100조각에 약 80초, 기호 · 숫자가 빽빽한 조각은 최대 2.5GB · 약 180초. AWS에서는 아직 안 쟀어요.
 
 ## 결과 보기 (읽기만)
 
