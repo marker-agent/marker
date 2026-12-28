@@ -1,6 +1,7 @@
 """Jev (TypeSafe AI) Decision API 연결 — 보기 중에서 확률과 함께 고르기 (docs/jev.md).
 
-AIML API: POST https://api.aimlapi.com/v1/decisions, 모델 typesafe/jev-1.14 (버전 고정 권장)
+TypeSafe API: POST https://api.typesafe.ai/v1/systemone, 모델 jev-1.14.0 (버전 고정. jev-latest는 바뀔 수 있음)
+예전 AIML 주소(api.aimlapi.com/v1/decisions, typesafe/jev-1.14)는 12/28부터 안 씀. 주소 · 모델은 JEV_URL · JEV_MODEL로 바꿀 수 있음
   {"model", "state", "questions": {"next": {"type": "choice", "instructions", "criteria": {보기: 설명}}}}
   → answers.next = {choice, confidence, probabilities}
 보기는 호출마다 정할 수 있고(1~255개), 글은 쓰지 못한다. 키는 .env의 JEV_API_KEY (값은 커밋 · 로그에 남기지 않음).
@@ -16,8 +17,8 @@ import json
 import os
 import urllib.request
 
-URL = "https://api.aimlapi.com/v1/decisions"
-MODEL = "typesafe/jev-1.14"
+URL = os.environ.get("JEV_URL", "https://api.typesafe.ai/v1/systemone")
+MODEL = os.environ.get("JEV_MODEL", "jev-1.14.0")
 
 
 class JevDecider:

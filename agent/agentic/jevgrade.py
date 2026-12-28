@@ -45,12 +45,21 @@ def state_text(question: str, c: dict, answer: str, clarified: str | None) -> st
 
 
 class JevGrader:
-    def __init__(self, decider=None, threshold: float = THRESHOLD, shadow: bool = True):
+    def __init__(
+        self,
+        decider=None,
+        threshold: float = THRESHOLD,
+        shadow: bool = True,
+        trust_wrong: bool = True,
+    ):
+        """trust_wrong=False: Jev가 확신해도 '틀림'은 LLM으로 넘김 (12/28 보험 사이클: 확신 0.9 이상 '틀림' 2개가
+        모두 맞은 답이었음 — 의도한 답보다 자세하거나 문서 속 다른 사실을 덧붙인 답). '맞음'만 바로 확정."""
         if decider is None:
             from agentic.jev import JevDecider
 
             decider = JevDecider()
         self.decider, self.threshold, self.shadow = decider, threshold, shadow
+        self.trust_wrong = trust_wrong
 
     def judge(self, question: str, c: dict, answer: str, clarified: str | None) -> dict:
         """→ {choice, confidence, verdict, decision, confident} 또는 실패 시 {error}."""
@@ -66,7 +75,9 @@ class JevGrader:
             "confidence": round(conf, 4),
             "verdict": verdict,
             "decision": OK if verdict == "grounded" else WRONG,
-            "confident": verdict is not None and conf >= self.threshold,
+            "confident": verdict is not None
+            and conf >= self.threshold
+            and (self.trust_wrong or verdict == "grounded"),
         }
 
 
@@ -82,8 +93,10 @@ def apply(jv: dict, llm_v: dict | None) -> dict:
             "jev": jv,
         }
         if llm_v is not None:
+            # a · b(주장 단위 claims) · clash도 남김: 근거 충실성 · 완전성 지표가 Jev 판정 문항에서도 계산되게 (12/28)
             out["llm"] = {
-                k: llm_v.get(k) for k in ("verdict", "decision", "cause", "intent")
+                k: llm_v.get(k)
+                for k in ("verdict", "decision", "cause", "intent", "a", "b", "clash")
             }
             out["jevAgree"] = (llm_v.get("decision") == OK) == (jv["decision"] == OK)
         return out
