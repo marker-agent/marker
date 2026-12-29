@@ -160,6 +160,38 @@ def test_확실은_본_글을_전부_주는_봇만_거절은_늘_추정():
         assert go(chat, a, v, full_sources=full)["sure"] is sure
 
 
+def test_확인이_안_된_것이_있으면_확실이라고_하지_않음():
+    for sources in (
+        [(5, OTHER), (6, "")],  # 글이 빠진 근거
+        [(5, OTHER), (6, "앱 말고 창구는 3천 원")],  # 정답 값이 다른 쪽에 있음
+        [],
+    ):
+        a, v = case(sources=sources)
+        chat = FakeChat(open_(), finish("not_found", RULE))
+        r = go(chat, a, v, full_sources=True)
+        assert (r["cause"], r["sure"]) == ("not_found", False)
+    # 정답 쪽이 아닌 글을 증거로 대면 추정
+    a, v = case(sources=[(5, OTHER)])
+    r = go(FakeChat(finish("misused", OTHER)), a, v, full_sources=True)
+    assert (r["cause"], r["sure"]) == ("misused", False)
+    a, v = case(sources=[(7, RULE)])
+    r = go(FakeChat(finish("misused", RULE)), a, v, full_sources=True)
+    assert (r["cause"], r["sure"]) == ("misused", True)
+
+
+def test_함정_질문은_종류로만_알려_줌():
+    for kind, gold, pages in (
+        ("trap", "나와 있지 않아요", "없음"),
+        ("short", "", "모름"),
+    ):
+        a, v = case(sources=[(5, OTHER)], pages=())
+        a |= {"type": kind, "gold_answer": gold}
+        chat = FakeChat(finish("unknown"))
+        go(chat, a, v)
+        assert ("문서에 답이 없는 질문" in chat.seen[0]) is (kind == "trap")
+        assert f"<gold_pages>{pages}</gold_pages>" in chat.seen[0]
+
+
 # ── 한도 ──────────────────────────────────────────────────────
 
 

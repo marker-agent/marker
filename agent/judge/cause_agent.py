@@ -13,8 +13,9 @@ LLM이 행동 하나를 고르고 → 코드가 해 주고 → 결과를 보고 
 
 next는 done(끝) 또는 human(원인을 못 찾음 · 판정이 이상함)이다.
 
-sure는 봇이 본 글을 전부 주는 봇(full_sources)의 not_found · misused일 때만 True다. 거절(missed)은 1단계처럼 늘
-추정이고, 나머지 원인은 "없다"를 증명할 수 없어 늘 추정이다.
+sure는 봇이 본 글을 전부 주는 봇(full_sources)의 not_found · misused이고, 증거 문장이 정답 쪽에 있을 때만 True다.
+not_found는 본 글이 빠진 근거가 없고 정답 값이 본 글에 안 보여야 한다. 거절(missed)은 1단계처럼 늘 추정이고,
+나머지 원인은 "없다"를 증명할 수 없어 늘 추정이다.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from evidence.index import EvidenceIndex, char2, chunk_id
 from evidence.split import split_text
 from prompts import load
 
-from judge.cause import _name, _page
+from judge.cause import _name, _page, _same_doc, _values_seen
 from judge.expected import _norm
 
 PROMPTS = {"cause.agent": "v1.0"}
@@ -99,7 +100,9 @@ class _Case:
         doc = _name(answer.get("gold_source"))
         wanted = set(first["goldPages"])
         self.gold = [
-            p for p in index.pages if _name(p["source"]) == doc and p["page"] in wanted
+            p
+            for p in index.pages
+            if _same_doc(_name(p["source"]), doc) and p["page"] in wanted
         ]
         self.seen = "\n".join(s.get("text") or "" for s in answer.get("sources") or [])
         self.opened: list[str] = []  # 에이전트에게 실제로 보여 준 원문
@@ -117,10 +120,16 @@ class _Case:
 
     def messages(self, left: int) -> list[dict]:
         a = self.answer
-        pages = ", ".join(chunk_id(p) for p in self.gold) or "없음"
+        pages = ", ".join(chunk_id(p) for p in self.gold) or "모름"
+        gold = a.get("gold_answer") or "(안 적혀 있음)"
+        if a.get("type") == "trap":
+            pages, gold = (
+                "없음",
+                "(문서에 답이 없는 질문) " + (a.get("gold_answer") or ""),
+            )
         parts = [
             _data("question", a.get("question")),
-            _data("gold_answer", a.get("gold_answer") or "(문서에 답이 없는 질문)"),
+            _data("gold_answer", gold),
             _data("bot_answer", a.get("answer") or "(답 없음)"),
             _data(
                 "verdict", f"{self.verdict['verdict']}: {self.verdict.get('reason')}"
@@ -206,16 +215,32 @@ class _Case:
             return "quote가 봇이 본 글에 있어 못 찾은 것이 아닙니다."
         return None
 
-    def result(self, cause: str, quote: str, why: str, doubt: bool) -> dict:
-        sure = (
-            self.full
-            and cause in ("not_found", "misused")
-            and self.verdict["verdict"] != "missed"
+    def _sure(self, cause: str, quote: str) -> bool:
+        """확실이라고 할 수 있나. 하나라도 확인이 안 되면 추정."""
+        if not self.full or self.verdict["verdict"] == "missed":
+            return False
+        if not any(_has(quote, p["text"]) for p in self.gold):
+            return False
+        if cause == "misused":
+            return True
+        sources = self.answer.get("sources") or []
+        values = _values_seen(
+            self.answer.get("gold_answer") or "",
+            self.answer.get("question") or "",
+            self.seen,
         )
+        return (
+            cause == "not_found"
+            and bool(sources)
+            and all((s.get("text") or "").strip() for s in sources)
+            and values not in ("all", "some")
+        )
+
+    def result(self, cause: str, quote: str, why: str, doubt: bool) -> dict:
         return {
             **self.first,
             "cause": cause,
-            "sure": sure,
+            "sure": self._sure(cause, quote),
             "next": "human" if doubt or cause == "unknown" else "done",
             "reason": why,
             "by": "agent",

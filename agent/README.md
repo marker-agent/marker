@@ -220,6 +220,8 @@ uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../d
 1. `judge/cause.py`: 정답 쪽과 봇이 본 글을 코드로 비교해요 (AI 안 부름). 분명하면 여기서 끝나요.
 2. `judge/cause_agent.py`: 애매한 답만 에이전트가 조사해요. 원문 찾기 · 쪽 열기 · 봇이 본 글 보기 · 정답 원문을 주고 다시 묻기 중에서 스스로 골라요 (답 하나에 최대 5번, 다시 묻기는 1번). 증거 문장이 있어야 할 자리에 정말 있는지는 코드가 확인하고, 못 찾으면 `unknown`으로 끝내요.
 
+답 파일에 `type`이 있어야 함정 질문(`trap`)인지 알 수 있어요. 없으면 정답 쪽이 빈 질문은 `unknown`으로 두고 에이전트에 넘겨요.
+
 ```bash
 uv run python -m judge.run_cause --answers <답> --verdicts <판정> --out ../data/cause.jsonl                # 1단계만
 uv run python -m judge.run_cause --answers <답> --verdicts <판정> --out ../data/cause.jsonl --pdf <문서 폴더> \
