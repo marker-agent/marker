@@ -514,5 +514,21 @@
   "result": "팀 시험지 찾을 수 있는 사실 96.8% (PyMuPDF 100%, OCR 오타). 올거나이즈 그림 문항은 RapidOCR + nano 덧붙이기로 87.7%",
   "file": "exp.page-ocr-vlm.v1.0.txt",
   "loadedBy": null
+ },
+ {
+  "id": "cause.agent.v1.0",
+  "name": "cause.agent",
+  "version": "v1.0",
+  "group": "원인 분석",
+  "where": "왜 틀렸나 2단계 에이전트 시스템 프롬프트 (judge/cause_agent.py)",
+  "status": "사용 중 (실험, #358)",
+  "date": "12/29",
+  "source": null,
+  "parent": null,
+  "change": "처음 만듦. 원인 6개 · 행동 5개 · 증거 문장을 글자 그대로 옮기게 함",
+  "why": "코드만으로 원인을 못 정한 답을 에이전트가 조사 (#358)",
+  "result": "",
+  "file": "cause.agent.v1.0.txt",
+  "loadedBy": "agent/judge/cause_agent.py SYSTEM"
  }
 ]
