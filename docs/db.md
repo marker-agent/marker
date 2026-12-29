@@ -28,8 +28,8 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 | --- | --- |
 | `project` | 평가 한 건을 담는 묶음 (봇 · 문서 · 시험지). 사람마다, 평가 건마다 다름 |
 | `bot` | 평가할 봇의 한 버전. 이름(`name`) + 버전(`version`)으로 구분. 연결 설정(연결 방식 · 헤더 · 보내는 모양 · 받는 모양)은 `config` JSONB 한 칸에, 키 값은 `${이름}`만 ([003](../server/sql/003_bot_config.sql)) |
-| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음. 처리 상태(`status`)가 `done`이어야 평가에 씀 |
-| `chunk` | MARKER가 직접 자른 문서 조각 (본문만). 자르는 방법이 바뀌면 `chunk_version`을 올림 |
+| `document` | 근거 원본 문서. 받은 방법(`source_type`)과 내용 해시로 중복을 막음. 처리 상태(`status`)가 `done`이어야 평가에 씀. 실패 이유는 `fail_reason`(짧게, 에러 원문 없음), 작업자가 집은 시각은 `started_at` ([010](../server/sql/010_document_progress.sql)) |
+| `chunk` | MARKER가 직접 자른 문서 조각 (본문만). 자르는 방법이 바뀌면 `chunk_version`을 올림. `paragraph`에는 그 쪽 안에서 몇 번째 조각인지(1부터)를 적음 |
 | `chunk_embedding` | 조각의 임베딩. 모델마다 한 줄 (BM25만 쓰는 조각은 줄 없음) |
 | `question_set` | 시험지. 용도(`split`)는 `tune`(개발용) · `test`(봉인 시험용) |
 | `question_set_document` | 시험지를 어느 문서(여러 개 가능)로 만들었나. 문서를 지울 때 같이 지울 시험지를 찾는 데 씀 ([005](../server/sql/005_kind_status_set_document.sql)) |
@@ -128,7 +128,8 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 - 챗봇 조각은 PK가 `(bot, chunk_version, id, embed_model)`이에요. 봇마다 자르는 방법이 달라 같은 조각 번호도 내용이 달라서 `bot`을 넣었고, 같은 조각을 모델별로 따로 저장할 수 있게 `embed_model`도 넣었어요. 자르는 방법이 바뀌면 `chunk_version`을 2, 3 …으로 올려요. 장르 칸은 없어요 (봇 하나가 장르 하나만 맡아서 `bot`으로 알 수 있어요).
 - 봇은 자기 조각만 검색해요. 검색할 때 `bot` 조건도 꼭 붙여요.
 - MARKER 조각은 **본문(`chunk`)과 임베딩(`chunk_embedding`)을 나눠요** ([002](../server/sql/002_chunk_embedding.sql)). 질문 · 판정 표가 `chunk.id`를 가리키고 있어서 조각 키는 그대로 두고, 임베딩만 모델마다 한 줄씩 넣어요. BM25만 쓰는 조각은 임베딩 줄이 없어요.
-- MARKER 조각 id에는 자르기 번호를 넣어서 겹치지 않게 해요 (예: `doc1-v2-p9-c3`).
+- MARKER 조각 id는 `doc<문서 id>-p<쪽>-c<쪽 안 순서>`예요 (예: `doc1-p9-c3`). 자르는 방법이 바뀌면 2부터 자르기 번호를 넣어서 겹치지 않게 해요 (예: `doc1-v2-p9-c3`).
+- MARKER 조각은 500자(겹침 50)예요. 겹치는 부분이 있어서 조각을 이어 붙여도 쪽 원문이 그대로 나오지 않아요. 쪽 원문이 필요하면 서버에 남겨 둔 원본 PDF를 다시 읽어요.
 
 ## 8. 계정과 권한
 
