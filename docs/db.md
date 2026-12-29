@@ -46,7 +46,7 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 
 | 표 | 뜻 |
 | --- | --- |
-| `chunk` | 챗봇이 답할 때 찾아보는 문서 조각. 문서마다 파일 이름이 달라서 문서 표는 두지 않음. 어느 봇의 조각인지 `bot`에 적음 (봇마다 자르는 방법이 달라서) ([007](../server/sql/007_chatbot_chunk_bot.sql)) |
+| `chunk` | 챗봇이 답할 때 찾아보는 문서 조각. 문서마다 파일 이름이 달라서 문서 표는 두지 않음. 어느 봇의 조각인지 `bot`에 적음 (봇마다 자르는 방법이 달라서) ([007](../server/sql/007_chatbot_chunk_bot.sql)). 조각마다 붙이는 정보는 `meta` JSONB 한 칸에 적고, 없으면 `{}`. 예: `{"company": "A사", "generation": 4, "clause_no": "제4조", "refs": ["제3조", "별표 1"]}` (`generation`은 숫자). 키 이름은 봇끼리 똑같이 맞춤 ([011](../server/sql/011_chunk_meta.sql)) |
 
 ## 4. 이름과 값 규칙
 
