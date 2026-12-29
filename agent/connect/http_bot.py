@@ -249,7 +249,6 @@ def ask(
     env: ${이름}을 찾을 곳 (기본 os.environ, 테스트에서 바꿔 넣음)
     session_id: 같은 대화로 이어 보낼 때 (m4 되묻기). 없으면 한 번만 묻기
     봇 오류(BotError)의 문구에서는 봇 주소 · 헤더 · 키 값을 가린다 (#203: 문구가 화면 · DB까지 감).
-    session_id: 같은 대화로 이어 보낼 때 (m4 되묻기). 없으면 한 번만 묻기
     """
     env = os.environ if env is None else env
     try:
