@@ -84,7 +84,11 @@ def test_여러_쪽_중_일부만_봤으면_빠진_쪽을_적고_넘김():
 
 
 def test_정답_값이_든_글을_봤으면_잘못_씀():
-    r = run(sources=[src(7, "수수료는 3,000원")], gold="3천 원이에요")
+    r = run(
+        question="타행 이체 수수료는 얼마예요?",
+        sources=[src(7, "타행 이체 수수료는 3,000원")],
+        gold="3천 원이에요",
+    )
     assert (r["cause"], r["sure"], r["next"]) == ("misused", True, "done")
 
 
@@ -321,3 +325,43 @@ def test_정답_쪽을_안_적은_질문은_함정이_아니라_모름():
         for v in ("contradiction", "missed"):
             r = run(v, pages=(), type=kind, sources=[src(3)])
             assert (r["cause"], *sure(r)) == ("unknown", *UNSURE)
+
+
+# ── 숫자만 맞춰 보고 확실이라고 하지 않기 (#360 리뷰) ──────────
+
+
+def test_기간을_다르게_적은_글을_봤으면_추정():
+    for text in ("3개월 이내 신청", "석 달 안에 신청", "12주 안에 신청"):
+        r = run(
+            question="보험금은 언제까지 청구해요?",
+            gold="90일",
+            sources=[src(5, text)],
+            full_sources=True,
+        )
+        assert (r["cause"], r["sure"], r["next"]) == ("not_found", False, "agent"), text
+
+
+def test_기간이_아닌_값이나_연도는_다르게_적은_것이_아님():
+    for gold, text in (("3천 원", "3개월 이내 신청"), ("90일", "2026년 개정")):
+        r = run(gold=gold, sources=[src(5, text)], full_sources=True)
+        assert (r["cause"], r["sure"], r["next"]) == ("not_found", True, "done"), gold
+
+
+def test_같은_쪽이라도_다른_조항의_숫자면_추정():
+    r = run(
+        question="해지 환급금은 며칠 안에 받아요?",
+        gold="30일 이내",
+        sources=[src(7, "이의신청은 30일 이내에 할 수 있습니다.")],
+    )
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", False, "agent")
+
+
+def test_숫자마다_질문에_나온_말이_가까이_있어야_확실():
+    question = "해지 환급금은 며칠 안에 얼마를 받아요?"
+    near = "해지 환급금은 30일 이내에 지급합니다."
+    far = "가입 안내입니다. " * 30 + "심사 수수료는 5,000원입니다."
+    gold = "30일 이내, 5천 원"
+    r = run(question=question, gold=gold, sources=[src(7, f"{near} {far}")])
+    assert (r["sure"], r["next"]) == (False, "agent")
+    r = run(question=question, gold=gold, sources=[src(7, f"{near} 5,000원입니다.")])
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", True, "done")

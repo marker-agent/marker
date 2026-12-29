@@ -17,6 +17,8 @@ full_sources: 봇이 근거로 본 글을 **전부, 자르지 않고** 주는 �
 확실이라고 하면 에이전트가 다시 보지 않는다. 그래서 하나라도 확인이 안 되면 추정으로 두고 넘긴다.
 - 근거 조각에 문서 이름 · 쪽 번호 · 글 중 빠진 것이 있음
 - 정답에 맞춰 볼 숫자가 없음, 또는 정답 값 일부가 본 글에 있음
+- 정답이 기간인데 본 글에 다른 단위로 적은 기간이 있음 (90일 ↔ 3개월)
+- 정답 숫자 가까이에 질문에 나온 말이 없음 (같은 쪽의 다른 조항일 수 있음)
 
 문서에 답이 없는 질문(함정)인지는 답의 type으로만 안다. gold_pages는 안 적을 수도 있는 칸이라 비었다고 함정은 아니다.
 
@@ -32,7 +34,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from judge.numbers import missing_values, same_value
+from judge.numbers import VALUE_RE, extract_values, missing_values, same_value
 from judge.rule import clean_gold, strip_list_marks
 
 TARGETS = {"partial", "contradiction", "hallucination", "missed"}
@@ -55,6 +57,17 @@ _ASK_RE = re.compile(
     r"(?:알려|말씀해|골라|선택해|입력해)\s*주(?:세요|십시오|시겠어요|시겠습니까)[\s.!?？]*$"
 )
 _FILE_RE = re.compile(r"\.(?:pdf|hwpx?|docx?|xlsx?|pptx?|txt|md|html?|csv)$", re.I)
+
+# 기간을 적은 말. 네 자리 연도(2026년)는 기간이 아니다
+_SPAN_RE = re.compile(r"(?<![\d.,])\d{1,3}\s*(일|주|개월|달|년|시간|분)")
+_SPAN_WORD_RE = re.compile(
+    r"하루|이틀|사흘|나흘|열흘|보름|일주일|반년|(?:한|두|석|세|넉|네|다섯|여섯)\s?달"
+    r"|[일이삼사오육칠팔구십]+\s?개월"
+)
+# 정답 숫자의 앞뒤 이만큼에서 질문에 나온 말을 찾는다. 조항 제목이 앞에 있어 앞을 더 본다
+_BEFORE, _AFTER = 150, 80
+MIN_WORDS = 2  # 질문에 나온 말이 이만큼은 있어야 같은 이야기로 본다
+_ASKING = {"얼마", "언제", "며칠", "무엇", "어떤", "어떻", "어디", "누가", "몇살"}
 
 
 def _name(source) -> str:
@@ -97,6 +110,33 @@ def _values_seen(gold: str, question: str, text: str) -> str | None:
     absent = missing_values(gold, text)
     lost = sum(any(same_value(v, a) for a in absent) for v in values)
     return "all" if not lost else "none" if lost == len(values) else "some"
+
+
+def _span_reworded(gold: str, text: str) -> bool:
+    """정답이 기간이고, 글에 다른 단위로 적은 기간이 있나. 같은 기간인지는 따지지 않는다 (모르면 추정)."""
+    units = set(_SPAN_RE.findall(clean_gold(gold)))
+    return bool(units) and bool(
+        set(_SPAN_RE.findall(text)) - units or _SPAN_WORD_RE.search(text)
+    )
+
+
+def _about_question(gold: str, question: str, text: str) -> bool:
+    """정답 값마다, 그 값이 적힌 곳 가까이에 질문에 나온 말이 MIN_WORDS개 이상 있나."""
+    text = re.sub(r"\s+", " ", strip_list_marks(text))
+    # 조사가 달라도 맞게 앞 두 글자로 본다 ("환급금은" ↔ "환급금을")
+    words = {w[:2] for w in re.findall(r"[가-힣]{2,}", question)} - _ASKING
+    places = [(m, extract_values(m.group())) for m in VALUE_RE.finditer(text)]
+    return all(
+        any(
+            sum(
+                w in text[max(0, m.start() - _BEFORE) : m.end() + _AFTER] for w in words
+            )
+            >= MIN_WORDS
+            for m, values in places
+            if any(same_value(v, value) for v in values)
+        )
+        for value in missing_values(clean_gold(gold), question)
+    )
 
 
 def _refusal_key(text) -> str:
@@ -209,7 +249,8 @@ def find_cause(
     if missing:
         if len(missing) < len(gold_pages):
             return out("not_found", False, "agent", "정답 쪽 중 일부만 봄")
-        has = _values_seen(gold, question, "\n".join(t for _, _, t in seen))
+        everything = "\n".join(t for _, _, t in seen)
+        has = _values_seen(gold, question, everything)
         if has in ("all", "some"):
             return out(
                 "not_found",
@@ -231,6 +272,13 @@ def find_cause(
                 "agent",
                 "정답 쪽을 안 봤지만 다른 쪽에서 봤는지는 숫자로 확인할 수 없음",
             )
+        if _span_reworded(gold, everything):
+            return out(
+                "not_found",
+                False,
+                "agent",
+                "정답 쪽은 안 봤지만 본 글에 다른 단위로 적은 기간이 있음",
+            )
         sure = full_sources and kind != "missed"
         return out("not_found", sure, "done" if sure else "agent", "정답 쪽을 안 봄")
 
@@ -251,6 +299,13 @@ def find_cause(
     if has == "all" and kind == "missed":
         return out("misused", False, "agent", "정답 값이 든 글을 보고도 거절함")
     if has == "all" and kind != "partial":
+        if not _about_question(gold, question, text):
+            return out(
+                "misused",
+                False,
+                "agent",
+                "정답 값은 봤지만 다른 조항의 숫자일 수 있음",
+            )
         return out("misused", True, "done", "정답 값이 든 글을 보고도 다르게 답함")
     # 숫자로 확인할 수 없거나, 부분: 빠뜨린 내용이 본 글에 있었는지는 숫자만으로 알 수 없음
     return out("misused", False, "agent", "정답 쪽을 봤지만 그 글을 봤는지는 확인 필요")
