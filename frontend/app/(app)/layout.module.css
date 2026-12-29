@@ -1,0 +1,47 @@
+/* 짧은 화면과 긴 화면을 오갈 때 스크롤 막대가 생겼다 없어져도 내용이 옆으로 밀리지 않게 */
+:global(html):has(.desk) {
+  scrollbar-gutter: stable;
+  background: var(--color-desk);
+}
+
+.desk {
+  min-height: 100vh;
+  padding: var(--space-6);
+  display: flex;
+  background: var(--color-desk);
+}
+
+.frame {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border-radius: var(--radius-lg);
+  overflow: clip; /* hidden이면 왼쪽 메뉴의 sticky가 안 먹어요 */
+  background: var(--color-bg) url("/img/app-paper.webp") 0 0 / 1400px auto repeat;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  padding: 30px 36px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--text);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .desk {
+    padding: 0;
+  }
+
+  .frame {
+    flex-direction: column;
+    border-radius: 0;
+  }
+
+  .main {
+    padding: 20px var(--space-4);
+  }
+}

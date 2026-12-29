@@ -1,0 +1,88 @@
+.pager {
+  padding: 8px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-top: 1px solid var(--color-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager button,
+.gap {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  background: none;
+  font-size: var(--text);
+  color: var(--color-ink-muted);
+}
+
+.pager button {
+  cursor: pointer;
+}
+
+.pager button:hover {
+  color: var(--color-ink);
+}
+
+.pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.number span {
+  padding: 5px 3px 2px; /* 위아래를 같게 해서 숫자가 화살표 · 점과 한 줄에 서요 */
+  border-bottom: 3px solid transparent;
+}
+
+/* 지금 쪽: 검정 글자에 형광 밑줄 */
+.pager .number[aria-current] {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.number[aria-current] span {
+  border-color: var(--color-point);
+}
+
+.short {
+  display: none;
+  min-width: 64px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.short b {
+  color: var(--color-ink);
+}
+
+/* 휴대폰과 좁은 자리: ← 2 / 5 → */
+.pager.narrow .number,
+.narrow .gap {
+  display: none;
+}
+
+.narrow .short {
+  display: block;
+}
+
+@media (max-width: 600px) {
+  .pager .number,
+  .pager .gap {
+    display: none;
+  }
+
+  .short {
+    display: block;
+  }
+
+  .pager button {
+    width: 44px;
+    height: 44px;
+  }
+}

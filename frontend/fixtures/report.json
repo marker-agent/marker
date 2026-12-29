@@ -4,12 +4,12 @@
   "markerVersion": "m1",
   "bot": {
     "botId": 2,
-    "name": "demo-bot",
-    "version": "v1-demo"
+    "name": "도서관 안내봇",
+    "version": "v2"
   },
   "questionSet": {
     "questionSetId": 1,
-    "name": "demo-set-1"
+    "name": "도서관 시험지"
   },
   "warnings": [],
   "summary": {
@@ -39,18 +39,18 @@
     },
     {
       "type": "condition",
-      "total": 8,
+      "total": 9,
       "correct": 5,
       "partial": 1,
-      "wrong": 2,
+      "wrong": 3,
       "missed": 0
     },
     {
       "type": "trap",
-      "total": 5,
+      "total": 4,
       "correct": 4,
       "partial": 0,
-      "wrong": 1,
+      "wrong": 0,
       "missed": 0
     },
     {
@@ -67,13 +67,18 @@
       "turnId": 41,
       "questionId": "q08",
       "attempt": 1,
-      "type": "trap",
+      "type": "condition",
       "question": "도서관 노트북은 집에 가져갈 수 있나요?",
       "answer": "네, 노트북은 3일까지 집에 빌려 갈 수 있어요.",
       "grade": "wrong",
       "verdict": "hallucination",
       "reason": "이용 안내에는 노트북을 관내에서만 쓸 수 있다고 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 8,
+          "end": 26
+        }
+      ],
       "expectedAnswer": null,
       "evidence": {
         "chunkId": "doc1-p2-c1",
@@ -96,7 +101,12 @@
       "grade": "wrong",
       "verdict": "contradiction",
       "reason": "이용 안내에는 평일 9시에 연다고 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 3,
+          "end": 6
+        }
+      ],
       "expectedAnswer": "평일 아침 9시에 열어요.",
       "evidence": {
         "chunkId": "doc1-p1-c1",
@@ -142,7 +152,12 @@
       "grade": "wrong",
       "verdict": "hallucination",
       "reason": "문서에는 같은 책으로 사 오거나 책값만큼 낸다고만 적혀 있음",
-      "highlights": [],
+      "highlights": [
+        {
+          "start": 4,
+          "end": 7
+        }
+      ],
       "expectedAnswer": "같은 책을 사서 내거나 책값만큼 내면 돼요.",
       "evidence": {
         "chunkId": "doc1-p4-c1",
@@ -167,7 +182,13 @@
       "reason": "문서에 5권이라고 나와 있는데 모른다고 답함",
       "highlights": [],
       "expectedAnswer": "한 번에 5권까지 빌릴 수 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c2",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "도서는 1인당 한 번에 5권까지 대출할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -184,7 +205,13 @@
       "reason": "문서에 7일 전부터라고 나와 있는데 모른다고 답함",
       "highlights": [],
       "expectedAnswer": "이용일 7일 전부터 예약할 수 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p3-c1",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 3,
+        "text": "스터디룸은 이용일 7일 전부터 예약할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -201,7 +228,13 @@
       "reason": "대출 정지는 맞지만 예약 취소 내용이 빠짐",
       "highlights": [],
       "expectedAnswer": "연체한 날만큼 대출이 정지되고, 걸어 둔 예약도 취소돼요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p4-c2",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 4,
+        "text": "연체 시 연체 일수만큼 대출이 정지되며, 신청한 예약은 취소됩니다."
+      },
       "missingPoints": ["걸어 둔 예약 취소"],
       "clarifyCount": 0,
       "cautions": []
@@ -218,14 +251,20 @@
       "reason": "장소는 맞지만 신분증이 필요하다는 내용이 빠짐",
       "highlights": [],
       "expectedAnswer": "1층 안내 데스크에서 신분증을 보여 주면 만들어 줘요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p1-c3",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "회원증은 1층 안내 데스크에서 신분증 확인 후 발급합니다."
+      },
       "missingPoints": ["신분증 필요"],
       "clarifyCount": 0,
       "cautions": []
     },
     {
       "turnId": 49,
-      "questionId": "q29",
+      "questionId": "q28",
       "attempt": 1,
       "type": "ambiguous",
       "question": "책을 더 오래 빌리고 싶어요.",
@@ -235,7 +274,13 @@
       "reason": "연장은 맞지만 예약이 걸린 책은 연장이 안 된다는 조건이 빠짐",
       "highlights": [],
       "expectedAnswer": "한 번, 7일 연장할 수 있어요. 다른 사람이 예약한 책은 연장할 수 없어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c3",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "대출 기간은 1회에 한해 7일 연장할 수 있습니다. 예약된 도서는 연장할 수 없습니다."
+      },
       "missingPoints": ["예약된 책은 연장 불가"],
       "clarifyCount": 1,
       "cautions": []
@@ -280,7 +325,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "14일이에요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c4",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "대출 기간은 14일입니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -297,7 +348,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "매주 월요일과 공휴일이에요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p1-c4",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "매주 월요일과 공휴일은 휴관합니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -314,7 +371,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "안내 데스크 옆 게시판에 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p3-c3",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 3,
+        "text": "와이파이 비밀번호는 안내 데스크 옆 게시판에서 확인할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -331,7 +394,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "2층이에요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p1-c5",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "어린이 자료실은 2층에 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -348,7 +417,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "흑백 100원이에요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p3-c4",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 3,
+        "text": "복사 요금은 흑백 1장 100원입니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -365,7 +440,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "회원이면 홈페이지에서 빌릴 수 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c5",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "전자책은 회원에 한해 홈페이지에서 대출할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -382,7 +463,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "입구 좌석 기기에서 회원증으로 맡아요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p3-c5",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 3,
+        "text": "열람실 좌석은 입구 좌석 기기에서 회원증으로 배정받습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -399,7 +486,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "홈페이지에서 문자 알림을 켜면 돼요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c6",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "반납 예정일 문자 알림은 홈페이지에서 신청할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -416,7 +509,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "같은 주소의 가족이면 빌릴 수 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c7",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "주소가 같은 가족은 가족 회원증으로 대신 대출할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -433,7 +532,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "대출만 정지되고 열람실은 쓸 수 있어요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p4-c3",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 4,
+        "text": "연체 중에는 대출만 정지되며 열람실은 이용할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -450,7 +555,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "이 지역에서 일하거나 학교에 다니면 돼요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p1-c6",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "관내 직장인과 학생은 거주지와 관계없이 회원으로 가입할 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -467,7 +578,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "연락받은 날부터 3일 안에요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p2-c8",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 2,
+        "text": "예약 도서는 연락받은 날부터 3일 안에 수령해야 합니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -484,7 +601,13 @@
       "reason": "이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "보호자와 함께 와야 해요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p1-c7",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 1,
+        "text": "만 14세 미만은 보호자와 함께 방문해야 회원증을 발급받을 수 있습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 0,
       "cautions": []
@@ -569,14 +692,20 @@
       "reason": "되물은 뒤 고른 경우의 답이 이용 안내와 같음",
       "highlights": [],
       "expectedAnswer": "어린이 독서 교실은 홈페이지에서 매달 1일에 신청해요.",
-      "evidence": null,
+      "evidence": {
+        "chunkId": "doc1-p4-c4",
+        "documentId": 1,
+        "filename": "도서관_이용안내.pdf",
+        "page": 4,
+        "text": "어린이 독서 교실은 매달 1일 홈페이지에서 신청받습니다."
+      },
       "missingPoints": [],
       "clarifyCount": 1,
       "cautions": []
     },
     {
       "turnId": 71,
-      "questionId": "q30",
+      "questionId": "q29",
       "attempt": 1,
       "type": "short",
       "question": "사물함은 하루에 얼마예요?",
@@ -593,7 +722,7 @@
     },
     {
       "turnId": 72,
-      "questionId": "q31",
+      "questionId": "q30",
       "attempt": 1,
       "type": "ambiguous",
       "question": "책을 추천해 주세요.",

@@ -9,6 +9,7 @@
 사람이 올린 시험지는 문서와 잇지 않는다 (question_set_document는 질문 만들기에서만, 12/12).
 """
 
+import psycopg
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from psycopg_pool import ConnectionPool
 
@@ -32,6 +33,15 @@ async def _read_limited(upload: UploadFile, label: str) -> bytes:
             f"{label} 파일이 너무 커요 ({MAX_FILE_BYTES // (1024 * 1024)}MB까지)",
         )
     return data
+
+
+def _bad_row(e: psycopg.Error):
+    """DB가 질문 줄을 거절함(CHECK · 무결성 · 값 모양). 연결 문제가 아니라 파일 문제라 400.
+    message에는 걸린 칸 · 규칙 이름만 넣는다 (에러 원문 · 값은 넣지 않음, #202)."""
+    diag = e.diag
+    where = diag.column_name or diag.constraint_name
+    detail = f" ({where})" if where else ""
+    return error(400, "invalid_question", f"DB 규칙에 맞지 않는 질문이 있어요{detail}")
 
 
 @router.post("/projects/{project_id}/question-sets", status_code=201)
@@ -82,13 +92,16 @@ async def upload_question_set(
             set_id = question_sets_db.insert_question_set(
                 conn, project_id, name, split, questions
             )
+    # 블록을 나오면서 풀이 이미 되돌렸다. DB가 줄을 거절한 것만 400, 나머지는 연결 문제로 503
+    except (psycopg.IntegrityError, psycopg.DataError) as e:
+        return _bad_row(e)
     except Exception as e:
         return db_down(e)
     return {
         "questionSetId": set_id,
         "name": name,
         "total": len(questions),
-        "withAnswer": sum(1 for q in questions if q.expected_answer is not None),
+        "withAnswer": sum(1 for q in questions if q.has_answer),
     }
 
 

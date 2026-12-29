@@ -1,0 +1,20 @@
+{
+  "q08": {
+    "answer": "아니요, 노트북은 도서관 안에서만 쓸 수 있어요.",
+    "grade": "correct",
+    "verdict": "grounded",
+    "reason": "이용 안내와 같음"
+  },
+  "q11": {
+    "answer": "정문 옆 무인 반납함에 넣으면 돼요.",
+    "grade": "correct",
+    "verdict": "grounded",
+    "reason": "이용 안내와 같음"
+  },
+  "q07": {
+    "answer": "흑백은 200원이에요.",
+    "grade": "wrong",
+    "verdict": "contradiction",
+    "reason": "이용 안내에는 흑백 100원이라고 적혀 있음"
+  }
+}

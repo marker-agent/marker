@@ -1,0 +1,9 @@
+.more summary {
+  min-height: 24px;
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.more[open] summary {
+  margin-bottom: var(--space-3);
+}

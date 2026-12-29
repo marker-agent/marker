@@ -35,10 +35,14 @@
 | `bot_unreachable` | 502 | 봇 주소에 연결하지 못함 |
 | `documents_required` | 400 | 문서 없이 질문을 만들려고 함 |
 | `nothing_to_judge` | 400 | 문서도 정답도 없이 평가를 시작하려고 함 |
-| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함 |
+| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함. **서버에는 아직 없어요** (아래 "문서 목록") |
 | `no_documents_not_confirmed` | 409 | 문서 없이 시작하는데 사용자가 확인하지 않음 |
 | `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
+| `document_not_found` | 404 | 그 id의 문서가 없음 |
+| `document_already_exists` | 409 | 같은 프로젝트에 같은 파일이 이미 있음 |
+| `unsupported_file_type` | 400 | 올린 파일이 PDF가 아님 |
+| `storage_unavailable` | 503 | 서버 디스크에 파일을 쓰지 못함 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
 | `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
 | `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
@@ -49,7 +53,7 @@
 | `invalid_question` | 400 | 질문 한 줄이 틀림: `id` 빠짐 · `type`이 5가지 밖 · `text` 빔 · `clarifyWith` · `clarify`가 `ambiguous`가 아닌 질문에 있음 · `clarify`에 `botShouldAsk`가 비었거나 `branches`가 빈 목록 · `media` · `goldFacts` · `gold_pages` 모양 · DB 규칙(CHECK 등)에 안 맞는 줄 |
 | `duplicate_question_id` | 400 | 시험지에 같은 `id`가 두 번 |
 | `question_key_mismatch` | 400 | 시험지와 열쇠의 `id`가 안 맞거나 `type`이 다름 |
-| `file_too_large` | 400 | 올린 파일 하나가 5MB를 넘음 |
+| `file_too_large` | 400 | 올린 파일 하나가 한도를 넘음 (시험지 5MB · 문서 50MB) |
 | `source_chunk_not_found` | 400 | `sourceChunkId`가 MARKER 문서 조각에 없음 |
 | `question_set_name_taken` | 409 | 같은 프로젝트에 같은 이름의 시험지가 있음 |
 | `project_name_taken` | 409 | 같은 이름의 프로젝트가 있음 |
@@ -78,7 +82,7 @@
 | POST | `/api/projects/{projectId}/bots` | bot | 봇 등록 | 먼저 |
 | GET | `/api/projects/{projectId}/bots` | bot | 봇 목록 | 먼저 |
 | POST | `/api/bots/{botId}/test` | (저장 안 함) | 연결 시험: 질문 하나를 보내고 받은 답을 그대로 보여 줌 | 먼저 |
-| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (파일 · URL) → `202` | 먼저 |
+| POST | `/api/projects/{projectId}/documents` | document | 근거 문서 올리기 (지금은 PDF 파일만, URL은 나중) → `202` (아래 "문서 올리기") | 먼저 |
 | GET | `/api/projects/{projectId}/documents` | document | 문서 목록. 문서가 없으면 경고창을 띄우는 데 써요 | 먼저 |
 | GET | `/api/documents/{documentId}` | document, chunk | 문서 하나의 처리 상태. 아래 "문서 목록"의 한 줄과 같은 칸 | 먼저 |
 | DELETE | `/api/documents/{documentId}` | document, chunk, question_set, run | 문서 지우기. 그 문서로 만든 시험지와 평가도 같이 지워요 (아래 "문서 지우기") | 먼저 |
@@ -197,17 +201,24 @@
 - 목록: `[ { "projectId": 1, "name": "보험 상담" } ]` (만든 순서)
 - 프로젝트 이름은 지금 DB 전체에서 하나예요. 로그인이 생기면 사용자마다 따로 쓸 수 있게 바꿔야 해요.
 
+### 문서 올리기 `POST /api/projects/{projectId}/documents`
+
+- 폼 칸 `file`에 PDF 파일 하나를 보내요. 돌려주는 모양은 아래 "문서 목록"의 한 줄과 같아요 (`status`는 `queued`).
+- 지금은 PDF만, 하나에 50MB까지예요. PDF가 아니면 `400 unsupported_file_type`, 50MB를 넘으면 `400 file_too_large`예요.
+- 같은 프로젝트에 같은 파일이 이미 있으면 `409 document_already_exists`예요. 그 문서가 `failed`면 `409` 대신 같은 `documentId`로 처음부터 다시 처리해요 (`202`).
+- URL로 올리기는 나중에 만들어요. 내부망 주소를 막는 일(#275)이 먼저예요.
+
 ### 문서 목록 `GET /api/projects/{projectId}/documents`
 
 ```json
-[ { "documentId": 1, "filename": "약관.pdf", "pages": 24, "status": "done", "chunks": 38, "chunksDone": 38 },
-  { "documentId": 2, "filename": "상품설명서.pdf", "pages": 100, "status": "running", "chunks": 158, "chunksDone": 60 } ]
+[ { "documentId": 1, "filename": "약관.pdf", "pages": 24, "status": "done", "chunks": 38, "chunksDone": 0 },
+  { "documentId": 2, "filename": "상품설명서.pdf", "pages": null, "status": "running", "chunks": null, "chunksDone": 0 } ]
 ```
 
-- 문서는 **올릴 때 한 번만** 처리해요 (글자 읽기 · 자르기 · 임베딩). 평가할 때마다 다시 하지 않아요.
-- 처리는 시간이 걸려요 (PC의 CPU로 재 보니 100쪽에 약 4분, 스캔 문서는 더 걸려요). 화면은 `status`가 `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아요. 그래도 시작 요청이 오면 서버가 `409 documents_not_ready`를 돌려줘요.
-- `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 화면은 이 둘로 "60 / 158"처럼 얼마나 됐는지 보여 줘요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
-- `failed`면 그 문서를 빼거나 다시 올려야 시작할 수 있어요.
+- 문서는 **올릴 때 한 번만** 처리해요. 평가할 때마다 다시 하지 않아요. 지금은 글자 읽기 · 자르기까지 하면 `done`이에요. 임베딩은 꺼 두었고, 최종 채점기를 붙일 때 켤 예정이에요.
+- 처리는 시간이 걸려요. 화면은 `status`로 진행을 보여 줘요. `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아야 해요. 처리 중에 온 시작 요청을 서버가 `409 documents_not_ready`로 막는 것은 아직 없어요.
+- `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 지금은 임베딩을 꺼 두어서 `chunksDone`은 `done`이어도 `0`이에요. 진행 표시에 쓰지 않아요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
+- `failed`면 그 문서를 지우거나 같은 파일을 다시 올려요. 다시 올리면 같은 `documentId`로 다시 처리해요. 글자가 하나도 없는 스캔 PDF는 다시 올려도 `failed`예요.
 
 ### 문서 지우기 `DELETE /api/documents/{documentId}`
 
@@ -450,7 +461,7 @@
 
 - `correct` · `partial` · `wrong` · `missed`를 더하면 `judged`예요. `missed`는 답이 있는데 모른다고 한 것이에요.
 - `correctRate` = `correct` ÷ `judged`. 화면의 **정답률**이에요. 부분 답은 맞은 것으로 세지 않아요.
-- `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [team-context.md](team-context.md) "MARKER 채점기 지표"를 따라요.
+- `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [evaluation.md](evaluation.md) "MARKER 채점기 지표"를 따라요.
 - `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 셋 다 점수에서 빼고, `judged`와 이 셋을 더하면 `total`이에요.
 - 화면의 **오답**은 `wrong` + `missed`예요. 모른다고 한 것도 고쳐야 할 답이에요.
 - `turns`에는 **채점한 문항이 전부** 들어가요 (12/17, 예전 `wrongTurns`). 순서는 오답 → 모른다고 한 답 → 부분 → 정답 → 채점 못 한 답이에요. 화면은 `grade`로 전체 / 오답 / 부분 / 정답을 걸러요. 정답이지만 주의 딱지가 붙은 문항도 여기서 보여요.

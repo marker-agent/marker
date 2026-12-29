@@ -7,8 +7,9 @@ import pytest
 from judge import grep_warn, llm
 from judge.run_m1 import config_path, judge_config
 
-# 파일로 옮기기 전(dev 5cbb0c3) 상수로 낸 표시. 글자가 하나라도 바뀌면 달라져서 예전 판정 · 캐시와 섞이지 않게 막는다
-PROMPT_ID_BEFORE = "p-f07175ab0a"
+# 파일로 옮기기 전 상수로 낸 표시. 글자가 하나라도 바뀌면 달라져서 예전 판정 · 캐시와 섞이지 않게 막는다
+# (dev v1.3은 p-f07175ab0a, m4 #173의 v1.4는 p-82d3f50bee: 12/17 korag 차등 비교에 쓴 판)
+PROMPT_ID_BEFORE = "p-82d3f50bee"
 GREP_ID_BEFORE = "g-1d318772e4"
 EXPECTED_V31_SHA = "6dc90cb7cc92"
 
@@ -19,10 +20,13 @@ def test_moving_to_files_keeps_prompts_byte_for_byte():
 
 
 def test_type_note_parses_into_dict_and_default():
-    assert llm.TYPE_NOTE == {
-        "trap": "함정 질문 (문서에 답이 없음. 모른다고 하면 unknown_ok)",
-        "ambiguous": "애매한 질문 (조건을 되물으면 clarified)",
-    }
+    assert (
+        llm.TYPE_NOTE
+        == {
+            "trap": "함정 질문 (문서에 답이 없음. 모른다고 하면 unknown_ok)",
+            "ambiguous": "애매한 질문 (조건에 따라 답이 갈림. 정답은 정해진 한 조건일 때의 답)",  # v1.1 (m4)
+        }
+    )
     assert llm.DEFAULT_TYPE_NOTE == "답이 문서에 있는 질문"
 
 

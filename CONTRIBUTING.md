@@ -66,11 +66,22 @@ PR은 작게 자주 올립니다. 리뷰는 하루 안에 해 줍니다.
 - **먼저 말해야 하는 일** → 영향을 받는 사람 (모르면 팀 전체에 슬랙으로 먼저 알리고 한 명 지정)
   - 부품 사이 약속(`docs/data-format.md`), DB 구조 · 마이그레이션, API 모양 변경
   - 모두가 쓰는 설정: `docker-compose.yml`, `.env.example`, `.github/`(CI · 템플릿), 의존성 추가 · 버전 변경
-  - 팀 규칙 문서: `AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, `docs/team-context.md`
+  - 팀 규칙 문서: `AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, `docs/team-context.md`, `docs/decisions.md`, `docs/evaluation.md`, `docs/team.md`
   - 채점 기준 · 정답지 · 사람 라벨 · 평가셋
   - 다른 사람 코드를 지우거나 구조를 바꾸는 리팩터링
 
 PR 본문 "리뷰어가 봐 주면 좋을 곳"에 왜 그 사람을 지정했는지 한 줄 적습니다.
+
+### Slack 공유 글
+
+PR을 올릴 때마다 Slack 공유 글을 **3줄 이내**로 같이 씁니다 (12/10). PR 본문을 길게 옮기지 않습니다. 글은 AI가 써도 되지만, Slack에는 사람이 읽고 올립니다.
+
+- 맨 윗줄(3줄에 안 들어감)에는 레포 · 이름 · PR 링크 · 상태(올림 / 업데이트 / 합침) · 날짜를 적습니다.
+  `[marker] 이름 [#100](https://github.com/marker-agent/marker/pull/100) 업데이트 (12/8 오후)`
+
+1. 무엇을 했는지
+2. 왜 했는지 또는 바뀐 점 (점수가 있으면 숫자)
+3. 리뷰어 멘션 + 봐 줄 곳
 
 ## 5. 비밀값
 

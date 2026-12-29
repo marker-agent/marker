@@ -74,6 +74,13 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 - `pip install`은 쓰지 마세요. 내 PC에만 깔려서 팀원과 버전이 달라져요.
 - VS Code에서는 파이썬 인터프리터로 레포의 `.venv`를 고르면 돼요.
 
+## LangSmith (디버깅용 추적)
+
+- 추적(trace)만 씁니다 (12/7). **기본은 꺼 둠**, `--run`을 붙였을 때만 보냅니다.
+- 올리는 건 튜닝용만, **봉인 시험지는 절대 올리지 않습니다.**
+- 기준은 우리 코드입니다. CI는 LangSmith 없이 돌아야 합니다.
+- 넣을 때는 `uv add langsmith` PR(먼저 말하는 일), 키는 `.env.example`에 `LANGSMITH_API_KEY` 이름만 적습니다.
+
 ## 앞으로
 
 API 서버 · 작업자 · 화면이 생기면 `docker-compose.yml`에 추가해서, `docker compose up -d` 하나로 전부 뜨게 만들어요.

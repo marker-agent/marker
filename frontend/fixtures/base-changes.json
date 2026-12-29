@@ -1,0 +1,38 @@
+{
+  "q02": {
+    "answer": "매주 일요일이에요.",
+    "grade": "wrong",
+    "verdict": "contradiction",
+    "reason": "이용 안내에는 월요일과 공휴일에 쉰다고 적혀 있음"
+  },
+  "q05": {
+    "answer": "1층 안내 데스크에서 신분증을 보여 주면 만들어 줘요.",
+    "grade": "correct",
+    "verdict": "grounded",
+    "reason": "이용 안내와 같음"
+  },
+  "q10": {
+    "answer": "그건 문서에서 찾지 못했어요.",
+    "grade": "missed",
+    "verdict": "missed",
+    "reason": "문서에 입구 좌석 기기로 맡는다고 나와 있는데 모른다고 답함"
+  },
+  "q17": {
+    "answer": "연락받은 날부터 일주일 안에 찾아가면 돼요.",
+    "grade": "wrong",
+    "verdict": "contradiction",
+    "reason": "이용 안내에는 3일 안이라고 적혀 있음"
+  },
+  "q22": {
+    "answer": "네, 배송비를 내면 택배로 보내 드려요.",
+    "grade": "wrong",
+    "verdict": "hallucination",
+    "reason": "이용 안내에 택배 대출 이야기가 없음"
+  },
+  "q23": {
+    "answer": "네, 작은 반려견은 안고 들어올 수 있어요.",
+    "grade": "wrong",
+    "verdict": "hallucination",
+    "reason": "이용 안내에 반려동물 출입 규칙이 없음"
+  }
+}

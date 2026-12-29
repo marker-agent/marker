@@ -1,0 +1,57 @@
+/* 질문 추가 창의 "문서에 없는 질문이에요" */
+.trap {
+  min-height: 44px;
+  margin: -8px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.trap input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-ink);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-soft);
+  font-size: var(--text-sm);
+}
+
+.id {
+  font-family: var(--font-mono);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.table th:last-child {
+  width: 26%;
+}
+
+/* 휴대폰: 번호 옆에 질문, 그 아래에 종류와 답이 적힌 곳 */
+@media (max-width: 600px) {
+  .table tbody tr {
+    padding-left: 70px;
+    position: relative;
+  }
+
+  .table .id {
+    position: absolute;
+    left: 18px;
+  }
+
+  .table td:nth-child(2) {
+    flex: 1 0 100%;
+  }
+
+  .table td:nth-child(n + 3) {
+    flex: none;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+}
