@@ -13,24 +13,30 @@ LLM이 행동 하나를 고르고 → 코드가 해 주고 → 결과를 보고 
 
 next는 done(끝) 또는 human(원인을 못 찾음 · 판정이 이상함)이다.
 
-sure는 봇이 본 글을 전부 주는 봇(full_sources)의 not_found · misused이고, 증거 문장이 정답 쪽에 있을 때만 True다.
-not_found는 본 글이 빠진 근거가 없고 정답 값이 본 글에 안 보여야 한다. 거절(missed)은 1단계처럼 늘 추정이고,
-나머지 원인은 "없다"를 증명할 수 없어 늘 추정이다.
+sure는 늘 False(추정)다. 증거 문장이 있는지는 코드가 확인하지만, 그 문장이 원인과 맞는지는 AI의 판단이다.
+
+시작할 때 코드가 두 가지를 먼저 맞춰 보여 준다.
+- 정답 쪽에서 봇이 본 글에 없는 줄: 쪽을 봤어도 정답 줄은 잘려 있을 수 있다
+- 정답 값 중 정답 쪽 글자에 없는 것: 그 쪽에 그림이 있으면 그림 안에 있을 수 있다.
+  이때만 document를 증거 문장 없이 받고, 확인할 수 없으니 사람에게 넘긴다
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable
 
 from evidence.index import EvidenceIndex, char2, chunk_id
 from evidence.split import split_text
 from prompts import load
 
-from judge.cause import _name, _page, _same_doc, _values_seen
+from judge.cause import _name, _page, _same_doc
 from judge.expected import _norm
+from judge.numbers import missing_values, same_value
+from judge.rule import clean_gold
 
-PROMPTS = {"cause.agent": "v1.0"}
+PROMPTS = {"cause.agent": "v1.1"}
 SYSTEM = load("cause.agent", PROMPTS["cause.agent"])
 
 MAX_TOOLS = 5
@@ -38,6 +44,10 @@ SEARCH_K = 3
 PIECE = 500  # 찾기 결과로 보여 줄 글자 수
 PAGE_MAX = 4000  # 쪽 하나를 열 때
 SOURCES_MAX = 6000  # 봇이 본 글을 열 때 (모두 합쳐)
+UNSEEN_MAX = 3000  # 봇이 못 본 줄을 보여 줄 때 (모두 합쳐)
+REPEAT_PAGES = (
+    3  # 한 문서에서 이만큼 되풀이되는 줄은 머리말 · 꼬리말로 보고 증거로 안 받음
+)
 MIN_QUOTE = 5  # 이보다 짧은 원문 증거는 우연히 맞을 수 있어 안 받음
 
 CAUSES = ("not_found", "misused", "made_up", "document", "blocked", "unknown")
@@ -93,9 +103,9 @@ def best_piece(text: str, query: str) -> str:
 class _Case:
     """답 하나를 조사하는 동안의 상황."""
 
-    def __init__(self, answer, verdict, first, index, ask_bot, full_sources):
+    def __init__(self, answer, verdict, first, index, ask_bot):
         self.answer, self.verdict, self.first = answer, verdict, first
-        self.index, self.ask_bot, self.full = index, ask_bot, full_sources
+        self.index, self.ask_bot = index, ask_bot
         self.by_id = {chunk_id(p): p for p in index.pages}
         doc = _name(answer.get("gold_source"))
         wanted = set(first["goldPages"])
@@ -106,9 +116,49 @@ class _Case:
         ]
         self.seen = "\n".join(s.get("text") or "" for s in answer.get("sources") or [])
         self.opened: list[str] = []  # 에이전트에게 실제로 보여 준 원문
+        pages = [p for p in index.pages if _same_doc(_name(p["source"]), doc)]
+        lines = Counter(
+            n for p in pages for n in set(map(_norm, p["text"].splitlines()))
+        )
+        self.furniture = {n for n, k in lines.items() if k >= REPEAT_PAGES}
+        self.unseen = self._unseen()
+        self.hidden = self._hidden()
         self.done: set[tuple] = set()
         self.steps: list[dict] = []
         self.log: list[str] = []  # 다음 번에 보여 줄 지난 결과
+
+    def _unseen(self) -> str:
+        """정답 쪽에서 봇이 본 글에 글자 그대로는 없는 줄. 보여 준 것은 연 원문으로 친다."""
+        seen, out, room = _norm(self.seen), [], UNSEEN_MAX
+        if not seen:
+            return ""
+        for page in self.gold:
+            lines = [
+                line
+                for line in page["text"].splitlines()
+                if len(_norm(line)) > 1
+                and _norm(line) not in seen
+                and _norm(line) not in self.furniture
+            ]
+            text = "\n".join(lines)[:room]
+            room -= len(text)
+            if text:
+                self.opened.append(text)
+                out.append(f"[{chunk_id(page)}]\n{text}")
+        return "\n".join(out)
+
+    def _hidden(self) -> list[str]:
+        """정답 값 중 정답 쪽 글자에 없는 것. 정답 쪽에 그림이 없으면 빈 목록."""
+        if not any((p.get("scan") or {}).get("has_image") for p in self.gold):
+            return []
+        gold = clean_gold(self.answer.get("gold_answer") or "")
+        new = missing_values(gold, self.answer.get("question") or "")
+        absent = missing_values(gold, "\n".join(p["text"] for p in self.gold))
+        return [
+            f"{v.amount:f}{v.unit}"
+            for v in new
+            if any(same_value(v, a) for a in absent)
+        ]
 
     def actions(self) -> list[str]:
         out = ["search_source", "open_page"]
@@ -136,6 +186,7 @@ class _Case:
             ),
             f"<gold_pages>{pages}</gold_pages>",
             f"<first_check>{self.first['cause']}: {self.first['reason']}</first_check>",
+            *self._compared(),
             *self.log,
             f"<tools_left>{left}</tools_left>",
         ]
@@ -143,6 +194,15 @@ class _Case:
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": "\n".join(parts)},
         ]
+
+    def _compared(self) -> list[str]:
+        out = []
+        if self.gold and self.seen.strip():
+            out.append(_data("gold_lines_not_seen", self.unseen or "(없음: 모두 봤음)"))
+        if self.hidden:
+            values = ", ".join(self.hidden)
+            out.append(f"<not_in_gold_text>{values}</not_in_gold_text>")
+        return out
 
     # ── 도구 ──
     def _open(self, page: dict, text: str) -> str:
@@ -188,10 +248,12 @@ class _Case:
         return reply[:200], _data("bot_reply_with_gold", reply)
 
     # ── 증거 확인 ──
-    def check(self, cause: str, quote: str) -> str | None:
-        """받을 수 없는 이유. 받아도 되면 None."""
+    def check(self, cause: str, quote: str, used: bool = True) -> str | None:
+        """받을 수 없는 이유. 받아도 되면 None. used: 도구를 써 봤거나 더 쓸 수 없음."""
         if cause == "unknown":
-            return None
+            if used:
+                return None
+            return "아직 도구를 한 번도 안 썼습니다. 먼저 확인해 보세요."
         if cause not in CAUSES:
             return "cause를 고르세요."
         reply = self.answer.get("answer") or ""
@@ -205,8 +267,12 @@ class _Case:
             ):
                 return "quote가 원문에 있어 지어낸 말이 아닙니다."
             return None
+        if cause == "document" and not quote.strip() and self.hidden:
+            return None
         if len(_norm(quote)) < MIN_QUOTE:
             return "quote가 너무 짧습니다. 원문 문장을 그대로 옮기세요."
+        if _norm(quote) in self.furniture:
+            return "quote가 쪽마다 되풀이되는 머리말 · 꼬리말입니다."
         if cause == "misused":
             return None if _has(quote, self.seen) else "quote가 봇이 본 글에 없습니다."
         if not any(_has(quote, t) for t in self.opened):
@@ -215,33 +281,17 @@ class _Case:
             return "quote가 봇이 본 글에 있어 못 찾은 것이 아닙니다."
         return None
 
-    def _sure(self, cause: str, quote: str) -> bool:
-        """확실이라고 할 수 있나. 하나라도 확인이 안 되면 추정."""
-        if not self.full or self.verdict["verdict"] == "missed":
-            return False
-        if not any(_has(quote, p["text"]) for p in self.gold):
-            return False
-        if cause == "misused":
-            return True
-        sources = self.answer.get("sources") or []
-        values = _values_seen(
-            self.answer.get("gold_answer") or "",
-            self.answer.get("question") or "",
-            self.seen,
-        )
-        return (
-            cause == "not_found"
-            and bool(sources)
-            and all((s.get("text") or "").strip() for s in sources)
-            and values not in ("all", "some")
-        )
-
     def result(self, cause: str, quote: str, why: str, doubt: bool) -> dict:
+        if cause == "unknown" and self.hidden:  # 사람이 어디를 볼지 알려 준다
+            values = ", ".join(self.hidden)
+            why += f" (정답 값 {values}: 정답 쪽 글자에 없음. 그림 안에 있는지 확인)"
         return {
             **self.first,
             "cause": cause,
-            "sure": self._sure(cause, quote),
-            "next": "human" if doubt or cause == "unknown" else "done",
+            "sure": False,
+            "next": "human"
+            if doubt or cause == "unknown" or (cause == "document" and not quote)
+            else "done",
             "reason": why,
             "by": "agent",
             "firstCause": self.first["cause"],
@@ -259,12 +309,11 @@ def investigate(
     chat: Callable,
     index: EvidenceIndex,
     ask_bot: Callable[[str], str | None] | None = None,
-    full_sources: bool = False,
     max_tools: int = MAX_TOOLS,
 ) -> dict:
     """chat: judge.llm.OpenAIChat 모양 (messages, response_format) → Reply. 연결 실패는 그대로 위로 올린다.
     ask_bot: 봇에게 글을 보내고 답을 받는 함수 (실패하면 None). 없으면 다시 묻기는 안 한다."""
-    case = _Case(answer, verdict, first, index, ask_bot, full_sources)
+    case = _Case(answer, verdict, first, index, ask_bot)
     usage = {"calls": 0, "tools": 0, "inputTokens": 0, "outputTokens": 0}
     end = None
     # 도구를 다 쓰면 finish만 고를 수 있는 마지막 한 번. 받지 못한 finish도 한 번으로 세어 끝없이 돌지 않는다
@@ -285,7 +334,7 @@ def investigate(
         if action == "finish":
             cause = got.get("cause") or ""
             quote = (got.get("quote") or "").replace("&lt;", "<").replace("&gt;", ">")
-            problem = case.check(cause, quote)
+            problem = case.check(cause, quote, used=bool(usage["tools"]) or not left)
             case.steps.append(
                 {
                     "action": action,
@@ -295,7 +344,7 @@ def investigate(
                 }
             )
             if problem is None:
-                quote = "" if cause == "unknown" else quote
+                quote = "" if cause == "unknown" else quote.strip()
                 end = case.result(cause, quote, why, bool(got.get("verdict_doubt")))
                 break
             case.log.append(f"<rejected>{_safe(cause)}: {problem}</rejected>")

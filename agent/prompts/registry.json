@@ -521,14 +521,30 @@
   "version": "v1.0",
   "group": "원인 분석",
   "where": "왜 틀렸나 2단계 에이전트 시스템 프롬프트 (judge/cause_agent.py)",
-  "status": "사용 중 (실험, #358)",
+  "status": "대체됨 (#358)",
   "date": "12/29",
   "source": null,
   "parent": null,
   "change": "처음 만듦. 원인 6개 · 행동 5개 · 증거 문장을 글자 그대로 옮기게 함",
   "why": "코드만으로 원인을 못 정한 답을 에이전트가 조사 (#358)",
-  "result": "",
+  "result": "금융 · 커머스 22개: 정답 줄이 잘린 답과 그림 속 답 5개를 모두 놓침",
   "file": "cause.agent.v1.0.txt",
+  "loadedBy": null
+ },
+ {
+  "id": "cause.agent.v1.1",
+  "name": "cause.agent",
+  "version": "v1.1",
+  "group": "원인 분석",
+  "where": "왜 틀렸나 2단계 에이전트 시스템 프롬프트 (judge/cause_agent.py)",
+  "status": "사용 중 (실험, #358)",
+  "date": "12/29",
+  "source": null,
+  "parent": "cause.agent.v1.0",
+  "change": "봇이 못 본 줄과 정답 쪽 글자에 없는 값을 먼저 보여 줌. 틀렸거나 빠진 내용을 정한 뒤 원인을 고르게 함",
+  "why": "정답 쪽을 봤어도 정답 줄이 잘려 있으면 못 찾음인데 misused로 봄",
+  "result": "같은 22개: 정답 줄이 잘린 3개를 모두 not_found로 맞힘. 그림 속 답 2개는 unknown으로 사람에게. 고칠 때 본 답이라 정확도는 아님",
+  "file": "cause.agent.v1.1.txt",
   "loadedBy": "agent/judge/cause_agent.py SYSTEM"
  }
 ]

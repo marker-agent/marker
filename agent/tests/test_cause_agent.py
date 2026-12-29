@@ -117,7 +117,7 @@ def test_판정은_바꾸지_않고_이상하면_사람에게():
 @pytest.mark.parametrize(
     ("steps", "kw"),
     [
-        ([finish("not_found", RULE)], {}),  # 안 연 원문
+        ([finish("not_found", "신청 방법 안내")], {}),  # 안 연 원문
         ([open_(), finish("not_found", "수수료는 9,000원이다")], {}),  # 없는 문장
         ([open_(), finish("not_found", RULE)], {"sources": [(5, RULE)]}),  # 봇이 봄
         ([open_(), finish("misused", RULE)], {}),  # 봇이 안 봄
@@ -136,7 +136,12 @@ def test_증거가_틀리면_받지_않음(steps, kw):
 
 def test_거절당하면_이유를_보고_다시_고를_수_있음():
     a, v = case(sources=[(5, OTHER)])
-    chat = FakeChat(finish("not_found", RULE), open_(), finish("not_found", RULE))
+    quote = "신청 방법 안내"
+    chat = FakeChat(
+        finish("not_found", quote),
+        open_("가나 예금 약관-p9"),
+        finish("not_found", quote),
+    )
     assert go(chat, a, v)["cause"] == "not_found"
     assert "quote가 연 원문에 없습니다" in chat.seen[1]
 
@@ -145,38 +150,83 @@ def test_지어냄과_규칙은_봇_답의_말로():
     a, v = case("가입비 700원이 들어요", [(7, RULE)], "hallucination")
     assert go(FakeChat(finish("made_up", "가입비 700원")), a, v)["cause"] == "made_up"
     a, v = case("요금 질문만 받습니다", [(5, OTHER)], "missed")
-    r = go(FakeChat(finish("blocked", "요금 질문만 받습니다")), a, v, full_sources=True)
+    r = go(FakeChat(finish("blocked", "요금 질문만 받습니다")), a, v)
     assert (r["cause"], r["sure"]) == ("blocked", False)
 
 
-def test_확실은_본_글을_전부_주는_봇만_거절은_늘_추정():
-    for verdict, full, sure in [
-        ("contradiction", True, True),
-        ("contradiction", False, False),
-        ("missed", True, False),
-    ]:
-        a, v = case(sources=[(5, OTHER)], verdict=verdict)
-        chat = FakeChat(open_(), finish("not_found", RULE))
-        assert go(chat, a, v, full_sources=full)["sure"] is sure
-
-
-def test_확인이_안_된_것이_있으면_확실이라고_하지_않음():
-    for sources in (
-        [(5, OTHER), (6, "")],  # 글이 빠진 근거
-        [(5, OTHER), (6, "앱 말고 창구는 3천 원")],  # 정답 값이 다른 쪽에 있음
-        [],
-    ):
-        a, v = case(sources=sources)
-        chat = FakeChat(open_(), finish("not_found", RULE))
-        r = go(chat, a, v, full_sources=True)
-        assert (r["cause"], r["sure"]) == ("not_found", False)
-    # 정답 쪽이 아닌 글을 증거로 대면 추정
-    a, v = case(sources=[(5, OTHER)])
-    r = go(FakeChat(finish("misused", OTHER)), a, v, full_sources=True)
-    assert (r["cause"], r["sure"]) == ("misused", False)
+def test_에이전트_결론은_늘_추정():
     a, v = case(sources=[(7, RULE)])
-    r = go(FakeChat(finish("misused", RULE)), a, v, full_sources=True)
-    assert (r["cause"], r["sure"]) == ("misused", True)
+    r = go(FakeChat(finish("misused", RULE)), a, v)
+    assert (r["cause"], r["sure"], r["next"]) == ("misused", False, "done")
+
+
+# ── 코드가 먼저 맞춰 보여 주는 것 ─────────────────────────────
+
+BIG = "직원 5명 이상이면 과태료 90만원"
+SMALL = "직원 4명 이하이면 과태료 60만원"
+
+
+def test_정답_쪽을_봤어도_잘린_줄은_못_본_줄로_보여_줌():
+    index = EvidenceIndex([page(7, f"{BIG}\n{SMALL}"), page(5, OTHER), page(9, "안내")])
+    a, v = case(sources=[(7, BIG)])
+    # 줄을 이미 보여 줬으니 쪽을 열지 않아도 증거로 낼 수 있다
+    chat = FakeChat(finish("not_found", SMALL))
+    r = investigate(a, v, find_cause(a, v), chat=chat, index=index)
+    assert (r["cause"], r["quote"]) == ("not_found", SMALL)
+    shown = chat.seen[0].split('name="gold_lines_not_seen"')[1]
+    assert SMALL in shown and BIG not in shown
+
+
+def test_다_봤거나_본_글을_모르면():
+    a, v = case(sources=[(7, RULE)])
+    chat = FakeChat(finish("unknown"))
+    go(chat, a, v)
+    assert "모두 봤음" in chat.seen[0]
+    a, v = case(sources=[])
+    chat = FakeChat(finish("unknown"))
+    go(chat, a, v)
+    assert "gold_lines_not_seen" not in chat.seen[0]
+
+
+@pytest.mark.parametrize(
+    ("image", "gold", "cause"),
+    [
+        (True, "10일 안에 나와요", "document"),
+        (False, "10일 안에 나와요", "unknown"),  # 그림이 없는 쪽
+        (True, "3천 원이에요", "unknown"),  # 값이 글자에 있음
+    ],
+)
+def test_그림_속_답은_증거_문장_없이_받고_사람에게(image, gold, cause):
+    pic = {**page(7, RULE), "scan": {"has_image": image}}
+    index = EvidenceIndex([pic, page(5, OTHER), page(9, "안내")])
+    a, v = case(sources=[(7, RULE)])
+    a["gold_answer"] = gold
+    chat = FakeChat(finish("document"))
+    r = investigate(a, v, find_cause(a, v), chat=chat, index=index)
+    assert (r["cause"], r["next"], r["quote"]) == (cause, "human", "")
+    assert ("<not_in_gold_text>10일<" in chat.seen[0]) is (cause == "document")
+    r = investigate(
+        a, v, find_cause(a, v), chat=FakeChat(finish("unknown")), index=index
+    )
+    assert ("그림 안에 있는지" in r["reason"]) is (cause == "document")
+
+
+def test_꼬리말은_못_본_줄도_증거도_아님():
+    foot = "찾기 쉬운 가나 예금 안내"
+    index = EvidenceIndex([page(n, f"{RULE} {n}\n{foot}") for n in (7, 8, 9)])
+    a, v = case(sources=[(7, f"{RULE} 7")])
+    chat = FakeChat(open_(), finish("not_found", foot))
+    r = investigate(a, v, find_cause(a, v), chat=chat, index=index)
+    assert r["cause"] == "unknown"
+    assert foot not in chat.seen[0]
+    assert "꼬리말" in chat.seen[2]
+
+
+def test_아무것도_안_해_보고_모른다고_하면_돌려보냄():
+    a, v = case(sources=[(5, OTHER)])
+    chat = FakeChat(finish("unknown"), open_(), finish("not_found", RULE))
+    assert go(chat, a, v)["cause"] == "not_found"
+    assert "먼저 확인해 보세요" in chat.seen[1]
 
 
 def test_함정_질문은_종류로만_알려_줌():
@@ -288,7 +338,7 @@ def test_모델이_없으면_1단계만():
 
 
 def test_비용_한도에_닿으면_남은_답은_1단계_그대로():
-    chat = FakeChat(finish("unknown"))
+    chat = FakeChat(finish("made_up", "수수료는 없어요"))
     rows, s = run_cause.run(
         pairs(3), chat=chat, index=INDEX, price_in=1.0, price_out=1.0, max_usd=0.000015
     )

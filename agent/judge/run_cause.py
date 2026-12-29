@@ -79,7 +79,6 @@ def run(
                     chat=chat,
                     index=index,
                     ask_bot=ask_bot,
-                    full_sources=full_sources,
                     max_tools=max_tools,
                 )
                 row["seconds"] = round(time.perf_counter() - t0, 1)
