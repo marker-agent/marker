@@ -823,3 +823,184 @@ def test_author_doc_uses_focus_prompt_only_with_focus():
     sys_prompts = [m[0]["content"] for _, m in chat.calls]
     assert sys_prompts[0] == author3.FIND and sys_prompts[1] == author3.FIND_FOCUS
     assert "<focus>" not in calls[0] and "<focus>\n위키 주제: 입원급여금" in calls[1]
+
+
+# ---------- 표는 코드가 행째로 (12/29: LLM이 표의 행을 건너뜀) ----------
+
+TABLE_PAGES = [
+    {
+        "doc_id": "INS-X2",
+        "page": 1,
+        "text": "(별표2)\n대상 분류표\n[표] 다음에 적은 것을 말합니다\n"
+        "| 분류항목 | 분류코드 |\n| --- | --- |\n| 가 항목 | C00 |\n| 나 항목 | C15 |\n",
+    },
+    {
+        "doc_id": "INS-X2",
+        "page": 2,
+        "text": "[표]\n| 분류항목 | 분류코드 |\n| --- | --- |\n| 만성 항목 | D47.1 |\n"
+        "제3조(다른 것의 정의)\n| 구분 | 금액 |\n| --- | --- |\n| 진단 | 100만원 |\n",
+    },
+]
+
+
+def test_wiki_tables_keep_every_row_with_section():
+    ts = wiki.tables(TABLE_PAGES)
+    assert [(t["page"], len(t["rows"])) for t in ts] == [(1, 2), (2, 1), (2, 1)]
+    assert ts[0]["section"] == "(별표2) 대상 분류표"
+    assert ts[1]["section"] == "(별표2) 대상 분류표"  # 다음 쪽으로 이어진 표
+    assert ts[2]["section"] == "제3조(다른 것의 정의)"
+    cov = wiki.coverage({"topics": [], "tables": ts}, TABLE_PAGES)
+    assert cov["tableRows"] == cov["tableRowsKept"]
+    assert cov["codes"] == 3 and cov["codesMissing"] == []
+    # 표가 없는 옛 위키: 코드가 표에 있어도 빠진 것으로 셈
+    old = wiki.coverage({"topics": [], "tables": []}, TABLE_PAGES)
+    assert old["codesMissing"] == ["C00", "C15", "D47.1"] and old["tableRowsKept"] == 0
+
+
+def test_tables_reach_design_and_author_focus():
+    topic = {
+        "id": "T001",
+        "title": "분류",
+        "category": "질병 · 용어 정의",
+        "statements": [
+            {
+                "kind": "규칙",
+                "text": "분류를 따른다",
+                "quote": "q",
+                "page": 2,
+                "doc": "INS-X2",
+            }
+        ],
+    }
+    w = {"topics": [topic], "tables": wiki.tables(TABLE_PAGES)}
+    assert [r["type"] for r in design.plan(w, {"표 읽기": 1})["rows"]] == ["표 읽기"]
+    focus = cycle.topic_focus(topic, "INS-X2", w["tables"])
+    assert "D47.1" in focus and "대상 분류표" in focus
+    assert "C00" not in focus  # 주제에 없는 쪽의 표는 안 넘김
+
+
+# ---------- 문서 간 관계 (12/29 하윤: 문서별 관계까지) ----------
+
+LINK_PAGES = [
+    {
+        "doc_id": "INS-A",
+        "page": 1,
+        "text": "만성 골수증식질환 D47.1은 암 분류표에 있는 질병입니다.",
+    },
+    {"doc_id": "INS-A", "page": 2, "text": "분류표 다음 쪽. D47.1 참고"},
+    {
+        "doc_id": "INS-B",
+        "page": 5,
+        "text": "경계성종양에서 D47.1은 제외합니다. 다만 다른 담보는 따로 봅니다.",
+    },
+]
+
+
+def test_links_join_other_documents_not_neighbor_pages():
+    got = wiki.links(LINK_PAGES)
+    one = next(x for x in got if x["name"] == "D47.1")
+    assert one["cross"] and {one["a"]["doc"], one["b"]["doc"]} == {"INS-A", "INS-B"}
+    assert wiki.links(LINK_PAGES[:2]) == []  # 바로 붙은 쪽끼리는 '흩어진 두 곳'이 아님
+    assert wiki.add_structure({"topics": []}, LINK_PAGES)["links"] == got
+
+
+def test_author_links_shows_both_documents_and_maps_pages_back():
+    by_doc = {"INS-A": LINK_PAGES[:2], "INS-B": LINK_PAGES[2:]}
+    seen = {}
+
+    def run_one(doc, ps, types, focus):
+        seen.update(pages=[p["page"] for p in ps], types=types, focus=focus, text=ps)
+        ev = [
+            {"page": p["page"], "quote": "D47.1", "chunkId": p["chunk_id"]}
+            for p in (ps[0], ps[-1])
+        ]
+        return [
+            {
+                "ok": True,
+                "doc": doc,
+                "disposition": "사용",
+                "point": {"evidence": []},
+                "q": {"evidence": ev},
+            }
+        ]
+
+    [r] = cycle.author_links(wiki.links(LINK_PAGES), by_doc, run_one, limit=1)
+    assert len(set(seen["pages"])) == len(seen["pages"]) and seen["types"] == [
+        "근거 연결"
+    ]
+    assert "D47.1" in seen["focus"] and "(문서: INS-B)" in seen["text"][-1]["text"]
+    assert {(e["doc"], e["page"]) for e in r["q"]["evidence"]} <= {
+        ("INS-A", 1),
+        ("INS-A", 2),
+        ("INS-B", 5),
+    }
+    assert {e["doc"] for e in r["q"]["evidence"]} == {"INS-A", "INS-B"}
+    assert r["doc"] == "INS-A" and r["topicTitle"] == "D47.1"
+
+
+def test_links_skip_copied_text():
+    same = (
+        "이 계약에서 초기유방암이라 함은 C50에 해당하는 질병 중 침윤암종의 크기가 2센티미터 이하이면서 "
+        "림프절 전이나 타 장기 전이가 없는 상태의 질병을 말합니다. 다만 남성은 제외합니다."
+    )
+    pages = [
+        {"doc_id": "INS-A", "page": 1, "text": "요약 안내. " + same},
+        {"doc_id": "INS-B", "page": 7, "text": "제5조 정의. " + same},
+    ]
+    assert wiki.links(pages) == []  # 옮겨 적은 곳은 한쪽만 읽으면 되니 다중홉이 아님
+
+
+# ---------- 12/29: 문서 간 문항의 감사 · '확인 필요' 집계 ----------
+
+
+def test_audit_shows_every_evidence_document():
+    pages = PAGES + [
+        {
+            "doc_id": "INS-Y1",
+            "page": 4,
+            "text": "제9조 특약은 하루 2만원을 더 지급합니다.",
+        }
+    ]
+    item = _item("Q001", "contradiction", intended="하루 5만원입니다.")
+    item["chunk_ids"] = ["INS-X1-p1", "INS-Y1-p4"]
+    seen = []
+
+    def recheck(user):
+        seen.append(user)
+        return {"items": []}
+
+    audit.run([item], pages, FakeChat({"recheck": recheck}), sample_ok=0)
+    assert '<document id="INS-X1">' in seen[0] and '<document id="INS-Y1">' in seen[0]
+
+
+def test_suite_and_robust_keep_every_evidence_chunk():
+    r = _res("근거 연결", "특약까지 하루 얼마 받나요?", "하루 5만원입니다.")
+    r["q"]["evidence"] = [
+        {"quote": "3만원", "chunkId": "INS-X1-p1"},
+        {"quote": "2만원", "chunkId": "INS-Y1-p4"},
+    ]
+    s, _ = cycle.to_suite([r], "c2")
+    assert s["questions"][0]["chunk_ids"] == ["INS-X1-p1", "INS-Y1-p4"]
+    rs = robust.build(s["questions"], {}, None, 0, 1, 0)
+    assert rs[0]["chunk_ids"] == ["INS-X1-p1", "INS-Y1-p4"]
+
+
+def test_review_is_neither_correct_nor_wrong():
+    review = {"decision": "확인 필요"}
+    items = [
+        _item("Q001", "grounded", b={"decision": "맞음"}),
+        _item("Q002", "grounded", b=review),
+        _item("Q003", "contradiction", b={"decision": "틀림"}),
+        _item("R001", "grounded", origin="repeat", parent="Q002"),
+    ]
+    m = metrics.compute(items)
+    assert m["accuracy"]["overall"]["k"] == 1 and m["accuracy"]["overall"]["n"] == 2
+    assert m["accuracy"]["beforeAudit"]["n"] == 2
+    assert m["review"] == {"count": 1, "items": ["Q002"]}
+    assert m["counts"]["scored"] == 2 and m["counts"]["review"] == 1
+    assert (
+        m["robustness"]["repeat"]["n"] == 0
+    )  # 기준 문항이 확실하지 않으면 강건성도 안 셈
+    assert cycle.passed(items, [{"qid": "Q001"}, {"qid": "Q002"}]) == [{"qid": "Q001"}]
+    h = report_html.render(m, items, {}, {})
+    assert "확인 필요 1개" in h and "<span class='verdict warn'>확인 필요</span>" in h

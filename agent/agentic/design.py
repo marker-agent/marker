@@ -49,6 +49,8 @@ def candidates(topic: dict) -> dict[str, float]:
         out["근거 연결"] = 1.5 + (1.0 if len(topic.get("docs", [])) >= 2 else 0.0)
     if money or "기한 · 기간" in kinds:
         out["전제 교정"] = 1.5
+    if topic.get("tables"):  # 코드가 옮긴 표 (LLM 문장에 표 행이 없어도 후보)
+        out["표 읽기"] = 2.5
     return out
 
 
@@ -62,6 +64,9 @@ def plan(wiki: dict, mix: dict[str, int] | None = None) -> dict:
         for t in wiki["topics"]
     ]
     topics = [t for t in topics if t["statements"]]
+    for t in topics:
+        at = {(s["doc"], s["page"]) for s in t["statements"]}
+        t["tables"] = [b for b in wiki.get("tables", []) if (b["doc"], b["page"]) in at]
     cand = {t["id"]: candidates(t) for t in topics}
     used_cat: dict[str, int] = {}
     per_topic: dict[str, int] = {}

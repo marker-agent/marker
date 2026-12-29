@@ -7,6 +7,8 @@
     ② 확인    코드  인용이 그 쪽 원문에 있나 (표 행을 '...'로 줄였으면 조각마다) · 문장 속 숫자가 인용이나 같은 쪽에 있나
     ③ 묶기    LLM   분류마다 제목 목록만 보고 같은 주제끼리 (wiki.merge, 한 번에 묶으면 225 → 24로 너무 뭉침)
     ④ 쓰기    코드  주제 목록 [{id, title, category, docs, statements[{kind, text, quote, page, doc}]}]
+    ⑤ 표      코드  표는 LLM에 맡기지 않고 행째로 옮김 [{id, doc, page, section, title, header, rows}]
+              (12/29: LLM이 표의 행을 건너뛰어 질병코드 102개 중 64개가 빠짐. 쪽 단위 점검은 못 잡음)
 
 LLM은 chat(messages, response_format) 주입 (judge.llm 모양). 묶음마다 결과를 cache_dir에 저장해 다시 부르지 않는다.
 """
@@ -16,8 +18,10 @@ from __future__ import annotations
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
 from pathlib import Path
 
+from evidence.table_rows import parse_tables
 from prompts import load
 
 from agentic.author2 import _locate
@@ -154,6 +158,185 @@ def _cached(cache_dir: Path | None, name: str, make):
     return got
 
 
+# 표가 어느 별표 · 조항 아래인지 (다음 쪽으로 이어진 표는 제목이 비어 있어 이것이 없으면 뜻을 모름)
+_APPENDIX = re.compile(r"^[(【\[]\s*별표\s*\d*\s*[)】\]]")
+_ARTICLE = re.compile(r"^제\s*\d+\s*조(?:의\s*\d+)?\s*[(【].*[)】]$")
+_TABLE_SEP = re.compile(r"^\|\s*:?-{3,}")
+_CODE = re.compile(r"(?<![A-Za-z0-9])[A-Z]+\d{2,}(?:\.\d+)?")  # D47.1 같은 식별자
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def tables(pages: list[dict]) -> list[dict]:
+    """쪽 글의 마크다운 표를 행째로 (LLM 0번). section = 표 앞에 마지막으로 나온 별표 · 조 제목."""
+    out: list[dict] = []
+    doc, section = None, ""
+    for p in sorted(pages, key=lambda x: (x["doc_id"], x["page"])):
+        if p["doc_id"] != doc:
+            doc, section = p["doc_id"], ""
+        lines = p["text"].splitlines()
+        i = 0
+        while i < len(lines):
+            s = lines[i].strip()
+            if s.startswith("|"):
+                j = i
+                while j < len(lines) and lines[j].lstrip().startswith("|"):
+                    j += 1
+                head = (
+                    lines[i - 1 : i]
+                    if i and lines[i - 1].strip().startswith("[표]")
+                    else []
+                )
+                for t in parse_tables("\n".join(head + lines[i:j]), min_lines=1):
+                    out.append(
+                        {
+                            "id": f"B{len(out) + 1:03d}",
+                            "doc": doc,
+                            "page": p["page"],
+                            "section": section,
+                            **t,
+                        }
+                    )
+                i = j
+                continue
+            m = _APPENDIX.match(s)
+            if m and len(s) < 80:
+                section = s
+                if m.end() == len(s):  # 표시만 있는 줄 → 다음 줄이 이름
+                    name = next((x.strip() for x in lines[i + 1 :] if x.strip()), "")
+                    section = f"{s} {name[:60]}".strip()
+            elif _ARTICLE.match(s) and len(s) < 80:
+                section = s
+            i += 1
+    return out
+
+
+def coverage(wiki: dict, pages: list[dict]) -> dict:
+    """쪽이 아니라 표의 행 · 식별자 단위로 무엇이 담겼나 (쪽에 문장이 하나라도 있으면 '덮음'으로 세면 누락이 안 보임)."""
+    ts = wiki.get("tables", [])
+    kept = {
+        (t["doc"], t["page"], tuple(r)) for t in ts for r in [t["header"], *t["rows"]]
+    }
+    rows = [
+        (p["doc_id"], p["page"], tuple(_cells(ln)))
+        for p in pages
+        for ln in p["text"].splitlines()
+        if ln.lstrip().startswith("|") and not _TABLE_SEP.match(ln.strip())
+    ]
+    in_docs = {c for p in pages for c in _CODE.findall(p["text"])}
+    held = [
+        s["text"] + " " + s["quote"] for t in wiki["topics"] for s in t["statements"]
+    ]
+    held += [
+        " ".join(
+            [t["section"], t["title"], *t["header"], *(c for r in t["rows"] for c in r)]
+        )
+        for t in ts
+    ]
+    have = {c for x in held for c in _CODE.findall(x)}
+    return {
+        "tables": len(ts),
+        "tableRows": len(rows),
+        "tableRowsKept": sum(r in kept for r in rows),
+        "codes": len(in_docs),
+        "codesCovered": len(in_docs & have),
+        "codesMissing": sorted(in_docs - have),
+    }
+
+
+_ENTITIES = {
+    "코드": re.compile(r"(?<![A-Za-z0-9])([A-Z]\d{2}(?:\.\d)?)(?!\d)"),
+    "용어": re.compile(r"[“\"「]([가-힣A-Za-z0-9]{3,20})[”\"」]"),
+    "별표": re.compile(r"(별표\d{1,2})"),
+}
+_CONTRAST = re.compile(r"제외|않|아니|다만|단,")
+MAX_ENTITY_PAGES = 8  # 이보다 많은 쪽에 나오는 말은 연결 고리가 못 됨 (어디에나 있음)
+SNIPPET = 120
+COPIED = 80  # 두 곳의 주변 글이 이만큼 이어서 같으면 옮겨 적은 곳 (다중홉이 아님)
+
+
+def links(pages: list[dict], limit: int = 200) -> list[dict]:
+    """같은 코드 · 정의어 · 별표가 나오는 떨어진 두 곳 (코드만, LLM 0번) → [{id, kind, name, cross, contrast, a, b}].
+    a · b = {doc, page, text}. 붙은 쪽 · 옮겨 적은 글(요약서가 약관을 옮긴 곳)은 잇지 않음.
+    순서: 한쪽만 예외 · 제외인 것 → 코드(D47.1) → 문서가 다른 것.
+    후보일 뿐이라 진짜 두 곳이 필요한지는 출제 뒤 의도 확인(intent_check)이 거름."""
+    where: dict[tuple, dict] = {}
+    for p in pages:
+        flat = re.sub(r"\s+", "", p["text"])
+        for kind, rx in _ENTITIES.items():
+            for m in rx.finditer(flat):
+                around = flat[max(0, m.start() - SNIPPET) : m.end() + SNIPPET]
+                where.setdefault((kind, m.group(1)), {}).setdefault(
+                    (p["doc_id"], p["page"]), around
+                )
+    found, used = [], set()
+    for (kind, name), at in sorted(where.items()):
+        if not 2 <= len(at) <= MAX_ENTITY_PAGES:
+            continue
+        best = None
+        keys = sorted(at)
+        for i, a in enumerate(keys):
+            for b in keys[i + 1 :]:
+                cross = a[0] != b[0]
+                if not cross and abs(a[1] - b[1]) <= 1:
+                    continue
+                same = SequenceMatcher(None, at[a], at[b], autojunk=False)
+                if same.find_longest_match().size >= COPIED:
+                    continue
+                contrast = bool(_CONTRAST.search(at[a])) != bool(
+                    _CONTRAST.search(at[b])
+                )
+                score = (cross, contrast, min(abs(a[1] - b[1]), 50))
+                if (a, b) not in used and (best is None or score > best[0]):
+                    best = (score, a, b)
+        if not best:
+            continue
+        (cross, contrast, _), a, b = best
+        used.add((a, b))
+        side = {k: {"doc": k[0], "page": k[1], "text": at[k]} for k in (a, b)}
+        found.append(
+            {
+                "kind": kind,
+                "name": name,
+                "cross": cross,
+                "contrast": contrast,
+                "a": side[a],
+                "b": side[b],
+            }
+        )
+    found.sort(
+        key=lambda x: (
+            not x["contrast"],
+            x["kind"] != "코드",
+            not x["cross"],
+            x["name"],
+        )
+    )
+    return [{"id": f"L{i:03d}", **x} for i, x in enumerate(found[:limit], 1)]
+
+
+def add_structure(wiki: dict, pages: list[dict]) -> dict:
+    """위키에 표 · 문서 간 관계를 붙이고 덮임을 stats에 적음. 이미 만든 위키에도 LLM 없이 붙일 수 있음."""
+    wiki["links"] = links(pages)
+    wiki["tables"] = tables(pages)
+    wiki.setdefault("stats", {})["coverage"] = coverage(wiki, pages)
+    return wiki
+
+
+def table_lines(t: dict) -> list[str]:
+    """표 하나를 글 줄로 (합친 칸을 채우며 생긴 옆 칸 반복은 한 번만)."""
+
+    def row(cells):
+        return " / ".join(
+            c for i, c in enumerate(cells) if c and (i == 0 or c != cells[i - 1])
+        )
+
+    where = " · ".join(x for x in (f"{t['page']}쪽", t["section"]) if x)
+    return [f"표 ({where}) {row(t['header'])}", *(f"  - {row(r)}" for r in t["rows"])]
+
+
 def build(
     pages: list[dict],
     chat_extract,
@@ -280,7 +463,10 @@ def build(
         "quote_pass_rate": round(kept / total, 3) if total else None,
         "dropped": len(dropped),
     }
-    return {"topics": topics, "dropped": dropped, "stats": stats, "prompts": PROMPTS}
+    return add_structure(
+        {"topics": topics, "dropped": dropped, "stats": stats, "prompts": PROMPTS},
+        pages,
+    )
 
 
 def save(wiki: dict, path: str | Path) -> None:

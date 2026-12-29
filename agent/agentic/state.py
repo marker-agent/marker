@@ -39,6 +39,8 @@ class Item:
     intended: str = ""  # 탐색 질문을 만들 때 원문 기준으로 의도한 답
     intended_quote: str = ""
     chunk_id: str = ""
+    # 근거 조각 전부 (chunk_id는 첫 근거). 문서 간 문항을 감사할 때 두 문서를 다 보여 주려고 (12/29)
+    chunk_ids: list = field(default_factory=list)
     clarify_with: str = ""
     level: str = ""  # 질문 말투 (probes.LEVELS, 시드는 "")
     # 봇이 되물어서 MARKER가 준 조건 (없으면 "") — 다시 채점할 때 그대로 씀

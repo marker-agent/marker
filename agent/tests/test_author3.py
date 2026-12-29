@@ -5,6 +5,9 @@
 
 from __future__ import annotations
 
+import json
+
+from agentic import intent_check
 from agentic.author3 import (
     _point_card,
     author_doc,
@@ -690,3 +693,102 @@ def test_type_issue_compare_and_table():
     assert "표가 없음" in type_issue(
         {**tq, "evidence": [{"page": 2, "quote": "글만"}]}, pages_
     )
+
+
+# ---------- 출제 의도 확인 (12/29 하윤: 의도가 맞는지 검증하고 아니면 피드백) ----------
+
+
+def _items(user):
+    return json.loads(user.split("<items>\n")[1].split("\n</items>")[0])
+
+
+def _rec(intent, evidence):
+    q_ = {
+        "type": "직접 확인",
+        "intent": intent,
+        "question": "q",
+        "answer": "a",
+        "evidence": evidence,
+    }
+    return {"ok": True, "why": "", "flags": [], "q": q_}
+
+
+def test_intent_check_looks_at_one_place_at_a_time():
+    two = [
+        {"page": 1, "quote": Q1, "asked": True},
+        {"page": 2, "quote": Q2, "asked": True},
+    ]
+    first_text = pages()[0]["text"]
+    chat = FakeChat(
+        {
+            "intent_check": lambda u: {
+                "items": [
+                    {
+                        "item": i["item"],
+                        "ok": i["sources"] == [first_text],
+                        "missing": "",
+                    }
+                    for i in _items(u)
+                ]
+            }
+        }
+    )
+    recs = [
+        _rec("다중홉", two),
+        _rec("단일 확인", two),
+        _rec("다중홉", two[:1]),
+        _rec("단일 확인", two[:1]),
+    ]
+    intent_check.apply(recs, pages(), chat)
+    assert [r["ok"] for r in recs] == [False, True, False, True]
+    assert "1쪽만 보고도 답이 나옴" in recs[0]["why"] and "한 곳" in recs[2]["why"]
+    assert (
+        len(chat.calls) == 2
+    )  # 같은 문항의 두 곳은 서로 다른 호출에 (옆 글을 보고 답하지 않게)
+
+
+def test_intent_mismatch_goes_back_to_fix():
+    two = [
+        {"page": 1, "quote": Q1, "asked": True},
+        {"page": 2, "quote": Q2, "asked": True},
+    ]
+    w = written(1, evidence=two, intent="다중홉")
+    fixed = dict(
+        q(question="불량 상품이 아니면 쇼핑몰 환불은 며칠이에요?", evidence=two),
+        give_up=False,
+    )
+    verdicts = iter(
+        [True, False, False, False]
+    )  # 처음엔 한 곳으로 답이 나옴 → 고친 뒤엔 안 나옴
+    chat = FakeChat(
+        {
+            "points": lambda u: {"points": [point()]},
+            "written": lambda u: {"questions": [w]},
+            "recheck": lambda u: {"items": [rc()]},
+            "fixed": lambda u: {"items": [fixed]},
+            "intent_check": lambda u: {
+                "items": [
+                    {"item": i["item"], "ok": next(verdicts), "missing": ""}
+                    for i in _items(u)
+                ]
+            },
+        }
+    )
+    chats = {k: chat for k in ("find", "write", "recheck", "fix", "intent")}
+    out = author_doc("shop", pages(), ["직접 확인"], chats, intents=True)
+    names = [c[0] for c in chat.calls]
+    assert names == [
+        "points",
+        "written",
+        "recheck",
+        "intent_check",
+        "intent_check",
+        "fixed",
+        "recheck",
+        "intent_check",
+        "intent_check",
+    ]
+    assert "의도 불일치" in chat.calls[5][1][-1]["content"]
+    [r] = out
+    assert r["ok"] and r["q"]["intent"] == "다중홉" and r["tags"]["hop"] == "멀티홉"
+    assert "의도 불일치" in r["fixedFrom"]["problem"] and r["intentCheck"]["ok"]

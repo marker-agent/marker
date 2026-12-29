@@ -20,6 +20,7 @@ import statistics
 from judge.numbers import extract_values, missing_values
 
 GOOD = {"grounded", "unknown_ok", "clarified"}
+REVIEW = "확인 필요"  # agentic.intent.REVIEW
 SUPPORTED = {"matches_point", "supported"}
 CONTRADICTED = {"contradicts_point", "contradicts_doc"}
 TRAP_SKILLS = {"문서에 없음", "함정"}
@@ -98,6 +99,12 @@ def is_trap(it: dict) -> bool:
     return it.get("skill") in TRAP_SKILLS
 
 
+def needs_review(it: dict) -> bool:
+    """③ 채점 결론이 '확인 필요' (의도한 답과는 다른데 독립 채점은 맞다고 함, agentic.intent).
+    verdict에는 독립 채점의 '맞음'이 남아 있어서, 이걸 안 보면 점수에 맞음으로 섞임."""
+    return (it.get("verdict") or {}).get("decision") == REVIEW
+
+
 def error_code(
     it: dict,
     invalid: dict | None = None,
@@ -140,6 +147,10 @@ def _ok(it: dict) -> bool:
     return (it.get("verdict") or {}).get("verdict") in GOOD and not it.get("error")
 
 
+def _sure_ok(it: dict) -> bool:
+    return _ok(it) and not needs_review(it)
+
+
 def _values(text: str) -> set:
     return {(v.amount, v.unit) for v in extract_values(text or "")}
 
@@ -151,6 +162,23 @@ def _same_values(a: str, b: str) -> bool:
     return x <= y or y <= x
 
 
+def _jev(scored: list[dict]) -> dict | None:
+    """Jev가 확정한 답 중 주장 분석을 한 것과 안 한 것 (근거 충실성 · 완전성의 범위)."""
+    got = [
+        (it["qid"], v)
+        for it in scored
+        if (v := it.get("verdict") or {}).get("judge") == "jev"
+    ]
+    if not got:
+        return None
+    return {
+        "confirmed": len(got),
+        "noClaimCheck": sum(1 for _, v in got if not v.get("llm")),
+        "sampled": sum(1 for _, v in got if v.get("jevSample")),
+        "disagree": [q for q, v in got if v.get("jevAgree") is False],
+    }
+
+
 def compute(
     items: list[dict], invalid: dict | None = None, coverage: dict | None = None
 ) -> dict:
@@ -160,14 +188,16 @@ def compute(
     main = [it for it in items if it.get("origin") not in ROBUST | EXPLORE | FOLLOWUP]
     explore = [it for it in items if it.get("origin") in EXPLORE]
     follow = [it for it in items if it.get("origin") in FOLLOWUP]
-    scored = [it for it in main if it["qid"] not in invalid and not it.get("error")]
+    live = [it for it in main if it["qid"] not in invalid and not it.get("error")]
+    review = [it["qid"] for it in live if needs_review(it)]  # 점수에 안 넣고 따로 셈
+    scored = [it for it in live if not needs_review(it)]
     main_ids = {it["qid"] for it in main}
     inv_main = {
         q: w for q, w in invalid.items() if q in main_ids
     }  # 강건성 · 탐색 문항의 무효는 따로
 
     # 정확성 (감사 전 점수도 같이: 감사는 틀린 문항을 빼는 방향이라 점수를 올릴 수 있음)
-    pre = [it for it in main if not it.get("error")]
+    pre = [it for it in main if not it.get("error") and not needs_review(it)]
     ok = [it for it in scored if _ok(it)]
     answerable = [it for it in scored if not is_trap(it)]
     traps = [it for it in scored if is_trap(it)]
@@ -235,7 +265,7 @@ def compute(
             ):
                 continue
             par = by_id.get(it.get("parent"))
-            if par is None:
+            if par is None or needs_review(it) or needs_review(par):
                 continue
             rows.append((it, par))
         return rows
@@ -244,7 +274,9 @@ def compute(
     rep = pair("repeat")
     multi = pair("multiturn")
     solo = {
-        it.get("parent"): it for it in items if it.get("origin") == "multiturn_solo"
+        it.get("parent"): it
+        for it in items
+        if it.get("origin") == "multiturn_solo" and not needs_review(it)
     }  # parent = 멀티턴 문항 qid
     robust = {
         "paraphrase": {
@@ -295,7 +327,9 @@ def compute(
     for it in main + [it for it, _ in para + rep + multi] + explore + follow:
         par = by_id.get(it.get("parent") or "")
         so = solo.get(it["qid"])
-        c = error_code(it, invalid, _ok(par) if par else None, _ok(so) if so else None)
+        c = error_code(
+            it, invalid, _sure_ok(par) if par else None, _ok(so) if so else None
+        )
         if c:
             codes.setdefault(c, []).append(it["qid"])
 
@@ -304,6 +338,7 @@ def compute(
         "counts": {
             "main": len(main),
             "scored": len(scored),
+            "review": len(review),
             "invalid": len(inv_main),
             "invalidOther": len(invalid) - len(inv_main),
             "botErrors": sum(1 for it in items if it.get("error")),
@@ -312,7 +347,9 @@ def compute(
             "followup": len(follow),
         },
         "accuracy": accuracy,
+        "review": {"count": len(review), "items": review},
         "groundedness": grounded,
+        "jev": _jev(scored),
         "robustness": robust,
         "questionQuality": {
             "invalidRate": _rate(

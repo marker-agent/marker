@@ -32,7 +32,7 @@ def _cells(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
-def parse_tables(text: str) -> list[dict]:
+def parse_tables(text: str, min_lines: int = 3) -> list[dict]:
     """'| a | b |' 줄이 이어진 덩이 = 표 하나. 바로 앞 '[표] 제목' 줄이 있으면 title."""
     out, lines = [], (text or "").splitlines()
     i = 0
@@ -49,7 +49,7 @@ def parse_tables(text: str) -> list[dict]:
             if i > 0 and lines[i - 1].strip().startswith("[표]")
             else ""
         )
-        if len(block) >= 3 and not _TOC.search(" ".join(block)):
+        if len(block) >= min_lines and not _TOC.search(" ".join(block)):
             out.append(
                 {
                     "title": title,

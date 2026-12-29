@@ -112,12 +112,17 @@ class Runner:
         jv = None
         if self.jev is not None and c is not None:
             jv = self.jev.judge(gq, c, item.answer or "", clarified)
-            if jv.get("confident") and not self.jev.shadow:
-                return jevgrade.apply(jv, None)
+        skip = bool(jv and jv.get("confident")) and not self.jev.shadow
+        sampled = skip and self.jev.take_sample()
+        if skip and not sampled:
+            return jevgrade.apply(jv, None)
         v = self._grade_llm(item, clarified, c)
         if jv is None:
             return {**v, "judge": "llm"}
-        return jevgrade.apply(jv, v)
+        out = jevgrade.apply(jv, v)
+        if sampled:
+            out["jevSample"] = True
+        return out
 
     def _grade_llm(self, item: Item, clarified: str | None, c: dict | None) -> dict:
         gq = item.grade_question or item.question
@@ -451,6 +456,7 @@ class Runner:
                         intended=q.get("intended", ""),
                         intended_quote=q.get("intended_quote", ""),
                         chunk_id=q.get("chunk_id", ""),
+                        chunk_ids=list(q.get("chunk_ids") or []),
                         clarify_with=q.get("clarify_with", ""),
                         level=q.get("level", ""),
                         persona=q.get("persona", ""),

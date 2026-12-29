@@ -134,9 +134,13 @@ claude mcp add marker -- uv run --directory <레포>/agent --extra agent --extra
 | `report_html.py` | 비개발자용 리포트 한 장 |
 
 ```bash
-uv run --extra embed python -m agentic [--jev-grade --jev-trust-ok-only] cycle \
+uv run --extra embed python -m agentic [--jev-grade] cycle \
   --bot <봇 설정.json> --docs <PDF 폴더> --out-dir <폴더> [--wiki 위키.json] [--max-usd 3] \
   [--robust 5,5,3] [--followup-rounds 2] [--no-lint] [--no-focus]
 ```
+
+Jev는 확신한 '맞음'만 최종으로 쓰고 '틀림'은 LLM이 채점해요 (`--jev-trust-wrong`을 켜면 '틀림'도 Jev).
+
+`--jev-no-shadow`로 Jev 확정 답의 LLM 채점을 건너뛰면 그 답은 주장 분석이 없어요. 5개에 1개는 LLM도 돌려 확인하고(`--jev-sample`, 0 = 안 함), 리포트에 분석 안 한 답 수를 적어요.
 
 실험 기록: `data/experiments/final/RESULT.md` (로컬, 교보 문서는 내부 시험용 · 재배포 금지라 레포에 넣지 않음).

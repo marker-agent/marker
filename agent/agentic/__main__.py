@@ -6,13 +6,13 @@
     uv run python -m agentic personas --docs <PDF 폴더> [-n 4]   (페르소나 후보, 사용자 확인 뒤 --personas로)
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
-    uv run --extra embed python -m agentic [--jev-grade --jev-trust-ok-only] cycle --bot <봇 설정.json> --docs <PDF 폴더> --out-dir <폴더>
+    uv run --extra embed python -m agentic [--jev-grade] cycle --bot <봇 설정.json> --docs <PDF 폴더> --out-dir <폴더>
         [--wiki 위키.json] [--mix 유형별개수.json] [--max-usd 3] [--robust 5,5,3] [--followup-rounds 2] [--explore 0] [--no-audit] [--no-lint]
         (최종 구조 한 사이클: 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성 → 약한 부분 추가 질문 → 감사 → report.html)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
         [--rerank [--rerank-model 모델]]   검색 후보 리랭크 (GPU 권장)
-        [--jev-grade [--jev-threshold 0.8] [--jev-no-shadow]]   채점 1단계 Jev
+        [--jev-grade [--jev-threshold 0.8] [--jev-no-shadow [--jev-sample 5]]]   채점 1단계 Jev
 
 agent 폴더에서 실행하거나(--directory agent), PYTHONPATH에 agent를 넣어 주세요.
 """
@@ -69,14 +69,22 @@ def main(argv=None):
     )
     ap.add_argument("--jev-threshold", type=float, default=0.8)
     ap.add_argument(
-        "--jev-trust-ok-only",
+        "--jev-trust-wrong",
         action="store_true",
-        help="Jev가 확신해도 '틀림'은 LLM 채점으로 넘김 (12/28 보험 사이클: 맞는 답을 확신하며 틀렸다고 한 일 2건)",
+        help="Jev가 확신한 '틀림'도 최종으로 씀 (기본은 '맞음'만. 맞는 답을 확신하며 틀렸다고 한 일이 있음)",
     )
+    # 예전 명령이 그대로 돌게 남김 (이제 기본 동작)
+    ap.add_argument("--jev-trust-ok-only", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument(
         "--jev-no-shadow",
         action="store_true",
         help="Jev가 확신하면 LLM 채점을 건너뜀 (기본은 LLM도 같이 돌려 비교 기록)",
+    )
+    ap.add_argument(
+        "--jev-sample",
+        type=int,
+        default=5,
+        help="--jev-no-shadow에서 Jev 확정 답 N개에 1개는 LLM 채점도 해서 주장을 확인 (0 = 안 함)",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("inspect")
@@ -204,7 +212,8 @@ def main(argv=None):
         jev_grader = JevGrader(
             threshold=a.jev_threshold,
             shadow=not a.jev_no_shadow,
-            trust_wrong=not a.jev_trust_ok_only,
+            trust_wrong=a.jev_trust_wrong,
+            sample=a.jev_sample,
         )
     rt = Runtime(
         a.runs,

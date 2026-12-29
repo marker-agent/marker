@@ -10,9 +10,12 @@ shadow=True(기본)면 Jev가 확신해도 LLM 채점을 같이 돌려 둘이 �
 
 from __future__ import annotations
 
+import itertools
+
 from agentic.intent import OK, WRONG
 
 THRESHOLD = 0.8
+SAMPLE = 5
 INSTRUCTIONS = (
     "챗봇 답을 기대 답과 비교해 판정. 말투 · 길이 · 네/아니요 표현은 보지 말고 "
     "핵심 값 · 조건 · 결론이 같은지만 본다."
@@ -50,16 +53,25 @@ class JevGrader:
         decider=None,
         threshold: float = THRESHOLD,
         shadow: bool = True,
-        trust_wrong: bool = True,
+        trust_wrong: bool = False,
+        sample: int = SAMPLE,
     ):
-        """trust_wrong=False: Jev가 확신해도 '틀림'은 LLM으로 넘김 (12/28 보험 사이클: 확신 0.9 이상 '틀림' 2개가
-        모두 맞은 답이었음 — 의도한 답보다 자세하거나 문서 속 다른 사실을 덧붙인 답). '맞음'만 바로 확정."""
+        """trust_wrong=False(기본): Jev가 확신해도 '틀림'은 LLM으로 넘김 (12/28 보험 사이클: 확신 0.9 이상 '틀림' 2개가
+        모두 맞은 답이었음 — 의도한 답보다 자세하거나 문서 속 다른 사실을 덧붙인 답). '맞음'만 바로 확정 (12/29 기본값).
+        sample=N: LLM을 건너뛰는 확정 답 중 N개에 1개는 LLM 채점도 돌려 주장을 확인 (0이면 안 함, 12/29:
+        Jev는 답 전체 한 덩어리만 봐서 맞는 답에 덧붙인 근거 없는 말을 놓칠 수 있음)."""
         if decider is None:
             from agentic.jev import JevDecider
 
             decider = JevDecider()
         self.decider, self.threshold, self.shadow = decider, threshold, shadow
         self.trust_wrong = trust_wrong
+        self.sample, self._confident = sample, itertools.count()
+
+    def take_sample(self) -> bool:
+        """이번 확정 답을 표본으로 LLM에도 보낼지 (1번째, N+1번째, …)."""
+        n = next(self._confident)
+        return self.sample > 0 and n % self.sample == 0
 
     def judge(self, question: str, c: dict, answer: str, clarified: str | None) -> dict:
         """→ {choice, confidence, verdict, decision, confident} 또는 실패 시 {error}."""

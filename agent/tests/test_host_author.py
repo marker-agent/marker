@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from agentic import authoring, jevgrade
+from agentic import authoring, jevgrade, metrics
 from agentic.mcp_server import Tools
 from agentic.rag import Library
 from agentic.rerank import CrossReranker, pieces
@@ -72,8 +72,18 @@ class FakeDecider:
 CARD = {"intended": "14일 이내 가능", "quote": Q14}
 
 
+def test_jev_wrong_goes_to_llm_by_default():
+    # 12/29 하윤: '맞음'만 믿고, 확신 있는 '틀림'은 LLM 채점이 최종
+    jv = jevgrade.JevGrader(FakeDecider("틀림", 0.99)).judge("q", CARD, "a", None)
+    assert jv["verdict"] == "contradiction" and not jv["confident"]
+    out = jevgrade.apply(jv, {"verdict": "grounded", "decision": "맞음"})
+    assert out["judge"] == "llm" and out["verdict"] == "grounded" and out["escalated"]
+    ok = jevgrade.JevGrader(FakeDecider("맞음", 0.99)).judge("q", CARD, "a", None)
+    assert ok["confident"]
+
+
 def test_jev_confident_wins_and_records_llm_agreement():
-    g = jevgrade.JevGrader(FakeDecider("틀림", 0.93))
+    g = jevgrade.JevGrader(FakeDecider("틀림", 0.93), trust_wrong=True)
     jv = g.judge("15일째 환불돼요?", CARD, "네 됩니다", None)
     assert jv["confident"] and jv["verdict"] == "contradiction"
     out = jevgrade.apply(jv, {"verdict": "grounded", "decision": "맞음"})
@@ -128,7 +138,9 @@ def test_regression_uses_jev_first(fake_bot, tmp_path, shadow):
         chat_factory=lambda: chat,
         page_reader=lambda _: PAGES,
         use_embed=False,
-        jev_grader=jevgrade.JevGrader(FakeDecider("맞음", 0.95), shadow=shadow),
+        jev_grader=jevgrade.JevGrader(
+            FakeDecider("맞음", 0.95), shadow=shadow, sample=0
+        ),
     )
     s = _suite(tmp_path / "s.json")
     rid = rt.start(
@@ -282,6 +294,12 @@ def test_cli_flags_build_reranker_and_jev(tmp_path, monkeypatch):
     )
     assert rt.reranker.model_name == "BAAI/bge-reranker-v2-m3"
     assert rt.jev_grader.shadow and rt.jev_grader.threshold == 0.8
+    assert rt.jev_grader.trust_wrong is False  # 기본은 '맞음'만 확정
+    for flag, want in (("--jev-trust-wrong", True), ("--jev-trust-ok-only", False)):
+        rt = cli.main(
+            ["--runs", str(tmp_path), "--no-embed", "--jev-grade", flag, "mcp"]
+        )
+        assert rt.jev_grader.trust_wrong is want
     assert rt.load_docs  # 리랭커는 쓸 때만 모델을 불러옴
 
 
@@ -297,3 +315,43 @@ def test_get_status_waits_until_progress(tmp_path, monkeypatch):
     assert Tools(rt).get_status("r", wait_seconds=60)["asked"] == 1
     monkeypatch.setattr(rt, "status", lambda rid: {"status": "running", "asked": 0})
     assert Tools(rt).get_status("r")["asked"] == 0  # 기본은 바로 답함
+
+
+def test_jev_sample_keeps_claim_check_on_some_confident_answers(fake_bot, tmp_path):
+    bot = fake_bot(
+        [
+            (
+                200,
+                {
+                    "answer": "네, 14일 이내라서 가능해요.",
+                    "sources": [{"source": "shop.pdf", "page": 1, "text": Q14}],
+                },
+            )
+        ]
+        * 3
+    )
+    chat = FakeChat(handlers())
+    rt = Runtime(
+        tmp_path,
+        chat_factory=lambda: chat,
+        page_reader=lambda _: PAGES,
+        use_embed=False,
+        jev_grader=jevgrade.JevGrader(
+            FakeDecider("맞음", 0.95), shadow=False, sample=2
+        ),
+    )
+    s = _suite(tmp_path / "s.json")
+    s["questions"] = [dict(s["questions"][0], qid=f"H00{i}") for i in (1, 2, 3)]
+    rid = rt.start(
+        "regression",
+        bot_conf(bot.url),
+        "shop",
+        suite=s,
+        budget=Budget(3),
+        background=False,
+    )
+    items = rt.store.load(rid)["items"]
+    assert [bool(i["verdict"].get("jevSample")) for i in items] == [True, False, True]
+    assert "llm" in items[0]["verdict"] and "llm" not in items[1]["verdict"]
+    m = metrics.compute(items)
+    assert m["jev"] == {"confirmed": 3, "noClaimCheck": 1, "sampled": 2, "disagree": []}

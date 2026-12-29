@@ -556,7 +556,11 @@ def test_regression_then_compare_shows_resolved_and_new(fake_bot, tmp_path):
         "suite_id": "s1",
         "hash": "sha256:x",
         "questions": [
-            {"qid": "Q1", "question": "일반 상품 14일째 환불돼요?"},
+            {
+                "qid": "Q1",
+                "question": "일반 상품 14일째 환불돼요?",
+                "chunk_ids": ["shop-p1", "faq-p2"],
+            },
             {"qid": "Q2", "question": "일반 상품 3일째 환불돼요?"},
         ],
     }
@@ -571,6 +575,7 @@ def test_regression_then_compare_shows_resolved_and_new(fake_bot, tmp_path):
         st = RunState(f"reg{len(runs)}", "regression", r.bot, Budget(max_usd=5.0))
         r.regression(st, suite)
         runs.append(st.run_id)
+    assert store.load(runs[0])["items"][0]["chunk_ids"] == ["shop-p1", "faq-p2"]
     c = compare(store.load(runs[0]), store.load(runs[1]))
     assert (
         c["comparable"]

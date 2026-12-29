@@ -17,8 +17,12 @@ import hashlib
 import json
 import re
 
+from evidence.index import chunk_id
+
 from agentic.design import by_topic
+from agentic.metrics import needs_review
 from agentic.vet import similarity
+from agentic.wiki import table_lines
 
 DUP_SIM = 0.6  # 질문 글자 2-gram 겹침이 이 이상이면 같은 질문으로 봄
 PAD = 1  # 주제 쪽 앞뒤로 몇 쪽 더 보여 줄지 (표 머리 · 단서 조항이 옆 쪽에 있는 일이 많음)
@@ -34,8 +38,12 @@ def window(doc_pages: list[dict], pages: list[int], pad: int = PAD) -> list[dict
 MAX_FOCUS_CLAIMS = 15
 
 
-def topic_focus(topic: dict, doc: str) -> str:
-    """출제자에게 넘길 초점: 위키 주제 제목 + 그 문서의 주장 (점검 표시 없는 것, 쪽 번호와 함께)."""
+MAX_FOCUS_TABLE_LINES = 40
+
+
+def topic_focus(topic: dict, doc: str, tables: list[dict] | None = None) -> str:
+    """출제자에게 넘길 초점: 위키 주제 제목 + 그 문서의 주장 (점검 표시 없는 것, 쪽 번호와 함께)
+    + 그 주장이 나온 쪽의 표."""
     st = [
         s
         for s in topic.get("statements", [])
@@ -45,10 +53,22 @@ def topic_focus(topic: dict, doc: str) -> str:
         f"- ({s['page']}쪽, {s.get('kind', '')}) {s['text']}"
         for s in st[:MAX_FOCUS_CLAIMS]
     ]
-    return (
+    out = (
         f"위키 주제: {topic.get('title', '')} ({topic.get('category', '')})\n이 주제의 주장:\n"
         + "\n".join(lines)
     )
+    at = {s["page"] for s in st}
+    rows = [
+        x
+        for t in tables or []
+        if t["doc"] == doc and t["page"] in at
+        for x in table_lines(t)
+    ]
+    if rows:
+        out += "\n이 주제 쪽의 표 (원문 그대로):\n" + "\n".join(
+            rows[:MAX_FOCUS_TABLE_LINES]
+        )
+    return out
 
 
 def author_topics(
@@ -65,7 +85,11 @@ def author_topics(
     out: list[dict] = []
     for g in by_topic(rows):
         doc_pages = by_doc.get(g["doc"]) or []
-        focus = topic_focus(tmap[g["topic"]], g["doc"]) if g["topic"] in tmap else ""
+        focus = (
+            topic_focus(tmap[g["topic"]], g["doc"], wiki.get("tables"))
+            if g["topic"] in tmap
+            else ""
+        )
         try:
             got = run_one(g["doc"], window(doc_pages, g["pages"]), g["types"], focus)
         except Exception as e:  # noqa: BLE001
@@ -88,6 +112,86 @@ def author_topics(
                 g["title"],
                 bool(focus),
             )
+        out += got
+    return out
+
+
+LINK_OFFSET = (
+    10000  # 여러 문서의 쪽을 한 번에 보여 줄 때 가상 쪽 번호 = 문서 차례 × 이 값 + 쪽
+)
+
+
+def pick_links(links: list[dict], limit: int) -> list[dict]:
+    """출제에 쓸 관계: links 순서대로, 이미 쓴 쪽은 건너뜀."""
+    out, used = [], set()
+    for x in links:
+        at = {(x[s]["doc"], x[s]["page"]) for s in ("a", "b")}
+        if len(out) < limit and not at & used:
+            out.append(x)
+            used |= at
+    return out
+
+
+def author_links(
+    links: list[dict],
+    by_doc: dict[str, list[dict]],
+    run_one,
+    on_error=None,
+    limit: int = 4,
+) -> list[dict]:
+    """관계마다 run_one(doc, pages, ["근거 연결"], focus) → 다중홉 문항. 두 문서의 쪽을 가상 번호로 함께 보여 주고
+    (출제 코드는 문서 하나의 쪽 번호로 일함), 결과의 근거는 진짜 문서 · 쪽으로 되돌림."""
+    base = {d: (i + 1) * LINK_OFFSET for i, d in enumerate(sorted(by_doc))}
+    out: list[dict] = []
+    for x in pick_links(links, limit):
+        seen: dict[int, dict] = {}
+        for side in (x["a"], x["b"]):
+            doc = side["doc"]
+            for p in window(by_doc[doc], [side["page"]]):
+                seen[base[doc] + p["page"]] = {
+                    **p,
+                    "page": base[doc] + p["page"],
+                    "chunk_id": p.get("chunk_id") or chunk_id(p),
+                    "text": f"(문서: {doc})\n{p['text']}",
+                }
+        where = "\n".join(
+            f"- ({base[s['doc']] + s['page']}쪽) {s['text']}" for s in (x["a"], x["b"])
+        )
+        focus = f"두 곳이 이어지는 지점: '{x['name']}'이(가) 아래 두 곳에 나옵니다.\n{where}\n두 곳을 함께 봐야 답이 나오는 지점을 고르세요."
+        try:
+            got = run_one("연결", [seen[n] for n in sorted(seen)], ["근거 연결"], focus)
+        except Exception as e:  # noqa: BLE001
+            out.append(
+                {
+                    "ok": False,
+                    "doc": x["a"]["doc"],
+                    "q": None,
+                    "why": f"{type(e).__name__}: {e}"[:200],
+                    "flags": [],
+                    "topic": x["id"],
+                    "topicTitle": x["name"],
+                }
+            )
+            if on_error and not on_error(e):
+                break
+            continue
+        real = {v: d for d, v in base.items()}
+
+        def back(evidence):
+            for e in evidence or []:
+                n = e.get("page", 0)
+                if n >= LINK_OFFSET:
+                    e["doc"], e["page"] = (
+                        real[n // LINK_OFFSET * LINK_OFFSET],
+                        n % LINK_OFFSET,
+                    )
+
+        for r in got:
+            back((r.get("point") or {}).get("evidence"))
+            ev = (r.get("q") or {}).get("evidence") or []
+            back(ev)
+            r["doc"] = ev[0].get("doc", x["a"]["doc"]) if ev else x["a"]["doc"]
+            r["topic"], r["topicTitle"], r["link"] = x["id"], x["name"], x["id"]
         out += got
     return out
 
@@ -138,11 +242,15 @@ def to_suite(results: list[dict], suite_id: str, title: str = "") -> tuple[dict,
                 "intended": "" if q["type"] == "문서에 없음" else q["answer"],
                 "intended_quote": " / ".join(e.get("quote", "") for e in ev),
                 "chunk_id": (ev[0].get("chunkId") if ev else "") or "",
+                "chunk_ids": list(
+                    dict.fromkeys(e["chunkId"] for e in ev if e.get("chunkId"))
+                ),
                 "level": "",
                 "persona": "",
                 "skill": q["type"],
                 "doc": r["doc"],
                 "topic": r.get("topic", ""),
+                "intent": q.get("intent", ""),
                 "parent": None,
                 "finding": None,
                 "answer_key": _key(q),
@@ -187,7 +295,9 @@ def passed(items: list[dict], questions: list[dict]) -> list[dict]:
     ok = {
         it["qid"]
         for it in items
-        if not it.get("error") and (it.get("verdict") or {}).get("verdict") in GOOD
+        if not it.get("error")
+        and (it.get("verdict") or {}).get("verdict") in GOOD
+        and not needs_review(it)  # 맞았는지 확실하지 않은 문항은 바꿔 묻지 않음
     }
     return [q for q in questions if q["qid"] in ok]
 

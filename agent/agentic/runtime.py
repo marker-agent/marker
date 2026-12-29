@@ -558,6 +558,8 @@ class Runtime:
         followup_signals: int = 3,
         audit_reserve: float = 0.2,
         focus_on: bool = True,
+        intent_on: bool = True,
+        link_n: int = 4,
     ) -> dict:
         """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
@@ -615,6 +617,11 @@ class Runtime:
             cost["wiki"] = m.snapshot()["usd"]
             log(f"① 위키 만듦: 주제 {len(wiki['topics'])}개 ${cost['wiki']:.3f}")
 
+        if (
+            "links" not in wiki or "tables" not in wiki
+        ):  # 표 · 관계 전에 만든 위키 (LLM 0번)
+            wiki_mod.add_structure(wiki, pages)
+
         # ①b 위키 점검 (이미 점검한 위키면 건너뜀)
         if lint_on and not wiki.get("linted"):
             m = Meter(max_usd=left())
@@ -643,15 +650,28 @@ class Runtime:
         m = Meter(max_usd=left())
         chats = {k: Metered(self.chat, m, k) for k in ("find", "write", "fix")}
         chats["recheck"] = Metered(strong, m, "recheck")
+        chats["intent"] = Metered(strong, m, "intent")
+
+        def author_one(doc, ps, types, focus):
+            return author_doc(
+                doc, ps, types, chats, all_pages=pages, focus=focus, intents=intent_on
+            )
+
         results = cycle.author_topics(
             plan["rows"],
             by_doc,
-            lambda doc, ps, types, focus: author_doc(
-                doc, ps, types, chats, all_pages=pages, focus=focus
-            ),
+            author_one,
             on_error=lambda e: not isinstance(e, BudgetExceeded),
             wiki=wiki if focus_on else None,
         )
+        if link_n:  # 문서 간 관계에서 다중홉 문항
+            results += cycle.author_links(
+                wiki.get("links", []),
+                by_doc,
+                author_one,
+                on_error=lambda e: not isinstance(e, BudgetExceeded),
+                limit=link_n,
+            )
         cost["author"] = m.snapshot()["usd"]
         (out / "author-results.jsonl").write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results),

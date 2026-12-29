@@ -1202,5 +1202,37 @@
   "where": "출제 ① 지점 찾기 + 초점 (최종 구조 설계서 칸 · 약한 부분 추가 질문)",
   "why": "12/28 E2E: 설계서 '무배당' 칸에서 부활 질문, 추가 질문이 신호 조항 옆 쪽(납입면제)으로 빠짐 → 하윤 '출제자한테 초점 넘기는 거 고쳐줘'",
   "file": "agent.find.v1.4.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/29",
+  "source": "하윤 12/29",
+  "result": "",
+  "loadedBy": "agent/agentic/author3.py",
+  "parent": "agent.write.v1.3",
+  "change": "intent(단일 확인 · 다중홉) 칸. 의도 확인을 켠 출제만 씀, 끄면 v1.3 그대로",
+  "id": "agent.write.v1.4",
+  "name": "agent.write",
+  "version": "v1.4",
+  "where": "출제 ③ 질문 쓰기 + 의도",
+  "why": "다중홉이라고 만든 질문이 진짜 두 곳이 필요한지 확인하려면 의도를 출제 때 적어야 함 (하윤 12/29)",
+  "file": "agent.write.v1.4.txt"
+ },
+ {
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/29",
+  "source": "하윤 12/29",
+  "result": "",
+  "loadedBy": "agent/agentic/intent_check.py",
+  "parent": null,
+  "change": "새 프롬프트: 근거 한 곳만 보고 정답이 나오는지",
+  "id": "agent.intent.v1.0",
+  "name": "agent.intent",
+  "version": "v1.0",
+  "where": "출제 의도 확인",
+  "why": "의도와 다른 질문을 고치기로 돌려보냄 (하윤 12/29)",
+  "file": "agent.intent.v1.0.txt"
  }
 ]

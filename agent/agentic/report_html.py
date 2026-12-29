@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 
-from agentic.metrics import CODES, GOOD, error_code
+from agentic.metrics import CODES, GOOD, error_code, needs_review
 
 STATUS_KO = {
     "matches_point": ("원문 맞음", "ok"),
@@ -56,10 +56,32 @@ def _card(title: str, big: str, lines: list[str]) -> str:
     return f"<div class=card><h3>{e(title)}</h3><div class=big>{big}</div><ul>{li}</ul></div>"
 
 
+def _jev_line(j: dict | None) -> list[str]:
+    """Jev가 확정한 답 때문에 주장 분석 범위가 줄었거나 LLM과 갈린 것만 적음."""
+    if not j:
+        return []
+    out = []
+    if j["noClaimCheck"]:
+        out.append(
+            f"Jev가 확정해 주장 분석을 안 한 답 {j['noClaimCheck']}개 → 위 숫자는 분석한 답만의 값 (표본 {j['sampled']}개는 분석)"
+        )
+    if j["disagree"]:
+        out.append(
+            f"Jev 확정과 LLM 판정이 다른 답 {len(j['disagree'])}개 ({e(', '.join(j['disagree']))})"
+        )
+    return out
+
+
 def _item_row(it: dict, code: str | None) -> str:
     v = it.get("verdict") or {}
     verdict = v.get("verdict", "")
     good = verdict in GOOD and not it.get("error")
+    review = needs_review(it) and not it.get("error")
+    tone = "warn" if review else "ok" if good else "bad"
+    label = (
+        "확인 필요" if review else VERDICT_KO.get(verdict, it.get("error") or verdict)
+    )
+    frame = "reviewq" if review else "good" if good else "badq"
     b = v.get("b") or (v.get("llm") or {}).get("b") or {}
     claims = "".join(
         f"<li class={STATUS_KO.get(c.get('status'), ('', 'warn'))[1]}>"
@@ -80,10 +102,10 @@ def _item_row(it: dict, code: str | None) -> str:
             + "</div>"
         )
     return (
-        f"<details class='q {'good' if good else 'badq'}'><summary>"
+        f"<details class='q {frame}'><summary>"
         f"<span class=qid>{e(it['qid'])}</span> <span class=tag>{e(ORIGIN_KO.get(it.get('origin'), it.get('origin')))}</span>"
         f" <span class=tag>{e(it.get('skill') or '')}</span> {e(it['question'])}"
-        f" <span class='verdict {'ok' if good else 'bad'}'>{e(VERDICT_KO.get(verdict, it.get('error') or verdict))}</span>"
+        f" <span class='verdict {tone}'>{e(label)}</span>"
         + (f" <span class=code>{e(CODES.get(code, code))}</span>" if code else "")
         + "</summary>"
         f"{turns}<div class=row><b>봇 답</b><div>{e(it.get('answer') or it.get('error') or '')}</div></div>"
@@ -126,6 +148,7 @@ def render(
             pct(acc["overall"]),
             [
                 f"감사 전 {pct(acc['beforeAudit'])}",
+                f"확인 필요 {m['review']['count']}개 (점수에서 뺌)",
                 f"필수 정보 충족률 {acc['completeness'] * 100:.0f}% (추정)"
                 if acc.get("completeness") is not None
                 else "필수 정보 충족률 —",
@@ -143,8 +166,9 @@ def render(
                 f"원문과 다른 주장이 있는 답 {gr['answersWithContradiction']}개",
                 f"잴 수 있었던 답 {pct(gr['measurable'])}",
             ]
+            + _jev_line(m.get("jev"))
             if cl["total"]
-            else ["주장을 뽑은 답이 없음"],
+            else ["주장을 뽑은 답이 없음", *_jev_line(m.get("jev"))],
         ),
         _card(
             "강건성",
@@ -184,6 +208,7 @@ def render(
             it is not None
             and (it.get("verdict") or {}).get("verdict") in GOOD
             and not it.get("error")
+            and not needs_review(it)
         )
 
     rows = []
@@ -241,6 +266,7 @@ details.q{{background:#fff;border:1px solid #e3e3e3;border-left:4px solid #3a9b5
 details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px}}
 .qid{{font-family:monospace;color:#888}} .tag{{font-size:11px;background:#eef;border-radius:4px;padding:1px 6px;color:#446}}
 .verdict.ok{{color:#2c7a4b;font-weight:600}} .verdict.bad{{color:#c0392b;font-weight:600}}
+.verdict.warn{{color:#b07a00;font-weight:600}} details.reviewq{{border-left-color:#d9a300}}
 .code{{font-size:11px;background:#fde8e6;color:#a33;border-radius:4px;padding:1px 6px}}
 .row{{display:grid;grid-template-columns:110px 1fr;gap:8px;margin:8px 0;font-size:13px}}
 .quote{{background:#fff8d6;padding:4px 8px;border-radius:4px;font-size:12px;color:#5a4a00;margin-top:3px}}
@@ -249,7 +275,7 @@ details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px
 </style>
 <h1>MARKER 검증 리포트</h1><div class=meta>{head}</div><div class=meta>{e(cov_line)}</div>
 <div class=cards>{"".join(cards)}</div>
-<p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항을 뺀 값이에요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
+<p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
 근거 충실성의 '확인 못 함'은 MARKER가 찾은 원문 쪽에서 확인하지 못했다는 뜻이지, 문서 전체에 없다는 증명은 아니에요.</p>
 <h2>유형별 정답률</h2><table><tr><th>유형</th><th>정답률</th></tr>{by_type}</table>
 <h2>오류 코드</h2><table><tr><th>오류</th><th>수</th><th>문항</th></tr>{codes or "<tr><td colspan=3>없음</td></tr>"}</table>

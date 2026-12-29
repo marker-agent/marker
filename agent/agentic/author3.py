@@ -46,6 +46,7 @@ from decimal import Decimal
 from judge.numbers import extract_values, same_value
 from prompts import load
 
+from agentic import intent_check
 from agentic.author2 import (
     EV,
     TYPES,
@@ -89,6 +90,9 @@ RECHECK3_FMT = schema(
         }
     },
 )
+# 의도 확인을 켰을 때만 쓰는 질문 쓰기 (12/29): v1.3 + intent 칸. 끄면 위 WRITE 그대로
+INTENT_PROMPT = ("agent.write", "v1.4")
+WRITE_INTENT = load(*INTENT_PROMPT)
 # 고치기로 보내는 표시 (사람 확인으로 남는 것도 이것들). 상식 확인은 '문서에 없음' 설계상 붙는 표시라 고치지 않음
 FIXABLE_FLAGS = ("다른 답 가능", "조건 빠짐", "단계 섞임")
 
@@ -353,6 +357,14 @@ def _point_card(i: int, r: dict) -> dict:
     return card
 
 
+def _write_fmt(intents: bool) -> dict:
+    if not intents:
+        return WRITE_FMT
+    intent = {"type": "string", "enum": list(intent_check.INTENTS)}
+    item = obj({"point": INT, **QFIELDS, "intent": intent})
+    return schema("written", {"questions": {"type": "array", "items": item}})
+
+
 def _recheck(doc: str, text: str, recs: list[dict], chat_check) -> None:
     """⑤ 다시 풀기 (agent.recheck v1.1) → recs에 ok · why · flags · recheck를 채움."""
     if not recs:
@@ -569,7 +581,7 @@ def _check3(q: dict, pages: list[dict]) -> str:
 
 def _fixable(r: dict) -> bool:
     if r.get("q") is None or r["why"].startswith(
-        ("다시 풀기 답이 모자람", "다시 풀어 보니 문서에 답이 있음")
+        ("다시 풀기 답이 모자람", "다시 풀어 보니 문서에 답이 있음", intent_check.SHORT)
     ):
         return False
     return (not r["ok"]) or any(f.startswith(FIXABLE_FLAGS) for f in r["flags"])
@@ -607,7 +619,13 @@ def _flip_of(r: dict) -> dict | None:
 
 
 def _fix(
-    doc: str, pages: list[dict], text: str, recs: list[dict], chat_fix, chat_check
+    doc: str,
+    pages: list[dict],
+    text: str,
+    recs: list[dict],
+    chat_fix,
+    chat_check,
+    chat_intent=None,
 ) -> None:
     """⑥ 고치기 한 번 → ④ · ⑤ 다시. 고친 질문이 들어가고 원래 질문은 fixedFrom에."""
     if not recs:
@@ -628,13 +646,17 @@ def _fix(
     wanted = {e["page"] for r in recs for e in r["q"]["evidence"]} | {
         r["point"]["decoy_page"] for r in recs
     }
+    # 지점이 본 곳도 (다중홉이 안 된다고 돌아온 문항이 다른 곳의 조건을 다시 쓸 수 있게)
+    wanted |= {e["page"] for r in recs for e in r["point"].get("evidence") or []}
     user = (
         f'<pages doc="{doc}">\n{doc_block(near_pages(pages, wanted))}\n</pages>\n'
         f"<items>\n{json.dumps(items, ensure_ascii=False, indent=1)}\n</items>"
     )
     got = ask_json(chat_fix, FIX, user, FIX_FMT).get("items", [])
     keep = {
-        id(r): {k: r.get(k) for k in ("q", "ok", "why", "flags", "recheck")}
+        id(r): {
+            k: r.get(k) for k in ("q", "ok", "why", "flags", "recheck", "intentCheck")
+        }
         for r in recs
     }
     again = []
@@ -647,6 +669,8 @@ def _fix(
             continue
         new = {k: new.get(k, "") if k == "formula" else new[k] for k in QFIELDS}
         new["type"] = r["q"]["type"]  # 유형은 안 바꿈
+        if "intent" in r["q"]:
+            new["intent"] = r["q"]["intent"]  # 의도도 안 바꿈 (바꿔서 통과시키지 않게)
         r["fixedFrom"] = {
             "question": r["q"]["question"],
             "answer": r["q"]["answer"],
@@ -658,6 +682,8 @@ def _fix(
         if r["ok"]:
             again.append(r)
     _recheck(doc, text, again, chat_check)
+    if chat_intent:
+        intent_check.apply([r for r in again if r["ok"]], pages, chat_intent)
     for r in recs:
         if "fixedFrom" not in r or r["ok"]:
             continue
@@ -700,9 +726,11 @@ def author_doc(
     chats: dict,
     all_pages: list[dict] | None = None,
     focus: str = "",
+    intents: bool = False,
 ) -> list[dict]:
     """문서 하나 → 지점 · 질문마다 {ok, doc, q, why, flags, point, clues, recheck?, fixedFrom?, spare?}.
 
+    intents: 질문마다 의도(단일 확인 · 다중홉)를 붙이고 진짜인지 확인, 다르면 고치기로 (chats["intent"], 없으면 recheck)
     chats: {"find", "write", "recheck", "fix"} → chat (부품별 비용을 따로 세려고 나눔)
     all_pages: 등록 문서 전체 (함정 '문서에 없음' 확인용, 없으면 이 문서만)
     focus: 이 안에서만 지점을 고름 (위키 주제의 주장 목록 · 틀린 질문과 정답 근거). 있으면 find v1.4
@@ -747,7 +775,9 @@ def author_doc(
         f'<pages doc="{doc}">\n{doc_block(near_pages(pages, wanted))}\n</pages>\n'
         f"<points>\n{json.dumps(cards, ensure_ascii=False, indent=1)}\n</points>"
     )
-    written = ask_json(chats["write"], WRITE, user, WRITE_FMT).get("questions", [])
+    written = ask_json(
+        chats["write"], WRITE_INTENT if intents else WRITE, user, _write_fmt(intents)
+    ).get("questions", [])
     # 지점 번호로만 짝지음 (12/24 Astra: 예전엔 번호가 없으면 순서로 채워서, 2번 질문만 오면 1번에도 같은 질문을 쓰고
     # 유형만 1번 것으로 덮었음). 번호가 겹치면 어느 쪽이 맞는지 모르니 둘 다 버림
     by_point: dict[int, dict] = {}
@@ -776,11 +806,20 @@ def author_doc(
         else:
             q = {k: w.get(k, "") if k == "formula" else w[k] for k in QFIELDS}
             q["type"] = r["point"]["type"]
+            if intents:  # 근거 연결은 출제 설계가 정한 다중홉
+                q["intent"] = (
+                    "다중홉"
+                    if q["type"] == "근거 연결"
+                    else w.get("intent") or "단일 확인"
+                )
             rec["q"] = q
             rec["why"] = _check3(q, pages)
             rec["ok"] = not rec["why"]
         made.append(rec)
     _recheck(doc, text, [r for r in made if r["ok"]], chats["recheck"])
+    chat_intent = (chats.get("intent") or chats["recheck"]) if intents else None
+    if chat_intent:
+        intent_check.apply([r for r in made if r["ok"]], pages, chat_intent)
     _fix(
         doc,
         pages,
@@ -788,6 +827,7 @@ def author_doc(
         [r for r in made if _fixable(r)],
         chats["fix"],
         chats["recheck"],
+        chat_intent,
     )
     select(made, types)
     for r in recs + made:
@@ -820,6 +860,8 @@ def tags(r: dict) -> dict:
         if e.get("asked", True)
     }
     multi = t == "근거 연결" or len({p for p, _ in asked}) >= 2
+    if q.get("intent"):  # 의도 확인을 켠 출제는 확인한 의도를 따름
+        multi = q["intent"] == "다중홉"
     skill = SKILL.get(t, t)
     flip = ((r.get("point") or {}).get("flip") or {}).get("change") or ""
     if t == "조건 적용" and re.search(r"\d", flip):

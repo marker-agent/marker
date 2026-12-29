@@ -59,6 +59,7 @@ def build(
                         "intended",
                         "intended_quote",
                         "chunk_id",
+                        "chunk_ids",
                         "skill",
                         "topic",
                         "doc",

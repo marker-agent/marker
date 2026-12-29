@@ -5,7 +5,8 @@
           틀린 문항만 보면 '정답 오류'로 빠지는 건 늘 봇 쪽 이득이라, 맞은 문항에서도 정답 오류율을 따로 잼)
     방법: 강한 모델이 정답을 가린 채 문서 전문으로 다시 풂 (agent.recheck v1.1, author3와 같은 판정 recheck3_verdict)
           → 의도한 답과 다르면 INVALID_TEST_CASE (봇 점수에서 뺌, 리포트에 질문 오류율로)
-    문서는 근거 쪽 id(chunk_id: <문서>-p<쪽>)로 정함. 문서마다 한 번 부름.
+    문서는 근거 쪽 id(chunk_ids: <문서>-p<쪽>)로 정함. 근거가 두 문서면 둘 다 전문을 보여 줌
+    (12/29: 첫 문서만 보면 문서 간 문항이 '질문 오류'로 잘못 빠짐). 같은 문서 묶음마다 한 번 부름.
 """
 
 from __future__ import annotations
@@ -15,14 +16,15 @@ import random
 from agentic.author2 import doc_block
 from agentic.author3 import RECHECK3, RECHECK3_FMT, recheck3_verdict
 from agentic.llm import ask_json
-from agentic.metrics import GOOD, is_trap
+from agentic.metrics import GOOD, is_trap, needs_review
 
 SAMPLE_OK = 5
 
 
-def doc_of(it: dict) -> str:
-    cid = it.get("chunk_id") or ""
-    return cid.rsplit("-p", 1)[0] if "-p" in cid else ""
+def docs_of(it: dict) -> tuple[str, ...]:
+    """근거가 있는 문서 전부 (문서 간 문항은 둘 이상). chunk_ids가 없는 예전 실행은 chunk_id 하나."""
+    ids = it.get("chunk_ids") or [it.get("chunk_id") or ""]
+    return tuple(sorted({c.rsplit("-p", 1)[0] for c in ids if "-p" in c}))
 
 
 def run(
@@ -43,29 +45,34 @@ def run(
             or it.get("origin") in ("multiturn", "multiturn_solo")
         )
     ]
-    ok = [it for it in items if not it.get("error") and it not in wrong]
+    # '확인 필요'는 맞은 문항이 아니라서 맞은 문항 표본에 안 넣음
+    ok = [
+        it
+        for it in items
+        if not it.get("error") and it not in wrong and not needs_review(it)
+    ]
     rnd = random.Random(seed)
     sample = rnd.sample(ok, min(sample_ok, len(ok)))
-    by_doc: dict[str, list[dict]] = {}
+    by_docs: dict[tuple[str, ...], list[dict]] = {}
     for it in wrong + sample:
-        d = doc_of(it)
-        if d:
-            by_doc.setdefault(d, []).append(it)
+        ds = docs_of(it)
+        if ds:
+            by_docs.setdefault(ds, []).append(it)
     pages_by: dict[str, list[dict]] = {}
     for p in pages:
         pages_by.setdefault(p["doc_id"], []).append(p)
     invalid, checked = {}, []
-    for d, its in by_doc.items():
-        if d not in pages_by:
+    for ds, its in by_docs.items():
+        if any(d not in pages_by for d in ds):
             continue
         lines = "\n".join(
             f"{i + 1}. {it.get('grade_question') or it['question']}"
             for i, it in enumerate(its)
         )
-        user = (
-            f'<document id="{d}">\n{doc_block(pages_by[d])}\n</document>\n'
-            f"<questions>\n{lines}\n</questions>"
+        documents = "".join(
+            f'<document id="{d}">\n{doc_block(pages_by[d])}\n</document>\n' for d in ds
         )
+        user = f"{documents}<questions>\n{lines}\n</questions>"
         got = ask_json(chat, RECHECK3, user, RECHECK3_FMT).get("items", [])
         for i, it in enumerate(its):
             rc = got[i] if i < len(got) else None

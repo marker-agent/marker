@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from agentic.cycle import GOOD, window
-from agentic.metrics import error_code
+from agentic.metrics import error_code, needs_review
 from agentic.vet import similarity
 
 STRATEGY = {
@@ -52,6 +52,7 @@ def signals(
             x is not None
             and (x.get("verdict") or {}).get("verdict") in GOOD
             and not x.get("error")
+            and not needs_review(x)
         )
 
     out, seen = [], set()
@@ -147,6 +148,9 @@ def make(
                     "intended_quote": " / ".join(e.get("quote", "") for e in ev),
                     "chunk_id": (ev[0].get("chunkId") if ev else "")
                     or f"{s['doc']}-p{s['page']}",
+                    "chunk_ids": list(
+                        dict.fromkeys(e["chunkId"] for e in ev if e.get("chunkId"))
+                    ),
                     "level": "",
                     "persona": "",
                     "skill": q["type"],

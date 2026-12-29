@@ -353,6 +353,7 @@ def run(
     report["uncoveredAfter"] = [
         f"{p['doc_id']}-p{p['page']}" for p in uncovered(w, pages)
     ]
+    report["coverage"] = wiki_mod.coverage(w, pages)  # 쪽 덮임이 못 보는 표 행 · 식별자
     issues = code_checks(w, pages)
     flagged = {(x["topic"], x["n"]) for x in issues if x["check"] == "quote"}
     issues += [
