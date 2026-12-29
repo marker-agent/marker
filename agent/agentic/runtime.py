@@ -565,6 +565,7 @@ class Runtime:
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
         단계마다 남은 돈(max_usd - 쓴 돈)을 상한으로 줌. 추가 질문은 감사 몫(audit_reserve)을 남기고 씀. 결과 파일은 out_dir에."""
         from agentic import (
+            appendix,
             audit,
             cycle,
             design,
@@ -601,14 +602,19 @@ class Runtime:
             else self.chat
         )
 
-        # ① 위키
+        # ① 위키 (약관 끝의 인용 법령 부록은 안 읽힘. 검색 색인에는 그대로)
+        wiki_pages, skipped = appendix.split(pages)
+        for doc, nums in skipped.items():
+            log(
+                f"① 위키에서 뺀 법령 부록: {doc} {nums[0]}~{nums[-1]}쪽 중 {len(nums)}쪽"
+            )
         if wiki_path and Path(wiki_path).exists():
             wiki = wiki_mod.load_wiki(wiki_path)
             log(f"① 위키 불러옴: 주제 {len(wiki['topics'])}개")
         else:
             m = Meter(max_usd=left())
             wiki = wiki_mod.build(
-                pages,
+                wiki_pages,
                 Metered(self.chat, m, "wiki.extract"),
                 Metered(self.chat, m, "wiki.merge"),
                 cache_dir=out / "wiki-cache",
@@ -620,14 +626,14 @@ class Runtime:
         if (
             "links" not in wiki or "tables" not in wiki
         ):  # 표 · 관계 전에 만든 위키 (LLM 0번)
-            wiki_mod.add_structure(wiki, pages)
+            wiki_mod.add_structure(wiki, wiki_pages)
 
         # ①b 위키 점검 (이미 점검한 위키면 건너뜀)
         if lint_on and not wiki.get("linted"):
             m = Meter(max_usd=left())
             got = wiki_lint.run(
                 wiki,
-                pages,
+                wiki_pages,
                 Metered(self.chat, m, "lint.check"),
                 Metered(self.chat, m, "lint.extract"),
                 Metered(self.chat, m, "lint.merge"),
