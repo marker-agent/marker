@@ -941,7 +941,9 @@ class Runtime:
                     )
                 if unclear:
                     dump("paraphrase-dropped.json", unclear)
-                    log(f"⑥ 바꿔 말하기 {len(unclear)}개 버림: {unclear[0]['why']}")
+                    log(
+                        f"⑥ 바꿔 말하기 · 이어 묻기 {len(unclear)}개 버림: {unclear[0]['why']}"
+                    )
                 if rq:
                     rs = {
                         "suite_id": suite["suite_id"] + "-robust",

@@ -327,7 +327,17 @@ def test_robust_build_paraphrase_repeat_multiturn():
                     "가입하고 100일 지나 입원했을 때 하루 입원비가 얼마예요?",
                     "1종 수술은 얼마인가요?",
                 ]
-            }
+            },
+            "follow_up": lambda u: {
+                "items": [
+                    {
+                        "item": 1,
+                        "follow_up": "그럼 100일째가 아니라 60일째면요?",
+                        "condition": "계약 60일째예요.",
+                        "whole": "계약 60일째 입원하면 하루 얼마 받나요?",
+                    }
+                ]
+            },
         }
     )
     out = robust.build(

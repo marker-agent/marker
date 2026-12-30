@@ -1458,5 +1458,37 @@
   "result": "",
   "file": "agent.probe.v1.5.txt",
   "loadedBy": "agent/agentic"
+ },
+ {
+  "id": "agent.follow-up.v1.0",
+  "name": "agent.follow-up",
+  "version": "v1.0",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/30",
+  "where": "강건성: 조건 하나를 바꿔 이어서 묻는 말 쓰기",
+  "source": "하윤 12/30",
+  "parent": null,
+  "change": "새 프롬프트: 무엇이 바뀌었는지 이름을 넣어 말함 (전에는 코드가 'A → B'의 B만 잘라 씀)",
+  "why": "12/30 전체 실행에서 '그럼 4개로 변경이면 어떻게 돼요?'처럼 어느 쪽 이야기인지 모르는 질문으로 봇을 틀렸다고 함",
+  "result": "",
+  "file": "agent.follow-up.v1.0.txt",
+  "loadedBy": "agent/agentic/robust.py"
+ },
+ {
+  "id": "agent.follow-up-check.v1.0",
+  "name": "agent.follow-up-check",
+  "version": "v1.0",
+  "group": "MARKER Agent (실험)",
+  "status": "실험",
+  "date": "12/30",
+  "where": "강건성: 이어 묻기가 한 가지로만 읽히는지 확인",
+  "source": "하윤 12/30",
+  "parent": null,
+  "change": "새 프롬프트: 어느 대상 이야기인지 모르면 버림",
+  "why": "12/30 전체 실행에서 '그럼 4개로 변경이면 어떻게 돼요?'처럼 어느 쪽 이야기인지 모르는 질문으로 봇을 틀렸다고 함",
+  "result": "",
+  "file": "agent.follow-up-check.v1.0.txt",
+  "loadedBy": "agent/agentic/robust.py"
  }
 ]
