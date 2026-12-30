@@ -18,6 +18,15 @@ MOST_EVIDENCE = 5
 TYPE = {"전제 교정": "false_premise", "조건 적용": "condition", "예외 판단": "condition"}  # fmt: skip
 
 
+NOT_IN_DOC = "문서에 없는 내용이에요. 없다고 안내해야 맞아요."
+
+
+def _expected(item: Item) -> str | None:
+    """화면의 "정답". 함정은 출제 때 정답 글을 비워 두기도 해서 무엇이 맞는 답인지 적어 줌."""
+    trap = item.skill in intent.TRAP_SKILLS
+    return (item.intended or "").strip() or (NOT_IN_DOC if trap else None)
+
+
 def _flat(s: str) -> str:
     return re.sub(r"\s+", "", s or "")
 
@@ -98,9 +107,17 @@ def _verdict(item: Item, v: dict, evidence: list[dict]) -> dict:
 
 
 def to_result(
-    item: Item, bot: dict, get, run_id: str, done: int, total: int, fixed: bool
+    item: Item,
+    bot: dict,
+    get,
+    run_id: str,
+    done: int,
+    total: int,
+    fixed: bool,
+    cost_usd: float = 0.0,
 ) -> dict:
-    """get: chunk_id → 쪽 {doc_id, source, page, text} (Library.get). fixed: total이 더 늘거나 줄지 않나."""
+    """get: chunk_id → 쪽 {doc_id, source, page, text} (Library.get). fixed: total이 더 늘거나 줄지 않나.
+    cost_usd: 지금까지 쓴 돈 (한 사이클이면 Progress가 앞 단계까지 더한 값으로 바꿈)."""
     v = item.verdict or {}
     evidence = _evidence(item, v, get)
     turns = [{**t, "seq": n} for n, t in enumerate(item.turns, 1)]
@@ -114,6 +131,7 @@ def to_result(
             "id": item.qid,
             "type": _type(item),
             "text": item.question,
+            "expectedAnswer": _expected(item),
             "sourceChunkId": item.chunk_id or None,
             "origin": item.origin,
             "parentId": item.parent or None,
@@ -135,14 +153,17 @@ def to_result(
         "needsReview": v.get("decision") == intent.REVIEW and not item.error,
         "evidence": evidence,
         "cause": None,
+        "costUsd": cost_usd,
     }
 
 
 class Progress:
     """한 사이클 안의 여러 단계(본 시험 · 강건성 · 추가 질문 · 탐색)를 한 줄로 이어 셈."""
 
-    def __init__(self, on_result, only_exam: bool):
+    def __init__(self, on_result, only_exam: bool, spent=lambda: 0.0):
+        """spent: 부르면 지금까지 쓴 돈(출제 · 앞 단계 포함)을 주는 함수."""
         self.send, self.only_exam, self.done = on_result, only_exam, 0
+        self.spent = spent
 
     def stage(self, name: str):
         """이 단계에 넘길 on_result. 받을 곳이 없으면 None."""
@@ -157,6 +178,7 @@ class Progress:
                 {
                     **r,
                     "stage": name,
+                    "costUsd": self.spent(),
                     "progress": {
                         "done": self.done,
                         "total": before + p["total"],
@@ -170,4 +192,11 @@ class Progress:
     def excluded(self, invalid: dict):
         """감사에서 정답이 틀린 것으로 나온 질문: 이미 보낸 결과를 점수에서 빼라고 알림."""
         for qid, why in invalid.items() if self.send else ():
-            self.send({"event": "excluded", "questionId": qid, "reason": str(why)})
+            self.send(
+                {
+                    "event": "excluded",
+                    "questionId": qid,
+                    "reason": str(why),
+                    "costUsd": self.spent(),
+                }
+            )

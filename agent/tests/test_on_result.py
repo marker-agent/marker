@@ -107,7 +107,7 @@ def test_jev_score_is_its_confidence():
 
 def test_cycle_counts_stages_in_one_line():
     got = []
-    p = Progress(got.append, only_exam=False)
+    p = Progress(got.append, only_exam=False, spent=lambda: 0.5)
 
     def finish(name, total):
         send = p.stage(name)
@@ -126,5 +126,10 @@ def test_cycle_counts_stages_in_one_line():
         ("regression", 1, 2), ("regression", 2, 2), ("robust", 3, 3)
     ]  # fmt: skip
     assert not any(g["progress"]["totalFixed"] for g in got[:3])  # 뒤 단계가 더 있음
-    assert got[3] == {"event": "excluded", "questionId": "Q001", "reason": "정답 틀림"}
+    assert got[3] == {
+        "event": "excluded",
+        "questionId": "Q001",
+        "reason": "정답 틀림",
+        "costUsd": 0.5,
+    }
     assert Progress(None, True).stage("regression") is None

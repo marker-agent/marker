@@ -12,6 +12,7 @@ Jev: JEV_API_KEY가 있고 use_jev=True면 Planner의 빠른 결정에 씀. 없�
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import threading
 from contextlib import contextmanager
@@ -21,7 +22,15 @@ from pathlib import Path
 from evidence.embed import SentenceEmbedder
 from evidence.index import chunk_id
 
-from agentic.llm import BudgetExceeded, Meter, Metered, price
+from agentic.llm import (
+    BudgetExceeded,
+    CycleStopped,
+    Ledger,
+    Meter,
+    Metered,
+    Stopped,
+    price,
+)
 from agentic.personas import GENERAL, normalize
 from agentic.personas import suggest as suggest_personas
 from agentic.rag import Library
@@ -91,6 +100,25 @@ def vlm_usd(pages: list[dict]) -> float:
         if used and not ocr.get("saved"):
             usd += (used[0] * pin + used[1] * pout) / 1e6
     return usd
+
+
+def _tell_cost(cycle):
+    """사이클이 끝까지 못 가도 그때까지 쓴 돈을 에러의 cost_usd에 남김. 멈춘 것은 CycleStopped로."""
+
+    @functools.wraps(cycle)
+    def run(self, *args, **kw):
+        self.ledger = Ledger()
+        try:
+            return cycle(self, *args, **kw)
+        except Stopped:
+            e = CycleStopped("멈추라고 해서 끝냄")
+            e.cost_usd = self.ledger.usd()
+            raise e from None
+        except Exception as e:
+            e.cost_usd = self.ledger.usd()
+            raise
+
+    return run
 
 
 class Runtime:
@@ -204,14 +232,14 @@ class Runtime:
             "note": "그림 · 스캔 쪽은 규칙 v4로 골라 OCR · VLM으로 읽어 덧붙였어요. 그래도 비어 있는 쪽(빈 표지 등)만 submit_page_text로 채우면 돼요.",
         }
 
-    def build(self, bot: dict, docs: str, budget: Budget):
+    def build(self, bot: dict, docs: str, budget: Budget, meter: Meter | None = None):
         from connect.clarify import LLMClassifier
 
         from agentic.agent import Runner
         from agentic.harness import Harness
         from agentic.planner import Planner
 
-        meter = Meter(max_usd=budget.max_usd)
+        meter = meter or Meter(max_usd=budget.max_usd)
         lib = self.load_docs(docs)
         if vlm := self.unpaid.pop(docs, 0.0):
             meter.add_usd("docs.vlm", vlm)
@@ -254,8 +282,10 @@ class Runtime:
         background: bool = True,
         personas: list | None = None,
         on_result=None,
+        meter: Meter | None = None,
     ) -> str:
-        """on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results.to_result 모양)."""
+        """on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results.to_result 모양).
+        meter: 한 사이클의 장부에서 받은 돈 계산기 (없으면 budget으로 새로 만듦)."""
         budget = budget or Budget()
         st = RunState(new_run_id(mode[:3]), mode, bot, budget)
         # 페르소나: explore는 받은 목록(+ 일반인), regression은 시험지에 저장된 목록 그대로
@@ -263,7 +293,7 @@ class Runtime:
             personas if personas is not None else (suite or {}).get("personas") or []
         )
         self.store.save(st)
-        runner = self.build(bot, docs, budget)
+        runner = self.build(bot, docs, budget, meter)
         runner.on_result = on_result
         self.runners[st.run_id] = runner
 
@@ -578,6 +608,7 @@ class Runtime:
             "summary": summary,
         }
 
+    @_tell_cost
     def cycle(
         self,
         bot: dict,
@@ -604,11 +635,14 @@ class Runtime:
         standard_path: str | Path | None = None,
         strong_author: bool = True,
         on_result=None,
+        should_stop=None,
     ) -> dict:
         """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
         단계마다 남은 돈(max_usd - 쓴 돈)을 상한으로 줌. 추가 질문은 감사 몫(audit_reserve)을 남기고 씀. 결과 파일은 out_dir에.
-        on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results, 서버가 실시간으로 저장)."""
+        on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results, 서버가 실시간으로 저장).
+        should_stop: 질문 · LLM을 부르기 전마다 물어보는 함수. True면 모든 단계를 멈추고 CycleStopped.
+        중간에 실패해도 에러의 cost_usd에 그때까지 쓴 돈이 있음."""
         from agentic import (
             appendix,
             audit,
@@ -637,8 +671,11 @@ class Runtime:
             )
 
         cost: dict[str, float] = {}
+        ledger = self.ledger = Ledger(should_stop)
         progress = live.Progress(
-            on_result, not (any(robust_n) or followup_rounds or explore_n)
+            on_result,
+            not (any(robust_n) or followup_rounds or explore_n),
+            ledger.usd,
         )
 
         def left():
@@ -671,7 +708,7 @@ class Runtime:
         @contextmanager
         def spend(key: str, limit: float):
             """이 단계에서 쓴 돈을 cost에 남김 (중간에 실패해도)."""
-            m = Meter(max_usd=limit)
+            m = ledger.meter(limit)
             try:
                 yield m
             finally:
@@ -680,6 +717,7 @@ class Runtime:
         lib = self.load_docs(docs)
         if vlm := self.unpaid.pop(docs, 0.0):
             cost["docs.vlm"] = vlm
+            ledger.meter(vlm).add_usd("docs.vlm", vlm)
         base = self.run_chat()
         pages = lib.pages
         by_doc: dict[str, list[dict]] = {}
@@ -701,7 +739,7 @@ class Runtime:
             wiki = wiki_mod.load_wiki(wiki_path)
             log(f"① 위키 불러옴: 주제 {len(wiki['topics'])}개")
         else:
-            m = Meter(max_usd=left())
+            m = ledger.meter(left())
             wiki = wiki_mod.build(
                 wiki_pages,
                 Metered(base, m, "wiki.extract"),
@@ -719,7 +757,7 @@ class Runtime:
 
         # ①b 위키 점검 (이미 점검한 위키면 건너뜀)
         if lint_on and not wiki.get("linted"):
-            m = Meter(max_usd=left())
+            m = ledger.meter(left())
             got = wiki_lint.run(
                 wiki,
                 wiki_pages,
@@ -742,7 +780,7 @@ class Runtime:
         log(f"② 설계서: {len(plan['rows'])}칸, 주제 {plan['coverage']['topicsUsed']}개")
 
         # ③ 출제 (주제마다)
-        m = Meter(max_usd=left())
+        m = ledger.meter(left())
         chats = {k: Metered(writer, m, k) for k in ("find", "write", "fix")}
         chats["recheck"] = Metered(strong, m, "recheck")
         chats["intent"] = Metered(strong, m, "intent")
@@ -903,17 +941,21 @@ class Runtime:
             )
 
         def regress(s: dict, name: str, reserve: float = 0.0) -> dict:
+            ledger.check()
+            limit = max(0.0, left() - reserve)
             rid = self.start(
                 "regression",
                 bot,
                 docs,
                 suite=s,
-                budget=Budget(len(s["questions"]), 0, max(0.0, left() - reserve)),
+                budget=Budget(len(s["questions"]), 0, limit),
                 background=False,
                 on_result=progress.stage(name),
+                meter=ledger.meter(limit),
             )
             st = self.store.load(rid)
             cost[name] = (st.get("usage") or {}).get("usd", 0.0)
+            ledger.check()  # 이 단계에서 멈췄으면 다음 단계로 안 넘어감
             return st
 
         # ⑤ 본 시험
@@ -1043,7 +1085,9 @@ class Runtime:
                     ),
                     background=False,
                     on_result=progress.stage("explore"),
+                    meter=ledger.meter(left()),
                 )
+                ledger.check()
                 st = self.store.load(rid)
                 cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
                 exp_items, exp_run = st["items"], rid

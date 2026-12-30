@@ -27,11 +27,24 @@ class BudgetExceeded(Exception):
     """예산(돈)을 다 써서 더 부르면 안 됨."""
 
 
-class Meter:
-    """여러 부품이 같이 쓰는 돈 계산기. 스레드에서 같이 써도 안전."""
+class Stopped(BaseException):
+    """밖에서 멈추라고 함. 단계마다 있는 `except Exception`(하나 실패해도 계속)에 먹히지 않게 BaseException.
+    사이클 밖으로는 CycleStopped로 바꿔 내보냄."""
 
-    def __init__(self, max_usd: float | None = None):
+
+class CycleStopped(Exception):
+    """should_stop이 True라 한 사이클을 멈춤. cost_usd = 멈출 때까지 쓴 돈."""
+
+    cost_usd = 0.0
+
+
+class Meter:
+    """여러 부품이 같이 쓰는 돈 계산기. 스레드에서 같이 써도 안전.
+    stopping: 부르면 멈춰야 하는지 알려 주는 함수 (Ledger.stopping)."""
+
+    def __init__(self, max_usd: float | None = None, stopping=None):
         self.max_usd = max_usd
+        self.stopping = stopping or (lambda: False)
         self.usd = 0.0
         self.calls = 0
         self.by_part: dict[str, float] = {}
@@ -48,6 +61,8 @@ class Meter:
             self.by_part[part] = self.by_part.get(part, 0.0) + usd
 
     def check(self):
+        if self.stopping():
+            raise Stopped
         if self.max_usd is not None and self.usd >= self.max_usd:
             raise BudgetExceeded(f"예산 ${self.max_usd:.2f}을 다 씀 (${self.usd:.3f})")
 
@@ -58,6 +73,33 @@ class Meter:
                 "calls": self.calls,
                 "byPart": {k: round(v, 4) for k, v in self.by_part.items()},
             }
+
+
+class Ledger:
+    """한 사이클의 장부: 단계마다 쓴 돈을 모두 더하고, 멈추라는 말을 모든 단계에 전함."""
+
+    def __init__(self, should_stop=None):
+        self.should_stop, self.stopped = should_stop, False
+        self.meters: list[Meter] = []
+
+    def meter(self, max_usd: float) -> Meter:
+        self.meters.append(Meter(max_usd, self.stopping))
+        return self.meters[-1]
+
+    def usd(self) -> float:
+        return round(sum(m.usd for m in self.meters), 4)
+
+    def stopping(self) -> bool:
+        if not self.stopped and self.should_stop is not None:
+            try:
+                self.stopped = bool(self.should_stop())
+            except Exception:  # noqa: BLE001  확인이 안 되면(DB 끊김 등) 시험은 계속. 돈은 max_usd가 막음
+                return False
+        return self.stopped
+
+    def check(self):
+        if self.stopping():
+            raise Stopped
 
 
 def schema(name: str, properties: dict, required: list[str] | None = None) -> dict:

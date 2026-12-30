@@ -34,7 +34,7 @@ from prompts.fence import fence
 
 from agentic import dialogue, intent, jevgrade, tables
 from agentic.harness import Harness, page_block
-from agentic.llm import BudgetExceeded, Meter
+from agentic.llm import BudgetExceeded, Meter, Stopped
 from agentic.personas import normalize, pick
 from agentic.planner import Planner
 from agentic.probes import make_probes, paraphrase
@@ -221,6 +221,10 @@ class Runner:
         self._tell(st, item)
         return item
 
+    def _stopping(self) -> bool:
+        """이 실행만 멈춤(Runtime.stop) 또는 사이클 전체를 멈춤(should_stop)."""
+        return self.stop_requested or self.meter.stopping()
+
     def _tell(self, st: RunState, item: Item):
         """끝난 질문을 서버에 알림. 받는 쪽이 실패해도 시험은 계속 (결과는 state.json에 있음)."""
         if self.on_result is None:
@@ -235,6 +239,7 @@ class Runner:
                     len(st.items),
                     st.budget.max_questions,
                     st.mode == "regression",  # 탐색은 질문을 스스로 정해 최대 수만 앎
+                    self.meter.snapshot()["usd"],
                 )
             )
         except Exception as e:  # noqa: BLE001
@@ -450,22 +455,24 @@ class Runner:
                     {"pending": [], "cursor": 0, "step": {}},
                     config={"recursion_limit": limit},
                 )
-            st.status = "stopped" if self.stop_requested else "done"
+            st.status = "stopped" if self._stopping() else "done"
         except BudgetExceeded as e:
             st.status, st.error = "done", f"예산 소진: {e}"
         except Exception as e:
             st.status, st.error = "failed", f"{type(e).__name__}: {e}"[:500]
+        except Stopped:
+            st.status = "stopped"
         st.ended, st.usage = time.time(), self.meter.snapshot()
         self.store.save(st)
         return st
 
     def _graph(self, st: RunState, questions: list[dict]):
         def prepare(flow: Flow):
-            if self.stop_requested or self.budget_left(st) <= 0:
+            if self._stopping() or self.budget_left(st) <= 0:
                 return {}
             # 백그라운드에서 색인을 먼저 준비한다. 모델 로딩 실패 시 봇을 호출하지 않는다.
             _ = self.lib.index
-            if self.stop_requested:
+            if self._stopping():
                 return {}
             if st.mode == "regression":
                 pending = [
@@ -520,7 +527,7 @@ class Runner:
             return {"pending": pending}
 
         def route(flow: Flow):
-            if self.stop_requested or self.budget_left(st) <= 0:
+            if self._stopping() or self.budget_left(st) <= 0:
                 return END
             if flow["cursor"] < len(flow["pending"]):
                 return "ask_and_grade"
@@ -553,7 +560,7 @@ class Runner:
             return {"step": step}
 
         def action(flow: Flow):
-            return "finish" if self.stop_requested else flow["step"]["action"]
+            return "finish" if self._stopping() else flow["step"]["action"]
 
         def probe(flow: Flow):
             pending = self._probes(st, flow["step"])
