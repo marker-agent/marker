@@ -63,6 +63,12 @@ def _jev_line(j: dict | None) -> list[str]:
     """Jev가 확정한 답 때문에 주장 분석 범위가 줄었거나 LLM과 갈린 것만 적음."""
     if not j:
         return []
+    if j.get("shadow"):
+        off = j["disagree"]
+        return [
+            f"Jev는 기록만 (점수는 LLM): 확신한 답 {j['confident']}개 중 {j['confident'] - len(off)}개가 LLM과 같음"
+            + (f" (다름: {e(', '.join(off))})" if off else "")
+        ]
     out = []
     if j["noClaimCheck"]:
         out.append(
@@ -137,6 +143,30 @@ def _item_row(it: dict, code: str | None) -> str:
     )
 
 
+def _unfinished(stages: list[dict] | None) -> str:
+    """계획만큼 못 채점했거나 실패한 단계. 점수보다 먼저 보이게 맨 위에 둠."""
+    out = []
+    for p in stages or []:
+        n, g, why = p.get("planned"), p.get("graded"), p.get("why") or ""
+        if g is None:
+            line = "못 함"
+        elif n is not None and g < n:
+            line = f"계획 {n}문항 중 {g}문항만 채점"
+        elif why:
+            line = f"{g}문항까지 하고 멈춤"
+        else:
+            continue
+        out.append(
+            f"<li><b>{e(p['stage'])}: {line}</b>{' · ' + e(why) if why else ''}</li>"
+        )
+    if not out:
+        return ""
+    return (
+        "<div class=unfinished><b>끝까지 못 한 단계가 있어요. 아래 점수는 채점한 문항만의 값이에요.</b>"
+        f"<ul>{''.join(out)}</ul></div>"
+    )
+
+
 def render(
     m: dict, items: list[dict], meta: dict | None = None, invalid: dict | None = None
 ) -> str:
@@ -189,7 +219,7 @@ def render(
         ),
         _card(
             "질문 · 정답 오류율 (낮을수록 좋음)",
-            pct(qq["invalidRate"]),
+            pct(qq["invalidRate"]) if m.get("audit", {}).get("checked", 1) else "—",
             [
                 f"감사에서 다시 푼 {m.get('audit', {}).get('checked', '—')}문항 중 MARKER 정답이 틀린 비율 (봇 점수에서 뺌)",
                 f"응답 시간 중앙값 {m['latencyMs']['median'] or '—'}ms · 90% {m['latencyMs']['p90'] or '—'}ms",
@@ -325,9 +355,11 @@ details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px
 .row{{display:grid;grid-template-columns:110px 1fr;gap:8px;margin:8px 0;font-size:13px}}
 .quote{{background:#fff8d6;padding:4px 8px;border-radius:4px;font-size:12px;color:#5a4a00;margin-top:3px}}
 .claims{{margin:0;padding-left:16px}} .claims li{{margin:3px 0}} .claims .ok b{{color:#2c7a4b}} .claims .bad b{{color:#c0392b}} .claims .warn b{{color:#b07a00}}
+.unfinished{{background:#fff4d6;border:1px solid #d9a300;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:14px}} .unfinished ul{{margin:6px 0 0;padding-left:18px}}
 .prelude{{font-size:12px;color:#666;margin-top:6px}} .note{{font-size:12px;color:#777}}
 </style>
 <h1>MARKER 검증 리포트</h1><div class=meta>{head}</div><div class=meta>{e(cov_line)}</div>
+{_unfinished(m.get("progress"))}
 <div class=cards>{"".join(cards)}</div>
 <p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
 근거 충실성의 '확인 못 함'은 MARKER가 찾은 원문 쪽에서 확인하지 못했다는 뜻이지, 문서 전체에 없다는 증명은 아니에요.</p>

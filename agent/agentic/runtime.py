@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import threading
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 
@@ -609,15 +610,46 @@ class Runtime:
         def left():
             return max(0.0, max_usd - sum(cost.values()))
 
+        # 단계마다 계획 · 채점 수와 멈춘 이유 (12/29 영동 #364 리뷰 2 · 3: 중간에 끝난 시험이 100%로 보이지 않게,
+        # 뒤 단계가 실패해도 리포트는 나오게)
+        stages: list[dict] = []
+
+        def finished(stage: str, st: dict, planned: int | None):
+            why = st.get("error") or ""
+            if not why and st.get("status") in ("failed", "stopped"):
+                why = "중간에 멈춤"
+            graded = sum(1 for i in st["items"] if not i.get("error"))
+            stages.append(
+                {"stage": stage, "planned": planned, "graded": graded, "why": why}
+            )
+
+        @contextmanager
+        def optional(stage: str):
+            try:
+                yield
+            except Exception as e:  # noqa: BLE001  시험은 끝났으니 이 단계만 못 한 것으로 적고 리포트까지 감
+                why = f"{type(e).__name__}: {e}"[:200]
+                stages.append(
+                    {"stage": stage, "planned": None, "graded": None, "why": why}
+                )
+                log(f"{stage}: 못 함 → 다음 단계로 ({why})")
+
+        @contextmanager
+        def spend(key: str, limit: float):
+            """이 단계에서 쓴 돈을 cost에 남김 (중간에 실패해도)."""
+            m = Meter(max_usd=limit)
+            try:
+                yield m
+            finally:
+                cost[key] = m.snapshot()["usd"]
+
         lib = self.load_docs(docs)
         pages = lib.pages
         by_doc: dict[str, list[dict]] = {}
         for p in pages:
             by_doc.setdefault(p["doc_id"], []).append(p)
         strong = (
-            self.model_chat(recheck_model, RECHECK_EFFORT)
-            if recheck_model
-            else self.chat
+            self.model_chat(recheck_model, RECHECK_EFFORT) if recheck_model else base
         )
         # 질문을 쓰는 모델: 함정 · 주제별 출제 · 말투 바꾸기 · 추가 질문 모두 (12/30). 끄면 기본 모델
         writer = strong if strong_author else self.chat
@@ -849,6 +881,7 @@ class Runtime:
 
         # ⑤ 본 시험
         main = regress(suite, "regression")
+        finished("본 시험", main, len(suite["questions"]))
         log(
             f"⑤ 본 시험 {main['run_id']}: 틀림 {sum(1 for i in main['items'] if (i.get('verdict') or {}).get('verdict') not in cycle.GOOD)}개 ${cost['regression']:.3f}"
         )
@@ -858,31 +891,32 @@ class Runtime:
         rq: list[dict] = []
         rob_run = exp_run = ""
         if any(robust_n):
-            m = Meter(max_usd=left())
-            unclear: list[dict] = []
-            rq = robust.build(
-                cycle.passed(main["items"], suite["questions"]),
-                counters,
-                Metered(self.chat, m, "paraphrase"),
-                *robust_n,
-                chat_check=Metered(strong, m, "paraphrase-check"),
-                dropped=unclear,
-            )
-            cost["robust.make"] = m.snapshot()["usd"]
-            if unclear:
-                dump("paraphrase-dropped.json", unclear)
-                log(f"⑥ 바꿔 말하기 {len(unclear)}개 버림: {unclear[0]['why']}")
-            if rq:
-                rs = {
-                    "suite_id": suite["suite_id"] + "-robust",
-                    "personas": [],
-                    "questions": rq,
-                }
-                rs["hash"] = cycle.suite_hash(rq)
-                dump("robust-suite.json", rs)
-                st = regress(rs, "robust")
-                rob_items, rob_run = st["items"], st["run_id"]
-                log(f"⑥ 강건성 {st['run_id']}: {len(rq)}문항 ${cost['robust']:.3f}")
+            with optional("강건성"):
+                unclear: list[dict] = []
+                with spend("robust.make", left()) as m:
+                    rq = robust.build(
+                        cycle.passed(main["items"], suite["questions"]),
+                        counters,
+                        Metered(self.chat, m, "paraphrase"),
+                        *robust_n,
+                        chat_check=Metered(strong, m, "paraphrase-check"),
+                        dropped=unclear,
+                    )
+                if unclear:
+                    dump("paraphrase-dropped.json", unclear)
+                    log(f"⑥ 바꿔 말하기 {len(unclear)}개 버림: {unclear[0]['why']}")
+                if rq:
+                    rs = {
+                        "suite_id": suite["suite_id"] + "-robust",
+                        "personas": [],
+                        "questions": rq,
+                    }
+                    rs["hash"] = cycle.suite_hash(rq)
+                    dump("robust-suite.json", rs)
+                    st = regress(rs, "robust")
+                    rob_items, rob_run = st["items"], st["run_id"]
+                    finished("강건성", st, len(rq))
+                    log(f"⑥ 강건성 {st['run_id']}: {len(rq)}문항 ${cost['robust']:.3f}")
 
         # ⑦ 약한 부분 추가 질문 (오류 코드 → 전략, 본 점수와 따로)
         fu_items: list[dict] = []
@@ -890,91 +924,105 @@ class Runtime:
         fu_runs: list[str] = []
         pool = main["items"] + rob_items
         asked = [it["question"] for it in pool]
-        for r in range(1, followup_rounds + 1):
-            sigs = followup.signals(pool, None, followup_signals)
-            if not sigs or left() <= audit_reserve:
-                log(
-                    f"⑦ 추가 질문 {r}바퀴: {'신호 없음' if not sigs else '예산 부족'} → 멈춤"
+        with optional("추가 질문"):
+            for r in range(1, followup_rounds + 1):
+                sigs = followup.signals(pool, None, followup_signals)
+                if not sigs or left() <= audit_reserve:
+                    log(
+                        f"⑦ 추가 질문 {r}바퀴: {'신호 없음' if not sigs else '예산 부족'} → 멈춤"
+                    )
+                    break
+                with spend(f"followup{r}.make", max(0.0, left() - audit_reserve)) as m:
+                    fchats = {
+                        k: Metered(writer, m, k) for k in ("find", "write", "fix")
+                    }
+                    fchats["recheck"] = Metered(strong, m, "recheck")
+                    qs, flog = followup.make(
+                        sigs,
+                        by_doc,
+                        lambda doc, ps, types, focus: author_doc(
+                            doc, ps, types, fchats, all_pages=pages, focus=focus
+                        ),
+                        asked,
+                        r,
+                        on_error=lambda e: not isinstance(e, BudgetExceeded),
+                        focused=focus_on,
+                    )
+                fu_logs.append(flog)
+                dump(
+                    f"followup{r}.json", {"signals": sigs, "log": flog, "questions": qs}
                 )
-                break
-            m = Meter(max_usd=max(0.0, left() - audit_reserve))
-            fchats = {k: Metered(writer, m, k) for k in ("find", "write", "fix")}
-            fchats["recheck"] = Metered(strong, m, "recheck")
-            qs, flog = followup.make(
-                sigs,
-                by_doc,
-                lambda doc, ps, types, focus: author_doc(
-                    doc, ps, types, fchats, all_pages=pages, focus=focus
-                ),
-                asked,
-                r,
-                on_error=lambda e: not isinstance(e, BudgetExceeded),
-                focused=focus_on,
-            )
-            cost[f"followup{r}.make"] = m.snapshot()["usd"]
-            fu_logs.append(flog)
-            dump(f"followup{r}.json", {"signals": sigs, "log": flog, "questions": qs})
-            off = sum(len(x.get("offtopic") or []) for x in flog)
-            if off:
-                log(f"⑦ 추가 질문 {r}바퀴: 약점과 다른 내용이라 버린 질문 {off}개")
-            if not qs:
-                log(f"⑦ 추가 질문 {r}바퀴: 신호 {len(sigs)}개, 쓸 문항 없음 → 멈춤")
-                break
-            fs = {
-                "suite_id": f"{suite['suite_id']}-followup{r}",
-                "personas": [],
-                "questions": qs,
-            }
-            fs["hash"] = cycle.suite_hash(qs)
-            st = regress(fs, f"followup{r}", audit_reserve)
-            fu_items += st["items"]
-            fu_runs.append(st["run_id"])
-            asked += [q["question"] for q in qs]
-            wrong_n = sum(
-                1
-                for i in st["items"]
-                if (i.get("verdict") or {}).get("verdict") not in cycle.GOOD
-            )
-            log(
-                f"⑦ 추가 질문 {r}바퀴 {st['run_id']}: 신호 {len(sigs)} → {len(qs)}문항, 틀림 {wrong_n} ${cost[f'followup{r}.make'] + cost[f'followup{r}']:.3f}"
-            )
-            pool = st["items"]  # 다음 바퀴는 이번 추가 질문에서 틀린 것만 신호로
+                off = sum(len(x.get("offtopic") or []) for x in flog)
+                if off:
+                    log(f"⑦ 추가 질문 {r}바퀴: 약점과 다른 내용이라 버린 질문 {off}개")
+                failed = next((x["error"] for x in flog if x.get("error")), "")
+                if failed:  # 신호 하나의 출제가 실패 (나머지는 계속)
+                    stages.append(
+                        {
+                            "stage": "추가 질문",
+                            "planned": None,
+                            "graded": None,
+                            "why": failed,
+                        }
+                    )
+                if not qs:
+                    log(f"⑦ 추가 질문 {r}바퀴: 신호 {len(sigs)}개, 쓸 문항 없음 → 멈춤")
+                    break
+                fs = {
+                    "suite_id": f"{suite['suite_id']}-followup{r}",
+                    "personas": [],
+                    "questions": qs,
+                }
+                fs["hash"] = cycle.suite_hash(qs)
+                st = regress(fs, f"followup{r}", audit_reserve)
+                fu_items += st["items"]
+                finished(f"추가 질문 {r}바퀴", st, len(qs))
+                fu_runs.append(st["run_id"])
+                asked += [q["question"] for q in qs]
+                wrong_n = sum(
+                    1
+                    for i in st["items"]
+                    if (i.get("verdict") or {}).get("verdict") not in cycle.GOOD
+                )
+                log(
+                    f"⑦ 추가 질문 {r}바퀴 {st['run_id']}: 신호 {len(sigs)} → {len(qs)}문항, 틀림 {wrong_n} ${cost[f'followup{r}.make'] + cost[f'followup{r}']:.3f}"
+                )
+                pool = st["items"]  # 다음 바퀴는 이번 추가 질문에서 틀린 것만 신호로
 
         # ⑦b 탐색 (본 점수와 따로, 기본 꺼짐)
         exp_items: list[dict] = []
         if explore_n:
-            seeds = cycle.seeds_from_wrong(main["items"], 3)
-            rid = self.start(
-                "explore",
-                bot,
-                docs,
-                seeds=seeds,
-                budget=Budget(
-                    cycle.explore_total(explore_n, seeds), explore_n * 2, left()
-                ),
-                background=False,
-                on_result=progress.stage("explore"),
-            )
-            st = self.store.load(rid)
-            cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
-            exp_items, exp_run = st["items"], rid
-            log(
-                f"⑦ 탐색 {rid}: {len(exp_items)}문항, 에이전트가 고른 행동 {len(st.get('steps') or [])}번 ${cost['explore']:.3f}"
-            )
+            with optional("탐색"):
+                seeds = cycle.seeds_from_wrong(main["items"], 3)
+                rid = self.start(
+                    "explore",
+                    bot,
+                    docs,
+                    seeds=seeds,
+                    budget=Budget(
+                        cycle.explore_total(explore_n, seeds), explore_n * 2, left()
+                    ),
+                    background=False,
+                    on_result=progress.stage("explore"),
+                )
+                st = self.store.load(rid)
+                cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
+                exp_items, exp_run = st["items"], rid
+                finished("탐색", st, None)  # 스스로 끝낼 수 있어 계획 수는 없음
+                log(
+                    f"⑦ 탐색 {rid}: {len(exp_items)}문항, 에이전트가 고른 행동 {len(st.get('steps') or [])}번 ${cost['explore']:.3f}"
+                )
 
         # ⑧ 감사
         au = {"invalid": {}, "checked": [], "okSample": {"checked": 0, "invalid": 0}}
         if audit_on:
-            m = Meter(max_usd=left())
-            try:
-                au = audit.run(
-                    main["items"] + rob_items + fu_items,
-                    pages,
-                    Metered(strong, m, "audit"),
-                )
-            except BudgetExceeded:
-                log("⑧ 감사: 예산 소진으로 건너뜀")
-            cost["audit"] = m.snapshot()["usd"]
+            with optional("감사"):
+                with spend("audit", left()) as m:
+                    au = audit.run(
+                        main["items"] + rob_items + fu_items,
+                        pages,
+                        Metered(strong, m, "audit"),
+                    )
             dump("audit.json", au)
             progress.excluded(au["invalid"])
             log(
@@ -990,7 +1038,12 @@ class Runtime:
         met["quota"] = mixq
         met["rules"] = cycle.rule_results(results, items)
         met["docIssues"] = tables.audit(tables.grids(pages))
-        met["audit"] = {"checked": len(au["checked"]), "okSample": au["okSample"]}
+        met["audit"] = {
+            "checked": len(au["checked"]),
+            "okSample": au["okSample"],
+            "unanswered": au.get("unanswered", []),
+        }
+        met["progress"] = stages
         met["cost"] = {k: round(v, 4) for k, v in cost.items()} | {
             "total": round(sum(cost.values()), 4)
         }

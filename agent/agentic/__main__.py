@@ -65,20 +65,20 @@ def main(argv=None):
     ap.add_argument(
         "--jev-grade",
         action="store_true",
-        help="채점 1단계에 Jev (확신 낮으면 LLM). JEV_API_KEY 필요",
+        help="Jev로도 채점해 기록 (최종 판정은 LLM, --jev-no-shadow면 Jev 맞음을 확정). JEV_API_KEY 필요",
     )
     ap.add_argument("--jev-threshold", type=float, default=0.8)
     ap.add_argument(
         "--jev-trust-wrong",
         action="store_true",
-        help="Jev가 확신한 '틀림'도 최종으로 씀 (기본은 '맞음'만. 맞는 답을 확신하며 틀렸다고 한 일이 있음)",
+        help="--jev-no-shadow에서 Jev가 확신한 '틀림'도 최종으로 씀 (기본은 '맞음'만. 맞는 답을 확신하며 틀렸다고 한 일이 있음)",
     )
     # 예전 명령이 그대로 돌게 남김 (이제 기본 동작)
     ap.add_argument("--jev-trust-ok-only", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument(
         "--jev-no-shadow",
         action="store_true",
-        help="Jev가 확신하면 LLM 채점을 건너뜀 (기본은 LLM도 같이 돌려 비교 기록)",
+        help="Jev가 확신한 맞음을 최종으로 쓰고 LLM 채점을 건너뜀 (기본은 LLM이 최종, Jev는 기록만)",
     )
     ap.add_argument(
         "--jev-sample",
@@ -397,6 +397,7 @@ def main(argv=None):
         out = {
             k: met[k]
             for k in (
+                "progress",
                 "counts",
                 "accuracy",
                 "groundedness",
