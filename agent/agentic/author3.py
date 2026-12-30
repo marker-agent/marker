@@ -61,7 +61,7 @@ from agentic.llm import Q_NO, B, S, ask_json, by_number, obj, schema
 PROMPTS = {
     "agent.find": "v1.3",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2) / v1.3: 계산 · 비교 · 표 읽기 (12/28)
     "agent.write": "v1.3",  # v1.1: 반례로 질문 사실 정하기 · 인용마다 asked / v1.2: 한 단계 · 부정 질문 · 조건만으로 답 (12/24) / v1.3: 계산 식 · 비교 · 표 읽기 모양 (12/28)
-    "agent.fix": "v1.2",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2) / v1.2: 계산 식도 고침 (12/28)
+    "agent.fix": "v1.3",  # v1.1: 반례를 같이 주고 고친 뒤에도 맞게 (12/24 Astra 검토 2) / v1.2: 계산 식도 고침 (12/28) / v1.3: 답에는 물은 것만 (12/30)
     "agent.recheck": "v1.1",  # v1.1: 빠진 조건 · 단계 섞임 칸, 다른 답 가능 좁힘 (12/24 다시 풀기 비교)
 }
 FIND = load("agent.find", PROMPTS["agent.find"])
@@ -91,8 +91,8 @@ RECHECK3_FMT = schema(
         }
     },
 )
-# 의도 확인을 켰을 때만 쓰는 질문 쓰기 (12/29): v1.3 + intent 칸. 끄면 위 WRITE 그대로
-INTENT_PROMPT = ("agent.write", "v1.4")
+# 의도 확인을 켰을 때만 쓰는 질문 쓰기 (12/29): v1.3 + intent 칸, v1.5: 묻지 않은 말은 extra로 (12/30). 끄면 위 WRITE 그대로
+INTENT_PROMPT = ("agent.write", "v1.5")
 WRITE_INTENT = load(*INTENT_PROMPT)
 # 고치기로 보내는 표시 (사람 확인으로 남는 것도 이것들). 상식 확인은 '문서에 없음' 설계상 붙는 표시라 고치지 않음
 FIXABLE_FLAGS = ("다른 답 가능", "조건 빠짐", "단계 섞임")
@@ -362,7 +362,7 @@ def _write_fmt(intents: bool) -> dict:
     if not intents:
         return WRITE_FMT
     intent = {"type": "string", "enum": list(intent_check.INTENTS)}
-    item = obj({"point": INT, **QFIELDS, "intent": intent})
+    item = obj({"point": INT, **QFIELDS, "intent": intent, "extra": S})
     return schema("written", {"questions": {"type": "array", "items": item}})
 
 

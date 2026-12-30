@@ -25,7 +25,7 @@ from agentic.author3 import (
 from agentic.llm import S, ask_json, obj, schema
 from agentic.vet import similarity
 
-PROMPTS = {"agent.open": "v1.0"}
+PROMPTS = {"agent.open": "v1.1"}
 OPEN = load("agent.open", PROMPTS["agent.open"])
 LIMIT = 300_000  # 글자 (치아보험 3종 110쪽 = 9.9만, 암보험 3종 171쪽 = 11.3만)
 EXTRA = 0.3
@@ -43,6 +43,7 @@ FMT = schema(
                     "type": {"type": "string", "enum": OPEN_TYPES},
                     "question": S,
                     "answer": S,
+                    "extra": S,  # 묻지 않은 덧붙일 말 (채점에 안 씀)
                     "evidence": {"type": "array", "items": EV_ASKED},
                     "premise": S,
                     "formula": S,
