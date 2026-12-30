@@ -12,14 +12,18 @@
 """
 
 import logging
+import traceback
 from datetime import datetime, timezone
+from pathlib import Path
 
+import psycopg
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
 from server import convert, runs_db
+from server.config import ROOT
 from server.db import get_pool
 from server.engine import DEFAULT_MARKER_VERSION, SUPPORTED_MARKER_VERSIONS
 from server.worker import enqueue_evaluation
@@ -47,10 +51,56 @@ def error(status: int, code: str, message: str) -> JSONResponse:
     )
 
 
-def db_down(e: Exception) -> JSONResponse:
-    # 에러 원문에는 접속 정보가 들어 있을 수 있어서 종류만 남긴다
-    log.warning("DB 일 실패: %s", type(e).__name__)
+def db_down(reason: str) -> JSONResponse:
+    log.warning("DB 연결 실패: %s", reason)
     return error(503, "db_unavailable", "DB에 연결하지 못했어요")
+
+
+# DB 서버가 알려 준 에러 번호(SQLSTATE) 중 연결이 안 되거나 끊긴 것.
+# 08P01(protocol_violation)은 SQL 인자 개수가 틀려도 나와서 넣지 않는다
+_LOST_CONNECTION = frozenset(
+    "08000 08001 08003 08004 08006 53300 "  # 연결 못 함 · 끊김 · 연결 수 꽉 참
+    "57P01 57P02 57P03 57P04 57P05 25P03 25P04".split()  # 서버가 끊음 · 켜지는 중
+)
+
+
+def is_connection_error(e: Exception) -> bool:
+    """DB에 못 붙었거나 도중에 끊긴 것인지.
+
+    OperationalError에는 잠금 · 교착 · 시간 초과 같은 SQL 쪽 에러도 섞여 있어서 번호로 나눈다.
+    번호가 없으면 서버 답을 못 받은 것이다 (연결 실패 · 끊김 · 풀의 PoolTimeout · PoolClosed).
+    """
+    if isinstance(e, psycopg.OperationalError) and e.sqlstate is None:
+        return True
+    return isinstance(e, psycopg.Error) and e.sqlstate in _LOST_CONNECTION
+
+
+def db_failed(e: Exception) -> JSONResponse:
+    """DB 블록에서 난 예외: 연결 문제만 503, 나머지(코드 버그 · SQL 에러)는 500."""
+    # 에러 원문에는 접속 정보가 들어 있을 수 있어서 종류만 남긴다
+    return db_down(type(e).__name__) if is_connection_error(e) else internal_error(e)
+
+
+def _where(e: Exception) -> str:
+    """예외가 난 우리 코드의 위치 (파일:줄 함수). 우리 코드가 없으면 맨 안쪽."""
+    frames = traceback.extract_tb(e.__traceback__)
+    if not frames:
+        return "위치 모름"
+    ours = [
+        f
+        for f in frames
+        if any(Path(f.filename).is_relative_to(ROOT / d) for d in ("server", "agent"))
+    ]
+    f = ours[-1] if ours else frames[-1]
+    path = Path(f.filename)
+    name = path.relative_to(ROOT).as_posix() if ours else path.name
+    return f"{name}:{f.lineno} {f.name}"
+
+
+def internal_error(e: Exception) -> JSONResponse:
+    # 원문 대신 종류와 위치만 남긴다 (원문에는 접속 정보 · 값이 섞일 수 있음)
+    log.error("서버 에러: %s (%s)", type(e).__name__, _where(e))
+    return error(500, "internal_error", "서버에서 문제가 생겼어요")
 
 
 @router.post("", status_code=202)
@@ -65,7 +115,7 @@ def start_run(body: StartRun, pool: ConnectionPool | None = Depends(get_pool)):
             f"지금은 {', '.join(SUPPORTED_MARKER_VERSIONS)}만 채점할 수 있어요",
         )
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             bot = runs_db.find_bot(conn, body.botId)
@@ -100,7 +150,7 @@ def start_run(body: StartRun, pool: ConnectionPool | None = Depends(get_pool)):
                 conn, body.botId, body.questionSetId, marker_version
             )
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
 
     try:
         enqueue_evaluation(run_id)
@@ -136,7 +186,7 @@ def _iso(t):
 @router.get("/{run_id}")
 def get_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             row = runs_db.run_progress(conn, run_id)
@@ -145,7 +195,7 @@ def get_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
                 if runs_db.fail_stale_runs(conn, run_id):
                     row = runs_db.run_progress(conn, run_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if row is None:
         return error(404, "run_not_found", "평가를 찾지 못했어요")
     return {

@@ -81,6 +81,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `bot_config_env_not_allowed` | 400 | 봇 설정에 `BOT_`로 시작하지 않는 `${이름}`이 있음. 메시지에는 이름만 (값은 안 넣음) |
 | `bot_not_found` · `question_set_not_found` · `run_not_found` | 404 | 없는 id |
 | `db_unavailable` · `queue_unavailable` | 503 | DB · Redis에 못 붙음 (작업을 못 넘기면 만든 run은 `failed`) |
+| `internal_error` | 500 | 서버 코드 문제 · SQL 에러. 서버 로그의 `서버 에러: 종류 (파일:줄 함수)`에서 위치를 찾아요 |
 
 ### 봇 키 이름 규칙
 

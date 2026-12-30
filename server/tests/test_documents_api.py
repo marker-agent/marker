@@ -322,7 +322,7 @@ def test_delete_db_error_keeps_file(client, stored, monkeypatch):
 
     monkeypatch.setattr(documents_db, "delete_document", broken)
     r = client.delete("/api/documents/7")
-    assert (r.status_code, error_code(r)) == (503, "db_unavailable")
+    assert (r.status_code, error_code(r)) == (500, "internal_error")
     assert "secret-host" not in r.text
     assert stored.pool.outcomes == ["rollback"] and files_left() == ["7.pdf"]
 
