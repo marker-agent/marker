@@ -163,7 +163,21 @@ def _same_values(a: str, b: str) -> bool:
 
 
 def _jev(scored: list[dict]) -> dict | None:
-    """Jev가 확정한 답 중 주장 분석을 한 것과 안 한 것 (근거 충실성 · 완전성의 범위)."""
+    """Jev가 확정한 답 중 주장 분석을 한 것과 안 한 것 (근거 충실성 · 완전성의 범위).
+    기록만 할 때(shadow, 기본)는 Jev가 확신한 '맞음'을 LLM이 어떻게 봤는지 (1/4에 켤 기준을 정할 자료)."""
+    noted = [
+        (it["qid"], v)
+        for it in scored
+        if (v := it.get("verdict") or {}).get("judge") == "llm"
+        and (v.get("jev") or {}).get("confident")
+        and "jevAgree" in v
+    ]
+    if noted:
+        return {
+            "shadow": True,
+            "confident": len(noted),
+            "disagree": [q for q, v in noted if not v["jevAgree"]],
+        }
     got = [
         (it["qid"], v)
         for it in scored

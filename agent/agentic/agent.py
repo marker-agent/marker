@@ -121,6 +121,8 @@ class Runner:
         v = self._grade_llm(item, clarified, c)
         if jv is None:
             return {**v, "judge": "llm"}
+        if self.jev.shadow:
+            return jevgrade.record(jv, v)
         out = jevgrade.apply(jv, v)
         if sampled:
             out["jevSample"] = True

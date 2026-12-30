@@ -1,9 +1,10 @@
 """Jev 채점 (1단계): 출제 의도 카드(검증된 기대 답 + 근거 인용)가 있는 질문을 Jev가 먼저 판정.
 
-    Jev 확신 >= 문턱(기본 0.8) → judge="jev", Jev 판정을 씀
-    아니면                     → judge="llm", 기존 LLM 채점(Harness + ③)을 씀 (escalated)
+    shadow=True (기본)  늘 LLM 채점이 최종. Jev 판정은 jev 칸에 기록하고 LLM과 같은지(jevAgree)만 남김
+                        (12/29 영동 #364 리뷰: 1/4에 켤 기준을 정할 때까지 기록만)
+    shadow=False        Jev가 확신(문턱 기본 0.8)한 '맞음'은 judge="jev"로 확정,
+                        아니면 기존 LLM 채점(Harness + ③)을 씀 (judge="llm", escalated)
 
-shadow=True(기본)면 Jev가 확신해도 LLM 채점을 같이 돌려 둘이 얼마나 맞는지 기록한다.
 문턱 · 보기 설명은 사람 라벨과 비교한 뒤 정할 값이라 지금은 시험용 (docs/jev.md "아직 정하지 않은 것").
 기대 답이 없는 질문(사람이 준 시드 등)은 Jev를 건너뛰고 LLM만.
 """
@@ -91,6 +92,14 @@ class JevGrader:
             and conf >= self.threshold
             and (self.trust_wrong or verdict == "grounded"),
         }
+
+
+def record(jv: dict, llm_v: dict) -> dict:
+    """shadow: LLM 판정이 최종, Jev는 기록만. jevAgree는 LLM이 맞음 · 틀림을 정한 답에서만 (확인 필요는 비교할 정답이 없음)."""
+    out = {**llm_v, "judge": "llm", "jev": jv}
+    if not jv.get("error") and llm_v.get("decision") in (OK, WRONG):
+        out["jevAgree"] = llm_v["decision"] == jv["decision"]
+    return out
 
 
 def apply(jv: dict, llm_v: dict | None) -> dict:

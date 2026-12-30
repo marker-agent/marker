@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from agentic import authoring, jevgrade, metrics
+from agentic import authoring, jevgrade, metrics, report_html
 from agentic.mcp_server import Tools
 from agentic.rag import Library
 from agentic.rerank import CrossReranker, pieces
@@ -130,7 +130,7 @@ def _suite(path):
 
 
 @pytest.mark.parametrize("shadow", [True, False])
-def test_regression_uses_jev_first(fake_bot, tmp_path, shadow):
+def test_regression_uses_jev_only_without_shadow(fake_bot, tmp_path, shadow):
     bot = fake_bot([(200, {"answer": "네, 14일 이내라서 가능해요."})])
     chat = FakeChat(handlers())
     rt = Runtime(
@@ -152,7 +152,7 @@ def test_regression_uses_jev_first(fake_bot, tmp_path, shadow):
         background=False,
     )
     v = rt.store.load(rid)["items"][0]["verdict"]
-    assert v["judge"] == "jev" and v["verdict"] == "grounded"
+    assert v["judge"] == ("llm" if shadow else "jev") and v["verdict"] == "grounded"
     names = {n for n, _ in chat.calls}
     if shadow:
         assert v["jevAgree"] is True and "direct_verdict" in names
@@ -355,3 +355,25 @@ def test_jev_sample_keeps_claim_check_on_some_confident_answers(fake_bot, tmp_pa
     assert "llm" in items[0]["verdict"] and "llm" not in items[1]["verdict"]
     m = metrics.compute(items)
     assert m["jev"] == {"confirmed": 3, "noClaimCheck": 1, "sampled": 2, "disagree": []}
+
+
+def test_shadow_keeps_llm_verdict_when_jev_disagrees(fake_bot, tmp_path):
+    """12/29 영동: 1/4까지 Jev는 기록만. Jev가 확신한 '맞음'이어도 LLM이 틀렸다고 하면 틀림."""
+    bot = fake_bot([(200, {"answer": "14일 미만만 가능합니다."})])
+    chat = FakeChat(handlers())
+    rt = Runtime(
+        tmp_path,
+        chat_factory=lambda: chat,
+        page_reader=lambda _: PAGES,
+        use_embed=False,
+        jev_grader=jevgrade.JevGrader(FakeDecider("맞음", 0.99)),
+    )
+    s = _suite(tmp_path / "s.json")
+    rid = rt.start("regression", bot_conf(bot.url), "shop", suite=s, budget=Budget(1), background=False)  # fmt: skip
+    items = rt.store.load(rid)["items"]
+    v = items[0]["verdict"]
+    assert v["judge"] == "llm" and v["decision"] == "틀림" and v["jevAgree"] is False
+    m = metrics.compute(items)
+    assert m["accuracy"]["overall"]["k"] == 0
+    assert m["jev"] == {"shadow": True, "confident": 1, "disagree": [items[0]["qid"]]}
+    assert "Jev는 기록만" in report_html.render(m, items)
