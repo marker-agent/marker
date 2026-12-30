@@ -20,7 +20,7 @@ from evidence.index import chunk_id
 from judge.expected import quote_close
 from prompts import load
 
-from agentic.llm import B, S, ask_json, obj, schema
+from agentic.llm import Q_NO, B, S, ask_json, by_number, obj, schema
 from agentic.vet import answers_disagree, standalone_issue
 
 PROMPTS = {"agent.author": "v1.1", "agent.recheck": "v1.0"}
@@ -84,6 +84,7 @@ RECHECK_FMT = schema(
             "type": "array",
             "items": obj(
                 {
+                    "n": Q_NO,
                     "answer": S,
                     "in_doc": B,
                     "quote": S,
@@ -252,12 +253,12 @@ def author_doc(
         lines = "\n".join(f"{i + 1}. {r['q']['question']}" for i, r in enumerate(alive))
         user = f'<document id="{doc}">\n{text}\n</document>\n<questions>\n{lines}\n</questions>'
         items = ask_json(chat_check, RECHECK, user, RECHECK_FMT).get("items", [])
-        for i, r in enumerate(alive):
-            if i >= len(items):
+        for r, rc in zip(alive, by_number(items, len(alive))):
+            if rc is None:
                 r.update(ok=False, why="다시 풀기 답이 모자람")
                 continue
-            r["recheck"] = items[i]
-            why, flags = recheck_verdict(r["q"], items[i])
+            r["recheck"] = rc
+            why, flags = recheck_verdict(r["q"], rc)
             r["flags"] = flags
             if why:
                 r.update(ok=False, why=why)

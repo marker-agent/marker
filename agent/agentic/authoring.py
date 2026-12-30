@@ -27,7 +27,7 @@ from agentic.author3 import (
     recheck3_verdict,
 )
 from agentic.author4 import clarify_verdict
-from agentic.llm import ask_json
+from agentic.llm import ask_json, by_number
 
 PROMPTS = {"agent.hostguide": "v1.0", "agent.recheck": "v1.1"}
 GUIDE = load("agent.hostguide", PROMPTS["agent.hostguide"])
@@ -138,15 +138,15 @@ def vet_questions(lib, questions: list[dict], chat_recheck) -> list[dict]:
             f'<document id="{doc}">\n{text}\n</document>\n<questions>\n{lines}\n</questions>',
             RECHECK3_FMT,
         ).get("items", [])
-        for n, r in enumerate(live):
-            if n >= len(items):
+        for r, rc in zip(live, by_number(items, len(live))):
+            if rc is None:
                 r.update(ok=False, why="다시 풀기 답이 모자람")
                 continue
-            r["recheck"] = items[n]
+            r["recheck"] = rc
             why, flags = (
-                clarify_verdict(items[n])
+                clarify_verdict(rc)
                 if r["q"]["type"] == "되묻기"
-                else recheck3_verdict(r["q"], items[n])
+                else recheck3_verdict(r["q"], rc)
             )
             r.update(ok=not why, why=why, flags=flags)
     for r in recs:

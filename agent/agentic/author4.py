@@ -31,7 +31,7 @@ from agentic.author3 import (
     near_pages,
     recheck3_verdict,
 )
-from agentic.llm import B, S, ask_json, obj, schema
+from agentic.llm import B, S, ask_json, by_number, obj, schema
 
 PROMPTS = {"agent.table": "v1.0", "agent.tablewrite": "v1.1", "agent.recheck": "v1.1"}
 TABLE = load("agent.table", PROMPTS["agent.table"])
@@ -436,15 +436,15 @@ def author_doc(doc: str, pages: list[dict], chats: dict) -> dict:
             f'<document id="{doc}">\n{text}\n</document>\n<questions>\n{lines}\n</questions>',
             RECHECK3_FMT,
         ).get("items", [])
-        for i, r in enumerate(live):
-            if i >= len(items):
+        for r, rc in zip(live, by_number(items, len(live))):
+            if rc is None:
                 r.update(ok=False, why="다시 풀기 답이 모자람")
                 continue
-            r["recheck"] = items[i]
+            r["recheck"] = rc
             why, flags = (
-                clarify_verdict(items[i])
+                clarify_verdict(rc)
                 if r["kind"] == "되묻기"
-                else recheck3_verdict(r["q"], items[i])
+                else recheck3_verdict(r["q"], rc)
             )
             r.update(ok=not why, why=why, flags=flags)
     for r in recs:

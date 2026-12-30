@@ -15,7 +15,7 @@ import random
 
 from agentic.author2 import doc_block
 from agentic.author3 import RECHECK3, RECHECK3_FMT, recheck3_verdict
-from agentic.llm import ask_json
+from agentic.llm import ask_json, by_number
 from agentic.metrics import GOOD, is_trap, needs_review
 
 SAMPLE_OK = 5
@@ -34,7 +34,7 @@ def run(
     sample_ok: int = SAMPLE_OK,
     seed: int = 0,
 ) -> dict:
-    """→ {"invalid": {qid: 이유}, "checked": [...], "okSample": {"checked", "invalid"}}."""
+    """→ {"invalid": {qid: 이유}, "checked": [...], "unanswered": [답이 빠진 qid], "okSample": {"checked", "invalid"}}."""
     wrong = [
         it
         for it in items
@@ -61,7 +61,7 @@ def run(
     pages_by: dict[str, list[dict]] = {}
     for p in pages:
         pages_by.setdefault(p["doc_id"], []).append(p)
-    invalid, checked = {}, []
+    invalid, checked, unanswered = {}, [], []
     for ds, its in by_docs.items():
         if any(d not in pages_by for d in ds):
             continue
@@ -74,9 +74,11 @@ def run(
         )
         user = f"{documents}<questions>\n{lines}\n</questions>"
         got = ask_json(chat, RECHECK3, user, RECHECK3_FMT).get("items", [])
-        for i, it in enumerate(its):
-            rc = got[i] if i < len(got) else None
-            if rc is None:
+        for it, rc in zip(its, by_number(got, len(its))):
+            if (
+                rc is None
+            ):  # 다시 푼 답이 없으면 이 문항은 감사 안 함 (무효로 보지 않음)
+                unanswered.append(it["qid"])
                 continue
             q = {
                 "type": "문서에 없음" if is_trap(it) else (it.get("skill") or ""),
@@ -102,6 +104,7 @@ def run(
     return {
         "invalid": invalid,
         "checked": checked,
+        "unanswered": unanswered,
         "okSample": {
             "checked": len(ok_checked),
             "invalid": sum(1 for r in ok_checked if r["qid"] in invalid),

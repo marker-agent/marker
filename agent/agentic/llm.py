@@ -79,6 +79,10 @@ def obj(properties: dict) -> dict:
 
 
 S = {"type": "string"}
+Q_NO = {
+    "type": "integer",
+    "description": "<questions>에 적힌 질문 번호 그대로 (1부터)",
+}
 B = {"type": "boolean"}
 
 
@@ -104,3 +108,17 @@ def ask_json(chat, system: str, user, fmt: dict) -> dict:
         [{"role": "system", "content": system}, {"role": "user", "content": user}], fmt
     )
     return json.loads(r.text)
+
+
+def by_number(items: list[dict], count: int) -> list[dict | None]:
+    """LLM이 여러 질문에 한꺼번에 준 답을 질문 번호(n)로 맞춤 → 1번부터 count개, 답이 없거나 번호가 겹치면 None.
+    순서로 맞추면 답 하나가 빠질 때 뒤 질문이 모두 남의 답과 비교됨 (12/29 영동 #364 리뷰 4).
+    번호가 하나라도 1~count 밖이면(0부터 셈 등) 어느 답도 믿지 않음. 번호가 아예 없으면 개수가 충분할 때만 순서대로."""
+    if not any("n" in x for x in items):
+        return list(items[:count]) if len(items) >= count else [None] * count
+    ns = [x.get("n") for x in items]
+    if any(n not in range(1, count + 1) for n in ns):
+        return [None] * count
+    return [
+        items[ns.index(n)] if ns.count(n) == 1 else None for n in range(1, count + 1)
+    ]

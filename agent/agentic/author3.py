@@ -56,7 +56,7 @@ from agentic.author2 import (
     polarity,
     recheck_verdict,
 )
-from agentic.llm import B, S, ask_json, obj, schema
+from agentic.llm import Q_NO, B, S, ask_json, by_number, obj, schema
 
 PROMPTS = {
     "agent.find": "v1.3",  # v1.1: 반례(flip) · 함정 대상어 / v1.2: 반례 예시 바로잡음 (12/24 Astra 검토 2) / v1.3: 계산 · 비교 · 표 읽기 (12/28)
@@ -78,6 +78,7 @@ RECHECK3_FMT = schema(
             "type": "array",
             "items": obj(
                 {
+                    "n": Q_NO,
                     "answer": S,
                     "in_doc": B,
                     "quote": S,
@@ -372,12 +373,12 @@ def _recheck(doc: str, text: str, recs: list[dict], chat_check) -> None:
     lines = "\n".join(f"{i + 1}. {r['q']['question']}" for i, r in enumerate(recs))
     user = f'<document id="{doc}">\n{text}\n</document>\n<questions>\n{lines}\n</questions>'
     items = ask_json(chat_check, RECHECK3, user, RECHECK3_FMT).get("items", [])
-    for i, r in enumerate(recs):
-        if i >= len(items):
+    for r, rc in zip(recs, by_number(items, len(recs))):
+        if rc is None:
             r.update(ok=False, why="다시 풀기 답이 모자람")
             continue
-        r["recheck"] = items[i]
-        why, flags = recheck3_verdict(r["q"], items[i])
+        r["recheck"] = rc
+        why, flags = recheck3_verdict(r["q"], rc)
         r["flags"] = flags
         r.update(ok=not why, why=why)
 
