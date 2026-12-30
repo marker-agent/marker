@@ -264,7 +264,8 @@
 에이전트는 다음 질문을 스스로 정해서, 질문 하나를 끝낼 때마다 서버가 넘긴 함수를 불러요.
 
 ```python
-runtime.cycle(bot, docs, out_dir, on_result=save)   # 질문이 끝날 때마다 save(결과). 함수가 끝나면 시험도 끝
+# 질문이 끝날 때마다 save(결과). cycle이 끝나면 시험도 끝
+runtime.cycle(bot, docs, out_dir, on_result=save)
 ```
 
 ```json
