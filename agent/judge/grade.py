@@ -26,7 +26,9 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from judge.expected import PAGE_MAX, quote_close, quote_found
+from prompts.fence import fence, fence_lines
+
+from judge.expected import PAGE_MAX, quote_close, quote_found, unfence_all
 from judge.llm import Reply
 
 SYSTEM = """당신은 챗봇 답을 채점하기 위해 사실을 확인하는 사람입니다. 판정 이름은 고르지 말고, 아래 항목만 확인하세요.
@@ -140,6 +142,14 @@ def expected_block(expected: dict) -> str:
     return "\n".join(lines)
 
 
+def page_tags(pages: list[dict]) -> str:
+    """채점에 보여 줄 원문 쪽. 문서에 닫는 태그가 있어도 <page> 밖으로 못 나가게 꺾쇠를 바꾼다 (#317)."""
+    return "\n".join(
+        f'<page id="{fence(p["chunk_id"])}">\n{fence(p["text"][:PAGE_MAX])}\n</page>'
+        for p in pages
+    )
+
+
 def build_messages(
     question: str,
     expected: dict,
@@ -147,16 +157,15 @@ def build_messages(
     pages: list[dict],
     clarified_with: str | None = None,
 ) -> list[dict]:
-    """clarified_with: 되묻기로 받은 질문자 조건 (m4). 있으면 그 조건이 아닌 갈래는 not_applicable."""
-    body = "\n".join(
-        f'<page id="{p["chunk_id"]}">\n{p["text"][:PAGE_MAX]}\n</page>' for p in pages
-    )
+    """clarified_with: 되묻기로 받은 질문자 조건 (m4). 있으면 그 조건이 아닌 갈래는 not_applicable.
+    바깥에서 온 글은 fence로 꺾쇠를 바꾸고, 봇 답은 줄마다 "| "를 붙인다: 봇 답에 가짜 모범 답을 덧붙여도
+    봇이 쓴 글로 읽히게 (judge.llm과 같은 방법, #317)."""
     user = (
-        f"<question>{question}</question>\n<expected>\n{expected_block(expected)}\n</expected>\n"
-        f"<bot_answer>{answer or '(답 없음)'}</bot_answer>\n{body}"
+        f"<question>{fence(question)}</question>\n<expected>\n{fence(expected_block(expected))}\n</expected>\n"
+        f"<bot_answer>\n{fence_lines(answer) if answer else '(답 없음)'}\n</bot_answer>\n{page_tags(pages)}"
     )
     if clarified_with:
-        user += "\n" + CLARIFY_NOTE.format(condition=clarified_with)
+        user += "\n" + CLARIFY_NOTE.format(condition=fence(clarified_with))
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -267,7 +276,7 @@ def grade_answer(
         msgs,
         response_schema(len(expected.get("points", [])), allow_na=bool(clarified_with)),
     )
-    facts = json.loads(r.text)
+    facts = unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
     facts["claims"] = check_claims(facts.get("claims", []), pages)
     v = decide(expected, facts)
     v.update(

@@ -13,9 +13,10 @@
 from __future__ import annotations
 
 from evidence.table_rows import check_claim
-from judge.expected import make_expected, quote_close
-from judge.grade import grade_answer, pick_condition
+from judge.expected import make_expected, quote_close, unfence_all
+from judge.grade import grade_answer, page_tags, pick_condition
 from prompts import load
+from prompts.fence import fence, fence_lines
 
 from agentic.checks import denied_but_present, direction_clash
 from agentic.llm import S, ask_json, schema
@@ -165,10 +166,14 @@ class Harness:
     def direct(
         self, question: str, answer: str, pages: list[dict], clarified: str | None
     ) -> dict:
-        user = f"<question>{question}</question>\n<bot_answer>{answer or '(답 없음)'}</bot_answer>\n{page_block(pages)}"
+        # 봇 답 · 질문 · 문서가 태그를 닫고 채점 기준인 척하지 못하게 (judge.llm과 같은 울타리, #317)
+        user = (
+            f"<question>{fence(question)}</question>\n"
+            f"<bot_answer>\n{fence_lines(answer) if answer else '(답 없음)'}\n</bot_answer>\n{page_tags(pages)}"
+        )
         if clarified:
-            user += f'\n<clarification>질문자가 조건을 "{clarified}"(이)라고 알려 줬습니다.</clarification>'
-        v = ask_json(self.chat_a, DIRECT_SYSTEM, user, DIRECT_FMT)
+            user += f'\n<clarification>질문자가 조건을 "{fence(clarified)}"(이)라고 알려 줬습니다.</clarification>'
+        v = unfence_all(ask_json(self.chat_a, DIRECT_SYSTEM, user, DIRECT_FMT))
         v["quoteOk"] = bool(v["evidence"]) and any(
             quote_close(v["evidence"], p["text"]) for p in pages
         )

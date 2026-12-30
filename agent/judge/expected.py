@@ -116,14 +116,14 @@ def build_messages(question: str, pages: list[dict]) -> list[dict]:
     ]
 
 
-def _unfence_all(x):
+def unfence_all(x):
     """LLM이 준 JSON 안의 글을 모두 되돌린다 (answer · note · points의 text · quote · chunkId …)."""
     if isinstance(x, str):
         return unfence(x)
     if isinstance(x, list):
-        return [_unfence_all(v) for v in x]
+        return [unfence_all(v) for v in x]
     if isinstance(x, dict):
-        return {k: _unfence_all(v) for k, v in x.items()}
+        return {k: unfence_all(v) for k, v in x.items()}
     return x
 
 
@@ -211,7 +211,7 @@ def make_expected(
         usage["tries"] += 1
         usage["input_tokens"] += r.input_tokens
         usage["output_tokens"] += r.output_tokens
-        got = _unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
+        got = unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
         got["points"] = check_quotes(got.get("points", []), pg)
         return r.text, got
 

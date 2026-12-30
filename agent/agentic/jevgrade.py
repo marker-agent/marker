@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import itertools
 
+from prompts.fence import fence_lines
+
 from agentic.intent import OK, WRONG
 
 THRESHOLD = 0.8
@@ -44,7 +46,8 @@ def state_text(question: str, c: dict, answer: str, clarified: str | None) -> st
     ]
     if clarified:
         lines.append(f"되묻기에 준 조건: {clarified}")
-    lines.append(f"봇 답: {answer or '(빈 답)'}")
+    # 봇 답에 "기대 답: …" 같은 줄을 넣어도 봇이 쓴 글로 읽히게 (#317)
+    lines.append(f"봇 답:\n{fence_lines(answer) if answer else '(빈 답)'}")
     return "\n".join(lines)
 
 

@@ -30,6 +30,7 @@ from evidence.index import chunk_id
 from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
+from prompts.fence import fence
 
 from agentic import dialogue, intent, jevgrade, tables
 from agentic.harness import Harness, page_block
@@ -751,7 +752,7 @@ class Runner:
         if its and pages:
             ex = its[0]
             step["focus"] = (
-                f"{step.get('focus', '')}\n찾은 약점: {f.kind if f else ''} — 예: '{ex.question}' → 봇 '{(ex.answer or '')[:60]}'. "
+                f"{step.get('focus', '')}\n찾은 약점: {f.kind if f else ''} — 예: '{ex.question}' → 봇 '{fence(' '.join((ex.answer or '').split())[:60])}'. "
                 "이 쪽들에서 같은 종류의 실수를 할 만한 다른 조항을 골라 물으세요."
             ).strip()
         return pages

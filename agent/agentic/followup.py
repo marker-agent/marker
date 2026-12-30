@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from prompts.fence import fence_lines
+
 from agentic.cycle import GOOD, window
 from agentic.metrics import error_code, needs_review
 from agentic.vet import char2, similarity
@@ -96,7 +98,7 @@ def signal_focus(s: dict) -> str:
     parts = [
         f"약점: {s['code']} → 이번 전략: {why}",
         f"챗봇이 틀린 질문: {s.get('question', '')}",
-        f"챗봇 답: {s.get('answer', '')}",
+        f"챗봇 답 (| 로 시작하는 줄):\n{fence_lines(s.get('answer', ''))}",
         f"정답: {s.get('intended') or '(문서에 없음 → 모른다고 답해야 함)'}",
         f"정답 근거 원문: {s.get('quote', '')}",
     ]
