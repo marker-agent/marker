@@ -14,6 +14,8 @@ def result(
     quote="계약일부터 90일 이내의 입원은 지급하지 않습니다.",
     doc="doc1",
     page=9,
+    expected="아니요. 가입 후 90일 이내 입원은 지급하지 않아요.",
+    cost=None,
     **answer,
 ):
     text = text or f"{qid} 질문이에요?"
@@ -40,6 +42,7 @@ def result(
             "text": text,
             "sourceChunkId": f"{doc}-p{page}",
             "origin": "suite",
+            "expectedAnswer": expected,
             "parentId": None,
         },
         "answer": {

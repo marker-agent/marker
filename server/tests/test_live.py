@@ -229,3 +229,6 @@ def test_find_chunk_ignores_spaces():
     assert convert.find_chunk("90일 이내의 입원", chunks) == "c2"
     assert convert.find_chunk("없는 문장", chunks) is None
     assert convert.find_chunk("", chunks) is None
+    assert q["expected_answer"] == r["question"]["expectedAnswer"]
+    no_answer = result(expected=None)["question"]
+    assert convert.agent_question_to_row(no_answer, names)["expected_answer"] is None

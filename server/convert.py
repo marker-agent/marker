@@ -243,6 +243,8 @@ def agent_question_to_row(question: dict, filenames: dict[int, str]) -> dict:
         "code": str(question["id"]),
         "type": question.get("type") or "short",
         "text": question["text"],
+        # 정답 없이 물은 질문이면 null로 온다. 지어내지 않고 비워 둔다
+        "expected_answer": question.get("expectedAnswer") or None,
         "gold_source": source,
         "gold_pages": [int(m[2])] if source else None,
     }

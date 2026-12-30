@@ -339,8 +339,9 @@ class PgStore:
                 return False
             conn.execute(
                 "INSERT INTO marker.question "
-                "(question_set_id, code, type, text, gold_source, gold_pages) "
-                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "(question_set_id, code, type, text, expected_answer, "
+                "gold_source, gold_pages) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
                 "ON CONFLICT (question_set_id, code) DO NOTHING",
                 (
                     job.question_set_id,
@@ -396,6 +397,7 @@ class PgStore:
         return True
 
     def finish(self, job: Job, status: str, info: dict) -> None:
+                    question["expected_answer"],
         """에이전트 평가의 마지막 상태 · 이유 · 비용. 그사이 이미 끝난 것으로 정리됐으면 그대로 둔다."""
         with self._connect() as conn:
             if not _lock_running(conn, job.run_id):

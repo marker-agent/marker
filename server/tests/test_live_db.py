@@ -124,7 +124,7 @@ def test_results_show_up_one_by_one_then_report_and_delete(world, tmp_path):
         events = [
             result("Q001", "contradiction", doc=d, total=5),
             result("Q001", "grounded", doc=d, total=5),  # 같은 번호가 또 옴
-            result("Q002", doc=d, done=2, total=5, review=True),
+            result("Q002", doc=d, done=2, total=5, review=True, expected=None),
             result("Q003", doc=d, done=3, total=5, turns=CLARIFY_TURNS),
             result(
                 "Q004", "contradiction", doc=d, done=4, total=5, quote="조각에 없음"
@@ -163,6 +163,8 @@ def test_results_show_up_one_by_one_then_report_and_delete(world, tmp_path):
     by_id = {t["questionId"]: t for t in report["turns"]}
     assert len(by_id) == 5 and by_id["R001"]["stage"] == "robust"
     q1 = by_id["Q001"]
+    assert q1["expectedAnswer"] == "아니요. 가입 후 90일 이내 입원은 지급하지 않아요."
+    assert by_id["Q002"]["expectedAnswer"] is None
     assert q1["verdict"] == "contradiction"  # 먼저 온 결과가 남음
     assert q1["evidence"]["chunkId"] == f"{d}-p9-c2"
     assert q1["evidenceList"] == [
