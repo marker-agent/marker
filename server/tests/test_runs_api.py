@@ -261,6 +261,8 @@ def test_get_run(client, db):
         "excluded": 0,
         "costUsd": None,
         "failReason": None,
+        "stopReason": None,
+        "stopRequested": False,
         "incomplete": None,
         "saveFailed": 0,
     }
@@ -419,4 +421,47 @@ def test_get_agent_run_shows_progress_and_reasons(client, db):
         0.42,
         "results_not_saved",
         2,
+    )
+
+
+# ---------- 멈추기 ----------
+
+
+@pytest.mark.parametrize(
+    "got, status, body",
+    [
+        ("stopped", 202, "stopped"),
+        ("stopping", 202, "running"),
+        (None, 404, "run_not_found"),
+        ("finished", 409, "run_already_finished"),
+        ("unsupported", 409, "stop_not_supported"),
+    ],
+)
+def test_stop_run(client, db, monkeypatch, got, status, body):
+    monkeypatch.setattr(runs_db, "request_stop", lambda c, i: got)
+    db.progress[3] = running_row(datetime.now(timezone.utc))
+    r = client.post("/api/runs/3/stop")
+    assert r.status_code == status
+    if status == 202:
+        assert r.json() == {"runId": 3, "status": body, "stopRequested": True}
+    else:
+        assert error_code(r) == body
+    assert db.stale_calls == [3]  # 죽은 평가면 먼저 정리
+
+
+def test_get_run_shows_stop(client, db):
+    row = running_row(datetime.now(timezone.utc))
+    db.progress[3] = {**row, "config": {"agent": True, "stop_requested": True}}
+    r = client.get("/api/runs/3").json()
+    assert (r["status"], r["stopRequested"], r["stopReason"]) == ("running", True, None)
+    db.progress[3] = {
+        **row,
+        "status": "stopped",
+        "config": {"agent": True, "stop_reason": "time_limit"},
+    }
+    r = client.get("/api/runs/3").json()
+    assert (r["status"], r["stopReason"], r["failReason"]) == (
+        "stopped",
+        "time_limit",
+        None,
     )

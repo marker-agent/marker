@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict
 from psycopg_pool import ConnectionPool
 
-from server import documents, tasks
+from server import documents, live, tasks
 from server.db import get_pool
 from server.evaluation import evaluate
 from server.main import app
@@ -119,7 +119,7 @@ def test_results_show_up_one_by_one_then_report_and_delete(world, tmp_path):
     assert w.api.get(f"/api/runs/{run_id}").json()["total"] == 0
     seen = []
 
-    def agent(bot, docs_dir, out, on_result):
+    def agent(bot, docs_dir, out, on_result, should_stop):
         assert [p.name for p in docs_dir.iterdir()] == [f"{d} 약관.pdf"]
         events = [
             result("Q001", "contradiction", doc=d, total=5),
@@ -223,8 +223,8 @@ def test_killed_worker_keeps_results(world, tmp_path, monkeypatch):
     class Killed(BaseException):
         pass
 
-    def agent(bot, docs, out, on_result):
-        on_result(result(doc=f"doc{world.doc}"))
+    def agent(bot, docs, out, on_result, should_stop):
+        on_result(result(doc=f"doc{world.doc}", cost=0.12))
         raise Killed  # evaluate가 잡지 못하는 죽음
 
     with pytest.raises(Killed):
@@ -233,7 +233,7 @@ def test_killed_worker_keeps_results(world, tmp_path, monkeypatch):
     tasks.fail_killed_run(run_id)
     run = world.api.get(f"/api/runs/{run_id}").json()
     assert (run["status"], run["failReason"]) == ("failed", "worker_killed")
-    assert run["judged"] == 1
+    assert (run["judged"], run["costUsd"]) == (1, 0.12)  # 마지막 결과까지의 비용
     report = world.api.get(f"/api/judge-runs/{judge_run_id}/report").json()
     assert len(report["turns"]) == 1
 
@@ -244,10 +244,68 @@ def test_killed_worker_keeps_results(world, tmp_path, monkeypatch):
     assert world.api.get(f"/api/runs/{done_id}").json()["status"] == "done"
 
 
+def test_user_stop_while_running(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "STOP_CHECK_SEC", 0)
+    api, d = world.api, f"doc{world.doc}"
+    run_id, judge_run_id = start(world)
+
+    def events():
+        yield result("Q001", doc=d, total=5, cost=0.1)
+        r = api.post(f"/api/runs/{run_id}/stop")
+        assert (r.status_code, r.json()["status"]) == (202, "running")
+        assert api.post(f"/api/runs/{run_id}/stop").status_code == 202  # 또 눌러도 됨
+        run = api.get(f"/api/runs/{run_id}").json()
+        assert (run["status"], run["stopRequested"]) == ("running", True)
+        yield result("Q002", doc=d, done=2, total=5)
+
+    assert work(run_id, fake_agent(events()), tmp_path) == "stopped"
+    run = api.get(f"/api/runs/{run_id}").json()
+    assert (run["status"], run["stopReason"], run["failReason"]) == (
+        "stopped",
+        "user",
+        None,
+    )
+    assert (run["judged"], run["costUsd"], run["total"]) == (1, 0.3, 5)
+    assert run["finishedAt"]
+    report = api.get(f"/api/judge-runs/{judge_run_id}/report").json()
+    assert [t["questionId"] for t in report["turns"]] == ["Q001"]
+    r = api.post(f"/api/runs/{run_id}/stop")
+    assert r.json()["error"]["code"] == "run_already_finished"
+
+
+def test_stop_before_worker_takes_it(world, tmp_path):
+    run_id, judge_run_id = start(world)
+    r = world.api.post(f"/api/runs/{run_id}/stop")
+    assert r.json() == {"runId": run_id, "status": "stopped", "stopRequested": True}
+    agent = fake_agent([result(doc=f"doc{world.doc}")])
+    assert work(run_id, agent, tmp_path) is None  # 작업자는 집지 않는다
+    run = world.api.get(f"/api/runs/{run_id}").json()
+    assert (run["status"], run["stopReason"], run["judged"]) == ("stopped", "user", 0)
+    assert (
+        one("SELECT status FROM marker.judge_run WHERE id = %s", judge_run_id)
+        == "stopped"
+    )
+    assert world.api.post("/api/runs/999999/stop").status_code == 404
+
+
+def test_bot_error_counts_as_wrong(world, tmp_path):
+    """봇이 답하지 못한 문항은 분모에 들어가고 오답으로 센다 (오너 결정)."""
+    d = f"doc{world.doc}"
+    run_id, judge_run_id = start(world)
+    events = [
+        result("Q001", doc=d),
+        result("Q002", doc=d, done=2, answer=None, error="HTTPError: 500"),
+    ]
+    assert work(run_id, fake_agent(events), tmp_path) == "done"
+    s = world.api.get(f"/api/judge-runs/{judge_run_id}/report").json()["summary"]
+    assert (s["judged"], s["correct"], s["missed"]) == (2, 1, 1)
+    assert (s["correctRate"], s["wrongRate"]) == (0.5, 0.5)
+    turns = world.api.get(f"/api/runs/{run_id}/turns").json()
+    assert [t["flags"] for t in turns] == [[], ["no_answer"]]
+
+
 def test_bad_result_is_reported_and_rolled_back(world, tmp_path, monkeypatch):
     """DB가 거절하는 결과 하나: 질문만 남지 않고 통째로 되돌리고, 평가에 저장 못 한 수를 남긴다."""
-    from server import live
-
     monkeypatch.setattr(live, "FINAL_RETRY_SEC", (0,))
     d = f"doc{world.doc}"
     bad = result("Q001", "이상한 판정", doc=d)
@@ -290,6 +348,16 @@ def test_question_set_run_still_works(world, tmp_path):
     r = world.api.post("/api/runs", json=body).json()
     mine = {"botName": "bot", "botVersion": "1"}
     source = {"source": "a.pdf", "page": 1, "chunk_id": "c1"}
+    with connect() as conn:  # 도는 중에는 멈출 수 없다
+        conn.execute(
+            "UPDATE marker.run SET status = 'running' WHERE id = %s", (r["runId"],)
+        )
+    stop = world.api.post(f"/api/runs/{r['runId']}/stop")
+    assert stop.json()["error"]["code"] == "stop_not_supported"
+    with connect() as conn:
+        conn.execute(
+            "UPDATE marker.run SET status = 'queued' WHERE id = %s", (r["runId"],)
+        )
     engine = fake_engine(
         [answer("q1", "질문", sources=[source], **mine), answer("q2", "질문", **mine)],
         [verdict("q1"), verdict("q2", "missed")],

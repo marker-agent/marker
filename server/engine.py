@@ -43,9 +43,10 @@ def agent_ready() -> bool:
     return (AGENT_DIR / "agentic" / "results.py").is_file()
 
 
-def run_agent(bot: dict, docs_dir: Path, out_dir: Path, on_result) -> dict:
+def run_agent(bot: dict, docs_dir: Path, out_dir: Path, on_result, should_stop) -> dict:
     """agent/agentic/runtime.py의 cycle: 출제 → 묻기 → 채점. 질문이 끝날 때마다 on_result(결과).
 
+    질문 · LLM을 부르기 전마다 should_stop()을 물어보고, True면 agentic.llm.CycleStopped를 낸다.
     돌려주는 값은 cycle의 지표(metrics): cost.total, progress(단계마다 stage · planned · graded · why).
     """
     _use_agent()
@@ -57,6 +58,7 @@ def run_agent(bot: dict, docs_dir: Path, out_dir: Path, on_result) -> dict:
         str(docs_dir),
         out_dir / "cycle",
         on_result=on_result,
+        should_stop=should_stop,
         log=lambda _line: (
             None
         ),  # 진행 글에 에러 원문이 섞일 수 있어 서버 로그에 안 남긴다

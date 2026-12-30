@@ -25,7 +25,8 @@ def _connect():
     url = get_settings().database_url
     if not url:
         raise RuntimeError("DATABASE_URL 없음")
-    return psycopg.connect(url)
+    # DB가 꺼져 있을 때 오래 붙잡히지 않게 (에이전트가 멈춤을 물을 때마다도 붙는다)
+    return psycopg.connect(url, connect_timeout=5)
 
 
 def run_evaluation(run_id: int) -> dict:

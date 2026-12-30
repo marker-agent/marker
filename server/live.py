@@ -13,6 +13,7 @@ import logging
 import re
 import shutil
 import time
+from datetime import timedelta
 from pathlib import Path
 from typing import Protocol
 
@@ -24,6 +25,9 @@ log = logging.getLogger(__name__)
 
 NOT_SAVED = "results_not_saved"
 FINAL_RETRY_SEC = (1, 5, 15)  # 시험이 끝난 뒤 다시 저장하기 전에 기다리는 시간
+# 에이전트 평가 하나의 시간 제한. 넘으면 StopCheck가 멈춘다. worker.EVALUATION_TIMEOUT은 그 뒤의 안전장치
+TIME_LIMIT = timedelta(hours=2)
+STOP_CHECK_SEC = 3  # 사용자가 멈췄는지 DB에 다시 물어보는 간격
 
 
 class DocumentFileMissing(Exception):
@@ -32,8 +36,10 @@ class DocumentFileMissing(Exception):
 
 class LiveStore(Protocol):
     # 둘 다 평가가 이미 끝났거나 지워졌으면 False (더 저장하지 않는다)
-    def save_result(self, job, result: dict, progress: dict) -> bool: ...
-    def exclude(self, job, code: str, reason: str) -> bool: ...
+    # info: judge_run.config에 같이 적을 진행 · 비용
+    def save_result(self, job, result: dict, info: dict) -> bool: ...
+    def exclude(self, job, code: str, reason: str, info: dict) -> bool: ...
+    def stop_requested(self, job) -> bool: ...
 
 
 class Saver:
@@ -42,6 +48,7 @@ class Saver:
     def __init__(self, job, store: LiveStore):
         self.job, self.store = job, store
         self.progress = {"done": 0, "total": 0, "totalFixed": False}
+        self.cost: float | None = None  # 지금까지 쓴 돈 (합으로 오니 마지막 값만)
         self.answered = 0  # 봇이 답한 질문 수
         self.pending: list[dict] = []  # 아직 저장 못 한 것 (온 순서)
         self.closed = False
@@ -54,6 +61,8 @@ class Saver:
         elif event.get("event") != "excluded":
             log.warning("run %s: 모르는 신호는 건너뜀", self.job.run_id)
             return
+        if event.get("costUsd") is not None:
+            self.cost = event["costUsd"]
         self.pending.append(event)
         self.flush()
 
@@ -89,11 +98,14 @@ class Saver:
 
     def _save(self, event: dict) -> bool:
         event = convert.without_nul(event)
+        info = {"progress": self.progress}
+        if self.cost is not None:  # 작업자가 죽어도 여기까지 쓴 돈은 남게
+            info["cost_usd"] = self.cost
         if event["event"] == "excluded":
             return self.store.exclude(
-                self.job, str(event["questionId"]), str(event.get("reason") or "")
+                self.job, str(event["questionId"]), str(event.get("reason") or ""), info
             )
-        return self.store.save_result(self.job, event, self.progress)
+        return self.store.save_result(self.job, event, info)
 
     def _warn(self, e: Exception) -> None:
         # 에러 원문에는 접속 정보 · 답 내용이 섞일 수 있어 종류만 남긴다
@@ -107,6 +119,39 @@ class Saver:
             sleep(sec)
             self.flush()
         return len(self.pending)
+
+
+class StopCheck:
+    """should_stop으로 넘기는 함수. 한 번 True가 되면 계속 True이고, 이유는 reason에 남는다.
+
+    질문 · LLM을 부르기 전마다 불리니 시계만 보고, DB는 STOP_CHECK_SEC마다 한 번만 본다.
+    DB를 못 보면 멈추지 않는다 (시간 제한은 DB 없이도 걸린다).
+    """
+
+    def __init__(self, job, store: LiveStore, clock=time.monotonic):
+        self.job, self.store, self._clock = job, store, clock
+        self.reason: str | None = None  # user · time_limit
+        self._deadline = clock() + TIME_LIMIT.total_seconds()
+        self._next = 0.0
+
+    def __call__(self) -> bool:
+        if self.reason is None:
+            now = self._clock()
+            if now >= self._deadline:
+                self.reason = "time_limit"
+            elif now >= self._next:
+                self._next = now + STOP_CHECK_SEC  # 여러 스레드가 같이 묻지 않게 먼저
+                if self._asked():
+                    self.reason = "user"
+                self._next = self._clock() + STOP_CHECK_SEC
+        return self.reason is not None
+
+    def _asked(self) -> bool:
+        try:
+            return self.store.stop_requested(self.job)
+        except Exception as e:
+            log.warning("run %s 멈춤 확인 실패: %s", self.job.run_id, type(e).__name__)
+            return False
 
 
 def place_documents(docs: list[dict], folder: Path) -> None:
@@ -131,21 +176,28 @@ def how_it_ended(metrics: dict, answered: int) -> tuple[str, dict]:
 
     metrics.progress의 첫 줄이 본 시험이다. graded에는 봇 오류로 못 채점한 문항이 빠져서,
     수가 모자란 것만으로는 멈춘 것으로 보지 않고 why(멈춘 이유)를 본다. why 원문은 저장하지 않는다.
-    - 예산이 떨어져 멈춤 → done이지만 덜 끝났다는 이유를 남긴다
+    - 예산이 떨어져 본 시험을 멈춤 · 감사(정답 다시 풀기)를 못 함 → done이지만 덜 끝났다는 이유를 남긴다
     - 다른 이유로 멈춤 · 봇이 하나도 답하지 못함 → failed
     """
     if not answered:
         return "failed", {"fail_reason": "bot_no_answer"}
-    main = (metrics.get("progress") or [{}])[0]
+    stages = metrics.get("progress") or [{}]
+    main = stages[0]
     why = main.get("why") or ""
-    if why.startswith("예산 소진"):
-        return "done", {
-            "incomplete": {
-                "reason": "budget_exceeded",
-                "planned": main.get("planned"),
-                "graded": main.get("graded"),
-            }
-        }
-    if why:
+    exam_short = why.startswith("예산 소진")
+    if why and not exam_short:
         return "failed", {"fail_reason": "stopped_midway"}
-    return "done", {}
+    audit_skipped = any(
+        s.get("stage") == "감사" and (s.get("why") or "").startswith("BudgetExceeded")
+        for s in stages
+    )
+    if not exam_short and not audit_skipped:
+        return "done", {}
+    return "done", {
+        "incomplete": {
+            "reason": "budget_exceeded" if exam_short else "audit_budget_exceeded",
+            "planned": main.get("planned"),
+            "graded": main.get("graded"),
+            "auditSkipped": audit_skipped,
+        }
+    }

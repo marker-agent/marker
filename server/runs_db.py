@@ -13,8 +13,9 @@ from psycopg.types.json import Jsonb
 from server import convert
 from server.evaluation import Job, Results
 
-# running인 채로 이보다 오래 지나면 작업자가 죽은 것으로 보고 failed로 바꾼다
-STALE_RUNNING_AFTER = timedelta(hours=2)
+# running인 채로 이보다 오래 지나면 작업자가 죽은 것으로 보고 failed로 바꾼다.
+# 살아 있는 평가를 건드리지 않게 worker.EVALUATION_TIMEOUT(2시간 30분)보다 길게
+STALE_RUNNING_AFTER = timedelta(hours=2, minutes=40)
 STALE_REASON = "stale_running"  # judge_run.config.fail_reason에 적는 값
 
 # 에이전트 평가가 질문을 담으려고 만든 시험지인지 (question_set을 qs로 부를 때).
@@ -129,6 +130,42 @@ def mark_failed(conn, run_id: int, reason: str | None = None) -> None:
         "WHERE run_id = %s AND status IN ('queued', 'running')",
         (Jsonb({"fail_reason": reason} if reason else {}), run_id),
     )
+
+
+def request_stop(conn, run_id: int) -> str | None:
+    """사용자가 평가를 멈춤. 없는 평가면 None, 아니면:
+
+    - stopped: 아직 queued라 바로 멈췄다 (작업자는 queued만 집으니 돌지 않는다)
+    - stopping: 도는 중이라 표시만 했다. 작업자가 보고(PgStore.stop_requested) 멈춘다
+    - unsupported: 시험지로 하는 평가는 도는 중에 멈출 수 없다
+    - finished: 이미 끝났다
+    """
+    row = conn.execute(
+        "SELECT status FROM marker.run WHERE id = %s FOR UPDATE", (run_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    if row[0] == "queued":
+        conn.execute(
+            "UPDATE marker.run SET status = 'stopped', finished_at = now() "
+            "WHERE id = %s",
+            (run_id,),
+        )
+        conn.execute(
+            "UPDATE marker.judge_run SET status = 'stopped', finished_at = now(), "
+            "config = config || %s WHERE run_id = %s AND status = 'queued'",
+            (Jsonb({"stop_requested": True, "stop_reason": "user"}), run_id),
+        )
+        return "stopped"
+    if row[0] != "running":
+        return "finished"
+    marked = conn.execute(
+        "UPDATE marker.judge_run SET config = config || '{\"stop_requested\": true}' "
+        "WHERE run_id = %s AND status = 'running' "
+        "AND config @> '{\"agent\": true}' RETURNING id",
+        (run_id,),
+    ).fetchone()
+    return "stopping" if marked else "unsupported"
 
 
 def fail_stale_runs(conn, run_id: int | None = None) -> list[int]:
@@ -325,8 +362,20 @@ class PgStore:
             documents=docs,
         )
 
-    def save_result(self, job: Job, result: dict, progress: dict) -> bool:
-        """에이전트 결과 하나를 한 트랜잭션으로: 질문 → 답 · 봇 근거 → 판정 · 근거 → 진행.
+    def stop_requested(self, job: Job) -> bool:
+        """더 돌지 않아야 하나: 사용자가 멈춤 (이미 끝난 것으로 정리됐거나 지워진 평가도)."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT r.status = 'running' "
+                "AND NOT jr.config @> '{\"stop_requested\": true}' "
+                "FROM marker.run r JOIN marker.judge_run jr ON jr.run_id = r.id "
+                "WHERE jr.id = %s",
+                (job.judge_run_id,),
+            ).fetchone()
+        return row is None or not row[0]
+
+    def save_result(self, job: Job, result: dict, info: dict) -> bool:
+        """에이전트 결과 하나를 한 트랜잭션으로: 질문 → 답 · 봇 근거 → 판정 · 근거 → 진행 · 비용.
 
         이미 저장한 질문이면 아무것도 바꾸지 않는다. 평가가 running이 아니면(지워짐 · 정리됨) False.
         """
@@ -348,6 +397,7 @@ class PgStore:
                     question["code"],
                     question["type"],
                     question["text"],
+                    question["expected_answer"],
                     question["gold_source"],
                     question["gold_pages"],
                 ),
@@ -373,10 +423,10 @@ class PgStore:
                     evidence[0]["quote"], chunks
                 )
             insert_verdict(conn, job.judge_run_id, turn_ids[0], verdict)
-            _add_config(conn, job.judge_run_id, {"progress": progress})
+            _add_config(conn, job.judge_run_id, info)
         return True
 
-    def exclude(self, job: Job, code: str, reason: str) -> bool:
+    def exclude(self, job: Job, code: str, reason: str, info: dict) -> bool:
         """이미 저장한 문항을 점수에서 뺀다. 판정은 지우지 않고 detail.excluded에 이유를 적는다."""
         with self._connect() as conn:
             if not _lock_running(conn, job.run_id):
@@ -394,10 +444,10 @@ class PgStore:
                     code,
                 ),
             )
+            _add_config(conn, job.judge_run_id, info)
         return True
 
     def finish(self, job: Job, status: str, info: dict) -> None:
-                    question["expected_answer"],
         """에이전트 평가의 마지막 상태 · 이유 · 비용. 그사이 이미 끝난 것으로 정리됐으면 그대로 둔다."""
         with self._connect() as conn:
             if not _lock_running(conn, job.run_id):

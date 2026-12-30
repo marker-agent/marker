@@ -8,7 +8,6 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from rq.utils import import_attribute
 
 from server import documents_db, tasks, worker
-from server.runs_db import STALE_RUNNING_AFTER
 
 
 class FakeQueue:
@@ -28,7 +27,7 @@ def test_enqueue_evaluation_args():
     assert worker.enqueue_evaluation(3, queue=q) == "job"
     [(func, kw)] = q.calls
     assert kw["args"] == (3,)
-    assert kw["timeout"] == int(worker.JOB_TIMEOUT.total_seconds())
+    assert kw["timeout"] == int(worker.EVALUATION_TIMEOUT.total_seconds())
     assert kw["failure_ttl"] == int(worker.FAILURE_TTL.total_seconds())
     assert kw["result_ttl"] == int(worker.RESULT_TTL.total_seconds())
     # 작업자가 이 이름으로 함수를 찾는다
@@ -41,7 +40,6 @@ def test_enqueue_evaluation_redis_down_raises():
 
 
 def test_limits_are_generous_and_failures_kept():
-    assert worker.JOB_TIMEOUT >= STALE_RUNNING_AFTER
     assert worker.FAILURE_TTL.days >= 7
     assert worker.QUEUE_NAME == "marker"
 

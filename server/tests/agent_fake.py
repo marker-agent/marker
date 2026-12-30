@@ -42,9 +42,9 @@ def result(
             "id": qid,
             "type": "condition",
             "text": text,
+            "expectedAnswer": expected,
             "sourceChunkId": f"{doc}-p{page}",
             "origin": "suite",
-            "expectedAnswer": expected,
             "parentId": None,
         },
         "answer": {
@@ -76,11 +76,18 @@ def result(
         "needsReview": review,
         "evidence": evidence,
         "cause": None,
+        "costUsd": cost,
     }
 
 
-def excluded(qid, reason="다시 풀어 보니 정답이 달라요"):
-    return {"event": "excluded", "questionId": qid, "reason": reason}
+def excluded(qid, reason="다시 풀어 보니 정답이 달라요", cost=None):
+    return {"event": "excluded", "questionId": qid, "reason": reason, "costUsd": cost}
+
+
+class CycleStopped(Exception):
+    """agentic.llm.CycleStopped와 같은 이름 · 같은 칸 (서버는 이름으로 알아본다)."""
+
+    cost_usd = 0.0
 
 
 # 봇이 한 번 되물은 대화
@@ -106,21 +113,27 @@ CLARIFY_TURNS = [
 ]
 
 
-def metrics(why="", planned=3, graded=3, cost=0.42):
+def metrics(why="", planned=3, graded=3, cost=0.42, audit=""):
+    """audit: 감사를 못 한 이유 (했으면 progress에 줄이 없다)."""
+    stages = [{"stage": "본 시험", "planned": planned, "graded": graded, "why": why}]
+    if audit:
+        stages.append({"stage": "감사", "planned": None, "graded": None, "why": audit})
     return {
-        "progress": [
-            {"stage": "본 시험", "planned": planned, "graded": graded, "why": why}
-        ],
+        "progress": stages,
         "cost": {"regression": cost, "total": cost},
     }
 
 
-def fake_agent(events, *, end=None, boom=None):
-    """진짜 에이전트처럼 on_result의 에러는 삼키고 계속한다."""
+def fake_agent(events, *, end=None, boom=None, stop_cost=0.3):
+    """진짜 에이전트처럼 질문마다 should_stop을 묻고, on_result의 에러는 삼키고 계속한다."""
 
-    def run(bot, docs_dir, out_dir, on_result):
+    def run(bot, docs_dir, out_dir, on_result, should_stop):
         run.docs = sorted(p.name for p in docs_dir.iterdir())
         for e in events:
+            if should_stop():
+                stopped = CycleStopped("멈추라고 해서 끝냄")
+                stopped.cost_usd = stop_cost
+                raise stopped
             try:
                 on_result(e)
             except Exception:

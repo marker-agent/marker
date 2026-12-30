@@ -6,6 +6,8 @@
   올린 문서를 아직 읽는 중이면 409 documents_not_ready.
   markerVersion은 빼도 된다 (서버 기본값 engine.DEFAULT_MARKER_VERSION). 보냈는데 못 하는 버전이면 400.
   봇 설정의 ${이름}이 BOT_로 시작하지 않으면 400 bot_config_env_not_allowed (서버 .env 키가 새지 않게).
+- POST /api/runs/{runId}/stop → 202 {runId, status, stopRequested}
+  아직 queued면 바로 stopped. 도는 에이전트 평가는 표시만 하고, 작업자가 하던 호출 하나를 끝낸 뒤 멈춘다.
 - GET /api/runs/{runId} → {runId, judgeRunId, status, total, answered, judged, startedAt, finishedAt, …}
   running인 채로 너무 오래(runs_db.STALE_RUNNING_AFTER) 지났으면 failed로 바꾸고 돌려준다.
   startedAt은 작업자가 평가를 집은 시각이다 (queued일 때는 요청 시각).
@@ -244,6 +246,34 @@ def get_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
         if cost is not None
         else report.to_float(row["verdict_cost_usd"]),
         "failReason": config.get("fail_reason"),
+        "stopReason": config.get("stop_reason"),
+        "stopRequested": bool(config.get("stop_requested")),
         "incomplete": config.get("incomplete"),
         "saveFailed": config.get("save_failed", 0),
+    }
+
+
+@router.post("/{run_id}/stop", status_code=202)
+def stop_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
+    if pool is None:
+        return db_down(RuntimeError("DATABASE_URL 없음"))
+    try:
+        with pool.connection(timeout=DB_TIMEOUT) as conn:
+            # 작업자가 죽어 running으로 남은 평가는 멈출 사람이 없으니 먼저 정리한다
+            runs_db.fail_stale_runs(conn, run_id)
+            got = runs_db.request_stop(conn, run_id)
+    except Exception as e:
+        return db_down(e)
+    if got is None:
+        return error(404, "run_not_found", "평가를 찾지 못했어요")
+    if got == "finished":
+        return error(409, "run_already_finished", "이미 끝난 평가예요")
+    if got == "unsupported":
+        return error(
+            409, "stop_not_supported", "시험지로 하는 평가는 도는 중에 멈출 수 없어요"
+        )
+    return {
+        "runId": run_id,
+        "status": "stopped" if got == "stopped" else "running",
+        "stopRequested": True,
     }
