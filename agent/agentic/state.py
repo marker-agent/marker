@@ -17,6 +17,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 BAD = {"partial", "contradiction", "hallucination", "missed"}
 
@@ -77,6 +78,12 @@ class Finding:
     )  # 확인 · 반대 증거 기록 ("P005: 말을 바꾸니 맞힘")
 
 
+def bare_url(url: str) -> str:
+    """저장해도 되는 주소: `?` 뒤(api_key= 등)와 아이디:비밀번호@ 를 뺀 것."""
+    p = urlsplit(url)
+    return urlunsplit((p.scheme, p.netloc.rpartition("@")[2], p.path, "", ""))
+
+
 @dataclass
 class RunState:
     run_id: str
@@ -112,6 +119,8 @@ class RunState:
         d["bot"] = {
             k: v for k, v in self.bot.items() if k in ("name", "version", "url")
         }  # 키 · 헤더는 저장 안 함
+        if d["bot"].get("url"):
+            d["bot"]["url"] = bare_url(d["bot"]["url"])
         return d
 
 
