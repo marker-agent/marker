@@ -5,6 +5,7 @@
                 수치 오류 → 같은 규칙에 다른 숫자(계산 · 조건 적용), 바꿔 말하면 틀림 → 같은 곳을 다른 유형으로
     출제        신호 문항의 근거 쪽 ±1쪽으로 author3.author_doc (본 시험과 같은 검증: 강한 모델 다시 풀기 · 고치기 · '사용'만)
     반복        추가 질문에서 또 틀리면 그걸 신호로 한 바퀴 더 (max_rounds)
+    관련 확인   새 질문의 근거 · 질문이 틀린 문항과 겹치지 않으면 버림 (related, 옆 조항으로 새는 것 막기)
 본 점수와 따로 센다 (origin = followup, qid = F<바퀴>-<번호>, parent = 신호 문항).
 """
 
@@ -12,7 +13,7 @@ from __future__ import annotations
 
 from agentic.cycle import GOOD, window
 from agentic.metrics import error_code, needs_review
-from agentic.vet import similarity
+from agentic.vet import char2, similarity
 
 STRATEGY = {
     "NUMERICAL_ERROR": ("같은 규칙에 다른 숫자 사례", ["계산", "조건 적용"]),
@@ -28,6 +29,9 @@ STRATEGY = {
 }
 SKIP = {"INVALID_TEST_CASE", "BOT_ERROR"}
 DUP_SIM = 0.6
+# 새 질문이 틀린 문항과 같은 규정을 다루나 (근거끼리 또는 질문끼리 글자 겹침). 12/28 실행의 추가 질문 5개:
+# 관련 있던 2개 0.50 · 0.76, 엉뚱했던 3개 0.21 이하. 표본이 작아 잠정값
+RELATED = 0.35
 
 
 def _doc_page(it: dict) -> tuple[str, int] | None:
@@ -41,7 +45,8 @@ def _doc_page(it: dict) -> tuple[str, int] | None:
 def signals(
     items: list[dict], invalid: dict | None = None, limit: int = 3
 ) -> list[dict]:
-    """틀린 문항 → [{qid, code, doc, page, skill}]. 같은 쪽은 한 번만, 앞에서부터 limit개."""
+    """틀린 문항 → [{qid, code, doc, page, skill, question, answer, intended, quote}].
+    같은 쪽은 한 번만, 앞에서부터 limit개."""
     by_id = {it["qid"]: it for it in items}
     solo = {
         it.get("parent"): it for it in items if it.get("origin") == "multiturn_solo"
@@ -73,6 +78,11 @@ def signals(
                 "doc": loc[0],
                 "page": loc[1],
                 "skill": it.get("skill", ""),
+                # 출제자에게 넘길 초점 (signal_focus). 12/30까지 빠져 있어서 빈칸이 나갔음
+                "question": it.get("question") or "",
+                "answer": it.get("answer") or "",
+                "intended": it.get("intended") or "",
+                "quote": it.get("intended_quote") or "",
             }
         )
         if len(out) >= limit:
@@ -91,6 +101,26 @@ def signal_focus(s: dict) -> str:
         f"정답 근거 원문: {s.get('quote', '')}",
     ]
     return "\n".join(parts)
+
+
+def _overlap(a: str, b: str) -> float:
+    """짧은 쪽 글자 2개 조각 중 다른 쪽에도 있는 비율 (0~1)."""
+    x, y = set(char2(a or "")), set(char2(b or ""))
+    return len(x & y) / max(min(len(x), len(y)), 1)
+
+
+def related(s: dict, q: dict) -> bool:
+    """새 질문 q가 신호 s와 같은 규정을 다루나. 신호에 글이 없으면 가를 수 없으니 통과."""
+    if not s.get("question") and not s.get("quote"):
+        return True
+    quote = " / ".join(e.get("quote", "") for e in q.get("evidence") or [])
+    return (
+        max(
+            _overlap(quote, s.get("quote", "")),
+            _overlap(q["question"], s.get("question", "")),
+        )
+        >= RELATED
+    )
 
 
 def make(
@@ -119,6 +149,7 @@ def make(
             "made": 0,
             "used": 0,
             "skipped": [],
+            "offtopic": [],
         }
         try:
             got = run_one(s["doc"], pages, types, signal_focus(s) if focused else "")
@@ -135,6 +166,9 @@ def make(
             q = r["q"]
             if any(similarity(q["question"], x) >= DUP_SIM for x in seen):
                 rec["skipped"].append(q["question"][:80])
+                continue
+            if focused and not related(s, q):
+                rec["offtopic"].append(q["question"][:80])
                 continue
             seen.append(q["question"])
             ev = q.get("evidence") or []

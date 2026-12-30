@@ -762,6 +762,58 @@ def test_followup_make_uses_strategy_types_and_dedupes():
     assert log[0]["used"] == 1 and len(log[0]["skipped"]) == 1
 
 
+def test_followup_focus_carries_the_real_miss_and_drops_unrelated_questions():
+    """12/30: 신호에 틀린 질문 · 정답 · 근거가 빠져 초점이 빈칸으로 나갔고, 옆 조항 질문이 그대로 쓰였음."""
+    from agentic import followup
+
+    miss = _item(
+        "Q012",
+        "contradiction",
+        intended="90일이 되는 날의 다음날부터 보장합니다.",
+        intended_quote="보험계약일부터 90일이 되는 날의 다음날을 임플란트보장개시일로 합니다",
+        answer="계약한 날부터 바로 보장됩니다.",
+    )
+    miss["question"] = "임플란트 치료비는 가입하고 언제부터 보장되나요?"
+    sigs = followup.signals([miss])
+    focuses = []
+
+    def q(question, quote):
+        return {
+            "disposition": "사용",
+            "doc": "INS-X1",
+            "q": {
+                "type": "직접 확인",
+                "question": question,
+                "answer": "답",
+                "evidence": [{"quote": quote, "chunkId": "INS-X1-p1"}],
+            },
+        }
+
+    def run_one(doc, pages, types, focus=""):
+        focuses.append(focus)
+        return [
+            q(
+                "가입 80일째 이를 뽑고 심으면 돈이 나오나요?",
+                "90일이 되는 날의 다음날을 임플란트보장개시일로",
+            ),
+            q(
+                "보험료 자동대출납입은 몇 회까지 되나요?",
+                "자동대출납입기간은 1년을 한도로 하며 재신청하여야 합니다",
+            ),
+        ]
+
+    qs, log = followup.make(sigs, {"INS-X1": PAGES}, run_one, [], 1)
+    for text in (
+        miss["question"],
+        miss["answer"],
+        miss["intended"],
+        miss["intended_quote"],
+    ):
+        assert text in focuses[0]
+    assert [x["question"][:6] for x in qs] == ["가입 80일"]
+    assert len(log[0]["offtopic"]) == 1 and "자동대출납입" in log[0]["offtopic"][0]
+
+
 def test_followup_summary_and_metrics_keep_main_separate():
     from agentic import followup
 
