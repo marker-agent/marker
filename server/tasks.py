@@ -3,6 +3,7 @@
 - run_evaluation(run_id): 평가 하나를 뒤에서 끝까지 (server/evaluation.py). API가 worker.enqueue_evaluation으로 넣음
 - process_document(document_id): 문서 하나를 읽기 → 자르기 → 저장 (server/documents.py)
 - embed_document(document_id): 그 문서의 빈 벡터 채우기. DOCUMENT_EMBED를 켰을 때만 큐에 들어감
+- fail_killed_run(run_id): 평가 작업 프로세스가 죽었을 때 failed로
 - fail_killed_document(document_id): 문서 작업 프로세스가 죽었을 때 (메모리 부족 등) failed로
 - fail_stale_on_start(): 작업자가 켜질 때 한 번, running인 채로 오래된 평가 · 문서를 failed로
 """
@@ -33,7 +34,9 @@ def run_evaluation(run_id: int) -> dict:
     queued인 평가만 집어서(PgStore.start) 같은 평가가 두 번 돌지 않는다.
     DB에 못 붙는 등 평가 밖의 에러는 그대로 올려 RQ 실패 기록에 남긴다.
     """
-    status = evaluate(run_id, PgStore(_connect), engine.run_pipeline)
+    status = evaluate(
+        run_id, PgStore(_connect), engine.run_pipeline, agent=engine.run_agent
+    )
     return {"runId": run_id, "status": status}
 
 
@@ -82,6 +85,14 @@ def fail_killed_document(document_id: int) -> None:
         PgDocumentStore(_connect).fail(document_id, "worker_killed")
     except Exception as e:
         log.warning("죽은 문서 작업 정리 실패: %s", type(e).__name__)
+
+
+def fail_killed_run(run_id: int) -> None:
+    """평가 작업 프로세스가 죽었을 때. 그때까지 저장한 결과는 남고 상태만 failed로."""
+    try:
+        PgStore(_connect).fail(run_id, "worker_killed")
+    except Exception as e:
+        log.warning("죽은 평가 작업 정리 실패: %s", type(e).__name__)
 
 
 def fail_stale_on_start() -> None:

@@ -9,6 +9,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from server.config import get_settings
+
 AGENT_DIR = Path(__file__).resolve().parent.parent / "agent"
 
 # 지금 엔진이 채점할 수 있는 버전. 버전 고르기는 엔진이 지원해야 해서 아직 m0 하나
@@ -16,6 +18,8 @@ SUPPORTED_MARKER_VERSIONS = ("m0",)
 # POST /api/runs에서 markerVersion을 안 보내면 쓰는 버전 (12/17: 사용자는 채점기 버전을 고르지 않고,
 # 웹은 최종 버전만 씀). 최종 채점기가 나오면 여기를 m6로 바꾸는 자리
 DEFAULT_MARKER_VERSION = "m0"
+# MARKER 에이전트(agent/agentic)로 출제 · 채점한 평가에 적는 버전. Jev를 켜기로 정하면 여기만 m6로 바꾼다
+AGENT_MARKER_VERSION = "m5"
 
 
 def _load():
@@ -29,6 +33,35 @@ def _load():
 def run_pipeline(bot: dict, questions: list[dict], out_dir: Path, **kw) -> dict:
     """agent/pipeline/run.py의 run_pipeline: 질문 전부 묻기 → m0 채점 → 결과 파일."""
     return _load()(bot, questions, out_dir, **kw)
+
+
+# ---------- MARKER 에이전트 (작업자, server/evaluation.py) ----------
+
+
+def agent_ready() -> bool:
+    """질문마다 결과를 넘겨주는 에이전트가 이 코드에 들어 있나 (#364가 합쳐지기 전에는 False)."""
+    return (AGENT_DIR / "agentic" / "results.py").is_file()
+
+
+def run_agent(bot: dict, docs_dir: Path, out_dir: Path, on_result) -> dict:
+    """agent/agentic/runtime.py의 cycle: 출제 → 묻기 → 채점. 질문이 끝날 때마다 on_result(결과).
+
+    돌려주는 값은 cycle의 지표(metrics): cost.total, progress(단계마다 stage · planned · graded · why).
+    """
+    _use_agent()
+    from agentic.runtime import Runtime
+
+    runtime = Runtime(out_dir / "runs", use_embed=get_settings().agent_embed)
+    got = runtime.cycle(
+        bot,
+        str(docs_dir),
+        out_dir / "cycle",
+        on_result=on_result,
+        log=lambda _line: (
+            None
+        ),  # 진행 글에 에러 원문이 섞일 수 있어 서버 로그에 안 남긴다
+    )
+    return got["metrics"]
 
 
 # ---------- 문서 처리 (작업자, server/documents.py) ----------

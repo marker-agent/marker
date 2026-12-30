@@ -30,6 +30,7 @@ from server.config import get_settings
 
 log = logging.getLogger(__name__)
 
+RUN_TASK = "server.tasks.run_evaluation"
 QUEUE_NAME = "marker"  # 평가 작업 큐 이름 (API와 작업자가 같은 이름을 씀)
 DOCUMENT_QUEUE_NAME = "marker-documents"  # 문서 처리 큐
 DOCUMENT_TASK = "server.tasks.process_document"
@@ -56,7 +57,7 @@ def enqueue_evaluation(run_id: int, queue: Queue | None = None):
     """평가 하나를 큐에 넣는다. Redis가 꺼져 있으면 에러를 그대로 올린다 (API가 503으로 바꿈)."""
     queue = queue or get_queue()
     return queue.enqueue_call(
-        "server.tasks.run_evaluation",
+        RUN_TASK,
         args=(run_id,),
         timeout=int(JOB_TIMEOUT.total_seconds()),
         result_ttl=int(RESULT_TTL.total_seconds()),
@@ -107,6 +108,10 @@ class MarkerWorker(Worker):
             from server.tasks import fail_killed_document
 
             fail_killed_document(*job.args)
+        elif job.func_name == RUN_TASK:
+            from server.tasks import fail_killed_run
+
+            fail_killed_run(*job.args)
 
 
 def main(argv: list[str] | None = None) -> None:

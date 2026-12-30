@@ -1,0 +1,127 @@
+"""가짜 MARKER 에이전트: data-format.md "에이전트가 보내는 결과 (실시간)" 모양을 그대로 보낸다 (LLM · 봇 없음)."""
+
+
+def result(
+    qid="Q001",
+    verdict="grounded",
+    *,
+    done=1,
+    total=3,
+    fixed=False,
+    stage="regression",
+    review=False,
+    text=None,
+    quote="계약일부터 90일 이내의 입원은 지급하지 않습니다.",
+    doc="doc1",
+    page=9,
+    **answer,
+):
+    text = text or f"{qid} 질문이에요?"
+    flags = ["judge_failed"] if verdict is None else []
+    evidence = []
+    if quote:
+        evidence = [
+            {
+                "chunkId": f"{doc}-p{page}",
+                "doc": doc,
+                "filename": f"{doc} 약관.pdf",
+                "page": page,
+                "quote": quote,
+            }
+        ]
+    return {
+        "event": "result",
+        "runId": "reg-0104-101500-1a2b",
+        "stage": stage,
+        "progress": {"done": done, "total": total, "totalFixed": fixed},
+        "question": {
+            "id": qid,
+            "type": "condition",
+            "text": text,
+            "sourceChunkId": f"{doc}-p{page}",
+            "origin": "suite",
+            "parentId": None,
+        },
+        "answer": {
+            "questionId": qid,
+            "question": text,
+            "botName": "bot",
+            "botVersion": "1",
+            "answer": "네, 하루 3만 원이 나와요.",
+            "sources": [{"source": "약관.pdf", "page": 9, "chunk_id": "c1"}],
+            "latency_ms": 1800,
+            "clarifyCount": 0,
+            "clarifiedWith": None,
+            "turns": [],
+            "error": None,
+            **answer,
+        },
+        "verdict": {
+            "questionId": qid,
+            "verdict": verdict,
+            "judge": "llm",
+            "score": None,
+            "escalated": False,
+            "reason": "이유",
+            "evidenceChunkId": evidence[0]["chunkId"] if evidence else None,
+            "missingPoints": [],
+            "flags": flags,
+            "clarifyCount": 0,
+        },
+        "needsReview": review,
+        "evidence": evidence,
+        "cause": None,
+    }
+
+
+def excluded(qid, reason="다시 풀어 보니 정답이 달라요"):
+    return {"event": "excluded", "questionId": qid, "reason": reason}
+
+
+# 봇이 한 번 되물은 대화
+CLARIFY_TURNS = [
+    {"seq": 1, "role": "marker", "text": "중도해지하면 이자가 얼마예요?"},
+    {
+        "seq": 2,
+        "role": "bot",
+        "text": "어떤 상품이세요?",
+        "clarify": True,
+        "latency_ms": 700,
+        "sources": [],
+    },
+    {"seq": 3, "role": "marker", "text": "청년도약적금이요"},
+    {
+        "seq": 4,
+        "role": "bot",
+        "text": "기본 이율의 절반이에요.",
+        "clarify": False,
+        "latency_ms": 900,
+        "sources": [{"source": "상품.pdf", "page": 3, "chunk_id": "c9"}],
+    },
+]
+
+
+def metrics(why="", planned=3, graded=3, cost=0.42):
+    return {
+        "progress": [
+            {"stage": "본 시험", "planned": planned, "graded": graded, "why": why}
+        ],
+        "cost": {"regression": cost, "total": cost},
+    }
+
+
+def fake_agent(events, *, end=None, boom=None):
+    """진짜 에이전트처럼 on_result의 에러는 삼키고 계속한다."""
+
+    def run(bot, docs_dir, out_dir, on_result):
+        run.docs = sorted(p.name for p in docs_dir.iterdir())
+        for e in events:
+            try:
+                on_result(e)
+            except Exception:
+                pass
+        if boom:
+            raise boom
+        return end or metrics()
+
+    return run

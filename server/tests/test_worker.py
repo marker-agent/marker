@@ -66,7 +66,7 @@ def test_marker_worker_cleans_stale_before_work(monkeypatch):
 def test_run_evaluation_calls_evaluate(monkeypatch):
     seen = {}
 
-    def fake_evaluate(run_id, store, engine):
+    def fake_evaluate(run_id, store, engine, agent):
         seen["run_id"] = run_id
         return "done"
 
@@ -91,16 +91,19 @@ def test_enqueue_document_args():
     [
         (worker.DOCUMENT_TASK, [4]),
         (worker.EMBED_TASK, []),  # 임베딩이 죽어도 문서는 done 그대로
-        ("server.tasks.run_evaluation", []),
+        (worker.RUN_TASK, []),
     ],
 )
 def test_killed_document_job_marks_failed(monkeypatch, func, expected):
     failed = []
     monkeypatch.setattr(tasks, "fail_killed_document", failed.append)
+    runs = []
+    monkeypatch.setattr(tasks, "fail_killed_run", runs.append)
     monkeypatch.setattr(rq.Worker, "handle_work_horse_killed", lambda self, *a: None)
     w = worker.MarkerWorker.__new__(worker.MarkerWorker)
     w.handle_work_horse_killed(SimpleNamespace(func_name=func, args=(4,)), 1, 9, None)
     assert failed == expected
+    assert runs == ([4] if func == worker.RUN_TASK else [])
 
 
 def test_worker_main_picks_queue(monkeypatch):

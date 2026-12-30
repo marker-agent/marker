@@ -87,7 +87,32 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 봇 설정(주소 · 헤더 · 보내는 모양 전체)의 `${이름}`은 **`BOT_`로 시작하는 이름만** 써요 (예: `${BOT_KORAG_KEY}`). 규칙은 `server/convert.py`의 `ALLOWED_ENV_PREFIX` 한 곳이에요.
 사용자가 헤더에 `${OPENAI_API_KEY}`를 적고 주소를 자기 서버로 하면 서버 `.env`의 키가 새어 나가서 막아요. 평가 시작 때(`400`) 한 번, 작업자가 엔진을 부르기 전에 한 번 더 봐요.
 
-아직 안 하는 것: WebSocket 실시간 진행, 문항마다 저장(엔진이 문항마다 알려 줘야 함), 문서 확인(`no_documents_not_confirmed` 등).
+### 에이전트 평가 (시험지 없이 시작)
+
+`POST /api/runs` `{"botId": 2}` 또는 `{"botId": 2, "documentIds": [1]}`. MARKER 에이전트(`agent/agentic`)가 문서로 출제부터 하고, **질문 하나가 끝날 때마다 저장**해요. 에이전트가 코드에 합쳐지기 전(#364)에는 `400 marker_version_not_supported`예요.
+
+1. API가 빈 시험지 · run · judge_run을 만들고 문서와 이어요. 읽는 중인 문서가 있으면 `409 documents_not_ready`
+2. 작업자가 원본 PDF를 `doc{문서 id} 이름.pdf`로 임시 폴더에 넣고 `runtime.cycle(..., on_result=…)`을 불러요
+3. 결과가 올 때마다 질문 · 답 · 판정 · 근거를 한 트랜잭션으로 저장해요 (`server/live.py`). 같은 결과가 또 와도 한 번만 저장해요
+4. 저장에 실패하면 기억해 두었다가 다음 결과가 올 때, 그리고 시험이 끝난 뒤 세 번(1 · 5 · 15초 뒤) 다시 저장해요. 그래도 안 되면 `failed`(`results_not_saved`)예요
+5. 작업자가 중간에 죽어도 그때까지 저장한 결과는 남아요. 작업 프로세스만 죽었으면 바로 `failed`(`worker_killed`), 컨테이너가 통째로 꺼졌으면 2시간 뒤 `stale_running`이에요
+
+- 채점기 이름은 `server/engine.py`의 `AGENT_MARKER_VERSION` 한 곳이에요 (지금 `m5`)
+- 근거를 찾을 때 임베딩은 기본으로 꺼져 있어요 (BM25만). 켜려면 `.env`에 `AGENT_EMBED=1`을 적고 `docker compose up --build worker`로 다시 만들어요 (torch가 들어가 몇 GB)
+- 작업자는 `data/uploads`의 원본을 읽어요 (문서 작업자와 같은 폴더). `.env`에 `OPENAI_API_KEY`가 있어야 해요. 평가 하나의 상한은 에이전트 기본값인 $3이에요
+- 도는 평가를 중간에 멈추는 길은 아직 없어요 (에이전트에 멈추라고 전할 방법이 없음)
+
+### 진짜 DB로 보는 테스트
+
+`server/tests/test_live_db.py`는 SQL을 진짜 PostgreSQL로 봐요. 주소를 안 주면 건너뛰어요. **내 PC의 빈 DB에서만** 돌아요 (다른 주소면 멈춰요).
+
+```
+docker run --rm -d --name marker-test-db -e POSTGRES_USER=markeradminister -e POSTGRES_PASSWORD=test -e POSTGRES_DB=marker -p 127.0.0.1:25499:5432 pgvector/pgvector:pg16
+MARKER_TEST_DATABASE_URL=postgresql://markeradminister:test@127.0.0.1:25499/marker uv run pytest -q server/tests/test_live_db.py
+docker stop marker-test-db
+```
+
+아직 안 하는 것: WebSocket 실시간 진행, 문서 확인(`no_documents_not_confirmed` 등).
 
 ## 봇 등록
 
@@ -142,7 +167,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 - 같은 파일이 이미 있으면 `409 document_already_exists`. 그 문서가 `failed`면 같은 `documentId`로 처음부터 다시 처리해요.
 - 일부 쪽만 스캔이면 글자가 있는 쪽만 조각이 되고 `done`이에요 (OCR은 #221).
 - 에러: 400 `invalid_request` · `unsupported_file_type` · `file_too_large`, 404 `project_not_found` · `document_not_found`, 409 `run_in_progress`, 503 `db_unavailable` · `queue_unavailable` · `storage_unavailable`(디스크에 못 씀)
-- 아직 안 하는 것: URL로 올리기(#275 먼저), 평가 시작 때 `409 documents_not_ready`.
+- 아직 안 하는 것: URL로 올리기(#275 먼저).
 
 ### 문서 임베딩 (기본 꺼짐, 최종 채점기를 붙일 때 켬)
 
@@ -162,11 +187,11 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | --- | --- |
 | `GET /api/judge-runs/{judgeRunId}/report` | 요약 · 종류별 표 · 시험지의 모든 문항 (오답 → 모름 → 부분 → 정답 → 채점 못 함 → 봇 응답 없음). 문항마다 `state`: `judged` · `failed` · `excluded` · `no_response` |
 | `GET /api/judge-runs/{judgeRunId}/turns/{turnId}` | 리포트 한 줄 + 대화 전체(`conversation`) · 봇 근거(`botSources`) |
-| `GET /api/runs/{runId}/turns` | 질문마다 상태. 지금은 끝날 때 한 번에 저장해서 도는 동안에는 모두 `waiting` |
+| `GET /api/runs/{runId}/turns` | 질문마다 상태. 에이전트 평가는 질문이 끝날 때마다 한 줄씩 늘어나고, 시험지로 하는 평가는 도는 동안 모두 `waiting` |
 | `GET /api/projects/{projectId}/judge-runs` | 지난 채점 목록 (최근 것 먼저) |
 | `GET /api/compare?base=&target=` | 두 채점 비교. 시험지가 다르면 `409 different_question_set`. `byType.total`은 시험지의 질문 수, `excludedCount`는 한쪽이라도 채점 못 했거나 답이 없어 비교에서 뺀 문항 수 |
 
-- 문항 = 질문 × `attempt`. 판정 줄이 없으면 `notJudged`, 판정이 NULL이면 `judgeFailed`, `duplicate`면 `excluded`예요. `total` = `judged` + 이 셋.
+- 문항 = 질문 × `attempt`. 판정 줄이 없으면 `notJudged`, 판정이 NULL이면 `judgeFailed`, `duplicate`이거나 나중에 뺐으면 `excluded`, 확인 필요면 `needsReview`예요. `total` = `judged` + 이 넷. 에이전트 평가는 본 시험만 세요.
 - 다른 채점기로 다시 채점 · `too_many_changes` · 채점기 버전 검사는 안 해요 (12/18, 사용자 웹은 채점기 하나). 문서 없이 평가 확인을 아직 안 해서 `warnings`는 늘 `[]`예요.
 - 없는 id는 `404` `judge_run_not_found` · `turn_not_found` · `run_not_found` · `project_not_found`.
 

@@ -217,6 +217,106 @@ def verdict_to_row(v: dict) -> dict:
     }
 
 
+# ---------- 에이전트가 질문마다 보내는 결과 (data-format.md "에이전트가 보내는 결과") ----------
+
+# 서버가 에이전트에게 문서를 줄 때 붙이는 이름 (server/live.py). 에이전트의 문서 번호가 된다
+_AGENT_DOC = re.compile(r"doc(\d+)")
+_AGENT_PAGE = re.compile(r"doc(\d+)-p(\d+)")
+
+
+def without_nul(value):
+    """dict · list 안의 글에서 NUL 글자를 뺀다 (PostgreSQL이 받지 않음)."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {k: without_nul(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [without_nul(v) for v in value]
+    return value
+
+
+def agent_question_to_row(question: dict, filenames: dict[int, str]) -> dict:
+    """결과의 question → question 칸. filenames: 이 평가가 쓰는 문서 {document id: 파일 이름}."""
+    m = _AGENT_PAGE.fullmatch(question.get("sourceChunkId") or "")
+    source = filenames.get(int(m[1])) if m else None
+    return {
+        "code": str(question["id"]),
+        "type": question.get("type") or "short",
+        "text": question["text"],
+        "gold_source": source,
+        "gold_pages": [int(m[2])] if source else None,
+    }
+
+
+def answer_to_turns(answer: dict) -> list[tuple[dict, list[dict]]]:
+    """답 하나 → [(turn 칸, turn_source 칸들)]. 되묻기 등으로 대화가 이어졌으면 주고받은 말마다 한 줄.
+
+    한 번만 주고받았거나 대화 기록이 없으면 answer_to_turn 한 줄이다.
+    """
+    pairs: list[tuple[str | None, dict]] = []
+    said = None
+    for t in answer.get("turns") or []:
+        if t.get("role") == "marker":
+            said = t.get("text")
+        else:
+            pairs.append((said, t))
+            said = None
+    if len(pairs) < 2:
+        return [(answer_to_turn(answer), sources_to_rows(answer))]
+    out = []
+    for seq, (prompt, bot) in enumerate(pairs, 1):
+        row = answer_to_turn({**bot, "question": prompt, "answer": bot.get("text")})
+        asked_back = seq > 1 and pairs[seq - 2][1].get("clarify")
+        row["seq"] = seq
+        row["kind"] = None if seq == 1 else "clarify" if asked_back else "followup"
+        out.append((row, sources_to_rows(bot)))
+    return out
+
+
+def agent_evidence(evidence: list[dict], filenames: dict[int, str]) -> list[dict]:
+    """결과의 evidence → 화면에 줄 근거 [{documentId, filename, page, quote}]."""
+    out = []
+    for e in evidence or []:
+        m = _AGENT_DOC.fullmatch(e.get("doc") or "")
+        known = m is not None and int(m[1]) in filenames
+        out.append(
+            {
+                "documentId": int(m[1]) if known else None,
+                "filename": filenames[int(m[1])] if known else e.get("filename"),
+                "page": _int_or_none(e.get("page")),
+                "quote": e.get("quote"),
+            }
+        )
+    return out
+
+
+def agent_verdict_to_row(result: dict, evidence: list[dict]) -> dict:
+    """결과 하나 → verdict 칸. 근거 · 확인 필요 · 단계 · 원인은 detail(JSONB)에 넣는다."""
+    row = verdict_to_row(result["verdict"])
+    # DB 규칙: 판정이 비었으면 judge_failed가 꼭 있어야 한다
+    if row["verdict"] is None and "judge_failed" not in row["flags"]:
+        row["flags"].append("judge_failed")
+    question = result["question"]
+    row["detail"] = {
+        "stage": result.get("stage") or None,
+        "origin": question.get("origin"),
+        "parent_id": question.get("parentId"),
+        "needs_review": bool(result.get("needsReview")),
+        "evidence": evidence,
+        "cause": result.get("cause"),
+        "agent_chunk_id": result["verdict"].get("evidenceChunkId"),
+    }
+    return row
+
+
+def find_chunk(quote: str | None, chunks: list[tuple[str, str]]) -> str | None:
+    """문장이 통째로 들어 있는 조각 id (띄어쓰기 · 줄바꿈 무시). chunks: [(id, 본문)]. 없으면 None."""
+    flat = re.sub(r"\s+", "", quote or "")
+    if not flat:
+        return None
+    return next((i for i, text in chunks if flat in re.sub(r"\s+", "", text)), None)
+
+
 def pick_llm(answers: list[dict]) -> str | None:
     """run.llm: 봇이 알려 준 LLM 이름 (처음 나온 것). 안 줬으면 None."""
     return next((a["llm"] for a in answers if a.get("llm")), None)

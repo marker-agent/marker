@@ -6,8 +6,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from server import runs_db
+from server import documents_db, results_db, runs_db
 from server.db import get_pool
+from server.engine import AGENT_MARKER_VERSION
 from server.main import app
 from server.routes import runs as run_routes
 
@@ -66,6 +67,9 @@ class FakeDb:
         self.failed = []
         self.progress = {}
         self.stale_calls = []
+        self.documents = []
+        self.agent_runs = []
+        self.counts = []
 
     def install(self, monkeypatch):
         monkeypatch.setattr(runs_db, "find_bot", lambda c, i: self.bots.get(i))
@@ -78,6 +82,16 @@ class FakeDb:
         )
         monkeypatch.setattr(runs_db, "fail_stale_runs", self.fail_stale)
         monkeypatch.setattr(runs_db, "run_progress", lambda c, i: self.progress.get(i))
+        monkeypatch.setattr(documents_db, "fail_stale", lambda c, project_id: [])
+        monkeypatch.setattr(
+            runs_db, "project_documents", lambda c, p, b: list(self.documents)
+        )
+        monkeypatch.setattr(runs_db, "create_agent_run", self.create_agent_run)
+        monkeypatch.setattr(results_db, "verdict_counts", lambda c, ids: self.counts)
+
+    def create_agent_run(self, conn, bot_id, project_id, document_ids, version):
+        self.agent_runs.append((bot_id, project_id, document_ids, version))
+        return 4, 8
 
     def fail_stale(self, conn, run_id=None):
         self.stale_calls.append(run_id)
@@ -158,7 +172,15 @@ def test_start_run_rejects(client, db, queue, change, status, code):
     assert db.created == [] and queue.sent == []
 
 
-@pytest.mark.parametrize("body", [{"botId": 2}, {**BODY, "botId": "abc"}, {}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**BODY, "documentIds": [1]},  # 시험지와 문서를 같이 보냄
+        {"botId": 2, "documentIds": "1"},
+        {**BODY, "botId": "abc"},
+        {},
+    ],
+)
 def test_start_run_bad_body_is_400(client, db, queue, body):
     r = client.post("/api/runs", json=body)
     assert r.status_code == 400
@@ -218,6 +240,8 @@ def test_get_run(client, db):
         "total": 30,
         "answered": 14,
         "judged": 12,
+        "config": {},
+        "verdict_cost_usd": None,
         "started_at": t0,
         "finished_at": None,
     }
@@ -230,8 +254,15 @@ def test_get_run(client, db):
         "total": 30,
         "answered": 14,
         "judged": 12,
+        "totalFixed": True,
         "startedAt": t0.isoformat(),
         "finishedAt": None,
+        "needsReview": 0,
+        "excluded": 0,
+        "costUsd": None,
+        "failReason": None,
+        "incomplete": None,
+        "saveFailed": 0,
     }
 
 
@@ -243,6 +274,8 @@ def running_row(started_at):
         "total": 30,
         "answered": 0,
         "judged": 0,
+        "config": {},
+        "verdict_cost_usd": None,
         "started_at": started_at,
         "finished_at": None,
     }
@@ -277,3 +310,113 @@ def test_get_run_db_down(client, db):
     r = client.get("/api/runs/3")
     assert r.status_code == 503
     assert "secret-host" not in r.text
+
+
+# ---------- 문서를 아직 읽는 중 · 에이전트 평가 ----------
+
+
+def docs(**status):
+    return [{"id": int(k[1:]), "status": v} for k, v in status.items()]
+
+
+@pytest.fixture
+def agent(monkeypatch):
+    monkeypatch.setattr(run_routes, "agent_ready", lambda: True)
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_start_run_waits_for_documents(client, db, queue, agent, status):
+    db.documents = docs(d1="done", d2=status)
+    for body in (BODY, {"botId": 2}, {"botId": 2, "documentIds": [2]}):
+        r = client.post("/api/runs", json=body)
+        assert r.status_code == 409
+        assert error_code(r) == "documents_not_ready"
+    assert db.created == db.agent_runs == queue.sent == []
+
+
+def test_failed_document_does_not_block_question_set(client, db, queue):
+    db.documents = docs(d1="failed")
+    assert client.post("/api/runs", json=BODY).status_code == 202
+
+
+def test_agent_run_uses_done_documents(client, db, queue, agent):
+    db.documents = docs(d1="done", d2="failed", d3="done")
+    r = client.post("/api/runs", json={"botId": 2})
+    assert r.status_code == 202
+    assert r.json()["runId"] == 4 and queue.sent == [4]
+    assert db.agent_runs == [(2, 1, [1, 3], AGENT_MARKER_VERSION)]
+
+
+def test_agent_run_with_chosen_documents_ignores_others(client, db, queue, agent):
+    db.documents = docs(d1="done", d2="running")
+    r = client.post("/api/runs", json={"botId": 2, "documentIds": [1, 1]})
+    assert r.status_code == 202
+    assert db.agent_runs[0][2] == [1]
+
+
+@pytest.mark.parametrize(
+    "ids, status, code",
+    [
+        ([9], 404, "document_not_found"),  # 다른 프로젝트의 문서도 여기로
+        ([2], 409, "documents_not_ready"),  # 읽지 못한 문서
+        ([], 400, "documents_required"),
+    ],
+)
+def test_agent_run_rejects_documents(client, db, queue, agent, ids, status, code):
+    db.documents = docs(d1="done", d2="failed")
+    r = client.post("/api/runs", json={"botId": 2, "documentIds": ids})
+    assert r.status_code == status and error_code(r) == code
+    assert db.agent_runs == queue.sent == []
+
+
+def test_agent_run_without_any_document(client, db, queue, agent):
+    r = client.post("/api/runs", json={"botId": 2})
+    assert r.status_code == 400 and error_code(r) == "documents_required"
+
+
+def test_agent_run_before_agent_is_merged(client, db, queue, monkeypatch):
+    monkeypatch.setattr(run_routes, "agent_ready", lambda: False)
+    db.documents = docs(d1="done")
+    r = client.post("/api/runs", json={"botId": 2})
+    assert r.status_code == 400 and error_code(r) == "marker_version_not_supported"
+    assert db.agent_runs == []
+
+
+def test_get_agent_run_shows_progress_and_reasons(client, db):
+    row = running_row(datetime.now(timezone.utc))
+    row["config"] = {"agent": True}
+    db.progress[3] = {**row, "total": 0}
+    r = client.get("/api/runs/3").json()
+    assert (r["total"], r["totalFixed"]) == (0, False)  # 아직 출제 중
+
+    row["config"] = {
+        "agent": True,
+        "progress": {"done": 12, "total": 26, "totalFixed": True},
+        "cost_usd": 0.42,
+        "fail_reason": "results_not_saved",
+        "save_failed": 2,
+    }
+    db.progress[3] = {**row, "total": 10}
+    db.counts = [
+        {
+            "judge_run_id": 7,
+            "has_verdict": True,
+            "verdict": "grounded",
+            "n": n,
+            "review": review,
+            "excluded": excluded,
+        }
+        for n, review, excluded in (
+            (5, False, False),
+            (3, True, False),
+            (2, True, True),
+        )
+    ]
+    r = client.get("/api/runs/3").json()
+    assert (r["total"], r["totalFixed"]) == (26, True)
+    assert (r["needsReview"], r["excluded"]) == (3, 2)
+    assert (r["costUsd"], r["failReason"], r["saveFailed"]) == (
+        0.42,
+        "results_not_saved",
+        2,
+    )
