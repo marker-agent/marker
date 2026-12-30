@@ -350,3 +350,12 @@ def test_question_set_run_has_empty_agent_fields():
     row = report.run_turn(item(), "done")
     assert row["evidenceList"] == [] and row["needsReview"] is False
     assert row["stage"] is row["excludedReason"] is row["cause"] is None
+
+
+def test_bot_error_counts_as_wrong():
+    """봇이 답하지 못한 문항도 분모에 들어가고 오답으로 센다 (오너 결정). 표시는 flags의 no_answer."""
+    error = item("q2", "missed", answer=None, flags=["no_answer"])
+    c = report.count_items([item("q1"), error])
+    assert (c["judged"], c["correct"], c["missed"]) == (2, 1, 1)
+    assert (c["correctRate"], c["wrongRate"]) == (0.5, 0.5)
+    assert report.run_turn(error, "done")["flags"] == ["no_answer"]

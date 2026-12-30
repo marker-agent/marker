@@ -20,6 +20,8 @@ def result(
 ):
     text = text or f"{qid} 질문이에요?"
     flags = ["judge_failed"] if verdict is None else []
+    if answer.get("answer", "") is None:  # 봇 오류: 에이전트가 이렇게 보낸다
+        verdict, flags = "missed", ["no_answer"]
     evidence = []
     if quote:
         evidence = [
