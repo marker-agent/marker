@@ -5,7 +5,7 @@ from __future__ import annotations
 from agentic import intent
 from agentic.report import build_report
 from agentic.review import review_reasons
-from agentic.state import Budget, Item, RunState, Store
+from agentic.state import BAD, Budget, Item, RunState, Store
 from test_agentic import FakeChat, bot_conf, direct, grade_facts, handlers, runner_for
 from test_weakness import RIGHT, WRONG
 
@@ -164,3 +164,40 @@ def test_exam_seed_gold_answer_is_the_intent(fake_bot, tmp_path):
     )
     assert st.items[0].intended == "네, 14일 이내라 가능"
     assert st.items[0].verdict["intent"]["card"]["intended"] == "네, 14일 이내라 가능"
+
+
+def test_trap_author_and_grader_disagree_goes_to_review(fake_bot, tmp_path):
+    # '문서에 없음'으로 냈는데 채점기의 모범 답은 답이 있다고 함 (12/30 Q008 · F1-04) → 틀림이 아니라 사람 확인, 점수에서 뺌
+    from agentic.metrics import compute, error_code
+
+    q = {"qid": "Q001", "question": "일반 상품 환불은 몇 번까지 돼요?", "intended": ""}
+    suite = {"suite_id": "trap", "questions": [{**q, "skill": "문서에 없음"}]}
+    chat = FakeChat(
+        handlers(grade_facts=grade_facts(lambda u: False), direct_verdict=direct([""]))
+    )
+    store = Store(tmp_path / "runs")
+    bot = fake_bot([(200, {"answer": "환불 횟수는 문서에 나와 있지 않아요."})] * 2)
+    r = runner_for(chat, store, [])
+    r.bot = bot_conf(bot.url)
+    st = r.regression(RunState("reg-t1", "regression", r.bot, Budget(1, 0, 5.0)), suite)
+    got = st.items[0].verdict
+    assert got["expected"]["answerable"] is True and got["keyConflict"]
+    assert got["decision"] == intent.REVIEW and got["independent"]["verdict"] in BAD
+    assert any("문서에 답이 없다" in w for w in review_reasons(got))
+    items = store.load("reg-t1")["items"]
+    m = compute(items)
+    assert m["counts"]["review"] == 1 and m["counts"]["scored"] == 0
+    assert error_code(items[0]) is None  # 약점 신호 · 추가 질문으로도 안 감
+
+    # 문서에 없음이 아닌 문항은 그대로 틀림
+    plain = {"suite_id": "p", "questions": [q]}
+    st = r.regression(RunState("reg-t2", "regression", r.bot, Budget(1, 0, 5.0)), plain)
+    assert st.items[0].verdict["decision"] == intent.WRONG
+
+
+def test_trap_rule_keeps_real_fabrication_wrong():
+    base = {**v("hallucination"), "decision": intent.WRONG}
+    both = {**base, "expected": {"answerable": False}}
+    assert intent.trap(both, "문서에 없음") == both  # 둘 다 답 없음 → 지어냄은 틀림
+    good = {**v("grounded"), "decision": intent.OK, "expected": {"answerable": True}}
+    assert intent.trap(good, "문서에 없음") == good

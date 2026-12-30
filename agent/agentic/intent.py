@@ -20,6 +20,7 @@ MARKER는 챗봇이 질문의 의도를 잘 파악하고 알맞게 답하는지�
     의도와 맞음                    → 맞음 (독립 채점이 틀렸다고 하면 기록 · 둘 다 틀렸다고 하면 사람 확인 이유)
     의도와 다름 + 독립도 틀림       → 틀림 (독립 채점의 판정 · 원인)
     의도와 다름 + 독립은 맞음       → 확인 필요 (오답에도 약점에도 안 셈: 출제 의도가 틀렸거나 다른 해석일 수 있음)
+    '문서에 없음' 문항은 의도한 답이 비어 있어 카드가 없음 → trap()이 출제(답 없음)와 모범 답(답 있음)이 갈렸는지만 봄
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ SKILLS = [
     "그림 · 스캔 읽기",
 ]
 ROBUSTNESS = "말투 견고성"  # 진단용 보조 묶음 (출제 유형 아님)
+TRAP_SKILLS = {"문서에 없음", "함정"}
 OK, WRONG, REVIEW = "맞음", "틀림", "확인 필요"
 
 
@@ -90,3 +92,24 @@ def combine(v: dict, c: dict, iv: dict) -> dict:
         v["decision"] = REVIEW
         v["intentMismatch"] = True
     return v
+
+
+def trap(v: dict, skill: str) -> dict:
+    """'문서에 없음' 문항: 출제는 답이 없다는데 채점기의 모범 답은 있다고 하면, 틀림을 확인 필요로.
+
+    12/30 전체 실행: 봇이 "문서에 없다"고 바르게 답한 Q008 · F1-04가 일부 맞음 · 거절로 틀림 처리됨. 어느 쪽이 맞는지는
+    사람이 봐야 하므로 점수에서 빼고 독립 판정은 남김. 모범 답도 '답 없음'이면(지어냄 확인) 그대로 틀림."""
+    if (
+        skill not in TRAP_SKILLS
+        or v.get("verdict") not in BAD
+        or (v.get("expected") or {}).get("answerable") is not True
+    ):
+        return v
+    return {
+        **v,
+        "verdict": "unknown_ok",
+        "cause": "",
+        "decision": REVIEW,
+        "keyConflict": True,
+        "independent": {"verdict": v["verdict"], "cause": v.get("cause", "")},
+    }

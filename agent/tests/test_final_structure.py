@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from agentic import audit, cycle, design, metrics, report_html, robust, wiki
+from agentic import audit, cycle, design, metrics, report, report_html, robust, wiki
 from test_agentic import FakeChat
 
 P1 = (
@@ -146,6 +146,28 @@ def test_wiki_build_drops_bad_quotes_and_merges(tmp_path):
     assert len(w["topics"][0]["statements"]) == 2
     wiki.save(w, tmp_path / "w.json")
     assert wiki.load_wiki(tmp_path / "w.json")["topics"][0]["docs"] == ["INS-X1"]
+
+
+def test_wiki_cache_is_not_reused_when_text_changes(tmp_path):
+    read = []
+
+    def extract(user):
+        read.append(user)
+        return {"cut_off": False, "entries": []}
+
+    chat = FakeChat({"wiki_entries": extract, "wiki_groups": lambda u: {"groups": []}})
+
+    def build(pages):
+        wiki.build(pages, chat, chat, cache_dir=tmp_path, workers=1)
+
+    other = [{**p, "doc_id": "INS-X0"} for p in PAGES]
+    build(PAGES)
+    build(PAGES)
+    assert len(read) == 1  # 같은 문서는 다시 안 읽음
+    build(other + PAGES)
+    assert len(read) == 2  # 문서가 더 들어와도 이미 읽은 문서는 그대로
+    build([{**PAGES[0], "text": PAGES[0]["text"] + " 바뀐 문장"}, *PAGES[1:]])
+    assert len(read) == 3  # 문서 id · 쪽 범위가 같아도 내용이 바뀌면 다시 읽음
 
 
 # ---------- 설계서 ----------
@@ -1004,3 +1026,105 @@ def test_review_is_neither_correct_nor_wrong():
     assert cycle.passed(items, [{"qid": "Q001"}, {"qid": "Q002"}]) == [{"qid": "Q001"}]
     h = report_html.render(m, items, {}, {})
     assert "확인 필요 1개" in h and "<span class='verdict warn'>확인 필요</span>" in h
+
+
+def test_robust_build_drops_paraphrase_that_changes_the_question():
+    # 자체 테스트 R002: 바꿔 말하며 '보존치료'가 빠져 질문이 모호해졌는데 봇 약점으로 셈
+    passed = [
+        {
+            "qid": "Q001",
+            "question": "보존치료를 받으면 얼마를 받나요?",
+            "intended": "3만원",
+        },
+        {"qid": "Q002", "question": "1종 수술은 얼마인가요?", "intended": "20만원"},
+    ]
+    chat = FakeChat(
+        {
+            "paraphrase": lambda u: {
+                "questions": [
+                    "가입하고 치료받으러 가면 돈이 얼마나 나와요?",
+                    "제가 받은 게 일종 수술이라던데 보험금 얼마 들어와요?",
+                ]
+            }
+        }
+    )
+    check = FakeChat(
+        {
+            "same_question": lambda u: {
+                "items": [
+                    {"item": 1, "same": False, "lost": "보존치료"},
+                    {"item": 2, "same": True, "lost": ""},
+                ]
+            }
+        }
+    )
+    dropped = []
+    out = robust.build(passed, {}, chat, 2, 0, 0, chat_check=check, dropped=dropped)
+    assert [q["parent"] for q in out] == ["Q002"]
+    assert dropped[0]["qid"] == "Q001" and "보존치료" in dropped[0]["why"]
+    assert "보존치료를 받으면" in check.calls[0][1][-1]["content"]
+
+    # 확인 답이 없으면 쓰지 않음 (확인 안 된 질문으로 약점을 만들지 않게)
+    silent = FakeChat({"same_question": lambda u: {"items": []}})
+    assert robust.build(passed, {}, chat, 2, 0, 0, chat_check=silent) == []
+
+
+def test_compare_marks_a_new_wrong_value_among_kept_wrong():
+    # 자체 테스트 Q005: '확인할 수 없다' → 남자 금액을 여자 것으로 지어냄. 둘 다 틀림이라 '그대로'로만 보였음
+    def state(run_id, claim, status):
+        verdict = {
+            "verdict": "contradiction",
+            "b": {"claims": [{"text": claim, "status": status}]},
+        }
+        item = {"qid": "Q005", "question": "5년 시점 환급금은?", "verdict": verdict}
+        return {"run_id": run_id, "suite_hash": "h", "items": [item]}
+
+    before = state("a", "5년 시점 여자 금액은 확인할 수 없습니다.", "contradicts_doc")
+    after = state("b", "여자도 554,914원입니다.", "contradicts_point")
+    got = report.compare(before, after)
+    assert got["kept"] == ["Q005"] and got["newWrongValue"] == ["Q005"]
+    assert report.compare(after, before)["newWrongValue"] == []
+
+
+def test_robust_build_retries_a_changed_paraphrase_once_with_what_was_lost():
+    passed = [
+        {
+            "qid": "Q001",
+            "question": "보존치료를 받으면 얼마를 받나요?",
+            "intended": "3만원",
+        }
+    ]
+    said = {
+        False: "가입하고 치료받으러 가면 돈이 얼마나 나와요?",
+        True: "충치 때운 것 같은 보존치료 하면 보험에서 얼마 줘요?",
+    }
+    chat = FakeChat(
+        {"paraphrase": lambda u: {"questions": [said["꼭 남길 것: 보존치료" in u]]}}
+    )
+    check = FakeChat(
+        {
+            "same_question": lambda u: {
+                "items": [
+                    {
+                        "item": 1,
+                        "same": "보존치료 하면" in u,
+                        "lost": "" if "보존치료 하면" in u else "보존치료",
+                    }
+                ]
+            }
+        }
+    )
+    dropped = []
+    out = robust.build(passed, {}, chat, 1, 0, 0, chat_check=check, dropped=dropped)
+    assert [q["question"] for q in out] == [said[True]] and dropped == []
+    assert len(chat.calls) == 2 and len(check.calls) == 2
+
+
+def test_explore_count_does_not_include_the_starting_questions():
+    import inspect
+
+    from agentic.agent import Runner
+
+    made = inspect.signature(Runner.seed_from_docs).parameters["n"].default
+    assert cycle.explore_total(5, []) == made + 5  # 틀린 문항이 없으면 문서에서 만듦
+    assert cycle.explore_total(5, [{"id": "S001"}]) == 6

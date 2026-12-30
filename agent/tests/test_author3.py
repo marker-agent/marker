@@ -792,3 +792,42 @@ def test_intent_mismatch_goes_back_to_fix():
     [r] = out
     assert r["ok"] and r["q"]["intent"] == "다중홉" and r["tags"]["hop"] == "멀티홉"
     assert "의도 불일치" in r["fixedFrom"]["problem"] and r["intentCheck"]["ok"]
+
+
+def _three_pages():
+    return [{"page": n, "text": f"글{n}"} for n in (1, 2, 3)]
+
+
+def _prune(answerable):
+    """answerable(보여 준 쪽 글 집합) → 그 글만으로 답이 나오나."""
+    chat = FakeChat(
+        {
+            "intent_check": lambda u: {
+                "items": [
+                    {
+                        "item": i["item"],
+                        "ok": answerable(set(i["sources"])),
+                        "missing": "",
+                    }
+                    for i in _items(u)
+                ]
+            }
+        }
+    )
+    ev = [{"page": n, "quote": f"글{n}", "asked": True} for n in (1, 2, 3)]
+    recs = [_rec("다중홉", ev)]
+    intent_check.apply(recs, _three_pages(), chat)
+    return recs[0]
+
+
+def test_intent_check_drops_evidence_pages_that_are_not_needed():
+    r = _prune(lambda s: {"글1", "글2"} <= s)
+    assert r["ok"] and [e["page"] for e in r["q"]["evidence"]] == [1, 2]
+    assert r["intentCheck"]["pruned"] == ["3쪽"]
+
+
+def test_intent_check_drops_only_one_of_two_duplicate_pages():
+    # 2쪽과 3쪽이 같은 내용: 하나씩은 빼도 되지만 둘 다 빼면 안 됨
+    r = _prune(lambda s: "글1" in s and bool(s & {"글2", "글3"}))
+    assert r["ok"] and [e["page"] for e in r["q"]["evidence"]] == [1, 3]
+    assert r["intentCheck"]["pruned"] == ["2쪽"]

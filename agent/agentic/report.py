@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from judge.numbers import extract_values, same_value
+
 from agentic import dialogue
 from agentic.review import review_reasons, solid
 
@@ -164,6 +166,20 @@ def explain(st: dict, qid: str) -> dict:
     }
 
 
+def _wrong_values(item: dict) -> list:
+    """채점 B가 '어긋남'으로 본 주장에 든 값 = 봇이 틀리게 단정한 값. 질문에 있던 값은 뺌."""
+    asked = extract_values(item.get("question") or "")
+    out = []
+    for c in ((item.get("verdict") or {}).get("b") or {}).get("claims") or []:
+        if str(c.get("status", "")).startswith("contradicts"):
+            out += [
+                v
+                for v in extract_values(c.get("text") or "")
+                if not any(same_value(v, q) for q in asked)
+            ]
+    return out
+
+
 def compare(a: dict, b: dict) -> dict:
     """이전 실행 a → 새 실행 b. 같은 질문(qid)끼리 맞음 · 틀림 변화."""
     comparable = (
@@ -175,6 +191,10 @@ def compare(a: dict, b: dict) -> dict:
     resolved = [q for q in both if va[q] in BAD and vb[q] not in BAD]
     kept = [q for q in both if va[q] in BAD and vb[q] in BAD]
     new = [q for q in both if va[q] not in BAD and vb[q] in BAD]
+    ia = {i["qid"]: i for i in a["items"]}
+    ib = {i["qid"]: i for i in b["items"]}
+    # 둘 다 틀림인데 전에는 없던 틀린 값을 이번에 말함 ('모른다' → 지어냄이 '그대로'에 묻히지 않게)
+    worse = [q for q in kept if _wrong_values(ib[q]) and not _wrong_values(ia[q])]
     return {
         "comparable": comparable,
         "note": ""
@@ -185,6 +205,7 @@ def compare(a: dict, b: dict) -> dict:
         "resolved": resolved,
         "kept": kept,
         "new": new,
+        "newWrongValue": worse,
         "excluded": sorted(set(va) ^ set(vb)),
         "changed": {q: f"{va[q]} → {vb[q]}" for q in both if va[q] != vb[q]},
         "wrongBefore": sum(v in BAD for v in va.values()),

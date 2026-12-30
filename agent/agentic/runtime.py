@@ -560,6 +560,10 @@ class Runtime:
         focus_on: bool = True,
         intent_on: bool = True,
         link_n: int = 4,
+        rule_n: int = 4,
+        voice_on: bool = True,
+        whole_on: bool = True,
+        standard_path: str | Path | None = None,
     ) -> dict:
         """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
@@ -567,12 +571,16 @@ class Runtime:
         from agentic import (
             appendix,
             audit,
+            author_whole,
             cycle,
             design,
             followup,
             metrics,
             report_html,
             robust,
+            rules,
+            standard,
+            tables,
             wiki_lint,
         )
         from agentic import wiki as wiki_mod
@@ -663,22 +671,112 @@ class Runtime:
                 doc, ps, types, chats, all_pages=pages, focus=focus, intents=intent_on
             )
 
-        results = cycle.author_topics(
-            plan["rows"],
-            by_doc,
-            author_one,
-            on_error=lambda e: not isinstance(e, BudgetExceeded),
-            wiki=wiki if focus_on else None,
-        )
-        if link_n:  # 문서 간 관계에서 다중홉 문항
-            results += cycle.author_links(
-                wiki.get("links", []),
+        bundles: list[dict] = []
+        if rule_n:  # 규칙 셋이 함께 걸리는 사례 (0이면 안 함)
+            relate = Metered(strong, m, "wiki.relate")
+            try:
+                wc = out / "wiki-cache"
+                claims = rules.scope(
+                    rules.place(rules.claims(wiki), pages),
+                    pages,
+                    Metered(strong, m, "rules.scope"),
+                    wc,
+                )
+                bundles = rules.build(wiki, relate, cache_dir=wc, rows=claims)
+                rules.fill(bundles, claims, Metered(strong, m, "rules.fill"), wc)
+                rules.verify(
+                    bundles,
+                    pages,
+                    Metered(strong, m, "rules.check"),
+                    cache_dir=wc,
+                )
+                dump("rules.json", bundles)
+                mods = [x for b in bundles for x in b["modifiers"]]
+                log(
+                    f"③ 규칙 연결: 묶음 {len(bundles)}개, 관계 {len(mods)}개 중 확인된 것 "
+                    f"{sum(map(rules.usable, mods))}개"
+                )
+            except Exception as e:  # noqa: BLE001  관계를 못 만들어도 나머지 시험은 계속
+                log(f"③ 규칙 연결 실패: {type(e).__name__} → 겹치는 사례 없이 계속")
+                bundles = []
+        # 문서가 한 번에 들어가면 강한 모델이 전체를 보고 출제, 아니면 위키 주제마다 (12/30)
+        results: list[dict] = []
+        whole = whole_on and author_whole.fits(wiki_pages)
+        if whole:
+            shown: dict[str, list[dict]] = {}
+            for p in wiki_pages:
+                shown.setdefault(p["doc_id"], []).append(p)
+            exam = {k: Metered(strong, m, f"open.{k}") for k in ("open", "recheck")}
+            differs: list[dict] = []
+            if standard_path:  # 표준약관과 다르게 정한 곳 (코드만, 출제 힌트로만)
+                differs = standard.compare(standard.load(standard_path), wiki_pages)
+                dump("standard-diff.json", differs)
+                log(f"③ 표준과 다른 곳: {len(differs)}개")
+            try:
+                results = cycle.author_whole(
+                    shown,
+                    sum(
+                        n
+                        for t, n in (mix or design.MIX).items()
+                        if t != author_whole.TRAP
+                    ),
+                    {**exam, "intent": chats["intent"]},
+                    bundles,
+                    standard.hints(differs),
+                )
+                log(
+                    f"③ 전체를 보고 출제: {sum(r['ok'] for r in results)}개 통과 / {len(results)}개"
+                )
+            except BudgetExceeded:
+                raise
+            except Exception as e:  # noqa: BLE001  한 번에 못 만들면 주제별로
+                log(f"③ 전체 출제 실패: {type(e).__name__} → 주제별 출제로")
+        whole = any(r.get("ok") for r in results)
+        if whole:
+            plan["coverage"] = cycle.page_coverage(results, wiki_pages)
+        # 전체 출제가 됐으면 주제별 출제는 함정(문서에 없음)만
+        rows = [r for r in plan["rows"] if not whole or r["type"] == author_whole.TRAP]
+        if rows:
+            results += cycle.author_topics(
+                rows,
                 by_doc,
                 author_one,
                 on_error=lambda e: not isinstance(e, BudgetExceeded),
-                limit=link_n,
+                wiki=wiki if focus_on else None,
             )
-        cost["author"] = m.snapshot()["usd"]
+            if link_n and not whole:  # 문서 간 관계에서 다중홉 문항
+                results += cycle.author_links(
+                    wiki.get("links", []),
+                    by_doc,
+                    author_one,
+                    on_error=lambda e: not isinstance(e, BudgetExceeded),
+                    limit=link_n,
+                )
+        if bundles:
+            # 규칙 셋을 엮는 질문은 어려워 강한 모델이 씀 (12/30: 기본 모델 6개 중 1개, 강한 모델 8개 중 6개 통과)
+            hard = {
+                k: Metered(strong, m, f"rules.{k}")
+                for k in ("find", "write", "fix", "recheck", "intent")
+            }
+
+            def author_combos(picks):
+                return cycle.author_rules(
+                    picks,
+                    by_doc,
+                    lambda doc, ps, types, focus: author_doc(
+                        doc,
+                        ps,
+                        types,
+                        hard,
+                        all_pages=pages,
+                        focus=focus,
+                        intents=intent_on,
+                    ),
+                    lambda q, c: rules.needed(q, c, chats["intent"]),
+                    on_error=lambda e: not isinstance(e, BudgetExceeded),
+                )
+
+            results += cycle.author_quota(results, bundles, author_combos, rule_n)
         (out / "author-results.jsonl").write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results),
             encoding="utf-8",
@@ -686,8 +784,35 @@ class Runtime:
         suite, counters = cycle.to_suite(
             results, f"cycle-{out.name}", "최종 구조 한 사이클"
         )
+        in_suite = {q["question"] for q in suite["questions"]}
+        mixq = cycle.quota(
+            [r for r in results if (r.get("q") or {}).get("question") in in_suite],
+            bundles,
+        )
+        if voice_on:
+            off: list[dict] = []
+            try:
+                mixq["voice"] = cycle.customer_voice(
+                    suite,
+                    Metered(self.chat, m, "voice"),
+                    Metered(strong, m, "voice-check"),
+                    off,
+                )
+            except Exception as e:  # noqa: BLE001  말투를 못 바꿔도 시험은 원래 질문으로 계속
+                log(f"③ 고객 말투로 바꾸기 실패: {type(e).__name__} → 원래 질문으로")
+            if off:
+                dump("voice-dropped.json", off)
+        cost["author"] = m.snapshot()["usd"]
         dump("suite.json", suite)
         dump("counters.json", counters)
+        dump("quota.json", mixq)
+        kinds = " · ".join(
+            f"{k} {v['got']}/{v['want']}" for k, v in mixq["kinds"].items()
+        )
+        log(
+            f"③ 구성: {kinds}, 함께 봐야 하는 문항 {mixq['joint']}/{mixq['total']}, "
+            f"고객 말투 {mixq.get('voice', 0)}개"
+        )
         log(
             f"③ 출제: {sum(1 for r in results if r.get('q'))}개 만듦 → 사용 {len(suite['questions'])}개 ${cost['author']:.3f}"
         )
@@ -721,13 +846,19 @@ class Runtime:
         rob_run = exp_run = ""
         if any(robust_n):
             m = Meter(max_usd=left())
+            unclear: list[dict] = []
             rq = robust.build(
                 cycle.passed(main["items"], suite["questions"]),
                 counters,
                 Metered(self.chat, m, "paraphrase"),
                 *robust_n,
+                chat_check=Metered(strong, m, "paraphrase-check"),
+                dropped=unclear,
             )
             cost["robust.make"] = m.snapshot()["usd"]
+            if unclear:
+                dump("paraphrase-dropped.json", unclear)
+                log(f"⑥ 바꿔 말하기 {len(unclear)}개 버림: {unclear[0]['why']}")
             if rq:
                 rs = {
                     "suite_id": suite["suite_id"] + "-robust",
@@ -802,13 +933,17 @@ class Runtime:
                 bot,
                 docs,
                 seeds=seeds,
-                budget=Budget(explore_n, explore_n * 2, left()),
+                budget=Budget(
+                    cycle.explore_total(explore_n, seeds), explore_n * 2, left()
+                ),
                 background=False,
             )
             st = self.store.load(rid)
             cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
             exp_items, exp_run = st["items"], rid
-            log(f"⑦ 탐색 {rid}: {len(exp_items)}문항 ${cost['explore']:.3f}")
+            log(
+                f"⑦ 탐색 {rid}: {len(exp_items)}문항, 에이전트가 고른 행동 {len(st.get('steps') or [])}번 ${cost['explore']:.3f}"
+            )
 
         # ⑧ 감사
         au = {"invalid": {}, "checked": [], "okSample": {"checked": 0, "invalid": 0}}
@@ -834,6 +969,9 @@ class Runtime:
         met["followup"] = followup.summary(items, fu_logs, au["invalid"])
         if wiki.get("linted"):
             met["wikiLint"] = wiki["linted"]
+        met["quota"] = mixq
+        met["rules"] = cycle.rule_results(results, items)
+        met["docIssues"] = tables.audit(tables.grids(pages))
         met["audit"] = {"checked": len(au["checked"]), "okSample": au["okSample"]}
         met["cost"] = {k: round(v, 4) for k, v in cost.items()} | {
             "total": round(sum(cost.values()), 4)

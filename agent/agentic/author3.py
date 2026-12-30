@@ -46,7 +46,7 @@ from decimal import Decimal
 from judge.numbers import extract_values, same_value
 from prompts import load
 
-from agentic import intent_check
+from agentic import intent_check, tables
 from agentic.author2 import (
     EV,
     TYPES,
@@ -576,7 +576,12 @@ def type_issue(q: dict, pages: list[dict]) -> str:
 
 
 def _check3(q: dict, pages: list[dict]) -> str:
-    return check(q, pages) or answer_contradicts(q) or type_issue(q, pages)
+    return (
+        check(q, pages)
+        or answer_contradicts(q)
+        or type_issue(q, pages)
+        or tables.issue(q, pages)
+    )
 
 
 def _fixable(r: dict) -> bool:

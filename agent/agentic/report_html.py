@@ -37,6 +37,9 @@ ORIGIN_KO = {
 }
 
 
+RULE_TONE = {"맞음": "ok", "틀림": "bad", "확인 필요": "warn"}
+
+
 def e(x) -> str:
     return html.escape(str(x if x is not None else ""))
 
@@ -113,6 +116,11 @@ def _item_row(it: dict, code: str | None) -> str:
         + (
             f"<div class=row><b>정답 근거</b><div class=quote>{e(it.get('intended_quote'))}</div></div>"
             if it.get("intended_quote")
+            else ""
+        )
+        + (
+            f"<div class=row><b>확인할 이유</b><div>{'<br>'.join(e(x) for x in v['tableReasons'])}</div></div>"
+            if v.get("tableReasons")
             else ""
         )
         + (
@@ -245,12 +253,58 @@ def render(
             f"(인용과 다른 말 {lint.get('faith', 0)} · 인용이 원문에 없음 {lint.get('quote', 0)}) · 빠진 쪽 다시 뽑기 {lint.get('reextractedPages', 0)}쪽. "
             f"표시된 주장은 출제 후보에서 뺐어요.</p><p><b>문서끼리 다르게 말하는 곳</b></p><ul>{conf or '<li>찾지 못함</li>'}</ul>"
         )
+    doc_html = "".join(
+        f"<li>{e(x['doc'])} {e(x['page'])}쪽 「{e(x['title'])}」: {e(x['why'])}</li>"
+        for x in m.get("docIssues") or []
+    )
+    if doc_html:
+        doc_html = (
+            "<h2>문서의 표에서 숫자가 안 맞는 곳</h2><p class=note>봇이 아니라 원본 문서 쪽 문제일 수 있어요. "
+            f"이 표에서 나온 답은 점수에서 빼고 '확인 필요'로 뒀어요.</p><ul>{doc_html}</ul>"
+        )
+    mix = m.get("quota") or {}
+    mix_html = ""
+    if mix:
+        kinds = "".join(
+            f"<tr><td>{e(k)}</td><td>{v['got']}</td><td>{v['want']}</td><td>{v['rules']}</td></tr>"
+            for k, v in mix["kinds"].items()
+        )
+        mix_html = (
+            f"<h2>시험지 구성</h2><p class=note>여러 규칙 · 여러 곳을 함께 봐야 답이 나오는 문항 {mix['joint']}/{mix['total']}개 · "
+            f"고객 말투로 물은 문항 {mix.get('voice', 0)}개. 문서에 그 규칙이 적으면 목표를 못 채울 수 있어요.</p>"
+            "<table><tr><th>규칙 종류</th><th>물은 문항</th><th>목표</th><th>문서에서 찾은 규칙</th></tr>"
+            f"{kinds}</table>"
+        )
+    rule_rows = "".join(
+        f"<tr><td><b>{e(r['title'])}</b><ul>"
+        + "".join(
+            f"<li><b>{e(p['type'])}</b> {e(p['text'])} <span class=n>{e(p['doc'])} {e(p['page'])}쪽</span></li>"
+            for p in r["parts"]
+        )
+        + "</ul></td><td>"
+        + "<br>".join(
+            f"<span class='verdict {RULE_TONE[i['state']]}'>{e(i['state'])}</span> {e(i['qid'])} {e(i['question'])}"
+            for i in r["items"]
+        )
+        + "</td></tr>"
+        for r in m.get("rules") or []
+    )
+    rule_html = (
+        "<h2>규칙이 겹치는 곳의 결과</h2><p class=note>문서의 기본 규칙과 그 결과를 바꾸는 규칙을 이어, 함께 적용해야 답이 나오는 질문을 했어요. "
+        "틀렸을 때 어느 규칙을 빠뜨렸는지는 문항의 이유를 보세요.</p>"
+        f"<table><tr><th>함께 걸리는 규칙</th><th>물은 질문과 결과</th></tr>{rule_rows}</table>"
+        if rule_rows
+        else ""
+    )
     cov = m.get("coverage") or {}
     cov_line = (
         f"위키 주제 {cov.get('topics')}개 중 {cov.get('topicsUsed')}개 · 분류 {cov.get('categories')}개 중 {cov.get('categoriesUsed')}개를 물음"
         if cov
         else ""
     )
+    if cov.get("pages"):
+        a, b, c = cov["thirds"]
+        cov_line = f"문서 {cov['pages']}쪽 전체를 보고 출제 · 근거로 쓴 쪽 {cov['pagesUsed']}개 · 앞 {a} · 가운데 {b} · 뒤 {c}문항"
     head = " · ".join(f"{e(k)} {e(v)}" for k, v in meta.items())
     return f"""<!doctype html><html lang=ko><meta charset=utf-8><title>MARKER 리포트</title>
 <style>
@@ -277,12 +331,15 @@ details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px
 <div class=cards>{"".join(cards)}</div>
 <p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
 근거 충실성의 '확인 못 함'은 MARKER가 찾은 원문 쪽에서 확인하지 못했다는 뜻이지, 문서 전체에 없다는 증명은 아니에요.</p>
+{rule_html}
+{mix_html}
 <h2>유형별 정답률</h2><table><tr><th>유형</th><th>정답률</th></tr>{by_type}</table>
 <h2>오류 코드</h2><table><tr><th>오류</th><th>수</th><th>문항</th></tr>{codes or "<tr><td colspan=3>없음</td></tr>"}</table>
 <p class=note>오류 코드는 보이는 현상이에요. 맥락 놓침은 같은 질문을 한 번에 물으면 맞고 이어서 물을 때만 틀린 경우만 셌어요.</p>
 <h2>약한 부분 추가 질문</h2><p class=note>틀린 문항의 오류 종류를 보고 같은 곳을 다른 방식으로 다시 물었어요. 본 점수에는 안 섞어요.</p>
 <table><tr><th>바퀴</th><th>약점 신호 → 전략</th><th>물음</th><th>틀림</th><th>새로 찾은 약점</th></tr>{fu_rows or "<tr><td colspan=5>안 함</td></tr>"}</table>
 {lint_html}
+{doc_html}
 <h2>질문 · 정답 자체 오류 (감사)</h2><ul>{inv or "<li>없음</li>"}</ul>
 <h2>잴 수 없는 지표 (블랙박스)</h2><ul>{nm}</ul>
 <h2>문항</h2>{"".join(rows)}

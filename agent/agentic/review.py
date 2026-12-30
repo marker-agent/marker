@@ -59,6 +59,11 @@ def review_reasons(v: dict) -> list[str]:
     ind = (v.get("independent") or {}).get("verdict")
     if v.get("intentOverride") and a in BAD and b in BAD:
         out.append(f"출제 의도엔 맞지만 독립 채점 둘 다 틀림 (원래 {ind})")
+    out += v.get("tableReasons") or []
+    if v.get("keyConflict"):
+        out.append(
+            f"출제는 '문서에 답이 없다'인데 채점기는 답이 있다고 함 → 질문이 잘못됐을 수 있음 (원래 {ind})"
+        )
     if v.get("clarifyNote") == "ambiguous_question" and v.get("verdict") in BAD:
         out.append(
             "봇이 되물었는데 줄 조건이 없음 · 모범 답도 조건이 필요하다고 봄 → 질문이 애매했을 수 있음"

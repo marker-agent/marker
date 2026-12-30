@@ -7,7 +7,7 @@
     uv run --extra embed python -m agentic regression --bot <봇 설정.json> --docs <PDF 폴더> --suite runs/<run_id>/suite.json
     uv run --extra embed python -m agentic regrade <run_id> --docs <PDF 폴더> [--max-usd 1.0]   (봇 답 그대로, 채점만 다시)
     uv run --extra embed python -m agentic [--jev-grade] cycle --bot <봇 설정.json> --docs <PDF 폴더> --out-dir <폴더>
-        [--wiki 위키.json] [--mix 유형별개수.json] [--max-usd 3] [--robust 5,5,3] [--followup-rounds 2] [--explore 0] [--no-audit] [--no-lint]
+        [--wiki 위키.json] [--mix 유형별개수.json] [--max-usd 3] [--robust 5,5,3] [--followup-rounds 2] [--explore 3] [--rules 4] [--no-audit] [--no-lint]
         (최종 구조 한 사이클: 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성 → 약한 부분 추가 질문 → 감사 → report.html)
     uv run python -m agentic report <run_id> | explain <run_id> <qid> | compare <이전> <새>
     uv run --extra agent --extra embed python -m agentic [--runs runs] [--jev] [--device cpu | --no-embed] mcp
@@ -181,7 +181,28 @@ def main(argv=None):
     s.add_argument("--mix", help="유형별 개수 JSON 파일 (기본 design.MIX 20개)")
     s.add_argument("--max-usd", type=float, default=3.0)
     s.add_argument("--robust", default="5,5,3", help="바꿔 말하기,반복,멀티턴 개수")
-    s.add_argument("--explore", type=int, default=0, help="탐색 문항 수 (0이면 안 함)")
+    s.add_argument(
+        "--explore",
+        type=int,
+        default=3,
+        help="탐색 에이전트가 정하는 문항 수 (시작 질문은 따로, 0이면 안 함)",
+    )
+    s.add_argument(
+        "--standard",
+        default="",
+        help="표준약관 JSON (agentic.standard.parse 결과). 주면 표준과 다르게 정한 곳을 출제 힌트로 씀",
+    )
+    s.add_argument(
+        "--no-whole",
+        action="store_true",
+        help="강한 모델이 문서 전체를 보고 출제하지 않고 위키 주제마다 출제",
+    )
+    s.add_argument(
+        "--rules",
+        type=int,
+        default=4,
+        help="위키 관계(전제 · 한도 · 감액 · 예외)로 만드는 복합 질문 수 (0이면 안 함)",
+    )
     s.add_argument("--no-audit", action="store_true")
     s.add_argument("--no-lint", action="store_true", help="위키 점검 건너뛰기")
     s.add_argument(
@@ -355,6 +376,9 @@ def main(argv=None):
             max_usd=a.max_usd,
             robust_n=tuple(int(x) for x in a.robust.split(",")),
             explore_n=a.explore,
+            rule_n=a.rules,
+            whole_on=not a.no_whole,
+            standard_path=a.standard or None,
             audit_on=not a.no_audit,
             lint_on=not a.no_lint,
             followup_rounds=a.followup_rounds,

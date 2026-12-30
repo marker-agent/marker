@@ -15,6 +15,7 @@ LLM은 chat(messages, response_format) 주입 (judge.llm 모양). 묶음마다 �
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -145,6 +146,11 @@ def _cat(c: str) -> str:
         if any(part and part in c for part in full.split(" · ")):
             return full
     return "분쟁 · 기타"
+
+
+def _digest(*parts: str) -> str:
+    """캐시 이름에 넣는 내용 지문. 문서나 지시가 바뀌면 옛 결과를 다시 쓰지 않게."""
+    return hashlib.sha256("\x00".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
 def _cached(cache_dir: Path | None, name: str, make):
@@ -356,19 +362,19 @@ def build(
         by_doc.setdefault(p["doc_id"], []).append(p)
     cs = chunks(pages, size)
 
-    def one(i_c):
-        i, (doc, ps) = i_c
+    def one(chunk):
+        doc, ps = chunk
         body = "\n\n".join(f"[쪽 {p['page']}]\n{p['text']}" for p in ps)
         user = f'<pages doc="{names.get(doc, doc)}">\n{body}\n</pages>'
         got = _cached(
             cache,
-            f"extract-{i:03d}-{doc}-p{ps[0]['page']}-{ps[-1]['page']}.json",
+            f"extract-{doc}-p{ps[0]['page']}-{ps[-1]['page']}-{_digest(EXTRACT, user)}.json",
             lambda: ask_json(chat_extract, EXTRACT, user, EXTRACT_FMT),
         )
         return doc, got
 
     with ThreadPoolExecutor(max(1, workers)) as ex:
-        raws = list(ex.map(one, enumerate(cs)))
+        raws = list(ex.map(one, cs))
 
     entries, dropped = [], []
     for doc, got in raws:
@@ -413,7 +419,7 @@ def build(
         user = f"<entries>\n{json.dumps(listing, ensure_ascii=False)}\n</entries>"
         got = _cached(
             cache,
-            f"merge-{ci:02d}-{len(mine)}.json",
+            f"merge-{ci:02d}-{_digest(MERGE, user)}.json",
             lambda: ask_json(chat_merge, MERGE, user, MERGE_FMT),
         )
         groups += [{**g, "category": cat} for g in got.get("groups", [])]

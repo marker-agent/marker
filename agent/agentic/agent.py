@@ -31,7 +31,7 @@ from evidence.table_rows import parse_tables
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from agentic import dialogue, intent, jevgrade
+from agentic import dialogue, intent, jevgrade, tables
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter
 from agentic.personas import normalize, pick
@@ -129,10 +129,8 @@ class Runner:
         v = self.h.grade(gq, item.answer, clarified)
         # ③ 채점 (agentic.intent): 출제 의도 카드가 있으면 의도한 답으로도 채점해 엮음
         if c is None:
-            return {
-                **v,
-                "decision": intent.WRONG if v.get("verdict") in BAD else intent.OK,
-            }
+            decision = intent.WRONG if v.get("verdict") in BAD else intent.OK
+            return intent.trap({**v, "decision": decision}, item.skill)
         iv = intent.judge_intent(
             gq, item.answer or "", c, self.h.chat_intent, clarified
         )
@@ -142,6 +140,13 @@ class Runner:
         """되묻기 결과를 판정에 덧입힘 (agentic.dialogue, m4). 모범 답은 채점 때 만든 것(캐시)이라 LLM 안 부름."""
         exp = self.h.expected(item.question) if item.clarify_count else None
         return dialogue.apply(v, item.clarify_count, item.clarified or None, exp)
+
+    def _with_tables(self, item: Item, v: dict) -> dict:
+        """금액 · 비율이 표의 맞는 칸에서 왔는지 (agentic.tables, LLM 0번). 어긋나면 확인 필요. Jev가 맞다고 한 답도 봄."""
+        q = f"{item.grade_question or item.question} {item.clarified or ''}"
+        return tables.flag(
+            v, q, item.answer or "", item.intended or "", self.lib.pages, intent.REVIEW
+        )
 
     def ask_and_grade(self, st: RunState, item: Item) -> Item:
         self._share(
@@ -187,8 +192,9 @@ class Runner:
                     "clarifyCount": item.clarify_count,
                 }
             else:
-                item.verdict = self._with_dialogue(
-                    item, self._grade(st, item, clarified)
+                item.verdict = self._with_tables(
+                    item,
+                    self._with_dialogue(item, self._grade(st, item, clarified)),
                 )
         except BudgetExceeded:
             raise

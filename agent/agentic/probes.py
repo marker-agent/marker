@@ -132,6 +132,8 @@ def paraphrase(chat, probes: list[dict], level: str = "L2") -> list[dict]:
             f"- question: {p['question']}",
             f"  intended_answer: {p['intended_answer']}",
         ]
+        if p.get("keep"):  # 다시 바꿀 때: 지난번에 빠진 것 (robust)
+            lines.append(f"  꼭 남길 것: {p['keep']}")
         if p.get("persona"):  # 누가 묻는지 (personas.block, 데이터로만)
             lines.append(f"  persona: {block(p['persona'])}")
     user = "\n".join(lines + ["</probes>"])
