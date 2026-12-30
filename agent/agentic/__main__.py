@@ -198,6 +198,11 @@ def main(argv=None):
         help="강한 모델이 문서 전체를 보고 출제하지 않고 위키 주제마다 출제",
     )
     s.add_argument(
+        "--small-author",
+        action="store_true",
+        help="함정 · 주제별 출제 · 말투 바꾸기 · 추가 질문을 강한 모델 대신 기본 모델로 (싸지만 어색할 수 있음)",
+    )
+    s.add_argument(
         "--rules",
         type=int,
         default=4,
@@ -378,6 +383,7 @@ def main(argv=None):
             explore_n=a.explore,
             rule_n=a.rules,
             whole_on=not a.no_whole,
+            strong_author=not a.small_author,
             standard_path=a.standard or None,
             audit_on=not a.no_audit,
             lint_on=not a.no_lint,

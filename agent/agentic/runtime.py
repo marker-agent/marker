@@ -564,6 +564,7 @@ class Runtime:
         voice_on: bool = True,
         whole_on: bool = True,
         standard_path: str | Path | None = None,
+        strong_author: bool = True,
     ) -> dict:
         """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
@@ -609,6 +610,8 @@ class Runtime:
             if recheck_model
             else self.chat
         )
+        # 질문을 쓰는 모델: 함정 · 주제별 출제 · 말투 바꾸기 · 추가 질문 모두 (12/30). 끄면 기본 모델
+        writer = strong if strong_author else self.chat
 
         # ① 위키 (약관 끝의 인용 법령 부록은 안 읽힘. 검색 색인에는 그대로)
         wiki_pages, skipped = appendix.split(pages)
@@ -662,7 +665,7 @@ class Runtime:
 
         # ③ 출제 (주제마다)
         m = Meter(max_usd=left())
-        chats = {k: Metered(self.chat, m, k) for k in ("find", "write", "fix")}
+        chats = {k: Metered(writer, m, k) for k in ("find", "write", "fix")}
         chats["recheck"] = Metered(strong, m, "recheck")
         chats["intent"] = Metered(strong, m, "intent")
 
@@ -794,7 +797,7 @@ class Runtime:
             try:
                 mixq["voice"] = cycle.customer_voice(
                     suite,
-                    Metered(self.chat, m, "voice"),
+                    Metered(writer, m, "voice"),
                     Metered(strong, m, "voice-check"),
                     off,
                 )
@@ -885,7 +888,7 @@ class Runtime:
                 )
                 break
             m = Meter(max_usd=max(0.0, left() - audit_reserve))
-            fchats = {k: Metered(self.chat, m, k) for k in ("find", "write", "fix")}
+            fchats = {k: Metered(writer, m, k) for k in ("find", "write", "fix")}
             fchats["recheck"] = Metered(strong, m, "recheck")
             qs, flog = followup.make(
                 sigs,
@@ -901,6 +904,9 @@ class Runtime:
             cost[f"followup{r}.make"] = m.snapshot()["usd"]
             fu_logs.append(flog)
             dump(f"followup{r}.json", {"signals": sigs, "log": flog, "questions": qs})
+            off = sum(len(x.get("offtopic") or []) for x in flog)
+            if off:
+                log(f"⑦ 추가 질문 {r}바퀴: 약점과 다른 내용이라 버린 질문 {off}개")
             if not qs:
                 log(f"⑦ 추가 질문 {r}바퀴: 신호 {len(sigs)}개, 쓸 문항 없음 → 멈춤")
                 break

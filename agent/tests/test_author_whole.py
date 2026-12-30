@@ -160,6 +160,48 @@ def test_cycle_uses_whole_exam_and_topics_only_for_traps(tmp_path, monkeypatch, 
     assert sum(q["level"] == "L2" for q in suite["questions"]) == (0 if broken else 2)
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_cycle_writes_traps_with_the_strong_model(tmp_path, monkeypatch, on):
+    """12/30: 전체 출제는 강한 모델인데 함정은 작은 모델이 내고 있었음 (어색한 함정 Q008). 끄면 예전처럼 기본 모델."""
+    import json
+
+    text = TEXT[1]
+    claim = {"id": "C1", "kind": "조건", "text": text, "quote": text, "doc": "D1", "page": 1}  # fmt: skip
+    topic = {"id": "T1", "title": "주제", "category": "보장", "statements": [claim]}
+    wiki = {"topics": [topic], "links": [], "tables": [], "linted": {}}
+    (tmp_path / "wiki.json").write_text(json.dumps(wiki), encoding="utf-8")
+    weak = FakeChat({})
+    strong = FakeChat(
+        {
+            "recheck": recheck,
+            "open_exam": lambda _: {"questions": exam(cycle.LINK_OFFSET)},
+        }
+    )
+    rt = Runtime(tmp_path, chat_factory=lambda: weak, page_reader=lambda _: PAGES, use_embed=False)  # fmt: skip
+    monkeypatch.setattr(rt, "model_chat", lambda *_: strong)
+    used = []
+
+    def author_doc(doc, pages, types, chats, **_):
+        used.append((types, {k: c.chat for k, c in chats.items()}))
+        return []
+
+    def stop(*_, **__):
+        raise Stop
+
+    monkeypatch.setattr("agentic.author3.author_doc", author_doc)
+    monkeypatch.setattr(rt, "start", stop)
+    with pytest.raises(Stop):
+        rt.cycle(
+            {"name": "b", "version": "1", "url": "http://127.0.0.1:1"}, "docs", tmp_path / "out",
+            wiki_path=tmp_path / "wiki.json", mix={"조건 적용": 2, "문서에 없음": 1},
+            rule_n=0, lint_on=False, voice_on=False, strong_author=on, log=lambda _: None,
+        )  # fmt: skip
+    assert [t for t, _ in used] == [["문서에 없음"]]
+    for part in ("find", "write", "fix"):
+        assert used[0][1][part] is (strong if on else weak)
+    assert used[0][1]["recheck"] is strong
+
+
 def test_report_says_which_pages_the_exam_came_from():
     met = metrics.compute([], {}, {"pages": 6, "pagesUsed": 2, "thirds": [0, 1, 1]})
     assert "문서 6쪽 전체를 보고 출제" in report_html.render(met, [], {})
