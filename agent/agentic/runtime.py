@@ -11,6 +11,7 @@ Jev: JEV_API_KEY가 있고 use_jev=True면 Planner의 빠른 결정에 씀. 없�
 
 from __future__ import annotations
 
+import copy
 import json
 import threading
 from contextlib import contextmanager
@@ -20,7 +21,7 @@ from pathlib import Path
 from evidence.embed import SentenceEmbedder
 from evidence.index import chunk_id
 
-from agentic.llm import BudgetExceeded, Meter, Metered
+from agentic.llm import BudgetExceeded, Meter, Metered, price
 from agentic.personas import GENERAL, normalize
 from agentic.personas import suggest as suggest_personas
 from agentic.rag import Library
@@ -64,7 +65,11 @@ def read_docs(path: str | Path, cache_dir: str | Path | None = None) -> list[dic
             digest = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
             cache = Path(cache_dir) / f"{doc_id}.{digest}.{engine}.{mode}.json"
             if cache.exists():
-                out += json.loads(cache.read_text(encoding="utf-8"))
+                saved = json.loads(cache.read_text(encoding="utf-8"))
+                for pg in saved:
+                    if pg.get("ocr"):
+                        pg["ocr"]["saved"] = True  # 이번에 읽은 게 아님 → 돈 0
+                out += saved
                 continue
         pages = read_pdf(f, doc_id=doc_id, engine=engine, ocr=mode)
         if cache is not None:
@@ -72,6 +77,20 @@ def read_docs(path: str | Path, cache_dir: str | Path | None = None) -> list[dic
             cache.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
         out += pages
     return out
+
+
+def vlm_usd(pages: list[dict]) -> float:
+    """이번에 그림 · 스캔 쪽을 VLM으로 읽느라 쓴 돈 (저장해 둔 쪽은 0)."""
+    from evidence.ocr import VLM_MODEL
+
+    pin, pout = price(VLM_MODEL)
+    usd = 0.0
+    for p in pages:
+        ocr = p.get("ocr") or {}
+        used = ((ocr.get("engines") or {}).get("vlm") or {}).get("tokens")
+        if used and not ocr.get("saved"):
+            usd += (used[0] * pin + used[1] * pout) / 1e6
+    return usd
 
 
 class Runtime:
@@ -111,6 +130,8 @@ class Runtime:
             lambda d: read_docs(d, cache_dir=Path(runs_dir) / "_docs")
         )
         self.raw: dict[str, list[dict]] = {}
+        # 문서를 읽을 때 VLM에 쓴 돈. 그 문서를 처음 쓰는 실행이 한 번만 셈
+        self.unpaid: dict[str, float] = {}
         self.libraries: dict[str, Library] = {}
         self.runners: dict[str, object] = {}
         self.threads: dict[str, threading.Thread] = {}
@@ -121,9 +142,19 @@ class Runtime:
             self._chat = self.chat_factory()
         return self._chat
 
+    def run_chat(self):
+        """실행 하나가 쓸 chat. 저장한 답은 같이 쓰고 "이번 실행에서 몇 번째 물음인가"(CachedChat.seen)만 새로 셈.
+        이어서 세면 같은 프로세스에서 다시 채점할 때 두 번째 물음이 되어 LLM을 또 부름 (12/29 영동 #364 리뷰)."""
+        if not hasattr(self.chat, "seen"):
+            return self.chat
+        one = copy.copy(self.chat)
+        one.seen = {}
+        return one
+
     def load_docs(self, docs: str) -> Library:
         if docs not in self.libraries:
             self.raw[docs] = self.page_reader(docs)
+            self.unpaid[docs] = vlm_usd(self.raw[docs])
             self.libraries[docs] = Library(
                 self.raw[docs],
                 embedder=self.embedder,
@@ -182,26 +213,29 @@ class Runtime:
 
         meter = Meter(max_usd=budget.max_usd)
         lib = self.load_docs(docs)
-        lib.chat = Metered(self.chat, meter, "rewrite")
+        if vlm := self.unpaid.pop(docs, 0.0):
+            meter.add_usd("docs.vlm", vlm)
+        base = self.run_chat()
+        lib.chat = Metered(base, meter, "rewrite")
         harness = Harness(
             lib,
-            Metered(self.chat, meter, "judge.direct"),
-            Metered(self.chat, meter, "judge.expected"),
+            Metered(base, meter, "judge.direct"),
+            Metered(base, meter, "judge.expected"),
         )
-        harness.chat_intent = Metered(self.chat, meter, "judge.intent")
+        harness.chat_intent = Metered(base, meter, "judge.intent")
         decider = None
         if self.use_jev:
             from agentic.jev import JevDecider
 
             decider = JevDecider()
-        planner = Planner(Metered(self.chat, meter, "planner"), decider=decider)
-        classify = LLMClassifier(Metered(self.chat, meter, "clarify"))
+        planner = Planner(Metered(base, meter, "planner"), decider=decider)
+        classify = LLMClassifier(Metered(base, meter, "clarify"))
         runner = Runner(
             bot,
             lib,
             harness,
             planner,
-            Metered(self.chat, meter, "probe"),
+            Metered(base, meter, "probe"),
             classify,
             self.store,
             meter,
@@ -644,6 +678,9 @@ class Runtime:
                 cost[key] = m.snapshot()["usd"]
 
         lib = self.load_docs(docs)
+        if vlm := self.unpaid.pop(docs, 0.0):
+            cost["docs.vlm"] = vlm
+        base = self.run_chat()
         pages = lib.pages
         by_doc: dict[str, list[dict]] = {}
         for p in pages:
@@ -652,7 +689,7 @@ class Runtime:
             self.model_chat(recheck_model, RECHECK_EFFORT) if recheck_model else base
         )
         # 질문을 쓰는 모델: 함정 · 주제별 출제 · 말투 바꾸기 · 추가 질문 모두 (12/30). 끄면 기본 모델
-        writer = strong if strong_author else self.chat
+        writer = strong if strong_author else base
 
         # ① 위키 (약관 끝의 인용 법령 부록은 안 읽힘. 검색 색인에는 그대로)
         wiki_pages, skipped = appendix.split(pages)
@@ -667,8 +704,8 @@ class Runtime:
             m = Meter(max_usd=left())
             wiki = wiki_mod.build(
                 wiki_pages,
-                Metered(self.chat, m, "wiki.extract"),
-                Metered(self.chat, m, "wiki.merge"),
+                Metered(base, m, "wiki.extract"),
+                Metered(base, m, "wiki.merge"),
                 cache_dir=out / "wiki-cache",
             )
             wiki_mod.save(wiki, out / "wiki.json")
@@ -686,9 +723,9 @@ class Runtime:
             got = wiki_lint.run(
                 wiki,
                 wiki_pages,
-                Metered(self.chat, m, "lint.check"),
-                Metered(self.chat, m, "lint.extract"),
-                Metered(self.chat, m, "lint.merge"),
+                Metered(base, m, "lint.check"),
+                Metered(base, m, "lint.extract"),
+                Metered(base, m, "lint.merge"),
                 cache_dir=out / "lint-cache",
             )
             wiki = got["wiki"]
@@ -897,7 +934,7 @@ class Runtime:
                     rq = robust.build(
                         cycle.passed(main["items"], suite["questions"]),
                         counters,
-                        Metered(self.chat, m, "paraphrase"),
+                        Metered(base, m, "paraphrase"),
                         *robust_n,
                         chat_check=Metered(strong, m, "paraphrase-check"),
                         dropped=unclear,

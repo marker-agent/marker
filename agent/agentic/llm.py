@@ -8,13 +8,19 @@ from __future__ import annotations
 import json
 import threading
 
-# USD / 100만 토큰 (입력, 출력). 모르는 모델은 mini 값으로 크게 잡는다
+# USD / 100만 토큰 (입력, 출력). 표에 없는 모델은 가장 비싼 값으로 잡는다 (한도를 모르고 넘지 않게)
 PRICES = {
     "gpt-5.4-mini": (0.75, 4.5),
     "gpt-5.4-nano": (0.2, 1.25),
     "gpt-5.4": (2.5, 15.0),
     "gpt-6.2-sol": (2.0, 10.0),  # 출제 v1.3 다시 풀기 기본 (12/24 가격 확인)
 }
+
+
+def price(model: str) -> tuple[float, float]:
+    if model in PRICES:
+        return PRICES[model]
+    return max(p[0] for p in PRICES.values()), max(p[1] for p in PRICES.values())
 
 
 class BudgetExceeded(Exception):
@@ -32,8 +38,10 @@ class Meter:
         self._lock = threading.Lock()
 
     def add(self, part: str, model: str, input_tokens: int, output_tokens: int):
-        pin, pout = PRICES.get(model, PRICES["gpt-5.4-mini"])
-        usd = (input_tokens * pin + output_tokens * pout) / 1e6
+        pin, pout = price(model)
+        self.add_usd(part, (input_tokens * pin + output_tokens * pout) / 1e6)
+
+    def add_usd(self, part: str, usd: float):
         with self._lock:
             self.usd += usd
             self.calls += 1
@@ -93,7 +101,7 @@ class Metered:
     def __init__(self, chat, meter: Meter, part: str):
         self.chat, self.meter, self.part = chat, meter, part
         inner = getattr(chat, "chat", chat)  # CachedChat이면 안쪽 OpenAIChat
-        self.model = getattr(inner, "model", "gpt-5.4-mini")
+        self.model = getattr(inner, "model", "")
 
     def __call__(self, messages, response_format):
         self.meter.check()

@@ -113,7 +113,8 @@ def rapidocr_reader() -> Callable[[bytes], str]:
 
 
 def vlm_reader(chat) -> Callable[[bytes], str]:
-    """PNG → 글. chat은 judge.llm의 OpenAIChat · CachedChat처럼 (messages, response_format) → Reply. 답은 그냥 글."""
+    """PNG → 글. chat은 judge.llm의 OpenAIChat · CachedChat처럼 (messages, response_format) → Reply. 답은 그냥 글.
+    마지막 쪽에 쓴 토큰은 read.tokens에 남겨 add_page_text가 쪽마다 적는다 (비용 세기용)."""
 
     def read(png: bytes) -> str:
         url = "data:image/png;base64," + base64.b64encode(png).decode()
@@ -126,7 +127,9 @@ def vlm_reader(chat) -> Callable[[bytes], str]:
                 ],
             }
         ]
-        return chat(msgs, {"type": "text"}).text.strip()
+        r = chat(msgs, {"type": "text"})
+        read.tokens = [r.input_tokens, r.output_tokens]
+        return r.text.strip()
 
     return read
 
@@ -153,7 +156,7 @@ def add_page_text(
     render: Callable[[str | Path, int], bytes] = render_png,
 ) -> list[dict]:
     """표시된 쪽만 엔진마다 읽어 글을 덧붙인 새 목록.
-    쪽마다 ocr = {mode, engines: {엔진: {chars} 또는 {error}}}. 한 엔진 · 한 쪽이 실패해도 나머지는 계속.
+    쪽마다 ocr = {mode, engines: {엔진: {chars, tokens(VLM만)} 또는 {error}}}. 한 엔진 · 한 쪽이 실패해도 나머지는 계속.
     readers를 안 주면 mode에 맞는 기본 엔진 (RapidOCR 모델 · VLM 채팅)."""
     engines = engines_for(mode)
     if not engines:
@@ -180,6 +183,8 @@ def add_page_text(
                 info[eng] = {"error": f"{type(e).__name__}: {e}"[:200]}
                 continue
             info[eng] = {"chars": len(got)}
+            if getattr(readers[eng], "tokens", None):  # 돈 드는 엔진(VLM)만
+                info[eng]["tokens"] = readers[eng].tokens
             if got:
                 parts.append(HEADER.format(engine=eng) + "\n" + got)
         pg["ocr"] = {"mode": mode, "engines": info}
