@@ -61,43 +61,6 @@ def db_down(e: Exception) -> JSONResponse:
     return error(503, "db_unavailable", "DB에 연결하지 못했어요")
 
 
-def _not_supported() -> JSONResponse:
-    return error(
-        400,
-        "marker_version_not_supported",
-        f"지금은 {', '.join(SUPPORTED_MARKER_VERSIONS)}만 채점할 수 있어요",
-    )
-
-
-def _pick_documents(docs: list[dict], ids: list[int] | None):
-    """에이전트가 쓸 문서 id들. 쓸 수 없으면 에러 응답."""
-    if ids is not None:
-        wanted = set(ids)
-        docs = [d for d in docs if d["id"] in wanted]
-        if len(docs) < len(wanted):
-            return error(404, "document_not_found", "문서를 찾지 못했어요")
-        if any(d["status"] == "failed" for d in docs):
-            return error(
-                409,
-                "documents_not_ready",
-                "읽지 못한 문서가 있어요. 그 문서를 빼거나 다시 올려 주세요",
-            )
-    if any(d["status"] in ("queued", "running") for d in docs):
-        return _still_reading()
-    done = [d["id"] for d in docs if d["status"] == "done"]
-    if not done:
-        return error(400, "documents_required", "질문을 만들 문서를 먼저 올려 주세요")
-    return done
-
-
-def _still_reading() -> JSONResponse:
-    return error(
-        409,
-        "documents_not_ready",
-        "올린 문서를 아직 읽는 중이에요. 다 읽은 뒤에 시작해 주세요",
-    )
-
-
 @router.post("", status_code=202)
 def start_run(body: StartRun, pool: ConnectionPool | None = Depends(get_pool)):
     by_agent = body.questionSetId is None
@@ -187,6 +150,43 @@ def start_run(body: StartRun, pool: ConnectionPool | None = Depends(get_pool)):
         "status": "queued",
         "warnings": [],
     }
+
+
+def _not_supported() -> JSONResponse:
+    return error(
+        400,
+        "marker_version_not_supported",
+        f"지금은 {', '.join(SUPPORTED_MARKER_VERSIONS)}만 채점할 수 있어요",
+    )
+
+
+def _pick_documents(docs: list[dict], ids: list[int] | None):
+    """에이전트가 쓸 문서 id들. 쓸 수 없으면 에러 응답."""
+    if ids is not None:
+        wanted = set(ids)
+        docs = [d for d in docs if d["id"] in wanted]
+        if len(docs) < len(wanted):
+            return error(404, "document_not_found", "문서를 찾지 못했어요")
+        if any(d["status"] == "failed" for d in docs):
+            return error(
+                409,
+                "documents_not_ready",
+                "읽지 못한 문서가 있어요. 그 문서를 빼거나 다시 올려 주세요",
+            )
+    if any(d["status"] in ("queued", "running") for d in docs):
+        return _still_reading()
+    done = [d["id"] for d in docs if d["status"] == "done"]
+    if not done:
+        return error(400, "documents_required", "질문을 만들 문서를 먼저 올려 주세요")
+    return done
+
+
+def _still_reading() -> JSONResponse:
+    return error(
+        409,
+        "documents_not_ready",
+        "올린 문서를 아직 읽는 중이에요. 다 읽은 뒤에 시작해 주세요",
+    )
 
 
 def _is_stale(row) -> bool:
