@@ -59,6 +59,8 @@ def _reason(v: dict) -> str:
     """사람에게 보여 줄 이유 한 덩어리: 표 확인 → 의도한 답과 비교 → 독립 채점."""
     if v.get("tableReasons"):
         return " / ".join(v["tableReasons"])
+    if v.get("intentFailed"):
+        return "채점 하나가 실패해서 사람이 확인해야 해요."
     if v.get("judge") == "jev":
         return "정답과 맞는 답으로 확인했어요."
     a, b, i = v.get("a") or {}, v.get("b") or {}, v.get("intent") or {}
@@ -84,7 +86,7 @@ def _verdict(item: Item, v: dict, evidence: list[dict]) -> dict:
         "verdict": verdict,
         "judge": v.get("judge") or "llm",
         "score": jev.get("confidence") if v.get("judge") == "jev" else None,
-        "escalated": bool(v.get("jev")) and v.get("judge") != "jev",
+        "escalated": bool(jev) and not jev.get("confident"),
         "reason": reason,
         "evidenceChunkId": evidence[0]["chunkId"] if evidence else None,
         "missingPoints": (grading(v).get("missingPoints") or [])

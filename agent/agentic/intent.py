@@ -80,7 +80,13 @@ def combine(v: dict, c: dict, iv: dict) -> dict:
     ind, itv = v.get("verdict"), iv.get("verdict")
     v["intent"] = {"card": c, **iv}
     v["independent"] = {"verdict": ind, "cause": v.get("cause", "")}
-    if itv not in BAD:
+    if (
+        itv is None
+    ):  # 의도 채점이 두 번 다 실패 → 맞음도 틀림도 아님 (12/29 영동 #364 리뷰 1)
+        v.update(decision=REVIEW, intentFailed=True)
+        if ind in BAD:  # 점수 · 약점에 안 세게 (독립 판정은 independent에 남음)
+            v.update(verdict="unknown_ok", cause="")
+    elif itv not in BAD:
         v["decision"] = OK
         if ind in BAD:  # 의도엔 맞는데 독립 채점은 틀렸다고 함 → 맞음으로, 기록은 남김
             v["verdict"] = itv if itv in ("unknown_ok", "clarified") else "grounded"
