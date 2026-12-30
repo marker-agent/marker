@@ -55,7 +55,9 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 - **질문**: 평가마다 `question_set`을 하나 만들어(`자동 출제 {run id}`) 거기에 넣어요. 에이전트의 질문 번호(`Q001`)는 다음 시험에서 다른 질문일 수 있어서 평가끼리 시험지를 나눠 쓰지 않아요. 문서와 이어 두어서(`question_set_document` · `run_document`) 문서를 지우면 같이 지워져요.
 - **사람이 올린 시험지와 구별**: 그 평가의 `judge_run.config`에 `{"agent": true}`가 있어요. 시험지를 고르는 화면이나 API를 만들 때는 `runs_db.AUTO_SET` 조건으로 빼요. 평가 하나만 지우는 API를 만들 때는 이 시험지도 같이 지워야 해요 (지금은 그 API가 없어요).
 - **`verdict.detail`**: `stage` · `origin` · `parent_id` · `needs_review` · `evidence`(`[{documentId, filename, page, quote}]`) · `cause` · `agent_chunk_id`, 나중에 점수에서 뺐으면 `excluded`(이유)
-- **`judge_run.config`**: `progress`(`{done, total, totalFixed}`) · `cost_usd`(평가 전체 비용) · `fail_reason` · `incomplete` · `save_failed`
+- **`question.expected_answer`**: 에이전트가 보낸 정답이에요. 정답 없이 물은 질문이면 NULL이에요.
+- **`judge_run.config`**: `progress`(`{done, total, totalFixed}`) · `cost_usd`(지금까지 쓴 돈의 합. 결과를 저장할 때마다 새 값으로 바꿔요) · `fail_reason` · `stop_requested`(멈추라고 함) · `stop_reason`(`user` · `time_limit`) · `incomplete` · `save_failed`
+- **멈춘 평가**는 `run.status` · `judge_run.status`가 `stopped`예요.
 - **`verdict.evidence_chunk_id`**: 첫 근거 문장이 통째로 들어 있는 조각이에요. 조각 둘에 걸치면 NULL이에요.
 - **같은 결과가 또 오면** `turn`의 UNIQUE에 걸려서 아무것도 바꾸지 않아요.
 

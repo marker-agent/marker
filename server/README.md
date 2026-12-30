@@ -18,7 +18,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 | `routes/health.py` | `GET /health`: DB에 `SELECT 1` |
 | `routes/bots.py` | 프로젝트 · 봇 등록 · 봇 목록 · 연결 시험 (아래 "봇 등록") |
 | `routes/documents.py` | 문서 올리기 · 목록 · 상태 · 지우기 (아래 "문서") |
-| `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) |
+| `routes/runs.py` | `POST /api/runs` (평가 시작) · `GET /api/runs/{runId}` (진행 상태) · `POST /api/runs/{runId}/stop` (멈추기) |
 | `routes/results.py` | 결과 보기 (읽기만): 리포트 · 문항 상세 · 질문마다 상태 · 지난 채점 · 비교 (아래 "결과 보기") |
 | `results_db.py` | 결과 보기 SQL (읽기만) |
 | `report.py` | 결과 보기 계산 (순수 함수): `grade` 매핑 · 점수 세기 · 정렬 · 비교 |
@@ -54,7 +54,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 - 리눅스 · 맥이면 도커 없이 직접 켜도 돼요: `uv run python -m server.worker` (또는 `uv run rq worker -w server.worker.MarkerWorker --url <REDIS_URL> marker`)
 - 도커 작업자는 `.env`에서 `DATABASE_URL` · 봇 키(`BOT_...`)를 읽고, Redis는 compose 안의 `redis`를 써요. 컨테이너 안에서 내 PC는 `localhost`가 아니라 `host.docker.internal`이에요 (로컬 DB나 내 PC에 띄운 봇 주소를 쓸 때).
 - 작업 코드(`server/tasks.py` · `evaluation.py` 등)를 고치면 작업자를 다시 만들어 켜야 해요: `docker compose up --build worker` (`--reload`는 API 서버에만 걸려요).
-- 평가 하나의 시간 제한은 2시간(`worker.JOB_TIMEOUT`)이에요. 작업이 에러로 끝나면 RQ 실패 기록(`FailedJobRegistry`)에 30일 남아요 (`rq info --url <REDIS_URL>`로 볼 수 있어요).
+- 에이전트 평가는 2시간(`live.TIME_LIMIT`)이 지나면 스스로 멈춰요 (`stopped`). RQ의 제한 2시간 30분(`worker.EVALUATION_TIMEOUT`)은 마지막 안전장치예요. 시험지로 하는 평가에는 이 RQ 제한만 걸려요. 작업이 에러로 끝나면 RQ 실패 기록(`FailedJobRegistry`)에 30일 남아요 (`rq info --url <REDIS_URL>`로 볼 수 있어요).
 - 같은 평가는 두 번 돌지 않아요. 작업자는 `queued`인 평가만 집어요.
 
 확인: http://127.0.0.1:8000/docs 에서
@@ -70,7 +70,7 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 2. DB 봇 줄(`endpoint` · `config`)로 엔진 봇 설정, 질문 줄로 엔진 질문을 만들어 임시 폴더에서 `run_pipeline` 실행 (질문 전부 묻기 → m0 채점)
 3. 결과를 **한 트랜잭션으로** 저장: turn(attempt 1 · seq 1) · turn_source · verdict · run.llm · run_document(시험지를 만든 문서가 있을 때만)
 4. 봇이 한 번이라도 답했고 끝까지 돌았으면 `done`. 하나도 못 답했거나 중간에 멈췄으면 받은 답까지 저장하고 `failed`. 그 밖의 에러면 저장 없이 `failed` (에러 원문은 응답에 안 넣고, 로그에는 에러 종류만). 실패 이유는 `judge_run.config`의 `fail_reason`에 짧게 적어요 (`bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` · `stale_running` · `error: 에러 종류`)
-5. `running`인 채로 **2시간**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자(`MarkerWorker`)가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
+5. `running`인 채로 **2시간 40분**(`runs_db.STALE_RUNNING_AFTER`)이 지나면 작업자가 죽은 것으로 보고 `failed`로 바꿔요. 작업자(`MarkerWorker`)가 켜질 때 한 번, 그리고 `GET /api/runs/{runId}`로 볼 때 그 평가가 오래됐으면 바꿔서 돌려줘요 (`fail_reason: stale_running`)
 
 | 에러 `code` | 상태 | 언제 |
 | --- | --- | --- |
@@ -92,15 +92,15 @@ MARKER API 서버예요. FastAPI이고, DB는 psycopg로 SQL을 직접 써요 (O
 `POST /api/runs` `{"botId": 2}` 또는 `{"botId": 2, "documentIds": [1]}`. MARKER 에이전트(`agent/agentic`)가 문서로 출제부터 하고, **질문 하나가 끝날 때마다 저장**해요. 에이전트가 코드에 합쳐지기 전(#364)에는 `400 marker_version_not_supported`예요.
 
 1. API가 빈 시험지 · run · judge_run을 만들고 문서와 이어요. 읽는 중인 문서가 있으면 `409 documents_not_ready`
-2. 작업자가 원본 PDF를 `doc{문서 id} 이름.pdf`로 임시 폴더에 넣고 `runtime.cycle(..., on_result=…)`을 불러요
+2. 작업자가 원본 PDF를 `doc{문서 id} 이름.pdf`로 임시 폴더에 넣고 `runtime.cycle(..., on_result=…, should_stop=…)`을 불러요
 3. 결과가 올 때마다 질문 · 답 · 판정 · 근거를 한 트랜잭션으로 저장해요 (`server/live.py`). 같은 결과가 또 와도 한 번만 저장해요
 4. 저장에 실패하면 기억해 두었다가 다음 결과가 올 때, 그리고 시험이 끝난 뒤 세 번(1 · 5 · 15초 뒤) 다시 저장해요. 그래도 안 되면 `failed`(`results_not_saved`)예요
-5. 작업자가 중간에 죽어도 그때까지 저장한 결과는 남아요. 작업 프로세스만 죽었으면 바로 `failed`(`worker_killed`), 컨테이너가 통째로 꺼졌으면 2시간 뒤 `stale_running`이에요
+5. 작업자가 중간에 죽어도 그때까지 저장한 결과는 남아요. 작업 프로세스만 죽었으면 바로 `failed`(`worker_killed`), 컨테이너가 통째로 꺼졌으면 2시간 40분 뒤 `stale_running`이에요
 
 - 채점기 이름은 `server/engine.py`의 `AGENT_MARKER_VERSION` 한 곳이에요 (지금 `m5`)
 - 근거를 찾을 때 임베딩은 기본으로 꺼져 있어요 (BM25만). 켜려면 `.env`에 `AGENT_EMBED=1`을 적고 `docker compose up --build worker`로 다시 만들어요 (torch가 들어가 몇 GB)
 - 작업자는 `data/uploads`의 원본을 읽어요 (문서 작업자와 같은 폴더). `.env`에 `OPENAI_API_KEY`가 있어야 해요. 평가 하나의 상한은 에이전트 기본값인 $3이에요
-- 도는 평가를 중간에 멈추는 길은 아직 없어요 (에이전트에 멈추라고 전할 방법이 없음)
+- 멈추기: 에이전트가 질문 · AI를 부르기 전마다 `live.StopCheck`에 물어요. 시간은 그때마다 보고, 사용자가 멈췄는지는 3초에 한 번만 DB를 봐요. DB를 못 보면 계속 돌아요
 
 ### 진짜 DB로 보는 테스트
 

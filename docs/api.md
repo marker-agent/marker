@@ -10,7 +10,7 @@
 - 에이전트 평가(시험지 없이 시작)는 **질문 하나가 끝날 때마다 저장**해서 도는 동안에도 결과가 하나씩 보여요. 시험지로 하는 평가(m0)는 끝날 때 한 번에 저장해요.
 - 진행 보기: 화면이 `GET /api/runs/{runId}`를 몇 초마다 다시 불러요(폴링). 실시간 WebSocket `/ws/runs/{runId}`는 **m6 뒤**에 만들어요 (12/17). m4 되묻기 · m6 주장 단위가 들어오면 진행 단계 모양이 바뀌고, 진행을 알리려면 엔진에 진행 콜백을 넣어야 해서예요.
 - 목록은 배열을 그대로 돌려줘요. 없으면 빈 목록 `[]`, 값이 없는 칸은 `null`이에요.
-- 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`
+- 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`. 평가에는 `stopped`(멈춤)도 있어요
 - 경고 (`warnings`): 평가는 되지만 결과가 제한될 때 붙어요. 지금은 `no_documents`(근거 문서 없이 평가함) 하나예요.
 
 | 상태 코드 | 언제 |
@@ -101,7 +101,8 @@
 | WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 나중 (m6 뒤) |
 | POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (앞 판정을 덮어씀) → `202` | 먼저 |
 | DELETE | `/api/runs/{runId}` | run, turn, judge_run, verdict | 평가 하나만 지우기. 문서와 시험지는 남아요. 돌아가는 중이면 `409 run_in_progress` | 먼저 |
-| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요. 작업자가 엔진을 한 번에 끝까지 돌려서 엔진을 고쳐야 해요 → 그때까지 화면에 멈추기 버튼을 두지 않아요 | 나중 (m6 뒤) |
+| POST | `/api/runs/{runId}/stop` | run, judge_run | 평가 멈추기 (이어 하기는 안 돼요). 그때까지의 결과는 남아요 → `202` (아래 "멈추기") | 먼저 |
+| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈췄다가 이어 하기. 상태 값에 `paused`가 늘어나요. 에이전트가 이어서 시작할 수 있어야 해요 | 나중 (m6 뒤) |
 
 ### C. 채점 리포트
 
@@ -325,19 +326,24 @@
   "total": 30, "totalFixed": false, "answered": 12, "judged": 12,
   "startedAt": "2026-12-15T14:00:00+09:00", "finishedAt": null,
   "needsReview": 1, "excluded": 0, "costUsd": null,
-  "failReason": null, "incomplete": null, "saveFailed": 0 }
+  "failReason": null, "stopReason": null, "stopRequested": false,
+  "incomplete": null, "saveFailed": 0 }
 ```
 
 - `total` · `totalFixed`: 에이전트는 앞 결과를 보고 질문을 더 만들어서 `total`이 늘 수 있어요. `totalFixed`가 `true`면 더 바뀌지 않아요. 출제하는 동안에는 `total`이 `0`이에요.
 - `needsReview`(확인 필요) · `excluded`(점수에서 뺌): 본 시험에서 센 수예요. 둘 다 정답률의 분모에 들어가지 않아요.
-- `costUsd`: MARKER가 쓴 돈이에요. 에이전트 평가는 끝나야 알 수 있고, 중간에 실패하면 `null`이에요.
-- `failReason`: `failed`인 이유예요 (아래 표). `incomplete`: `done`이지만 본 시험을 덜 끝낸 이유예요. 예: `{ "reason": "budget_exceeded", "planned": 26, "graded": 12 }`. 화면은 "예산이 떨어져 26개 중 12개만 채점했어요"처럼 보여 줘요.
+- `costUsd`: MARKER가 쓴 돈이에요. 에이전트 평가는 질문이 끝날 때마다 늘어나고, 멈추거나 실패해도 그때까지 쓴 돈이 남아요. 첫 질문이 끝나기 전에는 `null`이에요.
+- `failReason`: `failed`인 이유예요 (아래 표). `stopReason`: `stopped`인 이유예요. `user`(사용자가 멈춤) · `time_limit`(2시간이 지나 스스로 멈춤).
+- `incomplete`: `done`이지만 덜 끝낸 이유예요. 예: `{ "reason": "budget_exceeded", "planned": 26, "graded": 12, "auditSkipped": true }`. `planned` · `graded`는 본 시험의 수예요.
+  - `budget_exceeded`: 본 시험을 하다가 예산이 떨어졌어요. 화면은 "예산이 떨어져 26개 중 12개만 채점했어요"처럼 보여 줘요.
+  - `audit_budget_exceeded`: 본 시험은 끝났지만, 정답이 맞는지 다시 풀어 보는 단계를 예산이 없어 못 했어요. 잘못된 문항이 점수에서 안 빠졌을 수 있어요.
+  - `auditSkipped`: 다시 풀어 보는 단계를 예산 때문에 못 했는지예요. 두 이유가 겹치면 `reason`은 `budget_exceeded`이고 이 값이 `true`예요.
 - `saveFailed`: 끝까지 저장하지 못한 결과의 수예요. 1 이상이면 `failed`이고 이유는 `results_not_saved`예요. 저장된 결과는 그대로 볼 수 있어요.
 
 | `failReason` | 뜻 |
 | --- | --- |
 | `results_not_saved` | 결과 일부를 DB에 저장하지 못함 |
-| `worker_killed` · `stale_running` | 작업자가 중간에 죽음 · 2시간이 지나도 안 끝남 |
+| `worker_killed` · `stale_running` | 작업자가 중간에 죽음 · 2시간 40분이 지나도 안 끝남 |
 | `bot_no_answer` | 봇이 하나도 답하지 못함 |
 | `stopped_midway` | 본 시험이 중간에 멈춤 |
 | `budget_exceeded` | 문제를 내다가 예산이 떨어짐 (본 시험 전) |
@@ -347,7 +353,7 @@
 
 - 시험지로 하는 평가(#202)는 **끝날 때 한 번에** 저장해요. 그래서 도는 동안에는 `answered` · `judged`가 `0`이고, `done`이 되면 채워져요. 화면은 도는 동안 "검사 중"만 보여 주고, 끝나면 리포트로 넘어가요.
 - `startedAt`은 작업자가 평가를 집은 시각이에요. 아직 `queued`일 때만 요청한 시각이에요.
-- `running`으로 2시간이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
+- `running`으로 2시간 40분이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
 - 아래 칸은 나중에 더 줘요. 그 전까지는 칸이 없어요.
 
 ```json
@@ -357,6 +363,19 @@
 ```
 
 - `remainingSec`: 지금까지 걸린 시간으로 어림한 남은 시간이에요. 아직 모르면 `null`이에요.
+
+### 멈추기 `POST /api/runs/{runId}/stop`
+
+보내는 내용은 없어요. 돌려주는 값은 `202`예요.
+
+```json
+{ "runId": 3, "status": "running", "stopRequested": true }
+```
+
+- 아직 `queued`면 바로 `stopped`가 돼요.
+- 도는 중이면 `running`인 채로 `stopRequested`가 `true`가 되고, 하던 호출 하나를 끝낸 뒤 `stopped`가 돼요. 화면은 그동안 "멈추는 중"을 보여 주면 돼요. 여러 번 눌러도 괜찮아요. 멈추기 직전에 평가가 끝나면 `done`이 될 수 있어요.
+- 멈춘 평가도 그때까지의 결과를 리포트로 볼 수 있어요. 정답률은 끝낸 문항으로만 세요.
+- 에러: `404 run_not_found` · `409 run_already_finished`(이미 끝남) · `409 stop_not_supported`(시험지로 하는 평가는 도는 중에 멈출 수 없음)
 
 ### 질문마다 지금 상태 `GET /api/runs/{runId}/turns`
 
@@ -605,5 +624,5 @@
 | 무료 문서 쪽수 제한 (제안: 100쪽까지) | 로그인이 생긴 뒤 |
 | 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
 | 실시간 진행 (WebSocket) | m6 뒤. 지금은 화면이 몇 초마다 다시 불러요 |
-| 멈추기 · 이어 하기 | m6 뒤 (엔진이 중간에 멈출 수 있어야 함) |
+| 멈췄다가 이어 하기 | m6 뒤 (에이전트가 이어서 시작할 수 있어야 함). 멈추기는 돼요 |
 | 웹 채점기가 m5 → m6처럼 바뀌면 예전 결과를 새 채점기로 다시 채점하는 기능 | 웹 채점기가 바뀔 때. 지금은 웹에 채점기가 하나라 없어요 |
