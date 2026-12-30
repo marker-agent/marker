@@ -185,7 +185,10 @@ def test_cycle_writes_traps_with_the_strong_model(tmp_path, monkeypatch, on):
         used.append((types, {k: c.chat for k, c in chats.items()}))
         return []
 
-    def stop(*_, **__):
+    got = []
+
+    def stop(*_, on_result=None, **__):
+        on_result({"progress": {"done": 1, "total": 3, "totalFixed": True}})
         raise Stop
 
     monkeypatch.setattr("agentic.author3.author_doc", author_doc)
@@ -194,8 +197,9 @@ def test_cycle_writes_traps_with_the_strong_model(tmp_path, monkeypatch, on):
         rt.cycle(
             {"name": "b", "version": "1", "url": "http://127.0.0.1:1"}, "docs", tmp_path / "out",
             wiki_path=tmp_path / "wiki.json", mix={"조건 적용": 2, "문서에 없음": 1},
-            rule_n=0, lint_on=False, voice_on=False, strong_author=on, log=lambda _: None,
+            rule_n=0, lint_on=False, voice_on=False, strong_author=on, on_result=got.append, log=lambda _: None,
         )  # fmt: skip
+    assert got[0]["stage"] == "regression" and not got[0]["progress"]["totalFixed"]
     assert [t for t, _ in used] == [["문서에 없음"]]
     for part in ("find", "write", "fix"):
         assert used[0][1][part] is (strong if on else weak)

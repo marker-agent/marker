@@ -218,7 +218,9 @@ class Runtime:
         budget: Budget | None = None,
         background: bool = True,
         personas: list | None = None,
+        on_result=None,
     ) -> str:
+        """on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results.to_result 모양)."""
         budget = budget or Budget()
         st = RunState(new_run_id(mode[:3]), mode, bot, budget)
         # 페르소나: explore는 받은 목록(+ 일반인), regression은 시험지에 저장된 목록 그대로
@@ -227,6 +229,7 @@ class Runtime:
         )
         self.store.save(st)
         runner = self.build(bot, docs, budget)
+        runner.on_result = on_result
         self.runners[st.run_id] = runner
 
         def go():
@@ -565,10 +568,12 @@ class Runtime:
         whole_on: bool = True,
         standard_path: str | Path | None = None,
         strong_author: bool = True,
+        on_result=None,
     ) -> dict:
         """최종 구조 한 사이클 (agentic.cycle 순서): 위키 → 위키 점검 → 설계서 → 주제별 출제 → 본 시험 → 강건성
         → 약한 부분 추가 질문(최대 followup_rounds바퀴) → 탐색 → 감사 → 지표 · 리포트.
-        단계마다 남은 돈(max_usd - 쓴 돈)을 상한으로 줌. 추가 질문은 감사 몫(audit_reserve)을 남기고 씀. 결과 파일은 out_dir에."""
+        단계마다 남은 돈(max_usd - 쓴 돈)을 상한으로 줌. 추가 질문은 감사 몫(audit_reserve)을 남기고 씀. 결과 파일은 out_dir에.
+        on_result: 질문이 끝날 때마다 부르는 함수 (agentic.results, 서버가 실시간으로 저장)."""
         from agentic import (
             appendix,
             audit,
@@ -584,6 +589,7 @@ class Runtime:
             tables,
             wiki_lint,
         )
+        from agentic import results as live
         from agentic import wiki as wiki_mod
         from agentic.author3 import author_doc
 
@@ -596,6 +602,9 @@ class Runtime:
             )
 
         cost: dict[str, float] = {}
+        progress = live.Progress(
+            on_result, not (any(robust_n) or followup_rounds or explore_n)
+        )
 
         def left():
             return max(0.0, max_usd - sum(cost.values()))
@@ -832,6 +841,7 @@ class Runtime:
                 suite=s,
                 budget=Budget(len(s["questions"]), 0, max(0.0, left() - reserve)),
                 background=False,
+                on_result=progress.stage(name),
             )
             st = self.store.load(rid)
             cost[name] = (st.get("usage") or {}).get("usd", 0.0)
@@ -943,6 +953,7 @@ class Runtime:
                     cycle.explore_total(explore_n, seeds), explore_n * 2, left()
                 ),
                 background=False,
+                on_result=progress.stage("explore"),
             )
             st = self.store.load(rid)
             cost["explore"] = (st.get("usage") or {}).get("usd", 0.0)
@@ -965,6 +976,7 @@ class Runtime:
                 log("⑧ 감사: 예산 소진으로 건너뜀")
             cost["audit"] = m.snapshot()["usd"]
             dump("audit.json", au)
+            progress.excluded(au["invalid"])
             log(
                 f"⑧ 감사: {len(au['checked'])}문항 다시 풀기 → 무효 {len(au['invalid'])}개 ${cost['audit']:.3f}"
             )

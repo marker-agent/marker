@@ -38,6 +38,7 @@ from agentic.personas import normalize, pick
 from agentic.planner import Planner
 from agentic.probes import make_probes, paraphrase
 from agentic.rag import Library
+from agentic.results import to_result
 from agentic.review import solid
 from agentic.state import BAD, Budget, Finding, Item, RunState, Store, suite_hash
 from agentic.vet import duplicate_of, similarity, standalone_issue, vet
@@ -80,6 +81,7 @@ class Runner:
             "L2"  # 탐색 질문 말투 (probes.LEVELS): 근거로 만든 뒤 사용자 말로 바꿈
         )
         self.stop_requested = False
+        self.on_result = None  # 질문이 끝날 때마다 부를 함수 (agentic.results)
         self.jev = (
             None  # agentic.jevgrade.JevGrader (Runtime이 붙임). 없으면 LLM 채점만
         )
@@ -213,7 +215,29 @@ class Runner:
         self.update_findings(st, item)
         st.usage = self.meter.snapshot()
         self.store.save(st)
+        self._tell(st, item)
         return item
+
+    def _tell(self, st: RunState, item: Item):
+        """끝난 질문을 서버에 알림. 받는 쪽이 실패해도 시험은 계속 (결과는 state.json에 있음)."""
+        if self.on_result is None:
+            return
+        try:
+            self.on_result(
+                to_result(
+                    item,
+                    self.bot,
+                    self.lib.get,
+                    st.run_id,
+                    len(st.items),
+                    st.budget.max_questions,
+                    st.mode == "regression",  # 탐색은 질문을 스스로 정해 최대 수만 앎
+                )
+            )
+        except Exception as e:  # noqa: BLE001
+            self.store.event(
+                st.run_id, "on_result_failed", qid=item.qid, error=type(e).__name__
+            )
 
     def update_findings(self, st: RunState, item: Item):
         """약점 묶기. 한 번 틀리면 후보(candidate), 같은 원인 · 같은 근거로 두 번 이상 틀리거나
