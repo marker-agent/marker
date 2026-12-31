@@ -1,5 +1,5 @@
 """봇 오류는 오답으로 세고 수를 따로 보여 줌 · MARKER가 채점을 못 한 문항은 점수에서 뺌 (12/30 능한과 맞춤).
-LLM · 봇은 가짜."""
+리포트의 '사람이 확인할 문항' 목록도 여기서 봄. LLM · 봇은 가짜."""
 
 from http.client import IncompleteRead
 
@@ -78,3 +78,25 @@ def test_cycle_tells_the_two_failures_apart(
     assert (c["botErrors"], c["gradingErrors"]) == ((1, 0) if bots_fault else (0, 1))
     assert m["accuracy"]["overall"]["n"] == (4 if bots_fault else 3)
     assert ("4문항 중 3문항만 채점" in html) == (not bots_fault)
+
+
+def test_report_lists_what_a_person_should_check():
+    """채점끼리 갈린 문항이 이유와 함께 한곳에. 맞음으로 센 문항(의도엔 맞음 · 독립 둘 다 틀림)도 빠지지 않게."""
+    items = [
+        _item("Q001", "grounded", b={"decision": "맞음"}),
+        _item("Q002", "grounded", b={"decision": "확인 필요", "intentMismatch": True}),
+        _item(
+            "Q003", "grounded",
+            b={"decision": "맞음", "intentOverride": True, "independent": {"verdict": "contradiction"},
+               "a": {"verdict": "contradiction"}, "b": {"verdict": "contradiction"}},
+        ),
+        _item("Q004", "grounded", b={"decision": "확인 필요", "intentFailed": True}),
+    ]  # fmt: skip
+    h = report_html.render(metrics.compute(items), items)
+    box = h[h.index("<h2>사람이 확인할 문항") : h.index("<h2>유형별 정답률")]
+    assert "Q001" not in box and all(q in box for q in ("Q002", "Q003", "Q004"))
+    assert "점수에서 뺌" in box and "맞음으로 셈" in box
+    assert "독립 채점 둘 다 틀림" in box and "채점 하나가 실패" in box
+    assert "partial" not in report_html._plain("A · B 엇갈림 (A partial · B grounded)")
+    none = [_item("Q001", "grounded")]
+    assert "사람이 확인할 문항" not in report_html.render(metrics.compute(none), none)

@@ -8,8 +8,10 @@
 from __future__ import annotations
 
 import html
+import re
 
 from agentic.metrics import CODES, GOOD, bot_failed, error_code, needs_review
+from agentic.review import review_reasons
 
 STATUS_KO = {
     "matches_point": ("원문 맞음", "ok"),
@@ -142,6 +144,49 @@ def _item_row(it: dict, code: str | None) -> str:
             else ""
         )
         + "</details>"
+    )
+
+
+def _plain(why: str) -> str:
+    """확인할 이유를 개발자 말 없이: A · B → 어떤 채점인지, 판정 이름 → 한국어."""
+    why = why.replace("A · B", "독립 채점 둘이")
+    why = why.replace("A 이유", "원문 채점 이유").replace("A 판정", "그 판정")
+    why = re.sub(r"\bA (?=[a-z])", "원문 채점 ", why)
+    why = re.sub(r"\bB (?=[a-z])", "모범 답 채점 ", why)
+    for k, ko in VERDICT_KO.items():
+        why = re.sub(rf"\b{k}\b", ko, why)
+    return why
+
+
+def _to_check(items: list[dict], invalid: dict) -> str:
+    """채점끼리 갈렸거나 자료가 이상해 사람이 볼 문항과 그 이유. 점수에 어떻게 셌는지도 같이."""
+    rows = []
+    for it in items:
+        v = it.get("verdict") or {}
+        out = needs_review(it)
+        why = review_reasons(v)
+        if v.get("intentFailed"):
+            why.append("채점 하나가 실패함")
+        if it["qid"] in invalid or it.get("error") or not (out or why):
+            continue
+        how = (
+            "점수에서 뺌"
+            if out
+            else "맞음으로 셈"
+            if v.get("verdict") in GOOD
+            else "틀림으로 셈"
+        )
+        rows.append(
+            f"<tr><td class=nw>{e(it['qid'])}</td><td>{e(it['question'])}</td><td class=nw>{how}</td>"
+            f"<td>{'<br>'.join(e(_plain(w)) for w in why) or '채점끼리 엇갈림'}</td></tr>"
+        )
+    if not rows:
+        return ""
+    return (
+        f"<h2>사람이 확인할 문항 {len(rows)}개</h2><p class=note>채점끼리 의견이 갈렸거나 자료가 이상한 문항이에요. "
+        "자세한 답과 근거는 아래 '문항'에서 같은 번호를 보세요.</p>"
+        "<table><tr><th>번호</th><th>질문</th><th class=nw>지금 점수</th><th>볼 이유</th></tr>"
+        f"{''.join(rows)}</table>"
     )
 
 
@@ -365,13 +410,14 @@ details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px
 .quote{{background:#fff8d6;padding:4px 8px;border-radius:4px;font-size:12px;color:#5a4a00;margin-top:3px}}
 .claims{{margin:0;padding-left:16px}} .claims li{{margin:3px 0}} .claims .ok b{{color:#2c7a4b}} .claims .bad b{{color:#c0392b}} .claims .warn b{{color:#b07a00}}
 .unfinished{{background:#fff4d6;border:1px solid #d9a300;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:14px}} .unfinished ul{{margin:6px 0 0;padding-left:18px}}
-.prelude{{font-size:12px;color:#666;margin-top:6px}} .note{{font-size:12px;color:#777}}
+.nw{{white-space:nowrap}} .prelude{{font-size:12px;color:#666;margin-top:6px}} .note{{font-size:12px;color:#777}}
 </style>
 <h1>MARKER 검증 리포트</h1><div class=meta>{head}</div><div class=meta>{e(cov_line)}</div>
 {_unfinished(m.get("progress"))}
 <div class=cards>{"".join(cards)}</div>
 <p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요. 봇이 답을 못 준 문항은 오답으로 셌어요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
 근거 충실성의 '확인 못 함'은 MARKER가 찾은 원문 쪽에서 확인하지 못했다는 뜻이지, 문서 전체에 없다는 증명은 아니에요.</p>
+{_to_check(items, invalid)}
 {rule_html}
 {mix_html}
 <h2>유형별 정답률</h2><table><tr><th>유형</th><th>정답률</th></tr>{by_type}</table>
