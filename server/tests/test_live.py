@@ -161,6 +161,8 @@ def test_budget_stop_is_done_with_reason():
         "planned": 26,
         "graded": 12,
         "auditSkipped": False,
+        "judgeFailed": 0,
+        "skippedStages": [],
     }
     assert info["progress"]["total"] == 26
 
@@ -177,6 +179,8 @@ def test_audit_skipped_for_budget_is_not_plain_done():
         "planned": 1,
         "graded": 1,
         "auditSkipped": True,
+        "judgeFailed": 0,
+        "skippedStages": ["audit"],
     }
     assert info["progress"]["total"] == 1  # 질문은 다 물었다
 
@@ -185,6 +189,157 @@ def test_audit_skipped_for_budget_is_not_plain_done():
     _, info, _ = run(FakeStore(), fake_agent([result(total=26)], end=end))
     assert info["incomplete"]["reason"] == "budget_exceeded"
     assert info["incomplete"]["auditSkipped"] is True
+
+
+# ---------- 채점 실패 · 못 한 단계 ----------
+
+BOT_ERROR = dict(answer=None, error="HTTPError: 500")  # 봇 오류 → no_answer
+OURS = dict(verdict=None, error="ValueError: x")  # 답은 받았는데 채점 실패
+CLASSIFY = dict(verdict=None, answer=None, error="x")  # 되물음을 가리다 실패
+
+
+def ended(*results, **kw):
+    """본 시험 결과(칸들)를 차례로 보내고 끝난 상태를 본다."""
+    events = [
+        result(f"Q{n}", done=n, total=len(results), **r)
+        for n, r in enumerate(results, 1)
+    ]
+    status, info, _ = run(FakeStore(), fake_agent(events, end=metrics(**kw)))
+    return status, info
+
+
+@pytest.mark.parametrize("ours", [OURS, CLASSIFY])
+def test_all_judge_failed_is_our_failure_not_the_bots(ours):
+    status, info = ended(ours, ours)
+    assert (status, info["fail_reason"]) == ("failed", "judge_failed")
+    assert "incomplete" not in info
+    # 예산으로 멈췄어도 채점한 문항이 없으면 같다
+    status, info = ended(ours, why="예산 소진: x")
+    assert (status, info["fail_reason"]) == ("failed", "judge_failed")
+
+
+def test_all_bot_errors_is_bot_no_answer():
+    # #364는 이때 본 시험의 why도 채워 보낸다
+    for why in ("", "봇이 한 번도 답하지 못함 (주소 · 키 확인)"):
+        status, info = ended(BOT_ERROR, BOT_ERROR, why=why)
+        assert (status, info["fail_reason"]) == ("failed", "bot_no_answer")
+
+
+@pytest.mark.parametrize(
+    "results, failed",
+    [
+        ([{}, OURS, CLASSIFY], 2),  # 일부만 채점 실패
+        ([BOT_ERROR, OURS], 1),  # 봇 오류는 오답이라 점수가 있다
+        ([dict(review=True), OURS], 1),  # 분모는 0이지만 채점은 했다
+    ],
+)
+def test_some_judge_failed_is_done_with_count(results, failed):
+    status, info = ended(*results, planned=3, graded=1)
+    assert status == "done"
+    assert info["incomplete"] == {
+        "reason": "judge_failed",
+        "planned": 3,
+        "graded": 1,
+        "auditSkipped": False,
+        "judgeFailed": failed,
+        "skippedStages": [],
+    }
+    assert info["progress"]["total"] == len(results)  # 질문은 다 물었다
+
+
+def test_only_review_or_excluded_is_plain_done():
+    events = [result("Q1", review=True), result("Q2", done=2), excluded("Q2")]
+    status, info, _ = run(FakeStore(), fake_agent(events))
+    assert status == "done" and "incomplete" not in info
+
+
+def test_judge_failed_counts_main_exam_once():
+    """같은 결과가 또 오거나 뒤 단계에서 실패한 것은 세지 않는다 (리포트의 judgeFailed와 같게)."""
+    events = [
+        result("Q1"),
+        result("Q2", None, done=2),
+        result("Q2", None, done=2),
+        result("R1", None, done=3, stage="robust"),
+    ]
+    _, info, _ = run(FakeStore(), fake_agent(events))
+    assert info["incomplete"]["judgeFailed"] == 1
+
+
+def test_budget_gone_before_first_answer_does_not_blame_the_bot():
+    status, info = ended(why="예산 소진: x", planned=3, graded=0)
+    assert (status, info["fail_reason"]) == ("failed", "budget_exceeded")
+    status, info = ended(why="RuntimeError: 색인 실패", planned=3, graded=0)
+    assert (status, info["fail_reason"]) == ("failed", "stopped_midway")
+
+
+SECRET = "RuntimeError: http://secret-host?key=abc"
+
+
+@pytest.mark.parametrize(
+    "later, skipped",
+    [
+        ([("강건성", None, None, SECRET)], ["robust"]),
+        ([("추가 질문", None, None, SECRET)], ["followup"]),
+        ([("탐색", None, None, SECRET)], ["explore"]),
+        ([("탐색", None, 0, SECRET)], ["explore"]),  # 첫 질문 전에 실패
+        ([("감사", None, None, SECRET)], ["audit"]),  # 예산이 아닌 이유
+        ([("추가 질문 1바퀴", 4, 0, "예산 소진: x")], ["followup"]),
+        ([(SECRET, None, None, SECRET)], []),  # 모르는 이름은 내보내지 않는다
+        ([("강건성", 5, 5, ""), ("탐색", None, 0, "")], []),  # 정상 · 스스로 끝냄
+        (
+            [("감사", None, None, "x"), ("강건성", None, None, "x")],
+            ["robust", "audit"],
+        ),
+    ],
+)
+def test_skipped_stages(later, skipped, caplog):
+    status, info = ended({}, later=later)
+    assert status == "done"
+    assert "secret-host" not in str(info) + caplog.text
+    if not skipped:
+        assert "incomplete" not in info
+        return
+    assert info["incomplete"]["skippedStages"] == skipped
+    assert info["incomplete"]["reason"] == "stage_skipped"
+    assert info["incomplete"]["auditSkipped"] is False  # 예산 때문일 때만 true
+    assert info["progress"]["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "stage, later",
+    [
+        ("robust", [("강건성", 5, 1, "예산 소진: x")]),  # 예산으로 일부만
+        ("explore", [("탐색", None, 1, "KeyError: x")]),
+        # 추가 질문을 만들 약점 하나만 실패하고 나머지는 물음
+        (
+            "followup1",
+            [("추가 질문", None, None, "KeyError: x"), ("추가 질문 1바퀴", 2, 2, "")],
+        ),
+        ("followup1", [("추가 질문", None, None, "KeyError: x")]),
+    ],
+)
+def test_partly_done_stage_is_not_called_skipped(stage, later):
+    events = [result("Q1"), result("X1", done=2, stage=stage)]
+    _, info, _ = run(FakeStore(), fake_agent(events, end=metrics(later=later)))
+    assert "incomplete" not in info
+
+
+def test_incomplete_reason_order():
+    later = [("강건성", None, None, "x")]
+    both = ({}, OURS)
+    _, info = ended(*both, why="예산 소진: x", later=later, audit=NO_MONEY)
+    assert info["incomplete"] == {
+        "reason": "budget_exceeded",
+        "planned": 3,
+        "graded": 3,
+        "auditSkipped": True,
+        "judgeFailed": 1,
+        "skippedStages": ["robust", "audit"],
+    }
+    _, info = ended(*both, later=later, audit=NO_MONEY)
+    assert info["incomplete"]["reason"] == "audit_budget_exceeded"
+    _, info = ended(*both, later=later)
+    assert info["incomplete"]["reason"] == "judge_failed"
 
 
 # ---------- 멈추기 · 시간 제한 · 비용 ----------

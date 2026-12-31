@@ -20,6 +20,7 @@ from typing import Protocol
 import psycopg
 
 from server import convert, documents
+from server.report import MAIN_STAGE
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,14 @@ FINAL_RETRY_SEC = (1, 5, 15)  # 시험이 끝난 뒤 다시 저장하기 전에 
 # 에이전트 평가 하나의 시간 제한. 넘으면 StopCheck가 멈춘다. worker.EVALUATION_TIMEOUT은 그 뒤의 안전장치
 TIME_LIMIT = timedelta(hours=2)
 STOP_CHECK_SEC = 3  # 사용자가 멈췄는지 DB에 다시 물어보는 간격
+# 본 시험 뒤 단계: 결과의 stage 앞부분 → metrics.progress의 이름 앞부분 ("추가 질문 1바퀴"처럼 뒤가 붙음).
+# 감사는 결과를 보내지 않는다. 여기 있는 이름만 밖으로 내보낸다
+LATER_STAGES = {
+    "robust": "강건성",
+    "followup": "추가 질문",
+    "explore": "탐색",
+    "audit": "감사",
+}
 
 
 class DocumentFileMissing(Exception):
@@ -49,7 +58,9 @@ class Saver:
         self.job, self.store = job, store
         self.progress = {"done": 0, "total": 0, "totalFixed": False}
         self.cost: float | None = None  # 지금까지 쓴 돈 (합으로 오니 마지막 값만)
-        self.answered = 0  # 봇이 답한 질문 수
+        # 본 시험 질문 번호 → no_answer(봇 오류) · judge_failed(MARKER가 채점 못 함) · judged
+        self.exam: dict[str, str] = {}
+        self.stages: set[str] = set()  # 결과가 하나라도 온 단계
         self.pending: list[dict] = []  # 아직 저장 못 한 것 (온 순서)
         self.closed = False
 
@@ -70,8 +81,18 @@ class Saver:
         p = event.get("progress") or {}
         if p.get("done", 0) >= self.progress["done"]:
             self.progress = {k: p.get(k, v) for k, v in self.progress.items()}
-        if (event.get("answer") or {}).get("answer") is not None:
-            self.answered += 1
+        stage = event.get("stage") or MAIN_STAGE
+        self.stages.add(stage)
+        if stage == MAIN_STAGE:
+            # 되물음을 가리다 실패하면 답이 비어도 judge_failed라서 답이 아니라 flags를 본다
+            v = event.get("verdict") or {}
+            state = "judged"
+            if v.get("verdict") is None:
+                state = "judge_failed"
+            elif "no_answer" in (v.get("flags") or []):
+                state = "no_answer"
+            # 같은 질문이 또 오면 저장과 같이 먼저 온 것을 쓴다
+            self.exam.setdefault(str((event.get("question") or {}).get("id")), state)
 
     def flush(self) -> None:
         """밀린 것까지 순서대로 저장한다. 못 한 것은 pending에 남는다."""
@@ -171,33 +192,72 @@ def place_documents(docs: list[dict], folder: Path) -> None:
             raise DocumentFileMissing from None
 
 
-def how_it_ended(metrics: dict, answered: int) -> tuple[str, dict]:
+def _skipped_stages(stages: list[dict], seen: set[str]) -> list[str]:
+    """본 시험 뒤에 아예 못 한 단계 (LATER_STAGES의 순서 · 이름).
+
+    못 한 단계는 why가 있고 graded가 비었거나(에러) 0이다(첫 질문 전에 멈춤). 결과가 하나라도 온 단계는
+    예산으로 일부만 했거나 추가 질문의 약점 하나만 실패한 것이라 넣지 않는다.
+    """
+    out = []
+    for code, name in LATER_STAGES.items():
+        failed = any(
+            (s.get("stage") or "").startswith(name)
+            and s.get("why")
+            and not s.get("graded")
+            for s in stages
+        )
+        if failed and not any(s.startswith(code) for s in seen):
+            out.append(code)
+    return out
+
+
+def how_it_ended(metrics: dict, saver: Saver) -> tuple[str, dict]:
     """cycle이 끝까지 돌아온 뒤의 상태와 이유: (done | failed, judge_run.config에 더할 칸).
 
-    metrics.progress의 첫 줄이 본 시험이다. graded에는 봇 오류로 못 채점한 문항이 빠져서,
-    수가 모자란 것만으로는 멈춘 것으로 보지 않고 why(멈춘 이유)를 본다. why 원문은 저장하지 않는다.
-    - 예산이 떨어져 본 시험을 멈춤 · 감사(정답 다시 풀기)를 못 함 → done이지만 덜 끝났다는 이유를 남긴다
-    - 다른 이유로 멈춤 · 봇이 하나도 답하지 못함 → failed
+    metrics.progress의 첫 줄이 본 시험이다. graded는 점수를 매긴 문항 수(봇 오류는 오답이라 들어가고
+    채점 실패는 빠짐)라서, 수가 모자란 것만으로는 멈춘 것으로 보지 않고 why(멈춘 이유)를 본다.
+    why 원문에는 비밀값이 섞일 수 있어 저장하지 않는다.
+    - 봇이 하나도 답하지 못함 · 예산이 아닌 이유로 멈춤 · 채점이 모두 실패함 → failed
+    - 그 밖에 덜 한 것(예산 · 감사 · 일부 채점 실패 · 못 한 단계)은 done이지만 incomplete에 남긴다.
+      reason은 그중 앞의 것 하나다 (docs/api.md "진행 상태")
     """
-    if not answered:
-        return "failed", {"fail_reason": "bot_no_answer"}
+    exam = list(saver.exam.values())
     stages = metrics.get("progress") or [{}]
     main = stages[0]
     why = main.get("why") or ""
     exam_short = why.startswith("예산 소진")
+    if exam and all(s == "no_answer" for s in exam):
+        return "failed", {"fail_reason": "bot_no_answer"}
     if why and not exam_short:
         return "failed", {"fail_reason": "stopped_midway"}
+    if not exam:
+        reason = "budget_exceeded" if exam_short else "bot_no_answer"
+        return "failed", {"fail_reason": reason}
+    judge_failed = exam.count("judge_failed")
+    if judge_failed == len(exam):
+        return "failed", {"fail_reason": "judge_failed"}
+
     audit_skipped = any(
         s.get("stage") == "감사" and (s.get("why") or "").startswith("BudgetExceeded")
         for s in stages
     )
-    if not exam_short and not audit_skipped:
+    skipped = _skipped_stages(stages[1:], saver.stages)
+    reasons = {
+        "budget_exceeded": exam_short,
+        "audit_budget_exceeded": audit_skipped,
+        "judge_failed": judge_failed,
+        "stage_skipped": skipped,
+    }
+    reason = next((r for r, yes in reasons.items() if yes), None)
+    if reason is None:
         return "done", {}
     return "done", {
         "incomplete": {
-            "reason": "budget_exceeded" if exam_short else "audit_budget_exceeded",
+            "reason": reason,
             "planned": main.get("planned"),
             "graded": main.get("graded"),
             "auditSkipped": audit_skipped,
+            "judgeFailed": judge_failed,
+            "skippedStages": skipped,
         }
     }
