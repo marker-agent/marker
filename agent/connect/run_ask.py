@@ -12,7 +12,8 @@
   - 봇은 (봇 이름, 버전)으로 나눈다. 같은 장르의 v1 봇 여러 개가 모두 v1-finance여도 한 답 파일에 같이 쌓을 수 있다 (#68).
 
 되묻기 (m4, #170, --clarify): 질문 하나를 대화 하나로 묻는다 (connect/clarify.py). 봇이 조건을 되물으면
-  clarifyWith를 주고 이어서 묻는다. 답 파일에 turns(대화 모든 줄) · clarifyCount · clarifyExhausted · sessionId가 붙고,
+  clarifyWith를 주고 이어서 묻는다. 2주차 시험지는 --key로 열쇠 파일을 같이 주면 clarify.branches의 첫 가지를 주고,
+  답 파일의 gold_* 칸에 그 가지의 정답을 적는다 (#287, 되묻지 않았으면 시험지 정답 그대로). 답 파일에 turns(대화 모든 줄) · clarifyCount · clarifyExhausted · sessionId가 붙고,
   answer는 마지막 봇 답이다. 되물었는지는 LLM(기본 gpt-5.4-mini low)이 판단하고, 그 판단은 캐시에 남겨 다시 돌려도 같다.
 
 멈추는 경우:
@@ -35,7 +36,7 @@ from pathlib import Path
 
 from judge.llm import LLMFatal, LLMUnavailable
 
-from connect.clarify import converse
+from connect.clarify import branch_gold, converse, exam_branch
 from connect.http_bot import BotBadResponseError, BotFatalError, BotGaveUpError, ask
 
 REPO_ENV = (
@@ -45,6 +46,7 @@ REPO_ENV = (
 MAX_CONSECUTIVE_FAILURES = 5
 # 질문 파일에서 답 파일로 옮겨 적는 칸 (clarifyWith: 애매한 질문의 조건, 채점 프롬프트에도 씀)
 PASS_THROUGH = ("type", "gold_answer", "gold_source", "gold_pages", "clarifyWith")
+KEY_HELP = "2주차부터의 열쇠 jsonl (질문 종류 · 되물으면 줄 가지)"
 CLARIFY_MODEL = (
     "gpt-5.4-mini"  # 되묻기 판단 LLM (12/13 심판 모델 비교에서 가장 정확했던 모델)
 )
@@ -60,8 +62,44 @@ def load_jsonl(path: Path) -> list[dict]:
     ]
 
 
-def load_questions(path: Path) -> list[dict]:
-    """질문 파일. jsonl은 그대로, csv(엑셀에서 저장한 표)는 첫 줄을 칸 이름으로 읽는다.
+# 열쇠에서 가져오는 칸. 나머지(kind · note · premise …)는 사람이 보는 것 (server/question_file.py와 같은 약속)
+KEY_FIELDS = ("type", "clarify")
+
+
+def add_key(questions: list[dict], key: list[dict]) -> list[dict]:
+    """시험지에 열쇠의 KEY_FIELDS를 id로 합친다. 짝이 안 맞거나 가지가 덜 적혔으면 봇에 묻기 전에 ValueError."""
+    keys = {str(k["id"]): k for k in key}
+    odd = sorted(keys.keys() ^ {str(q["id"]) for q in questions})
+    if odd:
+        raise ValueError(f"시험지와 열쇠의 id가 안 맞아요: {', '.join(odd[:5])}")
+    for i, k in keys.items():
+        if not k.get("clarify"):
+            continue
+        branch = exam_branch(k)
+        if not branch:
+            raise ValueError(f"열쇠 {i}: clarify.branches에 가지가 없어요")
+        for f in ("userReply", "gold_answer"):
+            if not (branch.get(f) or "").strip():
+                raise ValueError(f"열쇠 {i}: 첫 번째 가지의 {f}가 비어 있어요")
+    return [
+        {**q, **{f: k[f] for f in KEY_FIELDS if f in k}}
+        for q in questions
+        for k in [keys[str(q["id"])]]
+    ]
+
+
+def load_questions(path: Path, key: Path | None = None) -> list[dict]:
+    """질문 파일. key(2주차 열쇠 파일)를 주면 id로 합친다 (add_key)."""
+    questions = _read_questions(path)
+    if key is None:
+        return questions
+    if not key.exists():
+        raise ValueError(f"열쇠 파일이 없어요: {key}")
+    return add_key(questions, load_jsonl(key))
+
+
+def _read_questions(path: Path) -> list[dict]:
+    """jsonl은 그대로, csv(엑셀에서 저장한 표)는 첫 줄을 칸 이름으로 읽는다.
 
     csv 칸: text(또는 question)는 꼭, id · type · gold_answer · gold_source · gold_pages는 선택.
     id가 없으면 q1, q2 … 순서로 붙인다. gold_pages는 "3, 4"처럼 적는다.
@@ -198,6 +236,9 @@ def run(
                 }
             )
             row.update({k: q[k] for k in PASS_THROUGH if k in q})
+            branch = exam_branch(q)
+            if branch and row.get("clarifiedWith"):  # 가지를 줬으면 그 가지로 채점
+                row.update(branch_gold(branch))
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 꺼져도 여기까지는 남게
             if on_row:
@@ -229,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         "--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)"
     )
     p.add_argument("--questions", type=Path, required=True, help="질문 jsonl")
+    p.add_argument("--key", type=Path, help=KEY_HELP)
     p.add_argument(
         "--out", type=Path, required=True, help="답 jsonl (있으면 이어서 씀)"
     )
@@ -236,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--clarify",
         action="store_true",
-        help="m4: 대화로 묻기 (봇이 되물으면 clarifyWith를 줌, LLM 키 필요)",
+        help="m4: 대화로 묻기 (봇이 되물으면 시험지 · 열쇠의 조건을 줌, LLM 키 필요)",
     )
     p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
     a = p.parse_args(argv)
@@ -248,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv(REPO_ENV)
 
     bot = load_bot(a.bot)
-    questions = load_questions(a.questions)[: a.limit]
+    questions = load_questions(a.questions, a.key)[: a.limit]
     print(
         f"{bot['name']} ({bot['url']}) · 질문 {len(questions)}개 → {a.out}"
         f"{' · 되묻기 판단 ' + a.clarify_model if a.clarify else ''}",
