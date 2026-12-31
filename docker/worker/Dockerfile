@@ -16,8 +16,8 @@ WORKDIR /app
 
 # 의존성 먼저 (코드만 바뀌면 이 층은 다시 안 만든다)
 COPY pyproject.toml uv.lock ./
-# 선택 설치: 문서 작업자만 "--extra pymupdf"를 넘긴다 (DOCUMENT_EMBED를 켜면 "--extra embed"도,
-# docker-compose.yml). 평가 작업자는 비움
+# 선택 설치: 두 작업자 모두 "--extra pymupdf"를 넘긴다 (임베딩을 켜면 "--extra embed"도,
+# docker-compose.yml)
 ARG UV_EXTRAS=""
 RUN uv sync --frozen --no-dev --no-install-project $UV_EXTRAS
 

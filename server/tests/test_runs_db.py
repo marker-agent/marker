@@ -1,8 +1,9 @@
 """runs_db SQL을 가짜 연결로 본다 (실제 DB 없이). SQL 모양 · 넘기는 값만 확인한다."""
 
 from contextlib import contextmanager
+from datetime import timedelta
 
-from server import runs_db, tasks
+from server import live, runs_db, tasks, worker
 from server.runs_db import STALE_REASON, STALE_RUNNING_AFTER, PgStore
 
 
@@ -95,8 +96,11 @@ def test_fail_stale_runs_one_run_nothing_stale():
     assert len(conn.calls) == 1  # judge_run은 안 건드림
 
 
-def test_stale_default_is_two_hours():
-    assert STALE_RUNNING_AFTER.total_seconds() == 2 * 60 * 60
+def test_time_limits_fire_in_order():
+    """스스로 멈춤(2시간) → RQ 안전장치 → 죽은 평가 정리. RQ는 제한보다 1분 뒤에 프로세스를 끊는다."""
+    assert live.TIME_LIMIT == timedelta(hours=2)
+    assert live.TIME_LIMIT < worker.EVALUATION_TIMEOUT
+    assert worker.EVALUATION_TIMEOUT + timedelta(minutes=2) < STALE_RUNNING_AFTER
 
 
 def test_fail_stale_on_start_cleans_stale(monkeypatch):

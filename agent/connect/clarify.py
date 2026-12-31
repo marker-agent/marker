@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Callable
 
 from prompts import load
+from prompts.fence import fence, unfence
 
 from connect.http_bot import BotError, ask
 
@@ -48,11 +49,13 @@ CLASSIFY_SCHEMA = {
 
 
 def classify_messages(question: str, reply: str) -> list[dict]:
+    """봇이 한 말에 닫는 태그가 있어도 <bot_reply> 밖으로 못 나가게 fence로 꺾쇠를 바꾼다 (#317)."""
     return [
         {"role": "system", "content": CLASSIFY_SYSTEM},
         {
             "role": "user",
-            "content": f"<question>{question}</question>\n<bot_reply>{reply}</bot_reply>",
+            "content": f"<question>{fence(question)}</question>\n"
+            f"<bot_reply>{fence(reply)}</bot_reply>",
         },
     ]
 
@@ -60,7 +63,7 @@ def classify_messages(question: str, reply: str) -> list[dict]:
 def classifier_id() -> str:
     """되묻기 판단 프롬프트의 표시 (c-해시). 답 파일에 남겨서 판단 기준이 바뀐 걸 알 수 있게."""
     raw = json.dumps(
-        [CLASSIFY_SYSTEM, classify_messages("{q}", "{r}"), CLASSIFY_SCHEMA],
+        [CLASSIFY_SYSTEM, classify_messages("<{q}>", "<{r}>"), CLASSIFY_SCHEMA],
         ensure_ascii=False,
     )
     return "c-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
@@ -83,7 +86,7 @@ class LLMClassifier:
         self.output_tokens += r.output_tokens
         try:
             got = json.loads(r.text)
-            return bool(got["asks_condition"]), str(got.get("reason", ""))
+            return bool(got["asks_condition"]), unfence(str(got.get("reason", "")))
         except (json.JSONDecodeError, KeyError, TypeError):
             return False, f"판단 실패: {r.text[:80]}"
 
