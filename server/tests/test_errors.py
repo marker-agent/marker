@@ -11,6 +11,7 @@ from psycopg_pool import PoolClosed, PoolTimeout, TooManyRequests
 from server import bots_db, documents, documents_db, results_db, runs_db
 from server.db import get_pool, open_pool
 from server.main import app
+from server.routes.runs import db_down
 from server.tests.test_documents import pdf_bytes
 from server.tests.test_question_sets_api import WEEK1, jsonl
 from server.tests.test_runs_api import FakePool, error_code
@@ -101,6 +102,13 @@ def test_real_pool_without_db_is_503(client, monkeypatch, caplog):
     check_hidden(r, caplog)
 
 
+def test_db_down_logs_only_kind_of_exception(caplog):
+    """예외를 바로 넘겨도 원문은 로그에 안 남는다."""
+    assert db_down(psycopg.OperationalError(SECRET)).status_code == 503
+    assert "DB 연결 실패: OperationalError" in caplog.text
+    assert "secret-host" not in caplog.text and "pw-1234" not in caplog.text
+
+
 def test_no_database_url_is_503(client):
     app.dependency_overrides[get_pool] = lambda: None
     r = client.get("/api/runs/3")
@@ -127,6 +135,7 @@ BOT = {
         ("POST", "/api/bots/1/test", {}),
         ("POST", "/api/runs", {"json": {"botId": 1, "questionSetId": 1}}),
         ("GET", "/api/runs/1", {}),
+        ("POST", "/api/runs/1/stop", {}),
         ("GET", "/api/runs/1/turns", {}),
         ("GET", "/api/judge-runs/1/report", {}),
         ("GET", "/api/judge-runs/1/turns/1", {}),

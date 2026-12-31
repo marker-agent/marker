@@ -61,7 +61,10 @@ def error(status: int, code: str, message: str) -> JSONResponse:
     )
 
 
-def db_down(reason: str) -> JSONResponse:
+def db_down(reason: str | Exception) -> JSONResponse:
+    # 에러 원문에는 접속 정보가 들어 있을 수 있어서 종류만 남긴다
+    if isinstance(reason, Exception):
+        reason = type(reason).__name__
     log.warning("DB 연결 실패: %s", reason)
     return error(503, "db_unavailable", "DB에 연결하지 못했어요")
 
@@ -87,8 +90,7 @@ def is_connection_error(e: Exception) -> bool:
 
 def db_failed(e: Exception) -> JSONResponse:
     """DB 블록에서 난 예외: 연결 문제만 503, 나머지(코드 버그 · SQL 에러)는 500."""
-    # 에러 원문에는 접속 정보가 들어 있을 수 있어서 종류만 남긴다
-    return db_down(type(e).__name__) if is_connection_error(e) else internal_error(e)
+    return db_down(e) if is_connection_error(e) else internal_error(e)
 
 
 def _where(e: Exception) -> str:
@@ -306,14 +308,14 @@ def get_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
 @router.post("/{run_id}/stop", status_code=202)
 def stop_run(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             # 작업자가 죽어 running으로 남은 평가는 멈출 사람이 없으니 먼저 정리한다
             runs_db.fail_stale_runs(conn, run_id)
             got = runs_db.request_stop(conn, run_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if got is None:
         return error(404, "run_not_found", "평가를 찾지 못했어요")
     if got == "finished":
