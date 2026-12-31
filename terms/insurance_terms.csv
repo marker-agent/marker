@@ -1,0 +1,163 @@
+concept,domain,name,relation,source,status,note
+I-실손의료보험,insurance,실손의료보험,대표,약관,candidate,약관 속 '실비'는 '실제 든 비용'이라는 뜻으로 나옴
+I-실손의료보험,insurance,실손보험,same,초안,candidate,
+I-실손의료보험,insurance,실손,same,약관,candidate,
+I-실손의료보험,insurance,실비보험,same,초안,candidate,
+I-실손의료보험,insurance,실비,same,약관,candidate,
+I-실손의료보험,insurance,의료실비,same,초안,candidate,
+I-계약자,insurance,계약자,대표,약관,candidate,가입자는 계약자일 수도 피보험자일 수도 있음
+I-계약자,insurance,보험계약자,same,약관,candidate,
+I-계약자,insurance,보험료 내는 사람,same,초안,candidate,
+I-계약자,insurance,가입자,related,약관,candidate,
+I-계약자,insurance,보험 든 사람,related,초안,candidate,
+I-피보험자,insurance,피보험자,대표,약관,candidate,
+I-피보험자,insurance,보장받는 사람,same,초안,candidate,
+I-피보험자,insurance,보험 대상자,same,약관,candidate,
+I-피보험자,insurance,가입자,related,약관,candidate,
+I-보험수익자,insurance,보험수익자,대표,약관,candidate,
+I-보험수익자,insurance,수익자,same,약관,candidate,
+I-보험수익자,insurance,보험금 받는 사람,same,초안,candidate,
+I-보험료,insurance,보험료,대표,약관,candidate,
+I-보험료,insurance,보험비,same,초안,candidate,
+I-보험료,insurance,매달 내는 돈,related,초안,candidate,
+I-보험금,insurance,보험금,대표,약관,candidate,보험사에서 받는 돈에는 해약환급금도 있음
+I-보험금,insurance,보험사에서 받는 돈,related,초안,candidate,
+I-보험금,insurance,보상금,related,약관,candidate,
+I-보험가입금액,insurance,보험가입금액,대표,약관,candidate,실손에서는 1년 보상 한도의 기준
+I-보험가입금액,insurance,가입금액,same,약관,candidate,
+I-보험가입금액,insurance,보장 한도,related,약관,candidate,
+I-보험가입금액,insurance,최대 보상 금액,related,초안,candidate,
+I-보험증권,insurance,보험증권,대표,약관,candidate,
+I-보험증권,insurance,보험증서,same,초안,candidate,
+I-보험증권,insurance,보험 계약서,related,초안,candidate,
+I-특별약관,insurance,특별약관,대표,약관,candidate,
+I-특별약관,insurance,특약,same,약관,candidate,
+I-보장개시일,insurance,보장개시일,대표,약관,candidate,약관 용어 해설에 보장개시일(책임개시일)로 함께 적힘
+I-보장개시일,insurance,책임개시일,same,약관,candidate,
+I-보장개시일,insurance,보장 시작일,same,초안,candidate,
+I-계약해당일,insurance,계약해당일,대표,약관,candidate,해마다 돌아오는 계약일과 같은 날짜
+I-계약해당일,insurance,매년 가입한 날,related,초안,candidate,
+I-계약해당일,insurance,가입 기념일,related,초안,candidate,
+I-보험나이,insurance,보험나이,대표,약관,candidate,만 나이에서 6개월 미만은 버리고 이상은 올림
+I-보험나이,insurance,보험 나이 계산,related,약관,candidate,
+I-청약,insurance,청약,대표,약관,candidate,회사가 승낙해야 가입이 됨
+I-청약,insurance,보험 가입 신청,same,초안,candidate,
+I-청약,insurance,보험 가입,related,약관,candidate,
+I-청약의철회,insurance,청약의 철회,대표,약관,candidate,'가입 취소'는 해지 · 계약 취소와 섞여 쓰임
+I-청약의철회,insurance,청약철회,same,약관,candidate,
+I-청약의철회,insurance,보험 가입 신청 취소,same,초안,candidate,
+I-청약의철회,insurance,보험 무르기,related,초안,candidate,
+I-청약의철회,insurance,가입 취소,related,초안,candidate,
+I-해지,insurance,해지,대표,약관,candidate,해약은 보통 고객이 끝내는 것. 해지는 회사가 하는 것도 포함
+I-해지,insurance,해약,related,약관,candidate,
+I-해지,insurance,보험 깨기,related,초안,candidate,
+I-해지,insurance,보험 끊기,related,초안,candidate,
+I-해약환급금,insurance,해약환급금,대표,약관,candidate,환급금은 만기환급금 · 건강보험 환급금일 수도 있음
+I-해약환급금,insurance,해지환급금,same,약관,candidate,
+I-해약환급금,insurance,해지하면 받는 돈,same,초안,candidate,
+I-해약환급금,insurance,해약하면 돌려받는 돈,same,초안,candidate,
+I-해약환급금,insurance,환급금,related,약관,candidate,
+I-납입최고,insurance,납입최고,대표,약관,candidate,정해진 기간 안에 내라고 알리는 것
+I-납입최고,insurance,보험료 독촉,same,초안,candidate,
+I-납입최고,insurance,보험료 밀렸다는 안내,related,초안,candidate,
+I-부활,insurance,부활,대표,약관,candidate,보험료를 안 내서 해지된 계약만. 강제집행 등으로 해지된 계약은 특별부활이 따로 있음
+I-부활,insurance,효력회복,same,약관,candidate,
+I-부활,insurance,해지된 보험 되살리기,related,초안,candidate,
+I-부활,insurance,보험 다시 살리기,related,초안,candidate,
+I-갱신,insurance,갱신,대표,약관,candidate,보험기간이 끝나 이어 가며 보험료를 다시 계산
+I-갱신,insurance,보험 연장,related,초안,candidate,
+I-갱신,insurance,보험료 다시 정하기,related,초안,candidate,
+I-재가입,insurance,재가입,대표,약관,candidate,보장내용 변경주기가 끝난 뒤 그때 파는 상품으로 이어 가입
+I-재가입,insurance,다시 가입,related,초안,candidate,
+I-계약전환,insurance,계약전환,대표,약관,candidate,
+I-계약전환,insurance,실손 갈아타기,related,초안,candidate,
+I-계약전환,insurance,4세대로 바꾸기,related,초안,candidate,
+I-계약전환,insurance,5세대로 바꾸기,related,초안,candidate,
+I-계약전알릴의무,insurance,계약 전 알릴 의무,대표,약관,candidate,약관 용어 해설에 고지의무라고도 한다고 적힘
+I-계약전알릴의무,insurance,고지의무,same,약관,candidate,
+I-계약전알릴의무,insurance,병력 고지,related,초안,candidate,
+I-계약전알릴의무,insurance,아팠던 것 말하기,related,초안,candidate,
+I-계약후알릴의무,insurance,계약 후 알릴 의무,대표,약관,candidate,통지의무는 상법 제652조(위험 변경)와 제657조(보험사고 발생) 둘 다 가리킴
+I-계약후알릴의무,insurance,통지의무,related,약관,candidate,
+I-계약후알릴의무,insurance,직업 바뀐 것 알리기,related,초안,candidate,
+I-계약후알릴의무,insurance,오토바이 타는 것 알리기,related,초안,candidate,
+I-소멸시효,insurance,소멸시효,대표,약관,candidate,보험금 청구권은 3년
+I-소멸시효,insurance,청구권이 없어지는 기간,same,초안,candidate,
+I-소멸시효,insurance,보험금 청구 기한,related,초안,candidate,
+I-보상하지않는사항,insurance,보상하지 않는 사항,대표,약관,candidate,
+I-보상하지않는사항,insurance,면책사항,same,약관,candidate,
+I-보상하지않는사항,insurance,보상 안 되는 경우,same,초안,candidate,
+I-보상하지않는사항,insurance,면책,related,약관,candidate,
+I-부담보,insurance,부담보,대표,약관,candidate,부위와 질병은 서로 달라서 관련 말
+I-부담보,insurance,특정 부위 보장 제외,related,초안,candidate,
+I-부담보,insurance,특정 질병 보장 제외,related,초안,candidate,
+I-부담보,insurance,조건부 가입,related,초안,candidate,
+I-급여,insurance,급여,대표,약관,candidate,약관의 급여에는 의료급여도 들어감. '보험'이 건강보험인지 실손인지 확인 필요
+I-급여,insurance,건강보험 되는 진료,related,초안,candidate,
+I-급여,insurance,건강보험 적용 진료,related,초안,candidate,
+I-급여,insurance,보험 되는 진료,related,초안,candidate,
+I-비급여,insurance,비급여,대표,약관,candidate,'보험 안 됨'을 실손 보상 안 됨으로 읽으면 틀림
+I-비급여,insurance,건강보험 안 되는 진료,same,초안,candidate,
+I-비급여,insurance,건강보험 적용 안 되는 진료,same,초안,candidate,
+I-비급여,insurance,보험 안 되는 진료,related,초안,candidate,
+I-본인부담금,insurance,본인부담금,대표,약관,candidate,약관의 본인부담금은 급여 쪽만. 내가 낸 병원비에는 비급여도 있음
+I-본인부담금,insurance,병원비 중 내가 낸 돈,related,초안,candidate,
+I-본인부담금,insurance,병원비,related,초안,candidate,
+I-전액본인부담금,insurance,전액본인부담금,대표,약관,candidate,급여인데 전부 본인이 내는 금액. 비급여도 100% 내가 내지만 다른 것
+I-전액본인부담금,insurance,전액본인부담,same,약관,candidate,
+I-전액본인부담금,insurance,100% 본인부담,related,초안,candidate,
+I-전액본인부담금,insurance,백대백,related,초안,candidate,
+I-공제금액,insurance,공제금액,대표,약관,candidate,보험금이 아니라 의료비에서 뺌. 자기부담금은 20% 같은 비율까지 말할 때가 많아 관련 말
+I-공제금액,insurance,보험금에서 빼는 돈,related,초안,candidate,
+I-공제금액,insurance,자기부담금,related,약관,candidate,
+I-공제금액,insurance,자부담,related,초안,candidate,
+I-본인부담금상한제,insurance,본인부담금 상한제,대표,약관,candidate,
+I-본인부담금상한제,insurance,본인부담상한제,same,초안,candidate,
+I-본인부담금상한제,insurance,건강보험 환급금,related,초안,candidate,
+I-산정특례,insurance,산정특례,대표,약관,candidate,암 말고 희귀질환 · 결핵 등도 들어감
+I-산정특례,insurance,중증환자 등록,related,초안,candidate,
+I-산정특례,insurance,암 환자 등록,related,초안,candidate,
+I-입원,insurance,입원,대표,약관,candidate,약관은 6시간 이상 머물며 치료받는 것 등 조건이 있음
+I-입원,insurance,병원에 누워 있기,related,초안,candidate,
+I-통원,insurance,통원,대표,약관,candidate,통원에는 외래와 처방조제가 함께 들어감
+I-통원,insurance,입원 안 하고 치료받기,same,초안,candidate,
+I-통원,insurance,외래,related,약관,candidate,
+I-통원,insurance,병원 다니기,related,초안,candidate,
+I-처방조제비,insurance,처방조제비,대표,약관,candidate,약사의 직접조제비도 들어감. 처방 없이 산 약은 아님
+I-처방조제비,insurance,처방약값,related,초안,candidate,
+I-처방조제비,insurance,약값,related,약관,candidate,
+I-처방조제비,insurance,약국비,related,초안,candidate,
+I-상급병실료차액,insurance,상급병실료 차액,대표,약관,candidate,
+I-상급병실료차액,insurance,병실 차액,same,초안,candidate,
+I-상급병실료차액,insurance,1인실 비용,related,초안,candidate,
+I-상급병실료차액,insurance,1인실 추가 요금,related,초안,candidate,
+I-자기공명영상진단,insurance,자기공명영상진단,대표,약관,candidate,MRI/MRA를 함께 정의하는 약관도 있음
+I-자기공명영상진단,insurance,MRI,same,약관,candidate,
+I-자기공명영상진단,insurance,엠알아이,same,초안,candidate,
+I-자기공명영상진단,insurance,MRA,related,약관,candidate,
+I-근골격계이학요법,insurance,근골격계 이학요법,대표,약관,candidate,도수치료 · 증식치료는 그 안의 일부. 급여 물리치료는 다름
+I-근골격계이학요법,insurance,도수치료,related,약관,candidate,
+I-근골격계이학요법,insurance,증식치료,related,약관,candidate,
+I-근골격계이학요법,insurance,물리치료,related,약관,candidate,
+I-체외충격파치료,insurance,체외충격파치료,대표,약관,candidate,체외충격파쇄석술은 제외
+I-체외충격파치료,insurance,충격파 치료,same,약관,candidate,
+I-비례분담액,insurance,비례분담액,대표,약관,candidate,"비례보상은 방식, 비례분담액은 회사마다 내는 금액"
+I-비례분담액,insurance,비례보상,related,약관,candidate,
+I-비례분담액,insurance,보험사끼리 나눠서 지급,related,초안,candidate,
+I-다수보험,insurance,다수보험,대표,약관,candidate,같은 사고에 각 계약이 모두 보장책임이 있어야 함. 의료비를 실손으로 보상하는 공제도 들어감
+I-다수보험,insurance,실손 중복가입,related,초안,candidate,
+I-다수보험,insurance,실손 두 개 가입,related,초안,candidate,
+I-다수보험,insurance,중복가입,related,약관,candidate,
+I-가지급,insurance,가지급,대표,약관,candidate,회사가 추정한 보험금의 50% 이내
+I-가지급,insurance,보험금 일부 미리 받기,same,초안,candidate,
+I-가지급,insurance,보험금 먼저 받기,related,초안,candidate,
+I-지정대리청구인,insurance,지정대리청구인,대표,약관,candidate,미리 지정한 사람만
+I-지정대리청구인,insurance,미리 정한 대신 청구할 사람,same,초안,candidate,
+I-지정대리청구인,insurance,보험금 대신 청구,related,초안,candidate,
+I-지정대리청구인,insurance,가족이 대신 청구,related,초안,candidate,
+I-보험계약대출,insurance,보험계약대출,대표,약관,candidate,
+I-보험계약대출,insurance,약관대출,same,초안,candidate,
+I-보험계약대출,insurance,보험 담보 대출,related,초안,candidate,
+I-진료비세부산정내역,insurance,진료비 세부산정내역,대표,약관,candidate,
+I-진료비세부산정내역,insurance,진료비 세부내역서,same,약관,candidate,
+I-진료비세부산정내역,insurance,병원비 상세 영수증,related,초안,candidate,
