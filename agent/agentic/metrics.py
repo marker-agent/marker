@@ -7,7 +7,8 @@
                      not_in_doc → Not Supported → 근거 충실성 (원문 근거 충족률)
     Jev가 확정한 문항은 verdict.llm.b (shadow로 같이 돌린 LLM 채점)에서 읽음
 
-봇 점수에서 빼는 것: 감사(agentic.audit)에서 의도한 정답이 틀렸다고 나온 문항 (INVALID_TEST_CASE) · 봇 오류.
+봇 점수에서 빼는 것: 감사(agentic.audit)에서 의도한 정답이 틀렸다고 나온 문항 (INVALID_TEST_CASE) · MARKER가 채점을 못 한 문항.
+봇 오류(답을 못 받음)는 오답으로 세고 수를 따로 적음 (12/30 능한과 맞춤, 서버와 같은 셈법).
 잴 수 없는 지표: 봇이 검색한 청크가 있어야 하는 Faithfulness · Context Precision · Context Recall (블랙박스).
 """
 
@@ -38,6 +39,7 @@ CODES = {
     "CONTEXT_LOSS": "대화 맥락 놓침",
     "INVALID_TEST_CASE": "질문 · 정답 자체 오류",
     "BOT_ERROR": "봇 호출 실패",
+    "GRADING_ERROR": "채점 실패 (MARKER 쪽)",
 }
 NOT_MEASURABLE = [
     {
@@ -105,6 +107,13 @@ def needs_review(it: dict) -> bool:
     return (it.get("verdict") or {}).get("decision") == REVIEW
 
 
+def bot_failed(it: dict) -> bool:
+    """봇이 답을 못 준 문항. 답은 받았는데 MARKER가 채점을 못 한 것(error만 있음)과 다름."""
+    return bool(it.get("error")) and bool(
+        it.get("bot_failed", it.get("answer") is None)
+    )
+
+
 def error_code(
     it: dict,
     invalid: dict | None = None,
@@ -117,7 +126,7 @@ def error_code(
     if invalid and it["qid"] in invalid:
         return "INVALID_TEST_CASE"
     if it.get("error"):
-        return "BOT_ERROR"
+        return "BOT_ERROR" if bot_failed(it) else "GRADING_ERROR"
     v = it.get("verdict") or {}
     verdict = v.get("verdict")
     if verdict in GOOD:
@@ -202,7 +211,12 @@ def compute(
     main = [it for it in items if it.get("origin") not in ROBUST | EXPLORE | FOLLOWUP]
     explore = [it for it in items if it.get("origin") in EXPLORE]
     follow = [it for it in items if it.get("origin") in FOLLOWUP]
-    live = [it for it in main if it["qid"] not in invalid and not it.get("error")]
+    # 봇 오류는 오답. 한 번도 답을 못 받았으면(주소 · 키 문제 등) 0점이 아니라 점수 없음
+    answered = any(not bot_failed(it) for it in main)
+    counted = [
+        it for it in main if not it.get("error") or (answered and bot_failed(it))
+    ]
+    live = [it for it in counted if it["qid"] not in invalid]
     review = [it["qid"] for it in live if needs_review(it)]  # 점수에 안 넣고 따로 셈
     scored = [it for it in live if not needs_review(it)]
     main_ids = {it["qid"] for it in main}
@@ -211,10 +225,11 @@ def compute(
     }  # 강건성 · 탐색 문항의 무효는 따로
 
     # 정확성 (감사 전 점수도 같이: 감사는 틀린 문항을 빼는 방향이라 점수를 올릴 수 있음)
-    pre = [it for it in main if not it.get("error") and not needs_review(it)]
+    pre = [it for it in counted if not needs_review(it)]
     ok = [it for it in scored if _ok(it)]
-    answerable = [it for it in scored if not is_trap(it)]
-    traps = [it for it in scored if is_trap(it)]
+    said = [it for it in scored if not it.get("error")]  # 답 내용을 재는 지표용
+    answerable = [it for it in said if not is_trap(it)]
+    traps = [it for it in said if is_trap(it)]
     comp = [
         c
         for it in answerable
@@ -246,7 +261,7 @@ def compute(
     }
 
     # 근거 충실성 (주장 단위)
-    per_all = [claims_of(it.get("verdict") or {}) for it in scored]
+    per_all = [claims_of(it.get("verdict") or {}) for it in said]
     per = [
         p for p in per_all if p["total"]
     ]  # 주장이 없는 답(거절 · 빈 답 · LLM 채점 없음)은 N/A
@@ -355,7 +370,10 @@ def compute(
             "review": len(review),
             "invalid": len(inv_main),
             "invalidOther": len(invalid) - len(inv_main),
-            "botErrors": sum(1 for it in items if it.get("error")),
+            "botErrors": sum(1 for it in items if bot_failed(it)),
+            "gradingErrors": sum(
+                1 for it in items if it.get("error") and not bot_failed(it)
+            ),
             "robustness": len(para) + len(rep) + len(multi),
             "explore": len(explore),
             "followup": len(follow),

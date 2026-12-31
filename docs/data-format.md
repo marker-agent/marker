@@ -297,6 +297,7 @@ runtime.cycle(bot, docs, out_dir, on_result=save, should_stop=멈출까)
 - `question.parentId`: 이 질문을 낳은 질문 번호. 탐색 질문은 근거 쪽이나 약점 번호일 수도 있어요. 없으면 `null`.
 - `runId`는 에이전트 안쪽 실행 번호라 `stage`마다 달라요. 서버의 평가 번호와 다른 것이에요.
 - `stage`: `regression`(본 시험) → `robust`(말 바꾸기 등) → `followup1` · `followup2` → `explore`(탐색)
+- **답을 못 받은 질문**: 봇 호출이 실패하면 `flags: ["no_answer"]` · `verdict: "missed"`이고 **오답으로 세요**. MARKER가 채점을 못 했으면 `flags: ["judge_failed"]` · `verdict: null`이고 **점수에서 빼요**. 되물음을 가리다 실패하면 `answer`가 `null`이어도 `judge_failed`일 수 있으니 `flags`로 구분해 주세요. 리포트에는 두 수를 따로 적어요 (12/30).
 - `progress`: `done`은 지금까지 끝난 수, `total`은 **지금까지 정해진 수**예요. 뒤 단계는 앞 결과를 보고 질문을 만들어서 `total`이 늘 수 있어요. `totalFixed`가 `true`일 때만 더 바뀌지 않아요. 탐색에서는 `total`이 최대 수라 더 적게 끝날 수 있어요.
 - `needsReview`: 채점기끼리 엇갈리거나 원본 표가 이상해서 사람이 봐야 하면 `true`. 이때는 `verdict`가 맞음이어도 **맞음으로 세지 말고** "확인 필요"로 보여 줘요.
 - `evidence`: 정답 근거와 채점이 인용한 원문, 최대 5개. 그 쪽에 실제로 있는 문장인지 코드로 확인한 것만 넣어요. 못 찾으면 `[]`.

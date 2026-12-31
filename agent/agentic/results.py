@@ -84,8 +84,8 @@ def _verdict(item: Item, v: dict, evidence: list[dict]) -> dict:
     verdict, reason = v.get("verdict"), _reason(v)
     if (
         item.error
-    ):  # 봇이 답을 못 줌 ↔ 답은 받았는데 채점이 실패 (data-format.md "판정"의 flags)
-        no_answer = item.answer is None
+    ):  # 봇이 답을 못 줌 ↔ MARKER가 채점을 못 함 (data-format.md "판정"의 flags)
+        no_answer = item.bot_failed
         flags = ["no_answer" if no_answer else "judge_failed"]
         verdict = "missed" if no_answer else None
         reason = "봇이 답하지 못했어요." if no_answer else "채점하지 못했어요."

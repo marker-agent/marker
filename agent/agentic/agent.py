@@ -22,9 +22,11 @@ import re
 import time
 import uuid
 from dataclasses import asdict, fields
+from http.client import HTTPException
 from typing import TypedDict
 
 from connect.clarify import converse
+from connect.http_bot import BotError
 from connect.http_bot import ask as bot_ask
 from evidence.index import chunk_id
 from evidence.table_rows import parse_tables
@@ -205,6 +207,10 @@ class Runner:
             raise
         except Exception as e:  # 봇 오류 · 채점 실패는 그 질문만 실패로 적고 계속
             item.error = f"{type(e).__name__}: {e}"[:300]
+            # HTTPException: 봇 답이 중간에 잘림 (http_bot이 BotError로 안 바꿈)
+            item.bot_failed = item.answer is None and isinstance(
+                e, (BotError, HTTPException)
+            )
         st.items.append(item)
         self.store.event(
             st.run_id,

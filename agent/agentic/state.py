@@ -60,6 +60,7 @@ class Item:
     turns: list = field(default_factory=list)
     verdict: dict = field(default_factory=dict)  # harness 결과
     error: str = ""
+    bot_failed: bool = False  # error가 봇 쪽 실패인지 (아니면 MARKER가 채점을 못 한 것)
 
 
 @dataclass

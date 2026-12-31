@@ -689,7 +689,12 @@ class Runtime:
             why = st.get("error") or ""
             if not why and st.get("status") in ("failed", "stopped"):
                 why = "중간에 멈춤"
-            graded = sum(1 for i in st["items"] if not i.get("error"))
+            done = [i for i in st["items"] if not i.get("error")]
+            failed = [i for i in st["items"] if metrics.bot_failed(i)]
+            if failed and len(failed) == len(st["items"]):
+                why = why or "봇이 한 번도 답하지 못함 (주소 · 키 확인)"
+                failed = []
+            graded = len(done) + len(failed)  # 봇 오류는 오답으로 센 문항
             stages.append(
                 {"stage": stage, "planned": planned, "graded": graded, "why": why}
             )

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 
-from agentic.metrics import CODES, GOOD, error_code, needs_review
+from agentic.metrics import CODES, GOOD, bot_failed, error_code, needs_review
 
 STATUS_KO = {
     "matches_point": ("원문 맞음", "ok"),
@@ -87,9 +87,11 @@ def _item_row(it: dict, code: str | None) -> str:
     good = verdict in GOOD and not it.get("error")
     review = needs_review(it) and not it.get("error")
     tone = "warn" if review else "ok" if good else "bad"
-    label = (
-        "확인 필요" if review else VERDICT_KO.get(verdict, it.get("error") or verdict)
-    )
+    label = "확인 필요" if review else VERDICT_KO.get(verdict, verdict)
+    if it.get("error"):
+        ours = not bot_failed(it)
+        label = "채점 실패 (점수에서 뺌)" if ours else "봇 오류 (오답)"
+        tone, review = ("warn" if ours else "bad"), ours
     frame = "reviewq" if review else "good" if good else "badq"
     b = v.get("b") or (v.get("llm") or {}).get("b") or {}
     claims = "".join(
@@ -180,6 +182,7 @@ def render(
         m["questionQuality"],
     )
     cl = gr["claims"]
+    cnt = m["counts"]
     cards = [
         _card(
             "정확성",
@@ -187,6 +190,12 @@ def render(
             [
                 f"감사 전 {pct(acc['beforeAudit'])}",
                 f"확인 필요 {m['review']['count']}개 (점수에서 뺌)",
+                f"봇 오류 {cnt['botErrors']}개 (본 시험은 오답으로 셈)",
+                *(
+                    [f"채점 실패 {cnt['gradingErrors']}개 (MARKER 쪽, 점수에서 뺌)"]
+                    if cnt["gradingErrors"]
+                    else []
+                ),
                 f"필수 정보 충족률 {acc['completeness'] * 100:.0f}% (추정)"
                 if acc.get("completeness") is not None
                 else "필수 정보 충족률 —",
@@ -361,7 +370,7 @@ details.badq{{border-left-color:#d1453b}} summary{{cursor:pointer;font-size:14px
 <h1>MARKER 검증 리포트</h1><div class=meta>{head}</div><div class=meta>{e(cov_line)}</div>
 {_unfinished(m.get("progress"))}
 <div class=cards>{"".join(cards)}</div>
-<p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
+<p class=note>정답률은 감사에서 의도한 정답이 틀렸다고 나온 문항과 '확인 필요'(출제 의도와는 다른데 독립 채점은 맞다고 한 답)를 뺀 값이에요. 봇이 답을 못 준 문항은 오답으로 셌어요 (감사 전 점수도 같이 적음). 괄호는 95% 신뢰구간이라 문항 수가 적으면 넓어요.
 근거 충실성의 '확인 못 함'은 MARKER가 찾은 원문 쪽에서 확인하지 못했다는 뜻이지, 문서 전체에 없다는 증명은 아니에요.</p>
 {rule_html}
 {mix_html}

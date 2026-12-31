@@ -83,7 +83,7 @@ def _send(item):
 
 
 def test_bot_failure_and_judge_failure_are_told_apart():
-    bot_down = _send(_item(error="ConnectError: x"))["verdict"]
+    bot_down = _send(_item(error="BotGaveUpError: x", bot_failed=True))["verdict"]
     assert (bot_down["verdict"], bot_down["flags"]) == ("missed", ["no_answer"])
     judge_down = _send(_item(answer="네", error="ValueError: x"))["verdict"]
     assert (judge_down["verdict"], judge_down["flags"]) == (None, ["judge_failed"])
