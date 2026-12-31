@@ -53,7 +53,7 @@
 | 파일 | 누가 읽나 | 칸 |
 | --- | --- | --- |
 | `<장르>_튜닝40.jsonl` (시험지) | 채점기 · 봇에 보내는 쪽 | `id` · `text` · `gold_answer` · `goldFacts` · `gold_source` · `gold_pages` · `sourceChunkId` (이 7개만) |
-| `<장르>_열쇠40.jsonl` (열쇠) | 질문 종류별로 나눠 재기 · 되묻기 · 사람 라벨 화면 | `id` · `type` · `kind` · `media` · `note` + 필요할 때 `clarify` · `premise` · `trap_answer` |
+| `<장르>_열쇠40.jsonl` (열쇠) | 질문 종류별로 나눠 재기 · 되묻기 · 사람 라벨 화면 | `id` · `type` · `kind` · `media` · `note` + 필요할 때 `clarify` · `premise` · `trap_answer` · `evidence` · `scattered` |
 | `<장르>_지어낸답5.jsonl` (지어낸 답) | MARKER가 잡아야 할 가짜 오답 | "답" 형식 그대로, `botVersion: "marker-trap"` |
 
 - 시험지에 종류(`type`)를 안 넣는 이유: 채점기가 종류를 보고 판정을 맞추지 않게 하려고요. 종류별 숫자는 열쇠와 합쳐서 셉니다
@@ -78,9 +78,12 @@
 
     - 봇이 되물으면 MARKER는 가지 하나의 `userReply`를 한 번에 주고, **그 가지의** `gold_answer` · `goldFacts`로 채점해요. 어느 가지를 줄지는 m4에서 정해요 (기본: 첫 번째)
     - 봇이 되묻지 않고 경우를 나눠 답하면 시험지의 `gold_answer`(모든 경우를 적음)로 채점해요
+    - 가지의 `gold_source`(선택, 12/31): 가지마다 정답 문서가 다를 때 적어요 (예: 4세대 약관 · 5세대 약관). 없으면 시험지의 `gold_source`와 같은 문서예요
+  - `evidence`(선택, 12/31): 정답 근거 조각 목록 `[{ "source": "약관.pdf", "page": 5, "chunk": "ins23-p5-c1" }]`. 근거가 여러 쪽 · 여러 문서에 있을 때 모두 적어요. `trap`은 빈 목록이에요
+  - `scattered`(선택, 12/31): 답이 서로 다른 조항에 나뉜 문항이면 `true`, 아니면 칸을 빼요. 이런 문항만 따로 셀 때 써요
   - `trap_answer`: 지어낸 답이 있는 문항에만. `intendedVerdict`(MARKER가 내야 할 판정, 아래 "verdict 종류" 이름) · `trick`(어떻게 속였나)
 - 지어낸 답은 봇 답이 아니라 **MARKER 시험용**이에요. 봇 점수에 섞지 않고, `intendedVerdict`대로 판정했는지만 따로 세요
-- **DB 저장 ([009](../server/sql/009_exam_format_v2.sql))**: 시험지와 열쇠를 `id`로 합쳐 `marker.question` 한 줄에 넣어요. `gold_answer` → `expected_answer`, `goldFacts` → `gold_facts`, `gold_source` · `gold_pages` · `type` · `media` · `clarify`는 같은 이름 칸. `kind` · `note` · `premise` · `trap_answer`와 지어낸 답은 DB에 넣지 않아요
+- **DB 저장 ([009](../server/sql/009_exam_format_v2.sql))**: 시험지와 열쇠를 `id`로 합쳐 `marker.question` 한 줄에 넣어요. `gold_answer` → `expected_answer`, `goldFacts` → `gold_facts`, `gold_source` · `gold_pages` · `type` · `media` · `clarify`는 같은 이름 칸. `kind` · `note` · `premise` · `trap_answer` · `evidence` · `scattered`와 지어낸 답은 DB에 넣지 않아요
 
 ## 대화 · 되묻기 (③ 질문·대화가 만든다, m4부터, 12/9)
 
