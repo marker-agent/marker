@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from psycopg.rows import dict_row
 
+from server.report import MAIN_STAGE
+
 # 문항 = 질문 × attempt. 답(turn)이 없는 질문도 한 줄(attempt NULL)로 나온다.
 # 판정 · 문항 상태의 기준 턴은 대화의 첫 말(seq 1), answer는 대화의 마지막 봇 답이다
 # (되묻기가 있으면 채점한 답이 마지막 답이라서).
@@ -51,8 +53,10 @@ SELECT jr.id AS judge_run_id, jr.run_id, jr.marker_version, jr.status,
        jr.started_at, jr.finished_at,
        b.id AS bot_id, b.name AS bot_name, b.version AS bot_version,
        qs.id AS question_set_id, qs.name AS question_set_name, qs.project_id,
-       (SELECT sum(v.cost_usd) FROM marker.verdict v
-         WHERE v.judge_run_id = jr.id) AS cost_usd
+       (SELECT coalesce((jr.config ->> 'cost_usd')::numeric, sum(v.cost_usd))
+          FROM marker.verdict v
+         WHERE v.judge_run_id = jr.id) AS cost_usd,
+       (jr.config @> '{"agent": true}') AS agent
   FROM marker.judge_run jr
   JOIN marker.run r ON r.id = jr.run_id
   JOIN marker.bot b ON b.id = r.bot_id
@@ -129,14 +133,17 @@ def project_judge_runs(conn, project_id: int) -> list[dict]:
 
 
 def verdict_counts(conn, judge_run_ids: list[int]) -> list[dict]:
-    """채점마다 (판정 줄 있음, verdict)별 문항 수. report.count()에 넣는 재료."""
+    """채점마다 (판정 줄 있음, verdict, 확인 필요, 뺀 문항)별 본 시험 문항 수. report.count()에 넣는 재료."""
     if not judge_run_ids:
         return []
     cur = conn.cursor(row_factory=dict_row)
     return cur.execute(
         """
         SELECT jr.id AS judge_run_id, (v.id IS NOT NULL) AS has_verdict,
-               v.verdict, count(*) AS n
+               v.verdict,
+               coalesce((v.detail ->> 'needs_review')::boolean, false) AS review,
+               coalesce(v.detail ? 'excluded', false) AS excluded,
+               count(*) AS n
           FROM marker.judge_run jr
           JOIN marker.run r ON r.id = jr.run_id
           JOIN marker.question q ON q.question_set_id = r.question_set_id
@@ -144,7 +151,8 @@ def verdict_counts(conn, judge_run_ids: list[int]) -> list[dict]:
                  ON t.run_id = r.id AND t.question_id = q.id AND t.seq = 1
           LEFT JOIN marker.verdict v ON v.judge_run_id = jr.id AND v.turn_id = t.id
          WHERE jr.id = ANY(%s)
-         GROUP BY 1, 2, 3
+           AND coalesce(v.detail ->> 'stage', %s) = %s
+         GROUP BY 1, 2, 3, 4, 5
         """,
-        (judge_run_ids,),
+        (judge_run_ids, MAIN_STAGE, MAIN_STAGE),
     ).fetchall()

@@ -2,7 +2,7 @@
 
 - GET /api/judge-runs/{judgeRunId}/report → 요약 · 종류별 표 · 문항 전부 (틀린 것부터)
 - GET /api/judge-runs/{judgeRunId}/turns/{turnId} → 리포트 한 줄 + 대화 전체 · 봇 근거
-- GET /api/runs/{runId}/turns → 질문마다 상태 (지금은 끝난 뒤에만 채워짐)
+- GET /api/runs/{runId}/turns → 질문마다 상태 (에이전트 평가는 도는 동안에도 하나씩 늘어남)
 - GET /api/projects/{projectId}/judge-runs → 지난 채점 목록 (최근 것 먼저)
 - GET /api/compare?base=&target= → 두 채점 비교. 시험지가 다르면 409 different_question_set
 
@@ -139,7 +139,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
     out = []
     for h in heads:
         c = report.count(
-            (r["has_verdict"], r["verdict"], r["n"])
+            (r["has_verdict"], r["verdict"], r["n"], r["review"], r["excluded"])
             for r in rows
             if r["judge_run_id"] == h["judge_run_id"]
         )
@@ -152,6 +152,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
                 "botVersion": h["bot_version"],
                 "questionSetId": h["question_set_id"],
                 "questionSetName": h["question_set_name"],
+                "autoQuestionSet": h["agent"],
                 "markerVersion": h["marker_version"],
                 "status": h["status"],
                 "total": c["total"],
@@ -160,6 +161,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
                 "score": c["score"],
                 "wrong": c["wrong"],
                 "missed": c["missed"],
+                "needsReview": c["needsReview"],
                 "startedAt": report.iso(h["started_at"]),
             }
         )
