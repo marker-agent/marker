@@ -217,7 +217,7 @@ def how_it_ended(metrics: dict, saver: Saver) -> tuple[str, dict]:
     metrics.progress의 첫 줄이 본 시험이다. graded는 점수를 매긴 문항 수(봇 오류는 오답이라 들어가고
     채점 실패는 빠짐)라서, 수가 모자란 것만으로는 멈춘 것으로 보지 않고 why(멈춘 이유)를 본다.
     why 원문에는 비밀값이 섞일 수 있어 저장하지 않는다.
-    - 봇이 하나도 답하지 못함 · 예산이 아닌 이유로 멈춤 · 채점이 모두 실패함 → failed
+    - 봇이 하나도 답하지 못함 · 예산이 아닌 이유로 멈춤 · 봇이 한 답을 하나도 채점하지 못함 → failed
     - 그 밖에 덜 한 것(예산 · 감사 · 일부 채점 실패 · 못 한 단계)은 done이지만 incomplete에 남긴다.
       reason은 그중 앞의 것 하나다 (docs/api.md "진행 상태")
     """
@@ -234,7 +234,7 @@ def how_it_ended(metrics: dict, saver: Saver) -> tuple[str, dict]:
         reason = "budget_exceeded" if exam_short else "bot_no_answer"
         return "failed", {"fail_reason": reason}
     judge_failed = exam.count("judge_failed")
-    if judge_failed == len(exam):
+    if judge_failed and "judged" not in exam:  # 봇 오류만으로 0점처럼 보이지 않게
         return "failed", {"fail_reason": "judge_failed"}
 
     audit_skipped = any(

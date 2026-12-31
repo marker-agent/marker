@@ -218,6 +218,16 @@ def test_all_judge_failed_is_our_failure_not_the_bots(ours):
     assert (status, info["fail_reason"]) == ("failed", "judge_failed")
 
 
+@pytest.mark.parametrize(
+    "results", [[BOT_ERROR, OURS, CLASSIFY], [BOT_ERROR, BOT_ERROR, BOT_ERROR, OURS]]
+)
+def test_no_graded_answer_is_judge_failed_even_with_bot_errors(results):
+    """봇이 한 답을 하나도 채점하지 못했으면, 봇 오류만으로 0점인 done이 되지 않는다."""
+    status, info = ended(*results)
+    assert (status, info["fail_reason"]) == ("failed", "judge_failed")
+    assert "incomplete" not in info
+
+
 def test_all_bot_errors_is_bot_no_answer():
     # #364는 이때 본 시험의 why도 채워 보낸다
     for why in ("", "봇이 한 번도 답하지 못함 (주소 · 키 확인)"):
@@ -229,7 +239,7 @@ def test_all_bot_errors_is_bot_no_answer():
     "results, failed",
     [
         ([{}, OURS, CLASSIFY], 2),  # 일부만 채점 실패
-        ([BOT_ERROR, OURS], 1),  # 봇 오류는 오답이라 점수가 있다
+        ([BOT_ERROR, OURS, {}], 1),  # 하나라도 채점했으면 점수가 있다
         ([dict(review=True), OURS], 1),  # 분모는 0이지만 채점은 했다
     ],
 )
