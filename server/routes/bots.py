@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from server import bots_db, convert, engine, runs_db
 from server.db import get_pool
-from server.routes.runs import DB_TIMEOUT, db_down, error
+from server.routes.runs import DB_TIMEOUT, db_down, db_failed, error
 
 router = APIRouter(tags=["bots"])
 
@@ -168,12 +168,12 @@ def create_project(body: NewProject, pool: ConnectionPool | None = Depends(get_p
     if not name:
         return error(400, "invalid_request", "프로젝트 이름을 적어 주세요")
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             row = bots_db.create_project(conn, name)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if row is None:
         return error(409, "project_name_taken", "같은 이름의 프로젝트가 이미 있어요")
     return _project_out(row)
@@ -182,12 +182,12 @@ def create_project(body: NewProject, pool: ConnectionPool | None = Depends(get_p
 @router.get("/projects")
 def list_projects(pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             rows = bots_db.list_projects(conn)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return [_project_out(r) for r in rows]
 
 
@@ -230,14 +230,14 @@ def create_bot(
         )
 
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             if not bots_db.project_exists(conn, project_id):
                 return _no_project()
             row = bots_db.create_bot(conn, project_id, name, version, endpoint, config)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if row is None:
         return error(
             409,
@@ -250,14 +250,14 @@ def create_bot(
 @router.get("/projects/{project_id}/bots")
 def list_bots(project_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             if not bots_db.project_exists(conn, project_id):
                 return _no_project()
             rows = bots_db.list_bots(conn, project_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return [_bot_out(r) for r in rows]
 
 
@@ -283,12 +283,12 @@ def test_bot(
         DEFAULT_TEST_QUESTION
     )
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             row = runs_db.find_bot(conn, bot_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if row is None:
         return error(404, "bot_not_found", "봇을 찾지 못했어요")
     try:

@@ -66,6 +66,9 @@
 | `bot_bad_response` | 502 | 봇 답에서 `answerPath` 칸을 찾지 못함 |
 | `bot_not_found` · `question_set_not_found` · `run_not_found` · `project_not_found` | 404 | 그 id의 봇 · 시험지 · 평가 · 프로젝트가 없음 |
 | `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
+| `not_found` | 404 | 없는 주소를 부름 (없는 id는 위의 `…_not_found`) |
+| `method_not_allowed` | 405 | 그 주소에서 안 되는 방법으로 부름 (예: `GET`만 되는데 `POST`) |
+| `internal_error` | 500 | 서버 코드 문제 등 예상 못 한 에러 |
 | `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
 
 - 에러 `message`에는 접속 주소 · 키 · 에러 원문을 넣지 않아요 (#202 · #204).
