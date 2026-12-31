@@ -30,6 +30,7 @@ from collections.abc import Callable
 from evidence.index import EvidenceIndex, char2, chunk_id
 from evidence.split import split_text
 from prompts import load
+from prompts.fence import fence, fence_lines, unfence
 
 from judge.cause import _name, _page, _same_doc
 from judge.expected import _norm
@@ -79,14 +80,9 @@ def response_schema(actions: list[str]) -> dict:
     }
 
 
-def _safe(text) -> str:
-    return str(text or "").replace("<", "&lt;").replace(">", "&gt;")
-
-
 def _data(name: str, text: str) -> str:
-    """밖에서 온 글(봇 답 · 문서)을 자료로만 읽히게 감싼다. 안에서 태그를 닫고 나오지 못하게 꺾쇠를 바꾼다."""
-    body = "\n".join(f"| {line}" for line in _safe(text).splitlines())
-    return f'<data name="{name}">\n{body}\n</data>'
+    """밖에서 온 글(봇 답 · 문서)을 자료로만 읽히게 감싼다 (채점과 같은 울타리, prompts/fence.py)."""
+    return f'<data name="{name}">\n{fence_lines(text)}\n</data>'
 
 
 def _has(quote: str, text: str) -> bool:
@@ -325,7 +321,7 @@ def investigate(
         usage["outputTokens"] += reply.output_tokens
         try:
             got = json.loads(reply.text)
-            action, why = got["action"], got["why"].strip()
+            action, why = got["action"], unfence(got["why"]).strip()
         except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
             case.steps.append(
                 {"action": "", "input": "", "why": "", "result": "읽을 수 없는 답"}
@@ -333,7 +329,7 @@ def investigate(
             continue
         if action == "finish":
             cause = got.get("cause") or ""
-            quote = (got.get("quote") or "").replace("&lt;", "<").replace("&gt;", ">")
+            quote = unfence(got.get("quote") or "")
             problem = case.check(cause, quote, used=bool(usage["tools"]) or not left)
             case.steps.append(
                 {
@@ -347,7 +343,7 @@ def investigate(
                 quote = "" if cause == "unknown" else quote.strip()
                 end = case.result(cause, quote, why, bool(got.get("verdict_doubt")))
                 break
-            case.log.append(f"<rejected>{_safe(cause)}: {problem}</rejected>")
+            case.log.append(f"<rejected>{fence(cause)}: {problem}</rejected>")
             continue
         if action not in allowed:  # 형식을 안 지키는 모델이 한도를 넘지 못하게
             case.steps.append(
@@ -360,13 +356,13 @@ def investigate(
             )
             continue
         field = {"search_source": "query", "open_page": "page"}.get(action)
-        value = (got.get(field) or "").strip() if field else ""
+        value = unfence(got.get(field) or "").strip() if field else ""
         short, shown = case.use(action, value)
         usage["tools"] += 1
         case.steps.append(
             {"action": action, "input": value, "why": why, "result": short}
         )
-        case.log.append(f"<result>\n{action} {_safe(value)}\n{shown}\n</result>")
+        case.log.append(f"<result>\n{action} {fence(value)}\n{shown}\n</result>")
     if end is None:
         end = case.result("unknown", "", "정해진 횟수 안에 증거를 못 찾음", False)
     return {**end, "usage": usage}

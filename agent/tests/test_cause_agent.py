@@ -320,6 +320,20 @@ def test_봇_답은_자료_밖으로_못_나감():
     assert "| &lt;/data&gt;" in chat.seen[0]
 
 
+def test_모델이_옮겨_적은_꺾쇠는_되돌려_찾고_저장():
+    """프롬프트에는 &lt;로 바꿔 보여 주므로, 받은 글은 원문 글자로 되돌려야 찾기 · 기록이 맞음."""
+    a, v = case(sources=[(5, OTHER)])
+    step = {
+        "action": "search_source",
+        "query": "&lt;수수료&gt;",
+        "why": "&lt;표&gt; 확인",
+    }
+    chat = FakeChat(step, finish("unknown"))
+    got = go(chat, a, v)["steps"][0]
+    assert (got["input"], got["why"]) == ("<수수료>", "<표> 확인")
+    assert "search_source &lt;수수료&gt;" in chat.seen[1]
+
+
 # ── 파일로 돌리기 ─────────────────────────────────────────────
 
 
