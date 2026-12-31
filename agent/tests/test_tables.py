@@ -177,6 +177,9 @@ def test_e2e_wrong_cell_goes_to_human_and_report_names_bad_table(fake_bot, tmp_p
     st = r.regression(RunState("reg-t", "regression", r.bot, Budget(3, 0, 5.0)), suite)
     got = [i.verdict for i in st.items]
     assert [g["decision"] for g in got] == ["확인 필요", "확인 필요", "맞음"]
+    # 같은 답을 다시 채점(regrade)해도 표 확인을 거쳐 같은 결론이어야 함 (#364 리뷰)
+    again = r.regrade(store.load("reg-t"), RunState("re", "regrade", r.bot, st.budget))
+    assert [i.verdict["decision"] for i in again.items] == [g["decision"] for g in got]
     assert "'5년' 행의 값" in review_reasons(got[0])[-1]
     assert "원본 표가 이상함" in review_reasons(got[1])[-1]
 

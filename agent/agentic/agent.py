@@ -34,7 +34,7 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from prompts.fence import fence
 
-from agentic import dialogue, intent, jevgrade, tables
+from agentic import dialogue, intent, jevgrade, metrics, tables
 from agentic.harness import Harness, page_block
 from agentic.llm import BudgetExceeded, Meter, Stopped
 from agentic.personas import normalize, pick
@@ -329,6 +329,7 @@ class Runner:
             for d in old.get("items", []):
                 item = _item_from(d)
                 item.verdict, item.error = {}, d.get("error", "")
+                item.bot_failed = metrics.bot_failed(d)  # 예전 실행엔 이 칸이 없음
                 if not item.clarified:
                     item.clarified = _clarified_from_turns(item.turns)
                 if not item.clarify_count:
@@ -339,8 +340,11 @@ class Runner:
                 elif (d.get("verdict") or {}).get("cause") == "되묻기만 계속함":
                     item.verdict = d["verdict"]  # 대화에서 정해진 판정 (채점기 안 거침)
                 else:
-                    item.verdict = self._with_dialogue(
-                        item, self._grade(st, item, item.clarified or None)
+                    item.verdict = self._with_tables(
+                        item,
+                        self._with_dialogue(
+                            item, self._grade(st, item, item.clarified or None)
+                        ),
                     )
                 st.items.append(item)
                 self.update_findings(st, item)

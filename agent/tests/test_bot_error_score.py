@@ -100,3 +100,16 @@ def test_report_lists_what_a_person_should_check():
     assert "partial" not in report_html._plain("A · B 엇갈림 (A partial · B grounded)")
     none = [_item("Q001", "grounded")]
     assert "사람이 확인할 문항" not in report_html.render(metrics.compute(none), none)
+
+
+def test_regrade_of_an_old_run_keeps_whose_failure_it_was(fake_bot, tmp_path):
+    """예전 실행에는 bot_failed 칸이 없음: 답이 없으면 봇 쪽, 답이 있으면 MARKER 쪽."""
+    from agentic.state import Budget, RunState, Store
+    from test_agentic import FakeChat, handlers, runner_for
+
+    old = {"items": [_item("Q001", "", **BOT), _item("Q002", "", **OURS)]}
+    for it in old["items"]:
+        del it["bot_failed"]
+    r = runner_for(FakeChat(handlers()), Store(tmp_path / "runs"), [])
+    st = r.regrade(old, RunState("re", "regrade", {}, Budget(2, 0, 1.0)))
+    assert [i.bot_failed for i in st.items] == [True, False]
