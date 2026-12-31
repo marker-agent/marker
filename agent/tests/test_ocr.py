@@ -168,4 +168,29 @@ def test_read_pdf_reads_only_flagged_pages_of_a_real_pdf():
         p["page"] for p in pages if p["scan"]["needs_ocr"] or p["scan"]["image_rich"]
     ]
     assert flagged and [p["page"] for p in pages if "ocr" in p] == flagged
-    assert all(p["text"].endswith("가짜 VLM") for p in pages if "ocr" in p)
+    # 2쪽은 글자도 그림도 없는 빈 쪽이라 표시만 되고 엔진에는 안 보냄
+    blank = [p["page"] for p in pages if (p.get("ocr") or {}).get("blank")]
+    assert blank == [2] and flagged != blank
+    assert all(
+        p["text"].endswith("가짜 VLM") == (p["page"] not in blank)
+        for p in pages
+        if "ocr" in p
+    )
+
+
+@pytest.mark.skipif(not HAS_OCR, reason="OCR 선택 설치(--extra ocr)가 없음")
+def test_blank_page_is_not_sent_to_any_engine(tmp_path):
+    """빈 쪽을 VLM에 보내면 "글자가 보이지 않습니다…"라는 말이 원문이 됨 (12/31 서버 테스트에서 발견)."""
+    from pypdf import PdfWriter
+
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    w.write(tmp_path / "blank.pdf")
+    asked = []
+    pages = read_pdf(
+        tmp_path / "blank.pdf",
+        engine="pypdf",
+        ocr="vlm",
+        ocr_readers={"vlm": lambda png: asked.append(png) or "글자가 안 보입니다"},
+    )
+    assert asked == [] and pages[0]["text"].strip() == "" and pages[0]["ocr"]["blank"]

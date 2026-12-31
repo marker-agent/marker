@@ -70,7 +70,7 @@ def needs_reading(page: dict) -> bool:
 
 
 def render_png(path: str | Path, page: int, dpi: int = DPI) -> bytes:
-    """쪽(1부터)을 PNG로. pypdfium2 (선택 설치 ocr)."""
+    """쪽(1부터)을 PNG로. 한 색뿐인 빈 쪽은 b"" (읽을 것이 없음). pypdfium2 (선택 설치 ocr)."""
     import pypdfium2 as pdfium
 
     doc = pdfium.PdfDocument(str(path))
@@ -78,6 +78,8 @@ def render_png(path: str | Path, page: int, dpi: int = DPI) -> bytes:
         img = doc[page - 1].render(scale=dpi / 72).to_pil()
     finally:
         doc.close()
+    if all(low == high for low, high in img.convert("RGB").getextrema()):
+        return b""
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
@@ -174,6 +176,11 @@ def add_page_text(
             png = render(path, pg["page"])
         except Exception as e:
             pg["ocr"] = {"mode": mode, "error": f"{type(e).__name__}: {e}"[:200]}
+            out.append(pg)
+            continue
+        if not png:
+            # 빈 쪽을 VLM에 보내면 "글자가 보이지 않습니다…"라고 답하고, 그 말이 원문으로 들어감 (12/31)
+            pg["ocr"] = {"mode": mode, "blank": True}
             out.append(pg)
             continue
         for eng in engines:
