@@ -286,3 +286,76 @@ def test_compare_by_type_wrong_includes_missed():
             "targetWrong": 0,
         },
     ]
+
+
+# ---------- 에이전트 평가: 확인 필요 · 뺀 문항 · 단계 ----------
+
+
+def agent_item(code, verdict="grounded", stage="regression", **detail):
+    return item(code, verdict, detail={"stage": stage, "needs_review": False, **detail})
+
+
+def test_only_main_exam_counts_and_review_excluded_leave_denominator():
+    items = [
+        agent_item("Q1"),
+        agent_item("Q2", "contradiction"),
+        agent_item("Q3", needs_review=True),
+        agent_item("Q4", "contradiction", excluded="정답이 달라요"),
+        agent_item("Q5", needs_review=True, excluded=""),  # 이유가 비어도 뺀 것
+        agent_item("R1", "contradiction", stage="robust"),
+        agent_item("S1", "missed", stage="explore"),
+    ]
+    c = report.count_items(items)
+    assert (c["judged"], c["correct"], c["wrong"], c["missed"]) == (2, 1, 1, 0)
+    assert c["correctRate"] == 0.5
+    assert (c["needsReview"], c["excluded"], c["total"]) == (1, 2, 5)
+    assert report.by_type(items)[0]["total"] == 5
+
+
+def test_review_and_excluded_turns_have_no_grade():
+    rows = report.report_turns(
+        [
+            agent_item("Q1"),
+            agent_item("Q2", needs_review=True),
+            agent_item("Q3", excluded="정답이 달라요"),
+            agent_item("Q4", "partial"),
+            agent_item("R1", "missed", stage="robust"),
+        ]
+    )
+    assert [(r["questionId"], r["state"], r["grade"]) for r in rows] == [
+        ("R1", "judged", "missed"),
+        ("Q4", "judged", "partial"),
+        ("Q2", "needs_review", None),
+        ("Q1", "judged", "correct"),
+        ("Q3", "excluded", None),
+    ]
+    assert rows[0]["stage"] == "robust"
+    assert rows[4]["excludedReason"] == "정답이 달라요"
+
+
+def test_evidence_uses_quote_when_no_chunk():
+    quote = {"documentId": 1, "filename": "약관.pdf", "page": 9, "quote": "90일 이내"}
+    row = report.report_turn(agent_item("Q1", evidence=[quote]))
+    assert row["evidenceList"] == [quote]
+    assert row["evidence"] == {
+        "chunkId": None,
+        "documentId": 1,
+        "filename": "약관.pdf",
+        "page": 9,
+        "text": "90일 이내",
+    }
+
+
+def test_question_set_run_has_empty_agent_fields():
+    row = report.run_turn(item(), "done")
+    assert row["evidenceList"] == [] and row["needsReview"] is False
+    assert row["stage"] is row["excludedReason"] is row["cause"] is None
+
+
+def test_bot_error_counts_as_wrong():
+    """봇이 답하지 못한 문항도 분모에 들어가고 오답으로 센다 (오너 결정). 표시는 flags의 no_answer."""
+    error = item("q2", "missed", answer=None, flags=["no_answer"])
+    c = report.count_items([item("q1"), error])
+    assert (c["judged"], c["correct"], c["missed"]) == (2, 1, 1)
+    assert (c["correctRate"], c["wrongRate"]) == (0.5, 0.5)
+    assert report.run_turn(error, "done")["flags"] == ["no_answer"]
