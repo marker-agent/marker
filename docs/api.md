@@ -349,7 +349,7 @@
 | `results_not_saved` | 결과 일부를 DB에 저장하지 못함 |
 | `worker_killed` · `stale_running` | 작업자가 중간에 죽음 · 2시간 40분이 지나도 안 끝남 |
 | `bot_no_answer` | 본 시험에서 봇이 하나도 답하지 못함 |
-| `judge_failed` | 봇은 답했지만 MARKER가 본 시험을 한 문항도 채점하지 못함 |
+| `judge_failed` | 본 시험에서 봇이 한 답을 MARKER가 하나도 채점하지 못함. 봇 오류가 섞여 있어도 같아요 |
 | `stopped_midway` | 본 시험이 중간에 멈춤 |
 | `budget_exceeded` | 본 시험의 첫 문항을 끝내기 전에 예산이 떨어짐 |
 | `file_missing` | 올린 문서의 원본이 서버에 없음 |
