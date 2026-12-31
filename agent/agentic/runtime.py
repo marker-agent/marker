@@ -1111,6 +1111,17 @@ class Runtime:
                         pages,
                         Metered(strong, m, "audit"),
                     )
+                # 답이 비면 에러 없이 지나가서 따로 적음
+                if miss := len(au["unanswered"]):
+                    n = len(au["checked"])
+                    stages.append(
+                        {
+                            "stage": "감사",
+                            "planned": n + miss,
+                            "graded": n or None,  # 하나도 못 했으면 '못 함'
+                            "why": f"{miss}문항은 다시 푼 답이 비어 있음",
+                        }
+                    )
             dump("audit.json", au)
             progress.excluded(au["invalid"])
             log(

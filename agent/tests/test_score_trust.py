@@ -92,6 +92,26 @@ def test_audit_failure_still_writes_the_report(fake_bot, tmp_path, monkeypatch):
     assert "감사: 못 함" in html and m["accuracy"]["overall"]["n"] == 4
 
 
+def test_empty_audit_answers_are_not_a_finished_audit(fake_bot, tmp_path, monkeypatch):
+    """다시 푼 답이 비어도 에러는 안 남 → 감사를 다 한 것처럼 보이지 않게 progress에 남김 (#379 리뷰)."""
+    for d in ("none", "some", "all"):
+        (tmp_path / d).mkdir()
+
+    def go(d, answers):
+        strong = FakeChat(handlers() | {"recheck": lambda _: {"items": answers}})
+        m, html = _cycle(fake_bot, tmp_path / d, monkeypatch, strong, audit_on=True)
+        return [p for p in m["progress"] if p["stage"] == "감사"], html
+
+    [row], html = go("none", [])
+    assert row["graded"] is None and row["why"]  # 서버는 이 모양을 '못 한 단계'로 읽음
+    assert "감사: 못 함" in html
+    [row], html = go("some", [_rc(1, "14일입니다.")])
+    assert (row["planned"], row["graded"]) == (4, 1) and row["why"]
+    assert "감사: 계획 4문항 중 1문항만 다시 풀어 봄" in html
+    rows, html = go("all", [_rc(n, "14일입니다.") for n in range(1, 5)])
+    assert rows == [] and "끝까지 못 한 단계" not in html
+
+
 @pytest.mark.parametrize("error", ["예산", "오류"])
 def test_robust_failure_still_writes_the_report(fake_bot, tmp_path, monkeypatch, error):
     from agentic import robust

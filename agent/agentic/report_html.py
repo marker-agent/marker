@@ -198,7 +198,8 @@ def _unfinished(stages: list[dict] | None) -> str:
         if g is None:
             line = "못 함"
         elif n is not None and g < n:
-            line = f"계획 {n}문항 중 {g}문항만 채점"
+            did = "다시 풀어 봄" if p["stage"] == "감사" else "채점"
+            line = f"계획 {n}문항 중 {g}문항만 {did}"
         elif why:
             line = f"{g}문항까지 하고 멈춤"
         else:
