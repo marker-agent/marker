@@ -337,19 +337,24 @@
 - `needsReview`(확인 필요) · `excluded`(점수에서 뺌): 본 시험에서 센 수예요. 둘 다 정답률의 분모에 들어가지 않아요.
 - `costUsd`: MARKER가 쓴 돈이에요. 에이전트 평가는 질문이 끝날 때마다 늘어나고, 멈추거나 실패해도 그때까지 쓴 돈이 남아요. 첫 질문이 끝나기 전에는 `null`이에요.
 - `failReason`: `failed`인 이유예요 (아래 표). `stopReason`: `stopped`인 이유예요. `user`(사용자가 멈춤) · `time_limit`(2시간이 지나 스스로 멈춤).
-- `incomplete`: `done`이지만 덜 끝낸 이유예요. 예: `{ "reason": "budget_exceeded", "planned": 26, "graded": 12, "auditSkipped": true }`. `planned` · `graded`는 본 시험의 수예요.
+- `incomplete`: `done`이지만 덜 끝낸 이유예요. 예: `{ "reason": "budget_exceeded", "planned": 26, "graded": 12, "auditSkipped": true, "judgeFailed": 0, "skippedStages": ["audit"] }`. `planned` · `graded`는 본 시험의 수예요. 이유가 여럿이면 `reason`은 아래에서 먼저 나온 것 하나이고, 나머지는 다른 칸으로 알 수 있어요.
   - `budget_exceeded`: 본 시험을 하다가 예산이 떨어졌어요. 화면은 "예산이 떨어져 26개 중 12개만 채점했어요"처럼 보여 줘요.
   - `audit_budget_exceeded`: 본 시험은 끝났지만, 정답이 맞는지 다시 풀어 보는 단계를 예산이 없어 못 했어요. 잘못된 문항이 점수에서 안 빠졌을 수 있어요.
-  - `auditSkipped`: 다시 풀어 보는 단계를 예산 때문에 못 했는지예요. 두 이유가 겹치면 `reason`은 `budget_exceeded`이고 이 값이 `true`예요.
+  - `judge_failed`: MARKER가 채점하지 못한 본 시험 문항이 있어요. 그 문항은 점수에서 빠져요.
+  - `stage_skipped`: 본 시험 뒤에 못 한 단계가 있어요.
+  - `auditSkipped`: 다시 풀어 보는 단계를 예산 때문에 못 했는지예요. 두 이유가 겹치면 `reason`은 `budget_exceeded`이고 이 값이 `true`예요. 예산이 아닌 이유로 못 했으면 `false`이고 `skippedStages`에만 나와요.
+  - `judgeFailed`: 채점하지 못한 본 시험 문항 수예요. 리포트 `summary.judgeFailed`와 같은 수예요.
+  - `skippedStages`: 아예 못 한 단계예요. `robust`(말 바꾸기 등) · `followup`(추가 질문) · `explore`(탐색) · `audit`(정답 다시 풀기). 일부라도 한 단계는 넣지 않아요. 앞의 셋은 정답률에 영향이 없어요.
 - `saveFailed`: 끝까지 저장하지 못한 결과의 수예요. 1 이상이면 `failed`이고 이유는 `results_not_saved`예요. 저장된 결과는 그대로 볼 수 있어요.
 
 | `failReason` | 뜻 |
 | --- | --- |
 | `results_not_saved` | 결과 일부를 DB에 저장하지 못함 |
 | `worker_killed` · `stale_running` | 작업자가 중간에 죽음 · 2시간 40분이 지나도 안 끝남 |
-| `bot_no_answer` | 봇이 하나도 답하지 못함 |
+| `bot_no_answer` | 본 시험에서 봇이 하나도 답하지 못함 |
+| `judge_failed` | 본 시험에서 봇이 한 답을 MARKER가 하나도 채점하지 못함. 봇 오류가 섞여 있어도 같아요 |
 | `stopped_midway` | 본 시험이 중간에 멈춤 |
-| `budget_exceeded` | 문제를 내다가 예산이 떨어짐 (본 시험 전) |
+| `budget_exceeded` | 본 시험의 첫 문항을 끝내기 전에 예산이 떨어짐 |
 | `file_missing` | 올린 문서의 원본이 서버에 없음 |
 | `bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` | 위 에러 표와 같음 |
 | `error: 종류` | 그 밖의 에러 (종류 이름만) |

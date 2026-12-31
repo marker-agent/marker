@@ -20,7 +20,8 @@ def result(
 ):
     text = text or f"{qid} 질문이에요?"
     flags = ["judge_failed"] if verdict is None else []
-    if answer.get("answer", "") is None:  # 봇 오류: 에이전트가 이렇게 보낸다
+    # 봇 오류: 에이전트가 이렇게 보낸다. 답이 비어도 verdict=None이면 MARKER가 채점을 못 한 것
+    if answer.get("answer", "") is None and verdict is not None:
         verdict, flags = "missed", ["no_answer"]
     evidence = []
     if quote:
@@ -113,9 +114,14 @@ CLARIFY_TURNS = [
 ]
 
 
-def metrics(why="", planned=3, graded=3, cost=0.42, audit=""):
-    """audit: 감사를 못 한 이유 (했으면 progress에 줄이 없다)."""
+def metrics(why="", planned=3, graded=3, cost=0.42, audit="", later=()):
+    """audit: 감사를 못 한 이유 (했으면 progress에 줄이 없다).
+    later: 본 시험 뒤 단계의 progress 줄들 (stage, planned, graded, why)."""
     stages = [{"stage": "본 시험", "planned": planned, "graded": graded, "why": why}]
+    stages += [
+        dict(zip(("stage", "planned", "graded", "why"), row, strict=True))
+        for row in later
+    ]
     if audit:
         stages.append({"stage": "감사", "planned": None, "graded": None, "why": audit})
     return {

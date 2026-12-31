@@ -304,6 +304,27 @@ def test_bot_error_counts_as_wrong(world, tmp_path):
     assert [t["flags"] for t in turns] == [[], ["no_answer"]]
 
 
+def test_incomplete_reasons_reach_the_api(world, tmp_path):
+    """일부 채점 실패 · 못 한 단계가 API로 나오고, 개수는 리포트와 같다."""
+    d = f"doc{world.doc}"
+    run_id, judge_run_id = start(world)
+    events = [result("Q001", doc=d), result("Q002", None, doc=d, done=2)]
+    end = metrics(planned=2, graded=1, later=[("탐색", None, None, "KeyError: 비밀")])
+    assert work(run_id, fake_agent(events, end=end), tmp_path) == "done"
+    r = world.api.get(f"/api/runs/{run_id}")
+    assert r.json()["incomplete"] == {
+        "reason": "judge_failed",
+        "planned": 2,
+        "graded": 1,
+        "auditSkipped": False,
+        "judgeFailed": 1,
+        "skippedStages": ["explore"],
+    }
+    assert "비밀" not in r.text
+    s = world.api.get(f"/api/judge-runs/{judge_run_id}/report").json()["summary"]
+    assert (s["judged"], s["judgeFailed"], s["correctRate"]) == (1, 1, 1.0)
+
+
 def test_bad_result_is_reported_and_rolled_back(world, tmp_path, monkeypatch):
     """DB가 거절하는 결과 하나: 질문만 남지 않고 통째로 되돌리고, 평가에 저장 못 한 수를 남긴다."""
     monkeypatch.setattr(live, "FINAL_RETRY_SEC", (0,))

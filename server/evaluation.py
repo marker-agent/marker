@@ -201,7 +201,7 @@ def evaluate_agent(
             live.place_documents(job.documents, docs)
             metrics = agent(bot, docs, Path(d), saver, should_stop)
         cost = (metrics.get("cost") or {}).get("total")
-        status, info = live.how_it_ended(metrics, saver.answered)
+        status, info = live.how_it_ended(metrics, saver)
     except Exception as e:
         cost = getattr(e, "cost_usd", None)  # 에이전트가 그때까지 쓴 돈을 적어 줌
         # agentic.llm.CycleStopped: should_stop이 True라 멈춤 (서버는 에이전트를 미리 안 읽음)
