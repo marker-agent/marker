@@ -1,6 +1,6 @@
 // B. 실시간 테스트 (주소 /runs/3): 질문이 하나씩 채점되는 모습
 // "같은 질문으로 다시 검사"로 왔으면(?base=지난 채점 번호) 끝난 뒤 비교 화면으로 넘어가요.
-// 남은 시간과 멈추기는 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
+// 남은 시간은 서버에 아직 없어서 보여 주지 않아요 (docs/api.md "진행 상태").
 import PageHead from "@/components/PageHead";
 import { PageLink } from "@/components/PageSwap";
 import { getJudgeRuns, getRun, getRunTurns, type Grade, type RunTurn } from "@/lib/api";
@@ -12,6 +12,7 @@ import GoTo from "@/components/GoTo";
 import GradeChip from "@/components/GradeChip";
 import RestartExample from "@/components/RestartExample";
 import RunStatusLabel from "@/components/RunStatus";
+import StopRun from "@/components/StopRun";
 import Working from "@/components/Working";
 import ui from "@/components/ui.module.css";
 import styles from "./page.module.css";
@@ -26,7 +27,7 @@ export const metadata = { title: "실시간 테스트 · MARKER" };
 export default async function RunPage({ params, searchParams }) {
   const base = Number((await searchParams).base);
   const runId = Number((await params).runId);
-  const [run, turns, runs] = await Promise.all([
+  const [run, early, runs] = await Promise.all([
     orNotFound(getRun(runId)),
     orNotFound(getRunTurns(runId)),
     getJudgeRuns(),
@@ -34,6 +35,13 @@ export default async function RunPage({ params, searchParams }) {
   const info = runs.find((r) => r.runId === runId);
 
   const active = run.status === "queued" || run.status === "running";
+  // 같이 받는 사이에 끝났으면 목록이 끝나기 전 것일 수 있어요. 끝난 뒤에는 새로 고치지 않으니 다시 받아요
+  const turns = active ? early : await orNotFound(getRunTurns(runId));
+  const stopping = active && run.stopRequested;
+  // 올린 시험지로 하는 검사는 시작하기 전(queued)에만 멈출 수 있어요 (api.md "멈추기")
+  const canStop =
+    active && (run.status === "queued" || info?.autoQuestionSet || (EXAMPLE && runId >= 1000));
+  const hasReport = run.status === "done" || (run.status === "stopped" && run.judged > 0);
   const finished = turns.filter(isFinished);
   const current = turns.find((turn) => turn.state === "judging");
   const previous = active ? finished.findLast((turn) => turn.answer) : undefined; // 바로 앞 대화
@@ -49,7 +57,8 @@ export default async function RunPage({ params, searchParams }) {
         <GoTo href={`/compare?base=${base}&target=${run.judgeRunId}`} />
       )}
       <PageHead title={info ? `${info.botName} ${info.botVersion} 실시간 테스트` : "실시간 테스트"}>
-        {run.status === "done" && (
+        {canStop && !stopping && <StopRun runId={runId} />}
+        {hasReport && (
           <PageLink href={`/reports/${run.judgeRunId}`} className={ui.go}>
             리포트 보기 →
           </PageLink>
@@ -58,7 +67,7 @@ export default async function RunPage({ params, searchParams }) {
 
       <div className={ui.sum}>
         <div>
-          <RunStatusLabel status={run.status} />
+          {stopping ? <Working>멈추는 중</Working> : <RunStatusLabel status={run.status} />}
         </div>
         <div>
           <b>{run.judged}</b> / {run.total} 채점
@@ -89,13 +98,22 @@ export default async function RunPage({ params, searchParams }) {
         )}
       </div>
 
-      {active && run.judged === 0 && (
+      {active && !stopping && run.judged === 0 && (
         <p className={ui.note}>
           지금은 검사가 다 끝나야 결과가 한꺼번에 나와요. 이 화면을 켜 두면 알아서 바뀌어요.
         </p>
       )}
       {run.status === "failed" && (
-        <p className={ui.note}>검사가 중간에 멈췄어요. 봇이 켜져 있는지 확인해 주세요.</p>
+        <p className={ui.note}>검사를 끝내지 못했어요. 봇이 켜져 있는지 확인해 주세요.</p>
+      )}
+      {stopping && <p className={ui.note}>하던 질문까지만 끝내고 멈출게요.</p>}
+      {run.status === "stopped" && (
+        <p className={ui.note}>
+          {run.stopReason === "time_limit" ? "2시간이 지나서 검사를 멈췄어요." : "검사를 멈췄어요."}{" "}
+          {run.judged > 0
+            ? "그때까지 채점한 질문은 리포트에서 볼 수 있어요."
+            : "채점한 질문이 없어서 리포트는 없어요."}
+        </p>
       )}
 
       <div className={styles.grid}>
@@ -173,7 +191,7 @@ export default async function RunPage({ params, searchParams }) {
                 {turns.map((turn) => (
                   <tr key={`${turn.questionId}-${turn.attempt}`}>
                     <td className={styles.question} title={turn.question}>
-                      {run.status === "done" && turn.turnId !== null ? (
+                      {hasReport && turn.turnId !== null ? (
                         <PageLink href={`/reports/${run.judgeRunId}/turns/${turn.turnId}`}>
                           {turn.question}
                         </PageLink>

@@ -17,6 +17,7 @@ import type {
   Run,
   RunTurn,
   StartedRun,
+  StoppedRun,
   TurnDetail,
 } from "./types";
 import { PROJECT_ID } from "./project";
@@ -106,6 +107,10 @@ export const exampleRun = (_again?: number): number | null => null;
 
 export function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
   return request("/runs", post({ botId, questionSetId }));
+}
+
+export function stopRun(runId: number): Promise<StoppedRun> {
+  return request(`/runs/${runId}/stop`, { method: "POST" });
 }
 
 // ── 질문 확인: 서버 API가 합의 전이라 부르지 않고 "준비 중"(not_built)으로 답해요 ──

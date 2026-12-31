@@ -11,7 +11,7 @@ export const metadata = { title: "새 검사 · MARKER" };
 export default async function CheckPage({ searchParams }) {
   const [query, runs, bots] = await Promise.all([searchParams, getJudgeRuns(), getBots()]);
   const last = newestFirst(runs)
-    .filter((run) => run.status === "done")
+    .filter((run) => run.status === "done" && !run.autoQuestionSet)
     .filter((run, i, all) => all.findIndex((r) => r.botId === run.botId) === i)
     .map(({ botId, questionSetId, judgeRunId }) => ({ botId, questionSetId, judgeRunId }));
 

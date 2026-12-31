@@ -6,7 +6,7 @@ import ui from "./ui.module.css";
 
 export default function RunStatusLabel({ status }: { status: RunStatus }) {
   if (status === "running") return <Working>검사 중</Working>;
-  return { queued: "기다리는 중", done: "끝남", failed: "멈췄어요" }[status];
+  return { queued: "기다리는 중", done: "끝남", failed: "실패", stopped: "멈춤" }[status];
 }
 
 export function RunLink({ run }: { run: JudgeRun }) {

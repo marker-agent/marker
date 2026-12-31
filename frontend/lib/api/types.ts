@@ -62,7 +62,7 @@ export type TypeRow = {
 };
 
 export type Evidence = {
-  chunkId: string;
+  chunkId: string | null; // 문장이 조각 둘에 걸치면 null
   documentId: number;
   filename: string;
   page: number;
@@ -120,7 +120,11 @@ export type TurnDetail = ReportTurn & {
 
 // ── B. 진행  GET /api/runs/{runId} · /turns ──
 
-export type RunStatus = "queued" | "running" | "done" | "failed";
+/** 오래 걸리는 일(문서 읽기 · 질문 만들기 · 검사)의 상태 */
+export type JobStatus = "queued" | "running" | "done" | "failed";
+
+/** 검사에는 stopped(멈춤)도 있어요 */
+export type RunStatus = JobStatus | "stopped";
 
 export type Run = {
   runId: number;
@@ -131,7 +135,14 @@ export type Run = {
   judged: number;
   startedAt: string;
   finishedAt: string | null;
+  /** 멈춘 까닭: 사용자가 멈춤 · 2시간이 지나 스스로 멈춤. stopped가 아니면 null */
+  stopReason: "user" | "time_limit" | null;
+  /** 멈추기를 눌렀는데 하던 질문을 끝내는 중이면 status는 running, 이 값은 true예요 */
+  stopRequested: boolean;
 };
+
+/** 멈추기  POST /api/runs/{runId}/stop */
+export type StoppedRun = { runId: number; status: RunStatus; stopRequested: boolean };
 
 /** 질문마다 지금 상태. 지금 서버는 끝날 때 한꺼번에 저장해서, 도는 동안에는 모두 waiting이에요 */
 export type RunTurn = {
@@ -159,6 +170,8 @@ export type JudgeRun = {
   botVersion: string;
   questionSetId: number;
   questionSetName: string;
+  /** 검사하면서 질문을 만든 것. 이 시험지로 다시 검사할 수 없어서 고르는 목록에서 빼요 */
+  autoQuestionSet: boolean;
   status: RunStatus;
   total: number;
   judged: number;
@@ -193,7 +206,7 @@ export type DocumentRow = {
   documentId: number;
   filename: string;
   pages: number | null; // 글자를 읽는 중이면 null
-  status: RunStatus;
+  status: JobStatus;
 };
 
 // ── 시험지  GET /api/question-sets/{id}/questions (서버 PR 올라감) ──
@@ -279,7 +292,7 @@ export type DraftQuestion = {
 export type QuestionDraft = {
   draftId: number;
   botId: number;
-  status: RunStatus;
+  status: JobStatus;
   questions: DraftQuestion[];
   spares: DraftQuestion[]; // "다른 질문으로"를 누르면 쓰는 예비 질문
 };

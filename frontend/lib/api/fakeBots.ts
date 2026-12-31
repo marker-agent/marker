@@ -59,6 +59,13 @@ export function setMany(on: boolean) {
   document.cookie = `${MANY}=${on ? 1 : 0}; path=/; SameSite=Lax`;
 }
 
+/** 멈춘 예시 검사: [검사 번호, 끝까지 채점한 질문 수]. 멈추기를 누르면 하던 질문까지만 해요 */
+const STOPS = "fake-stops";
+export const savedStops = async () => parse<[number, number]>(await readCookie(STOPS));
+export function saveStops(rows: [number, number][]) {
+  document.cookie = `${STOPS}=${encodeURIComponent(JSON.stringify(rows.slice(0, 20)))}; path=/; SameSite=Lax`;
+}
+
 export function saveBots(bots: AddedBot[]) {
   document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(bots))}; path=/; SameSite=Lax`;
 }

@@ -1,6 +1,14 @@
 // 가짜 API. client.ts와 함수 이름 · 모양을 똑같이 맞춰요.
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
-import { addedBots, addedInfo, isMany, saveBots, saveInfo } from "./fakeBots";
+import {
+  addedBots,
+  addedInfo,
+  isMany,
+  saveBots,
+  savedStops,
+  saveInfo,
+  saveStops,
+} from "./fakeBots";
 import { manyBots, manyDocuments, manyRun, manyRuns, manySets, manyTurns } from "./fakeMany";
 import type {
   ApiError,
@@ -23,6 +31,7 @@ import type {
   Run,
   RunTurn,
   StartedRun,
+  StoppedRun,
   TurnDetail,
 } from "./types";
 import reportJson from "@/fixtures/report.json";
@@ -272,14 +281,18 @@ async function named(found: Report): Promise<Report> {
 
 export async function getReport(judgeRunId: number): Promise<Report> {
   await wait(300);
+  const stop = await stopOf(judgeRunId);
+  if (stop?.ended) return named(stoppedReport(judgeRunId, stop.at));
   return named(findReport(judgeRunId));
 }
 
 export async function getTurn(judgeRunId: number, turnId: number): Promise<TurnDetail> {
   await wait(300);
+  const report = (await stopOf(judgeRunId))?.ended
+    ? liveReport(judgeRunId)
+    : findReport(judgeRunId);
   const turn =
-    findReport(judgeRunId).turns.find((t) => t.turnId === turnId) ??
-    fail("turn_not_found", "문항을 찾지 못했어요");
+    report.turns.find((t) => t.turnId === turnId) ?? fail("turn_not_found", "문항을 찾지 못했어요");
   // 되묻기가 있던 문항만 conversations.json에 대화가 있고, 나머지는 질문 한 번 · 답 한 번이에요
   const conversation = (conversations as Record<string, ConversationTurn[]>)[turnId] ?? [
     { seq: 1, kind: null, prompt: turn.question, answer: turn.answer },
@@ -308,6 +321,7 @@ const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): Judg
   botVersion: bot.version,
   questionSetId: questionSet.questionSetId,
   questionSetName: questionSet.name,
+  autoQuestionSet: false,
   status: "done",
   total: summary.total,
   judged: summary.judged,
@@ -349,9 +363,28 @@ function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
   };
 }
 
+/** 멈추기를 누른 검사면 { 몇 개까지 하고 멈추는지, 이미 멈췄는지 } */
+async function stopOf(id: number) {
+  const at = (await savedStops()).find(([runId]) => runId === id)?.[1];
+  // 마지막 질문을 하던 중에 눌렀으면 멈추지 않고 그대로 끝나요
+  if (at === undefined || at >= liveReport(id).turns.length) return undefined;
+  return { at, ended: liveDone(id) >= at };
+}
+
+/** 멈춘 검사는 끝낸 질문만으로 리포트를 만들어요 */
+function stoppedReport(id: number, at: number): Report {
+  const whole = liveReport(id);
+  return makeReport(whole, byId(whole.turns).slice(0, at));
+}
+
 async function liveRun(id: number): Promise<JudgeRun> {
   const run = doneRun(await named(liveReport(id)));
   const done = liveDone(id);
+  const stop = await stopOf(id);
+  if (stop?.ended) {
+    const { judged, correctRate, wrong, missed } = stoppedReport(id, stop.at).summary;
+    return { ...run, status: "stopped", judged, correctRate, wrong, missed };
+  }
   if (done >= run.total) return run;
   return { ...run, status: "running", judged: done, correctRate: null, wrong: 0, missed: 0 };
 }
@@ -398,7 +431,7 @@ export async function getRun(runId: number): Promise<Run> {
     fail("run_not_found", "검사를 찾지 못했어요");
   const { judgeRunId, status, total, judged, startedAt } = run;
   const running = status === "running";
-  const ended = status === "done" || status === "failed";
+  const ended = status !== "queued" && !running;
   return {
     runId,
     judgeRunId,
@@ -408,6 +441,8 @@ export async function getRun(runId: number): Promise<Run> {
     judged,
     startedAt,
     finishedAt: ended ? startedAt : null,
+    stopReason: status === "stopped" ? "user" : null,
+    stopRequested: status === "stopped" || (running && Boolean(await stopOf(runId))),
   };
 }
 
@@ -422,7 +457,12 @@ export async function getRunTurns(runId: number): Promise<RunTurn[]> {
         ? row
         : { ...row, state: "waiting" }; // 기다리거나 멈춘 검사에는 채점 중인 질문이 없어요
     });
-  if (runId >= LIVE_MIN)
+  if (runId >= LIVE_MIN) {
+    const stop = await stopOf(runId);
+    if (stop?.ended)
+      return byId(liveReport(runId).turns)
+        .slice(0, stop.at)
+        .map((turn, i) => toRunTurn(turn, i, stop.at));
     return byId(liveReport(runId).turns).map((turn, i) => {
       const passed = (Date.now() - liveStart(runId)) / turnMs(runId);
       const row = toRunTurn(turn, i, Math.floor(passed));
@@ -431,6 +471,7 @@ export async function getRunTurns(runId: number): Promise<RunTurn[]> {
         ? { ...row, answer: passed % 1 < 0.5 ? null : turn.answer }
         : row;
     });
+  }
   const done = Object.values(REPORTS).find((r) => r.runId === runId);
   if (!done) fail("run_not_found", "검사를 찾지 못했어요");
   return byId(done.turns).map((turn, i, all) => toRunTurn(turn, i, all.length));
@@ -661,6 +702,16 @@ export async function startRun(botId: number, questionSetId: number): Promise<St
   await wait(300);
   const id = newLiveId(botId, questionSetId);
   return { runId: id, judgeRunId: id, status: "running" };
+}
+
+export async function stopRun(runId: number): Promise<StoppedRun> {
+  await wait(300);
+  if (runId < LIVE_MIN) fail("stop_not_supported", "이 검사는 도는 중에 멈출 수 없어요");
+  if (liveDone(runId) >= liveReport(runId).summary.total)
+    fail("run_already_finished", "이미 끝난 평가예요");
+  const stops = await savedStops();
+  if (!stops.some(([id]) => id === runId)) saveStops([[runId, liveDone(runId) + 1], ...stops]);
+  return { runId, status: "running", stopRequested: true };
 }
 
 // ── 질문 확인 (합의 전) ──

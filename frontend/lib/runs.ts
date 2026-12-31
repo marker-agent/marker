@@ -26,9 +26,10 @@ export const percent = (rate: number | null) =>
 
 export type Exam = { questionSetId: number; name: string; total: number };
 
-/** 검사에 쓴 적이 있는 시험지. 최근에 쓴 것부터, 같은 시험지는 한 번만 */
+/** 다시 고를 수 있는 시험지. 최근에 쓴 것부터, 같은 시험지는 한 번만 */
 export const usedExams = (runs: JudgeRun[]): Exam[] =>
   newestFirst(runs)
+    .filter((run) => !run.autoQuestionSet)
     .filter((run, i, all) => all.findIndex((r) => r.questionSetId === run.questionSetId) === i)
     .map((run) => ({
       questionSetId: run.questionSetId,

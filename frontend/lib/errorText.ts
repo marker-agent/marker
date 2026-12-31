@@ -3,6 +3,7 @@ const EASY: Record<string, string> = {
   not_built: "이 기능은 서버에서 아직 준비 중이에요.",
   network: "서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.",
   queue_unavailable: "검사를 맡길 곳(작업 큐)에 연결하지 못해서 시작하지 못했어요.",
+  stop_not_supported: "이 검사는 도는 중에 멈출 수 없어요. 끝날 때까지 기다려 주세요.",
   bot_version_taken:
     "같은 이름과 버전의 봇이 이미 있어요. 내용을 고쳤다면 버전 이름을 바꿔 주세요.",
   bot_bad_response: "봇이 답했는데, 답이 어느 칸에 있는지 찾지 못했어요.",

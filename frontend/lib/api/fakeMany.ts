@@ -1,6 +1,6 @@
 // "예시 많이"로 볼 때의 데이터. 목록이 길거나 값이 까다로울 때 화면이 깨지지 않는지 보려고 만들어요.
 // 전부 규칙대로 지어낸 것이라 열 때마다 같아요. 가짜 모드(fake.ts)에서만 불러요.
-import type { Bot, BotProfile, DocumentRow, Grade, ReportTurn, RunStatus } from "./types";
+import type { Bot, BotProfile, DocumentRow, Grade, JobStatus, ReportTurn } from "./types";
 
 const PLACES = [
   "도서관", "박물관", "체육관", "수영장", "문화센터", "주민센터", "보건소", "미술관", "과학관", "캠핑장",
@@ -76,7 +76,7 @@ export type ManyRun = {
   id: number;
   bot: ManyBot;
   set: ManySet;
-  status: RunStatus;
+  status: JobStatus;
   done: number; // 채점이 끝난 질문 수
   startedAt: string;
 };
@@ -94,7 +94,7 @@ export const manyRuns: ManyRun[] = Array.from({ length: 200 }, (_, i) => {
   // 검사 중인 것은 그 봇의 지금 버전이에요
   const bot = back <= 6 ? latest[back] : checked[(back * 5) % checked.length];
   const set = manySets[back % 9 === 4 ? 0 : (back * 11) % manySets.length];
-  const status: RunStatus =
+  const status: JobStatus =
     back === 0 ? "queued" : back <= 5 ? "running" : back === 6 ? "failed" : "done";
   const done = { queued: 0, running: Math.floor((set.total * (back - 1)) / 5), done: set.total };
   return {
@@ -175,7 +175,7 @@ export function manyTurns(
 }
 
 export const manyDocuments: DocumentRow[] = Array.from({ length: 100 }, (_, i) => {
-  const status: RunStatus =
+  const status: JobStatus =
     i % 17 === 5 ? "failed" : i % 19 === 7 ? "running" : i === 50 ? "queued" : "done";
   return {
     documentId: FIRST_BOT + i,

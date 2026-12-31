@@ -19,6 +19,7 @@ export const {
   createBot,
   uploadQuestionSet,
   startRun,
+  stopRun,
   exampleRun,
   canMakeQuestions,
   makeQuestions,
