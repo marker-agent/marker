@@ -1,0 +1,19 @@
+concept,domain,term_a,term_b,relation,source,status,note
+—,insurance,보험료,보험금,not_same,초안,candidate,"보험료는 고객이 내는 돈, 보험금은 회사가 주는 돈"
+—,insurance,계약자,피보험자,not_same,초안,candidate,"계약자는 보험료를 내는 사람, 피보험자는 보장받는 사람"
+—,insurance,피보험자,보험수익자,not_same,초안,candidate,보험수익자는 보험금을 받는 사람
+—,insurance,보험가입금액,보험금,not_same,초안,candidate,"보험가입금액은 한도의 기준, 보험금은 실제로 받는 돈"
+—,insurance,급여,비급여,not_same,초안,candidate,건강보험이 되는 진료와 안 되는 진료
+—,insurance,본인부담금,공제금액,not_same,초안,candidate,"본인부담금은 병원에 낸 돈, 공제금액은 보험금을 계산할 때 빼는 돈"
+—,insurance,일부본인부담금,전액본인부담금,not_same,초안,candidate,5세대는 통원 전액본인부담금을 보상하지 않음
+—,insurance,청약의 철회,해지,not_same,초안,candidate,"철회는 낸 보험료를 돌려받고, 해지는 해약환급금을 받음"
+—,insurance,무효,해지,not_same,초안,candidate,"무효는 처음부터 효력이 없고, 해지는 그때부터 끝남"
+—,insurance,취소,해지,not_same,초안,candidate,"취소는 처음부터 없던 것이 되고, 해지는 그때부터 끝남"
+—,insurance,갱신,재가입,not_same,초안,candidate,"갱신은 보험료를 다시 계산, 재가입은 그때 파는 상품으로 이어 가입"
+—,insurance,부활,재가입,not_same,초안,candidate,"부활은 해지된 계약을 되살림, 재가입은 새 상품으로 이어 가입"
+—,insurance,계약 전 알릴 의무,계약 후 알릴 의무,not_same,초안,candidate,가입할 때 알리는 것과 가입한 뒤 바뀐 것을 알리는 것
+—,insurance,해약환급금,만기환급금,not_same,초안,candidate,중간에 끝낼 때 받는 돈과 만기에 받는 돈
+—,insurance,본인부담금 상한제,본인부담금 보상제,not_same,초안,candidate,"상한제는 건강보험 · 의료급여, 보상제는 의료급여에만"
+—,insurance,상해,질병,not_same,초안,candidate,상해는 급격하고 우연한 외래의 사고. 보장종목과 한도가 따로
+—,insurance,통원 1회당,통원 1일당,not_same,초안,candidate,"5세대 중증 특약은 1회당, 비중증 특약은 1일당"
+—,insurance,보험나이,만 나이,not_same,초안,candidate,보험나이는 6개월 이상이면 한 살 올림
