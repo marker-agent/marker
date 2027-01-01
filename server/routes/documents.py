@@ -24,7 +24,7 @@ from psycopg_pool import ConnectionPool
 
 from server import bots_db, documents, documents_db, runs_db
 from server.db import get_pool
-from server.routes.runs import DB_TIMEOUT, db_down, error
+from server.routes.runs import DB_TIMEOUT, db_down, db_failed, error
 from server.worker import enqueue_document
 
 router = APIRouter(tags=["documents"])
@@ -96,7 +96,7 @@ def upload_document(
     pool: ConnectionPool | None = Depends(get_pool),
 ):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         filename = _clean_name(file.filename)
         tmp, content_hash = _save_temp(file)
@@ -144,7 +144,7 @@ def _store_and_enqueue(pool, project_id, filename, tmp, content_hash):
     except Exception as e:
         if placed is not None:
             _remove_file(placed)
-        return db_down(e)
+        return db_failed(e)
 
     try:
         enqueue_document(document_id)
@@ -188,7 +188,7 @@ def _document_out(row: dict) -> dict:
 @router.get("/projects/{project_id}/documents")
 def list_documents(project_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             if not bots_db.project_exists(conn, project_id):
@@ -196,20 +196,20 @@ def list_documents(project_id: int, pool: ConnectionPool | None = Depends(get_po
             documents_db.fail_stale(conn, project_id=project_id)
             rows = documents_db.list_documents(conn, project_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return [_document_out(r) for r in rows]
 
 
 @router.get("/documents/{document_id}")
 def get_document(document_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             documents_db.fail_stale(conn, document_id=document_id)
             row = documents_db.get_document(conn, document_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     if row is None:
         return error(404, "document_not_found", "문서를 찾지 못했어요")
     return _document_out(row)
@@ -237,7 +237,7 @@ def delete_document(
     pool: ConnectionPool | None = Depends(get_pool),
 ):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         # 연결 하나 = 트랜잭션 하나. 중간에 실패하면 전부 되돌아간다
         with pool.connection(timeout=DB_TIMEOUT) as conn:
@@ -272,6 +272,6 @@ def delete_document(
     except psycopg.errors.LockNotAvailable:
         return _in_progress()
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     _remove_file(documents.file_path(document_id))
     return Response(status_code=204)

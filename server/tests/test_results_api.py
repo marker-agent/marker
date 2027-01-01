@@ -30,6 +30,7 @@ def head(jr_id, run_id, qset=1, bot_version="v1", cost=None):
         "question_set_name": f"set-{qset}",
         "project_id": 1,
         "cost_usd": cost,
+        "agent": False,
     }
 
 
@@ -143,6 +144,8 @@ class FakeDb:
                         "has_verdict": r["has_verdict"],
                         "verdict": r["verdict"],
                         "n": 1,
+                        "review": False,
+                        "excluded": False,
                     }
                 )
         return out
@@ -172,6 +175,7 @@ def test_report(client, db):
     assert body["warnings"] == []
     assert body["summary"] == {
         "total": 5,
+        "needsReview": 0,
         "judged": 3,
         "correct": 1,
         "partial": 1,
@@ -233,6 +237,11 @@ def test_report(client, db):
         "missingPoints",
         "clarifyCount",
         "cautions",
+        "evidenceList",
+        "stage",
+        "needsReview",
+        "excludedReason",
+        "cause",
     }
 
 
@@ -298,6 +307,7 @@ def test_project_judge_runs(client, db):
         "botVersion": "v1",
         "questionSetId": 1,
         "questionSetName": "set-1",
+        "autoQuestionSet": False,
         "markerVersion": "m1",
         "status": "done",
         "total": 5,
@@ -306,6 +316,7 @@ def test_project_judge_runs(client, db):
         "score": 0.5,
         "wrong": 1,
         "missed": 0,
+        "needsReview": 0,
         "startedAt": T0.isoformat(),
     }
 

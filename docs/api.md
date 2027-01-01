@@ -7,9 +7,10 @@
 - 기본 주소 `/api`, JSON으로 주고받아요. 문서 · 시험지 올리기만 파일(`multipart/form-data`)이에요.
 - 칸 이름은 **camelCase**예요. DB는 snake_case라서 서버가 바꿔 줘요.
 - **오래 걸리는 일**(봇에 질문 · 채점 · 질문 만들기 · 문서 처리)은 작업 큐로 보내요. 서버는 바로 `202`와 id를 돌려주고, 진행은 GET으로 봐요.
+- 에이전트 평가(시험지 없이 시작)는 **질문 하나가 끝날 때마다 저장**해서 도는 동안에도 결과가 하나씩 보여요. 시험지로 하는 평가(m0)는 끝날 때 한 번에 저장해요.
 - 진행 보기: 화면이 `GET /api/runs/{runId}`를 몇 초마다 다시 불러요(폴링). 실시간 WebSocket `/ws/runs/{runId}`는 **m6 뒤**에 만들어요 (12/17). m4 되묻기 · m6 주장 단위가 들어오면 진행 단계 모양이 바뀌고, 진행을 알리려면 엔진에 진행 콜백을 넣어야 해서예요.
 - 목록은 배열을 그대로 돌려줘요. 없으면 빈 목록 `[]`, 값이 없는 칸은 `null`이에요.
-- 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`
+- 진행 상태 값 (`status`): `queued` · `running` · `done` · `failed`. 평가에는 `stopped`(멈춤)도 있어요
 - 경고 (`warnings`): 평가는 되지만 결과가 제한될 때 붙어요. 지금은 `no_documents`(근거 문서 없이 평가함) 하나예요.
 
 | 상태 코드 | 언제 |
@@ -33,9 +34,9 @@
 | `code` | 상태 | 언제 |
 | --- | --- | --- |
 | `bot_unreachable` | 502 | 봇 주소에 연결하지 못함 |
-| `documents_required` | 400 | 문서 없이 질문을 만들려고 함 |
+| `documents_required` | 400 | 문서 없이 질문을 만들거나 에이전트 평가를 시작하려고 함 (다 읽은 문서가 하나도 없음) |
 | `nothing_to_judge` | 400 | 문서도 정답도 없이 평가를 시작하려고 함 |
-| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함. **서버에는 아직 없어요** (아래 "문서 목록") |
+| `documents_not_ready` | 409 | 올린 문서를 아직 처리하는 중인데 평가나 질문 만들기를 시작하려고 함. 평가 시작에서는 막고 있어요. 고른 문서(`documentIds`)가 `failed`일 때도 이 코드예요 (`message`가 달라요) |
 | `no_documents_not_confirmed` | 409 | 문서 없이 시작하는데 사용자가 확인하지 않음 |
 | `delete_not_confirmed` | 409 | 같이 지워질 시험지나 평가가 있는데 사용자가 확인하지 않음 |
 | `run_in_progress` | 409 | 평가가 돌아가는 중이라 지울 수 없음 |
@@ -45,7 +46,7 @@
 | `storage_unavailable` | 503 | 서버 디스크에 파일을 쓰지 못함 |
 | `different_question_set` | 409 | 시험지가 달라서 비교할 수 없음 |
 | `invalid_request` | 400 | 보낸 칸이 틀림 (빠짐 · 숫자가 아님) |
-| `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기) |
+| `marker_version_not_supported` | 400 | 보낸 `markerVersion`을 지금 서버가 채점할 수 없음 (안 보내면 서버 최신 채점기). 에이전트가 서버 코드에 아직 없는데 시험지 없이 시작해도 이 코드 |
 | `project_mismatch` | 400 | 봇과 시험지가 다른 프로젝트에 있음 |
 | `bot_not_connectable` | 400 | 봇 주소가 없거나 아직 안 되는 연결 방식 |
 | `bot_config_env_not_allowed` | 400 | 봇 설정의 `${이름}`이 `BOT_`로 시작하지 않음 (서버 키가 새지 않게. `message`에 이름만, 값은 안 넣음) |
@@ -65,6 +66,9 @@
 | `bot_bad_response` | 502 | 봇 답에서 `answerPath` 칸을 찾지 못함 |
 | `bot_not_found` · `question_set_not_found` · `run_not_found` · `project_not_found` | 404 | 그 id의 봇 · 시험지 · 평가 · 프로젝트가 없음 |
 | `db_unavailable` | 503 | 서버가 DB에 연결하지 못함 |
+| `not_found` | 404 | 없는 주소를 부름 (없는 id는 위의 `…_not_found`) |
+| `method_not_allowed` | 405 | 그 주소에서 안 되는 방법으로 부름 (예: `GET`만 되는데 `POST`) |
+| `internal_error` | 500 | 서버 코드 문제 등 예상 못 한 에러 |
 | `queue_unavailable` | 503 | 작업 큐(Redis)에 연결하지 못함. 평가는 `failed`로 남음 |
 
 - 에러 `message`에는 접속 주소 · 키 · 에러 원문을 넣지 않아요 (#202 · #204).
@@ -96,11 +100,12 @@
 | --- | --- | --- | --- | --- |
 | POST | `/api/runs` | run, judge_run | 평가 시작. 채점도 같이 시작해요 → `202` | 먼저 |
 | GET | `/api/runs/{runId}` | run, turn, verdict | 진행 상태와 화면 숫자. 화면이 몇 초마다 다시 불러요 | 먼저 |
-| GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 상태 (맞음 · 틀림 · 채점 중 · 대기). **지금은 끝난 뒤에만** 채워져요 (아래 "질문마다 지금 상태") | 먼저 |
+| GET | `/api/runs/{runId}/turns` | question, turn, verdict | 질문마다 상태 (맞음 · 틀림 · 확인 필요 · 채점 중 · 대기). 에이전트 평가는 도는 동안에도 하나씩 늘어나요 (아래 "질문마다 지금 상태") | 먼저 |
 | WS | `/ws/runs/{runId}` | | 답 · 이어진 대화 · 판정이 나올 때마다 보냄 | 나중 (m6 뒤) |
 | POST | `/api/judge-runs/{judgeRunId}/turns/{turnId}/rejudge` | verdict | 문항 하나 다시 채점 (앞 판정을 덮어씀) → `202` | 먼저 |
 | DELETE | `/api/runs/{runId}` | run, turn, judge_run, verdict | 평가 하나만 지우기. 문서와 시험지는 남아요. 돌아가는 중이면 `409 run_in_progress` | 먼저 |
-| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈추기 · 이어 하기. 상태 값에 `paused`가 늘어나요. 작업자가 엔진을 한 번에 끝까지 돌려서 엔진을 고쳐야 해요 → 그때까지 화면에 멈추기 버튼을 두지 않아요 | 나중 (m6 뒤) |
+| POST | `/api/runs/{runId}/stop` | run, judge_run | 평가 멈추기 (이어 하기는 안 돼요). 그때까지의 결과는 남아요 → `202` (아래 "멈추기") | 먼저 |
+| POST | `/api/runs/{runId}/pause` · `/resume` | run | 멈췄다가 이어 하기. 상태 값에 `paused`가 늘어나요. 에이전트가 이어서 시작할 수 있어야 해요 | 나중 (m6 뒤) |
 
 ### C. 채점 리포트
 
@@ -216,7 +221,7 @@
 ```
 
 - 문서는 **올릴 때 한 번만** 처리해요. 평가할 때마다 다시 하지 않아요. 지금은 글자 읽기 · 자르기까지 하면 `done`이에요. 임베딩은 꺼 두었고, 최종 채점기를 붙일 때 켤 예정이에요.
-- 처리는 시간이 걸려요. 화면은 `status`로 진행을 보여 줘요. `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아야 해요. 처리 중에 온 시작 요청을 서버가 `409 documents_not_ready`로 막는 것은 아직 없어요.
+- 처리는 시간이 걸려요. 화면은 `status`로 진행을 보여 줘요. `done`이 될 때까지 "읽는 중"을 보여 주고 시작 버튼을 막아야 해요. 처리 중에 온 평가 시작 요청은 서버도 `409 documents_not_ready`로 막아요.
 - `chunks`는 문서를 자른 조각 수, `chunksDone`은 그중 임베딩이 끝난 수예요. 지금은 임베딩을 꺼 두어서 `chunksDone`은 `done`이어도 `0`이에요. 진행 표시에 쓰지 않아요. 아직 글자를 읽는 중이면 `pages`와 `chunks`가 `null`이에요.
 - `failed`면 그 문서를 지우거나 같은 파일을 다시 올려요. 다시 올리면 같은 `documentId`로 다시 처리해요. 글자가 하나도 없는 스캔 PDF는 다시 올려도 `failed`예요.
 
@@ -290,11 +295,23 @@
 
 - `markerVersion`(선택): 안 보내면 서버의 **최신 채점기**로 채점해요. 사용자 화면은 보내지 않아요 (12/17, 사용자는 채점기 버전을 고를 일이 없음). 버전을 고르는 건 개발자 모드에서만이에요. 어떤 버전으로 채점했는지는 리포트 `markerVersion`에 남아요.
 
+**시험지 없이 시작하기 (에이전트 평가).** `questionSetId`를 빼면 MARKER 에이전트가 문서로 출제부터 해요.
+
+```json
+{ "botId": 2, "documentIds": [1, 2] }
+```
+
+- `documentIds`(선택): 출제와 채점에 쓸 문서예요. 안 보내면 그 프로젝트의 다 읽은(`done`) 문서를 모두 써요. 그 프로젝트의 문서가 아니면 `404 document_not_found`, 아직 읽는 중이거나 `failed`면 `409 documents_not_ready`예요. `questionSetId`와 같이 보내면 `400 invalid_request`예요.
+- 서버가 평가마다 질문을 담을 시험지를 하나 만들어요 (이름 `자동 출제 {runId}`). 이 시험지로 다시 평가를 시작할 수는 없어요 (`404 question_set_not_found`). 지난 채점 목록에는 `autoQuestionSet: true`로 나와요. **화면이 시험지를 고르게 할 때는 빼 주세요.**
+- 시험지가 평가마다 달라서 에이전트 평가끼리는 아직 비교할 수 없어요 (`409 different_question_set`).
+
 → `202`
 
 ```json
 { "runId": 3, "judgeRunId": 7, "status": "queued", "warnings": [] }
 ```
+
+- 시험지가 있든 없든, 그 프로젝트에 읽는 중인 문서가 있으면 `409 documents_not_ready`예요. `documentIds`를 보냈으면 고른 문서만 봐요.
 
 문서가 없을 때:
 
@@ -309,14 +326,43 @@
 
 ```json
 { "runId": 3, "judgeRunId": 7, "status": "running",
-  "total": 30, "answered": 0, "judged": 0,
-  "startedAt": "2026-12-15T14:00:00+09:00", "finishedAt": null }
+  "total": 30, "totalFixed": false, "answered": 12, "judged": 12,
+  "startedAt": "2026-12-15T14:00:00+09:00", "finishedAt": null,
+  "needsReview": 1, "excluded": 0, "costUsd": null,
+  "failReason": null, "stopReason": null, "stopRequested": false,
+  "incomplete": null, "saveFailed": 0 }
 ```
 
-- 지금 서버(#202)는 **끝날 때 한 번에** 저장해요. 그래서 도는 동안에는 `answered` · `judged`가 `0`이고, `done`이 되면 채워져요. 화면은 도는 동안 "검사 중"만 보여 주고, 끝나면 리포트로 넘어가요.
+- `total` · `totalFixed`: 에이전트는 앞 결과를 보고 질문을 더 만들어서 `total`이 늘 수 있어요. `totalFixed`가 `true`면 더 바뀌지 않아요. 출제하는 동안에는 `total`이 `0`이에요.
+- `needsReview`(확인 필요) · `excluded`(점수에서 뺌): 본 시험에서 센 수예요. 둘 다 정답률의 분모에 들어가지 않아요.
+- `costUsd`: MARKER가 쓴 돈이에요. 에이전트 평가는 질문이 끝날 때마다 늘어나고, 멈추거나 실패해도 그때까지 쓴 돈이 남아요. 첫 질문이 끝나기 전에는 `null`이에요.
+- `failReason`: `failed`인 이유예요 (아래 표). `stopReason`: `stopped`인 이유예요. `user`(사용자가 멈춤) · `time_limit`(2시간이 지나 스스로 멈춤).
+- `incomplete`: `done`이지만 덜 끝낸 이유예요. 예: `{ "reason": "budget_exceeded", "planned": 26, "graded": 12, "auditSkipped": true, "judgeFailed": 0, "skippedStages": ["audit"] }`. `planned` · `graded`는 본 시험의 수예요. 이유가 여럿이면 `reason`은 아래에서 먼저 나온 것 하나이고, 나머지는 다른 칸으로 알 수 있어요.
+  - `budget_exceeded`: 본 시험을 하다가 예산이 떨어졌어요. 화면은 "예산이 떨어져 26개 중 12개만 채점했어요"처럼 보여 줘요.
+  - `audit_budget_exceeded`: 본 시험은 끝났지만, 정답이 맞는지 다시 풀어 보는 단계를 예산이 없어 못 했어요. 잘못된 문항이 점수에서 안 빠졌을 수 있어요.
+  - `judge_failed`: MARKER가 채점하지 못한 본 시험 문항이 있어요. 그 문항은 점수에서 빠져요.
+  - `stage_skipped`: 본 시험 뒤에 못 한 단계가 있어요.
+  - `auditSkipped`: 다시 풀어 보는 단계를 예산 때문에 못 했는지예요. 두 이유가 겹치면 `reason`은 `budget_exceeded`이고 이 값이 `true`예요. 예산이 아닌 이유로 못 했으면 `false`이고 `skippedStages`에만 나와요.
+  - `judgeFailed`: 채점하지 못한 본 시험 문항 수예요. 리포트 `summary.judgeFailed`와 같은 수예요.
+  - `skippedStages`: 아예 못 한 단계예요. `robust`(말 바꾸기 등) · `followup`(추가 질문) · `explore`(탐색) · `audit`(정답 다시 풀기). 일부라도 한 단계는 넣지 않아요. 앞의 셋은 정답률에 영향이 없어요.
+- `saveFailed`: 끝까지 저장하지 못한 결과의 수예요. 1 이상이면 `failed`이고 이유는 `results_not_saved`예요. 저장된 결과는 그대로 볼 수 있어요.
+
+| `failReason` | 뜻 |
+| --- | --- |
+| `results_not_saved` | 결과 일부를 DB에 저장하지 못함 |
+| `worker_killed` · `stale_running` | 작업자가 중간에 죽음 · 2시간 40분이 지나도 안 끝남 |
+| `bot_no_answer` | 본 시험에서 봇이 하나도 답하지 못함 |
+| `judge_failed` | 본 시험에서 봇이 한 답을 MARKER가 하나도 채점하지 못함. 봇 오류가 섞여 있어도 같아요 |
+| `stopped_midway` | 본 시험이 중간에 멈춤 |
+| `budget_exceeded` | 본 시험의 첫 문항을 끝내기 전에 예산이 떨어짐 |
+| `file_missing` | 올린 문서의 원본이 서버에 없음 |
+| `bot_config_env_not_allowed` · `bot_not_connectable` · `queue_unavailable` | 위 에러 표와 같음 |
+| `error: 종류` | 그 밖의 에러 (종류 이름만) |
+
+- 시험지로 하는 평가(#202)는 **끝날 때 한 번에** 저장해요. 그래서 도는 동안에는 `answered` · `judged`가 `0`이고, `done`이 되면 채워져요. 화면은 도는 동안 "검사 중"만 보여 주고, 끝나면 리포트로 넘어가요.
 - `startedAt`은 작업자가 평가를 집은 시각이에요. 아직 `queued`일 때만 요청한 시각이에요.
-- `running`으로 2시간이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
-- 진행을 문항마다 저장하게 되면(엔진 진행 콜백, m6 뒤) 아래 칸을 더 줘요. 그 전까지는 칸이 없거나 `null`이에요.
+- `running`으로 2시간 40분이 넘으면 서버가 작업자가 멈춘 것으로 보고 `failed`로 바꿔요 (이유는 `stale_running`).
+- 아래 칸은 나중에 더 줘요. 그 전까지는 칸이 없어요.
 
 ```json
 { "bot": { "botId": 2, "name": "korag-admin", "version": "v1-finance" }, "questionSetId": 1, "markerVersion": "m1",
@@ -326,9 +372,23 @@
 
 - `remainingSec`: 지금까지 걸린 시간으로 어림한 남은 시간이에요. 아직 모르면 `null`이에요.
 
+### 멈추기 `POST /api/runs/{runId}/stop`
+
+보내는 내용은 없어요. 돌려주는 값은 `202`예요.
+
+```json
+{ "runId": 3, "status": "running", "stopRequested": true }
+```
+
+- 아직 `queued`면 바로 `stopped`가 돼요.
+- 도는 중이면 `running`인 채로 `stopRequested`가 `true`가 되고, 하던 호출 하나를 끝낸 뒤 `stopped`가 돼요. 화면은 그동안 "멈추는 중"을 보여 주면 돼요. 여러 번 눌러도 괜찮아요. 멈추기 직전에 평가가 끝나면 `done`이 될 수 있어요.
+- 멈춘 평가도 그때까지의 결과를 리포트로 볼 수 있어요. 정답률은 끝낸 문항으로만 세요.
+- 에러: `404 run_not_found` · `409 run_already_finished`(이미 끝남) · `409 stop_not_supported`(시험지로 하는 평가는 도는 중에 멈출 수 없음)
+
 ### 질문마다 지금 상태 `GET /api/runs/{runId}/turns`
 
-**지금은 끝난 뒤에만 채워져요.** 서버가 끝날 때 한 번에 저장해서(#202), 도는 동안에는 모든 질문이 `waiting`이에요. 문항마다 진행을 저장하게 되면(m6 뒤) 도는 동안에도 `judging` · `judged`가 섞여 나와요.
+- **에이전트 평가**: 질문이 하나 끝날 때마다 한 줄씩 늘어나요. 아직 안 물은 질문은 목록에 없어요 (에이전트가 그때그때 정해서).
+- **시험지로 하는 평가**: 끝난 뒤에만 채워져요. 서버가 끝날 때 한 번에 저장해서(#202), 도는 동안에는 모든 질문이 `waiting`이에요.
 
 ```json
 [ { "questionId": "q12", "attempt": 1, "turnId": 40, "type": "short", "question": "보험금은 언제까지 청구할 수 있어요?",
@@ -342,7 +402,8 @@
     "judge": null, "score": null, "escalated": null, "clarifyCount": null, "flags": [], "cautions": [], "latencyMs": null } ]
 ```
 
-- `state`: `waiting`(아직 안 물음) · `judging`(대화 중이거나 채점 중) · `judged`(채점 끝) · `failed`(봇 연결 실패 · 채점 실패) · `excluded`(점수에서 뺀 질문)
+- `state`: `waiting`(아직 안 물음) · `judging`(대화 중이거나 채점 중) · `judged`(채점 끝) · `needs_review`(확인 필요) · `failed`(봇 연결 실패 · 채점 실패) · `excluded`(점수에서 뺀 질문)
+- 문항마다 아래 "에이전트 평가의 칸"이 더 있어요.
 - "질문 종류별 진행"과 "문서별" 표는 화면이 이 목록에서 `type`과 `evidence.filename`으로 세요.
 - `latencyMs`: 봇이 답하는 데 걸린 시간 (1000분의 1초)
 - `judge` · `score`(채점기의 확신) · `escalated` · `latencyMs`는 개발자 화면의 질문 표에서 써요.
@@ -389,6 +450,22 @@
 - `highlights`: `answer`에서 형광펜을 칠할 글자 위치예요. 0부터 세고 `end`는 포함하지 않아요. **위치를 모르면 `[]`**예요. 지금 채점기는 위치를 알려 주지 않아서 늘 `[]`이고, MARKER 버전이 올라가 위치를 알게 되면 채워요.
 - 채점에 실패하면 `"verdict": null`, `"grade": null`, `"flags": ["judge_failed"]`예요.
 
+### 에이전트 평가의 칸
+
+질문마다 지금 상태 · 리포트 `turns` · 문항 상세에 똑같이 붙어요. 시험지로 한 평가에서는 비어 있어요 (`[]` · `null` · `false`).
+
+```json
+{ "evidenceList": [ { "documentId": 1, "filename": "약관.pdf", "page": 9,
+                      "quote": "계약일부터 90일 이내의 입원은 지급하지 않습니다." } ],
+  "stage": "regression", "needsReview": false, "excludedReason": null, "cause": null }
+```
+
+- `evidenceList`: 정답 근거와 채점이 인용한 원문, 최대 5개예요. 없으면 `[]`예요. `evidence`는 그중 첫 번째예요. 문장이 문서 조각 둘에 걸치면 `evidence.chunkId`가 `null`이고 `text`에는 그 문장만 들어가요.
+- `stage`: `regression`(본 시험) · `robust`(말 바꾸기 등) · `followup1` · `followup2`(추가 질문) · `explore`(탐색). **점수는 본 시험만 세요.** 나머지는 목록에만 나와요.
+- `needsReview`: 채점이 엇갈려 사람이 봐야 하는 문항이에요. `state`는 `needs_review`, `grade`는 `null`이에요. 맞음으로 세지 않아요.
+- `excludedReason`: 시험이 끝난 뒤 질문이나 정답이 잘못된 것으로 나와 점수에서 뺀 이유예요. `state`는 `excluded`, `grade`는 `null`이에요.
+- `cause`: 틀린 원인이에요. 원인 분석(#363)이 붙기 전까지 `null`이에요.
+
 ### 판정 칸: `grade` · `verdict` · `flags` · `cautions` (12/17)
 
 화면의 판정 칩은 3칸(정답 · 부분 · 오답)이고, 세부 이름(8가지)은 작게 보여 줘요. 그래서 판정이 있는 곳에는 두 칸이 같이 와요.
@@ -431,7 +508,7 @@
   "warnings": [],
   "summary": { "total": 30, "judged": 28, "correct": 19, "partial": 3, "wrong": 4, "missed": 2,
                "correctRate": 0.68, "score": 0.73, "wrongRate": 0.21,
-               "judgeFailed": 2, "notJudged": 0, "excluded": 0, "durationSec": 180, "costUsd": 0.013 },
+               "needsReview": 0, "judgeFailed": 2, "notJudged": 0, "excluded": 0, "durationSec": 180, "costUsd": 0.013 },
   "byType": [ { "type": "trap", "total": 4, "correct": 3, "partial": 0, "wrong": 1, "missed": 0 } ],
   "turns": [
     { "turnId": 41, "questionId": "q48", "attempt": 1, "type": "trap",
@@ -462,9 +539,10 @@
 - `correct` · `partial` · `wrong` · `missed`를 더하면 `judged`예요. `missed`는 답이 있는데 모른다고 한 것이에요.
 - `correctRate` = `correct` ÷ `judged`. 화면의 **정답률**이에요. 부분 답은 맞은 것으로 세지 않아요.
 - `score` = (맞음 + 부분 × 0.5) ÷ `judged` (팀이 정한 봇 종합 점수), `wrongRate` = (`wrong` + `missed`) ÷ `judged`. 세는 법은 [evaluation.md](evaluation.md) "MARKER 채점기 지표"를 따라요.
-- `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 셋 다 점수에서 빼고, `judged`와 이 셋을 더하면 `total`이에요.
+- `judgeFailed`는 판정 검사에 두 번 걸린 답, `notJudged`는 연결 실패로 판정을 못 남긴 답이에요. `excluded`는 문서 없이 평가해서 뺀 질문과 앞 질문과 겹쳐서 뺀 질문(`duplicate`)이에요. 에이전트 평가에서 나중에 뺀 문항도 `excluded`에 세요. `needsReview`는 확인 필요예요. 넷 다 점수에서 빼고, `judged`와 이 넷을 더하면 `total`이에요.
+- 에이전트 평가의 `summary` · `byType`은 본 시험(`stage: regression`)만 세요. `turns`에는 모든 단계가 들어가요.
 - 화면의 **오답**은 `wrong` + `missed`예요. 모른다고 한 것도 고쳐야 할 답이에요.
-- `turns`에는 **채점한 문항이 전부** 들어가요 (12/17, 예전 `wrongTurns`). 순서는 오답 → 모른다고 한 답 → 부분 → 정답 → 채점 못 한 답이에요. 화면은 `grade`로 전체 / 오답 / 부분 / 정답을 걸러요. 정답이지만 주의 딱지가 붙은 문항도 여기서 보여요.
+- `turns`에는 **채점한 문항이 전부** 들어가요 (12/17, 예전 `wrongTurns`). 순서는 오답 → 모른다고 한 답 → 부분 → 확인 필요 → 정답 → 채점 못 한 답 · 뺀 문항이에요. 화면은 `grade`로 전체 / 오답 / 부분 / 정답을 걸러요. 정답이지만 주의 딱지가 붙은 문항도 여기서 보여요.
 - 부분 답은 `missingPoints`에 빠진 내용이 있어요.
 - `evidence`: 형광펜 옆에 보여 줄 문서 내용이에요. 근거를 못 찾았으면 `null`이고, 그때는 화면이 `expectedAnswer`를 보여 줘요. 근거 찾기가 들어가기 전 채점기는 늘 `null`이에요.
 
@@ -484,8 +562,8 @@
 
 ```json
 [ { "judgeRunId": 7, "runId": 3, "botId": 2, "botName": "korag-admin", "botVersion": "v1-finance",
-    "questionSetId": 1, "questionSetName": "finance-1", "markerVersion": "m1", "status": "done", "total": 30, "judged": 28,
-    "correctRate": 0.68, "score": 0.73, "wrong": 4, "missed": 2,
+    "questionSetId": 1, "questionSetName": "finance-1", "autoQuestionSet": false, "markerVersion": "m1", "status": "done", "total": 30, "judged": 28,
+    "correctRate": 0.68, "score": 0.73, "wrong": 4, "missed": 2, "needsReview": 0,
     "startedAt": "2026-12-15T14:00:00+09:00" } ]
 ```
 
@@ -553,6 +631,6 @@
 | 무료 횟수 (한 달 3번) 세기 · 남은 횟수 보여 주기 | 로그인이 생긴 뒤. 평가를 지워도 쓴 횟수는 돌아오지 않게 따로 세요 |
 | 무료 문서 쪽수 제한 (제안: 100쪽까지) | 로그인이 생긴 뒤 |
 | 형광펜 위치(`highlights`) 채우기 | 채점기가 틀린 위치를 알려 주는 MARKER 버전부터. 칸은 미리 둬요 |
-| 실시간 진행 (WebSocket) · 문항마다 진행 저장 | m6 뒤. 엔진 진행 콜백이 먼저 (김하윤 · 유능한이 같이 정함) |
-| 멈추기 · 이어 하기 | m6 뒤 (엔진이 중간에 멈출 수 있어야 함) |
+| 실시간 진행 (WebSocket) | m6 뒤. 지금은 화면이 몇 초마다 다시 불러요 |
+| 멈췄다가 이어 하기 | m6 뒤 (에이전트가 이어서 시작할 수 있어야 함). 멈추기는 돼요 |
 | 웹 채점기가 m5 → m6처럼 바뀌면 예전 결과를 새 채점기로 다시 채점하는 기능 | 웹 채점기가 바뀔 때. 지금은 웹에 채점기가 하나라 없어요 |

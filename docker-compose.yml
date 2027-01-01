@@ -61,6 +61,8 @@ services:
     build:
       context: .
       dockerfile: docker/worker/Dockerfile
+      args:   # PDF를 직접 읽는 MARKER 에이전트용. .env에 AGENT_EMBED=1이면 torch도 들어가요 (몇 GB)
+        UV_EXTRAS: "--extra pymupdf ${AGENT_EMBED:+--extra embed}"
     container_name: marker-worker
     profiles: ["worker"]
     restart: unless-stopped
@@ -69,6 +71,10 @@ services:
         required: false
     environment:
       REDIS_URL: redis://redis:6379/0   # compose 안의 redis (.env 값보다 앞섬)
+      HF_HOME: /hf-cache
+    volumes:
+      - ./data/uploads:/app/data/uploads:ro   # 에이전트가 읽을 원본 PDF
+      - hf-cache:/hf-cache
     extra_hosts:
       - "host.docker.internal:host-gateway"   # 리눅스에서도 내 PC 주소로
     depends_on:

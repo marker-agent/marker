@@ -23,6 +23,7 @@ import json
 from dataclasses import dataclass
 
 from prompts import load
+from prompts.fence import fence
 
 from judge.numbers import Value, extract_values, same_value
 from judge.rule import (
@@ -119,10 +120,11 @@ def grep_warnings(
 
 
 def format_for_prompt(warnings: list[GrepWarning]) -> str:
-    """LLM 심판 프롬프트에 붙일 글. 경고가 없으면 빈 글 (프롬프트를 m1과 똑같이 둔다)."""
+    """LLM 심판 프롬프트에 붙일 글. 경고가 없으면 빈 글 (프롬프트를 m1과 똑같이 둔다).
+    값은 봇 답에서 온 글이라 fence로 꺾쇠를 바꾼다 (#317)."""
     if not warnings:
         return ""
-    lines = [f"- {LABEL[w.kind]}: {w.text}" for w in warnings]
+    lines = [f"- {LABEL[w.kind]}: {fence(w.text)}" for w in warnings]
     return (
         "<grep_warnings>\n"
         + PROMPT_HEAD

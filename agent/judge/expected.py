@@ -35,6 +35,7 @@ import re
 from typing import Callable
 
 from prompts import load
+from prompts.fence import fence, unfence
 
 from judge.llm import Reply
 
@@ -87,19 +88,33 @@ def response_schema() -> dict:
 
 
 def build_messages(question: str, pages: list[dict]) -> list[dict]:
-    """pages: [{chunk_id, text}] (근거 찾기 결과). 봇 답은 받지 않는다."""
+    """pages: [{chunk_id, text}] (근거 찾기 결과). 봇 답은 받지 않는다.
+    올린 문서에 닫는 태그가 있어도 <page> 밖으로 못 나가게 fence로 꺾쇠를 바꾼다 (#317)."""
     body = "\n".join(
-        f'<page id="{p["chunk_id"]}">\n{p["text"][:PAGE_MAX]}\n</page>' for p in pages
+        f'<page id="{fence(p["chunk_id"])}">\n{fence(p["text"][:PAGE_MAX])}\n</page>'
+        for p in pages
     )
     return [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": f"<question>{question}</question>\n{body}"},
+        {"role": "user", "content": f"<question>{fence(question)}</question>\n{body}"},
     ]
 
 
+def _unfence_all(x):
+    """LLM이 준 JSON 안의 글을 모두 되돌린다 (answer · note · points의 text · quote · chunkId …)."""
+    if isinstance(x, str):
+        return unfence(x)
+    if isinstance(x, list):
+        return [_unfence_all(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _unfence_all(v) for k, v in x.items()}
+    return x
+
+
 def _norm(s: str) -> str:
-    """띄어쓰기 · 줄바꿈 · 표 칸 선(|)을 지움 (PDF 줄바꿈 · 마크다운 표 모양 차이를 넘어서 찾기)."""
-    return re.sub(r"[\s|]", "", s)
+    """띄어쓰기 · 줄바꿈 · 표 칸 선(|)을 지움 (PDF 줄바꿈 · 마크다운 표 모양 차이를 넘어서 찾기).
+    울타리로 바뀐 글자도 되돌려, 원문에 원래 &lt;가 적혀 있어도 찾는다 (#317)."""
+    return re.sub(r"[\s|]", "", unfence(s))
 
 
 def quote_found(quote: str, page_text: str) -> bool:
@@ -153,7 +168,7 @@ def make_expected(
         usage["tries"] += 1
         usage["input_tokens"] += r.input_tokens
         usage["output_tokens"] += r.output_tokens
-        got = json.loads(r.text)
+        got = _unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
         got["points"] = check_quotes(got.get("points", []), pg)
         return r.text, got
 
@@ -166,7 +181,7 @@ def make_expected(
             fix = (
                 "아래 quote는 문서 쪽에서 글자 그대로 찾을 수 없어요. 원문을 글자 그대로 복사해서 다시 답하세요. "
                 "원문에서 근거를 찾을 수 없는 point는 빼세요.\n"
-                + "\n".join(f"- {q}" for q in bad)
+                + "\n".join(f"- {fence(q)}" for q in bad)
             )
             _, got = ask(
                 messages

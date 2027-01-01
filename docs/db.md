@@ -46,7 +46,20 @@ MARKER가 쓰는 DB의 구조와 규칙이에요. 실제 표를 만드는 SQL은
 
 | 표 | 뜻 |
 | --- | --- |
-| `chunk` | 챗봇이 답할 때 찾아보는 문서 조각. 문서마다 파일 이름이 달라서 문서 표는 두지 않음. 어느 봇의 조각인지 `bot`에 적음 (봇마다 자르는 방법이 달라서) ([007](../server/sql/007_chatbot_chunk_bot.sql)) |
+| `chunk` | 챗봇이 답할 때 찾아보는 문서 조각. 문서마다 파일 이름이 달라서 문서 표는 두지 않음. 어느 봇의 조각인지 `bot`에 적음 (봇마다 자르는 방법이 달라서) ([007](../server/sql/007_chatbot_chunk_bot.sql)). 조각마다 붙이는 정보는 `meta` JSONB 한 칸에 적고, 없으면 `{}`. 예: `{"company": "A사", "generation": 4, "effective_date": "2021-07-01", "clause_no": "제4조", "refs": ["제3조", "별표 1"]}` (`generation`은 숫자, `effective_date`는 같은 세대 안의 개정판을 구분하는 시행일로 `YYYY-MM-DD` 글자). 값이 없으면 `null`을 넣지 않고 그 키를 뺌. 키 이름은 봇끼리 똑같이 맞춤 ([011](../server/sql/011_chunk_meta.sql)) |
+
+### 에이전트 평가 (질문마다 저장)
+
+새 표나 칸 없이 있는 표에 넣어요. 질문 하나가 끝날 때마다 질문 · 답 · 판정을 한 트랜잭션으로 저장해요 (`server/live.py` · `runs_db.PgStore.save_result`).
+
+- **질문**: 평가마다 `question_set`을 하나 만들어(`자동 출제 {run id}`) 거기에 넣어요. 에이전트의 질문 번호(`Q001`)는 다음 시험에서 다른 질문일 수 있어서 평가끼리 시험지를 나눠 쓰지 않아요. 문서와 이어 두어서(`question_set_document` · `run_document`) 문서를 지우면 같이 지워져요.
+- **사람이 올린 시험지와 구별**: 그 평가의 `judge_run.config`에 `{"agent": true}`가 있어요. 시험지를 고르는 화면이나 API를 만들 때는 `runs_db.AUTO_SET` 조건으로 빼요. 평가 하나만 지우는 API를 만들 때는 이 시험지도 같이 지워야 해요 (지금은 그 API가 없어요).
+- **`verdict.detail`**: `stage` · `origin` · `parent_id` · `needs_review` · `evidence`(`[{documentId, filename, page, quote}]`) · `cause` · `agent_chunk_id`, 나중에 점수에서 뺐으면 `excluded`(이유)
+- **`question.expected_answer`**: 에이전트가 보낸 정답이에요. 정답 없이 물은 질문이면 NULL이에요.
+- **`judge_run.config`**: `progress`(`{done, total, totalFixed}`) · `cost_usd`(지금까지 쓴 돈의 합. 결과를 저장할 때마다 새 값으로 바꿔요) · `fail_reason` · `stop_requested`(멈추라고 함) · `stop_reason`(`user` · `time_limit`) · `incomplete` · `save_failed`
+- **멈춘 평가**는 `run.status` · `judge_run.status`가 `stopped`예요.
+- **`verdict.evidence_chunk_id`**: 첫 근거 문장이 통째로 들어 있는 조각이에요. 조각 둘에 걸치면 NULL이에요.
+- **같은 결과가 또 오면** `turn`의 UNIQUE에 걸려서 아무것도 바꾸지 않아요.
 
 ## 4. 이름과 값 규칙
 

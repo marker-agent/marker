@@ -16,7 +16,7 @@ from psycopg_pool import ConnectionPool
 from server import question_sets_db
 from server.db import get_pool
 from server.question_file import BadQuestionFile, parse
-from server.routes.runs import DB_TIMEOUT, db_down, error
+from server.routes.runs import DB_TIMEOUT, db_down, db_failed, error
 
 router = APIRouter(tags=["question-sets"])
 
@@ -68,7 +68,7 @@ async def upload_question_set(
         return error(400, e.code, e.message)
 
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     chunk_ids = [q.source_chunk_id for q in questions if q.source_chunk_id]
     try:
         # 연결 하나 = 트랜잭션 하나. 블록 안에서 예외가 나면 풀이 되돌리고, 끝나면 커밋한다.
@@ -92,11 +92,11 @@ async def upload_question_set(
             set_id = question_sets_db.insert_question_set(
                 conn, project_id, name, split, questions
             )
-    # 블록을 나오면서 풀이 이미 되돌렸다. DB가 줄을 거절한 것만 400, 나머지는 연결 문제로 503
+    # 블록을 나오면서 풀이 이미 되돌렸다. DB가 줄을 거절한 것만 400
     except (psycopg.IntegrityError, psycopg.DataError) as e:
         return _bad_row(e)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return {
         "questionSetId": set_id,
         "name": name,
@@ -126,12 +126,12 @@ def list_questions(
     question_set_id: int, pool: ConnectionPool | None = Depends(get_pool)
 ):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             if not question_sets_db.question_set_exists(conn, question_set_id):
                 return error(404, "question_set_not_found", "시험지를 찾지 못했어요")
             rows = question_sets_db.questions(conn, question_set_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return [_question_out(r) for r in rows]
