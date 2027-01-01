@@ -1,0 +1,78 @@
+.box {
+  position: relative;
+  min-width: 0;
+}
+
+.list {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  min-width: 260px;
+  max-width: min(420px, 86vw);
+  max-height: 320px;
+  padding: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-btn);
+  background: var(--work-card);
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.list small {
+  display: block;
+  padding: 6px 10px var(--space-1);
+  font-size: var(--work-small);
+  color: var(--work-dim);
+}
+
+.list button {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.list button:hover {
+  background: var(--work-desk);
+}
+
+.list button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+.list button > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list button > span:last-child:not(:first-of-type) {
+  flex: none;
+  color: var(--work-dim);
+}
+
+.list hr {
+  margin: 5px var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--work-line);
+}
+
+.list p {
+  margin: 6px 10px;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}

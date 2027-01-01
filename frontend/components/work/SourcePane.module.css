@@ -1,0 +1,254 @@
+.pane {
+  flex: none;
+  width: calc(var(--share) / var(--work-scale));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--work-line);
+}
+
+.top {
+  flex: none;
+  height: 46px;
+  padding: 0 82px 0 10px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--work-line);
+}
+
+.tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tab {
+  min-width: 64px;
+  height: 32px;
+  padding: 0 5px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--work-line-strong);
+  border-radius: 7px;
+  background: var(--work-desk);
+  font-size: var(--text-sm);
+}
+
+.tab > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--work-mute);
+  cursor: pointer;
+}
+
+.tab button:hover {
+  background: var(--work-head);
+  color: var(--color-ink);
+}
+
+.count {
+  flex: none;
+  min-width: 52px;
+  text-align: center;
+  color: var(--work-mute);
+  font-family: var(--font-mono);
+  font-size: var(--work-small);
+  word-spacing: -0.3em;
+}
+
+.bar {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--work-line);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--work-desk);
+}
+
+.pages {
+  flex: none;
+  padding: var(--space-3) var(--space-4) 10px;
+  background: var(--work-desk);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.pages + .scroll {
+  padding-top: 0;
+}
+
+.pages span {
+  margin-right: 2px;
+  color: var(--work-mute);
+}
+
+.pages button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--work-bg);
+  cursor: pointer;
+}
+
+.pages button[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--work-bg);
+}
+
+/* PDF 쪽 그림과 그 위의 형광펜 */
+.sheet {
+  position: relative;
+}
+
+.sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--work-pdf);
+}
+
+.sheet mark {
+  position: absolute;
+  background: var(--color-point);
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+
+.viewer {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--work-desk);
+}
+
+:global(body[data-dropping]) .viewer {
+  pointer-events: none;
+}
+
+.find {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--work-line);
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.find span {
+  flex: none;
+  min-width: 5em;
+}
+
+.frame {
+  width: calc(100% * var(--zoom));
+  container-type: inline-size;
+  cursor: grab;
+  user-select: none;
+}
+
+.frame:active {
+  cursor: grabbing;
+}
+
+.paper {
+  min-height: calc(100cqw * 297 / 210);
+  padding: 7cqw 9cqw 6cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3cqw;
+  background: var(--work-pdf); /* 어두운 테마에서도 종이는 흰색이에요 */
+  color: var(--work-pdf-ink);
+  font-size: max(calc(0.875rem * var(--zoom)), 2.3cqw);
+}
+
+.name {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.88em;
+  color: var(--work-pdf-mute);
+}
+
+.name span:last-child {
+  flex: none;
+  font-family: var(--font-mono);
+}
+
+.blank {
+  display: grid;
+  gap: 1.35cqw;
+}
+
+.blank span {
+  height: 0.9cqw;
+  border-radius: 2px;
+  background: var(--work-skeleton);
+}
+
+.text h3 {
+  margin: 0 0 0.4em;
+  font-size: 1.05em;
+}
+
+.text p {
+  margin: 0;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.text mark {
+  padding: 0.12em 0.3em;
+  color: var(--work-hit-ink);
+  font-weight: 600;
+}
+
+.none {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.paper .none {
+  color: var(--work-pdf-mute);
+}
+
+/* 좁은 화면에서는 질문 카드 안에 원문 문장이 나와요 */
+@media (max-width: 1100px) {
+  .pane {
+    display: none;
+  }
+}

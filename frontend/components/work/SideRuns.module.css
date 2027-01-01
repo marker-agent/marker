@@ -1,0 +1,406 @@
+.side {
+  flex: none;
+  width: var(--side);
+  min-width: 0;
+  padding: 6px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--work-line);
+  background: var(--work-side);
+}
+
+/* 접으면 그림만 세로로 남아요: 펴기 · 새 평가 · 설정 · 계정 */
+.closed {
+  width: 56px;
+  padding-inline: 9px;
+}
+
+.closed :is(.head, .list, .logo),
+.closed .account :is(span, a),
+.closed .item span {
+  display: none;
+}
+
+.closed .end {
+  margin-top: auto;
+}
+
+.top {
+  min-height: 42px;
+  padding-left: 3px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.logo {
+  --color-point: var(--work-button); /* 체크 표시 색 */
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  font-size: var(--work-logo);
+}
+
+.icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--work-mute);
+  cursor: pointer;
+}
+
+.item {
+  width: 100%;
+  height: 36px;
+  margin-top: 6px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--work-mute);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item[aria-current] {
+  background: var(--work-desk);
+  color: var(--color-ink);
+}
+
+.end .item {
+  margin-top: 1px;
+}
+
+.closed .top {
+  padding-left: var(--space-1);
+}
+
+.closed .item {
+  padding: 0 0 0 9px;
+}
+
+.icon:hover,
+.item:hover,
+.account a:hover {
+  background: var(--work-desk);
+  color: var(--color-ink);
+}
+
+.run:hover,
+.bot summary:hover {
+  background: var(--work-head);
+}
+
+.head {
+  margin: var(--space-4) 0 2px;
+  padding-left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.head h2 button {
+  min-height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: none;
+  color: var(--work-dim);
+  cursor: pointer;
+}
+
+.head [aria-expanded="true"] svg,
+.group details[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.list p {
+  margin: 2px 10px;
+  font-size: var(--text-sm);
+  color: var(--work-dim);
+}
+
+.bot {
+  margin-bottom: var(--space-2);
+}
+
+.bot summary {
+  height: 32px;
+  margin: 0 var(--space-1);
+  padding: 0 var(--space-8) 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bot summary svg {
+  color: var(--work-dim);
+}
+
+.bot summary::-webkit-details-marker {
+  display: none;
+}
+
+.group {
+  position: relative;
+}
+
+.plus {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-chip);
+  color: var(--work-dim);
+  opacity: 0;
+}
+
+.group:hover .plus,
+.plus:focus-visible {
+  opacity: 1;
+}
+
+.plus:hover {
+  background: var(--work-desk);
+  color: var(--color-ink);
+}
+
+.bot summary span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot .version summary {
+  height: 28px;
+  margin: 0;
+  padding: 0 9px 0 var(--space-4);
+  border-radius: 7px;
+  font-size: var(--work-small);
+  font-weight: 400;
+}
+
+.version b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.version small {
+  font-size: inherit;
+  color: var(--work-dim);
+}
+
+.version[open] small {
+  display: none; /* 펼치면 기록이 보여서 개수는 접었을 때만 */
+}
+
+.bot .version ul {
+  position: relative;
+  padding: 0;
+  border: 0;
+}
+
+/* 버전에서 내려오는 줄 */
+.version ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 6px;
+  left: 21px;
+  border-left: 1px solid var(--work-line-strong);
+}
+
+.bot ul {
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+/* 지금 보고 있는 봇은 기록만 상자로 감싸요. 봇 이름은 상자 밖이에요 */
+.bot .here {
+  border-color: var(--work-line-strong);
+  background: color-mix(in srgb, var(--work-side) 96%, var(--color-ink));
+}
+
+:global([data-dense="true"]) .run {
+  min-height: 24px;
+}
+
+.run {
+  min-height: 30px;
+  padding: 0 9px 0 36px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 37px;
+  align-items: center;
+  column-gap: 7px;
+  border-radius: 7px;
+  color: var(--work-mute);
+  font-size: var(--work-small);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.run[aria-current] {
+  background: color-mix(in srgb, var(--work-side) 88%, var(--color-ink));
+  color: var(--color-ink);
+}
+
+.run .day {
+  text-align: right;
+  color: var(--work-dim);
+}
+
+.run[aria-current] .day {
+  color: inherit; /* 고른 줄은 바탕이 진해서 흐린 글자가 잘 안 읽혀요 */
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  position: absolute;
+  left: 18.5px; /* 내려오는 줄 위 */
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--work-good);
+}
+
+.more {
+  min-height: 30px;
+  padding: 0 36px;
+  border: 0;
+  background: none;
+  font-size: var(--work-small);
+  color: var(--work-dim);
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.end {
+  padding-top: var(--space-2);
+}
+
+.account {
+  margin-top: 6px;
+  padding: var(--space-2) 0 0 7px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--work-line);
+}
+
+.account span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account i {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--work-side);
+  font-size: var(--work-tiny);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.account a {
+  flex: none;
+  margin-left: auto;
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-chip);
+  font-size: var(--work-small);
+  color: var(--work-mute);
+  text-decoration: none;
+}
+
+@media (max-width: 1100px) {
+  .side,
+  .closed {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--work-line);
+  }
+
+  .closed {
+    padding-bottom: 6px;
+  }
+
+  .closed .logo {
+    display: flex;
+  }
+
+  .closed :is(.item, .end) {
+    display: none;
+  }
+
+  .list {
+    max-height: 40vh;
+  }
+}
+
+@media (hover: none) {
+  .plus {
+    opacity: 1;
+  }
+}

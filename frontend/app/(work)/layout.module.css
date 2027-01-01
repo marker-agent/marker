@@ -1,0 +1,26 @@
+.desk {
+  --marker-wrong: var(--work-miss);
+  --font-sans: var(--work-font, var(--font-work-sans)), var(--font-noto-kr), system-ui, sans-serif;
+  --font-mono: var(--font-work-mono), var(--font-work-sans), ui-monospace, monospace;
+  font-family: var(--font-sans);
+  position: relative;
+  /* 넓은 화면에서는 시안을 90%로 본 크기에 맞춰요. 너비 계산은 이 값으로 나눠요 */
+  --work-scale: calc(0.9 * var(--work-size, 1)); /* --work-size는 설정의 글자 크기 */
+  zoom: var(--work-scale);
+  height: calc(100dvh / var(--work-scale));
+  padding-bottom: 24px; /* 맨 아래 상태 줄 */
+  display: flex;
+  background: var(--work-bg);
+  font-size: var(--text);
+  line-height: 1.5;
+  scrollbar-color: var(--work-line-strong) transparent;
+}
+
+@media (max-width: 1100px) {
+  .desk {
+    --work-scale: var(--work-size, 1);
+    height: auto;
+    min-height: 100dvh;
+    flex-direction: column;
+  }
+}

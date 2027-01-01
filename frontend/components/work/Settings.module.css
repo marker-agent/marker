@@ -1,0 +1,229 @@
+.both {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+}
+
+.side {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-right: 1px solid var(--work-line);
+  background: var(--work-side);
+}
+
+.side input {
+  height: 32px;
+  min-width: 0;
+  margin: 10px;
+  padding: 0 10px 0 var(--space-8);
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+  background: var(--work-head)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E")
+    no-repeat 10px center / 15px;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.side input:focus {
+  border-color: var(--work-focus);
+  outline: 1.5px solid var(--work-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.side [role="tablist"] {
+  padding: 0 6px 10px;
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  overflow: auto;
+}
+
+.side button {
+  height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.side button:hover {
+  background: var(--work-head);
+}
+
+.side [aria-selected="true"],
+.side [aria-selected="true"]:hover {
+  background: var(--work-desk);
+  box-shadow: inset 2px 0 0 var(--work-focus);
+}
+
+.page {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.page h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--work-line);
+  background: var(--work-bg);
+  font-size: var(--text);
+  font-weight: 500;
+}
+
+.page h4 {
+  margin: 22px 0 0;
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+.rows {
+  padding: var(--space-1) 20px 20px;
+}
+
+.row {
+  padding: 13px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--work-line);
+}
+
+:global([data-dense="true"]) .row {
+  padding: var(--space-2) 0;
+}
+
+.row b {
+  font-weight: 500;
+}
+
+.row small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.value {
+  max-width: 340px;
+  color: var(--work-mute);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.value kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--work-line-strong);
+  border-radius: 4px;
+  background: var(--work-head);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--work-small);
+  white-space: nowrap;
+}
+
+.select {
+  width: 210px;
+}
+
+.pair {
+  display: inline-grid;
+  grid-auto-flow: column;
+  overflow: hidden;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+}
+
+.pair button {
+  padding: 5px 14px;
+  border: 0;
+  background: none;
+  color: var(--work-dim);
+  font-size: var(--text-sm);
+}
+
+.pair [aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--work-bg);
+}
+
+.switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--work-dim);
+  cursor: pointer;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-paper);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--work-good);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+.switch:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.none {
+  margin: 20px;
+  color: var(--work-mute);
+}
+
+@media (max-width: 700px) {
+  .both {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .side {
+    border-right: 0;
+    border-bottom: 1px solid var(--work-line);
+  }
+
+  .side [role="tablist"] {
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .value {
+    text-align: left;
+  }
+}

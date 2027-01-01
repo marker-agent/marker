@@ -1,0 +1,78 @@
+.popup {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--work-bg);
+  color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+
+.popup:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.popup::backdrop {
+  background: var(--work-shade-soft);
+}
+
+.inside {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.head {
+  height: 42px;
+  padding: 0 6px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--work-line);
+  background: var(--work-side);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+.settings {
+  width: min(940px, calc(94vw / var(--work-scale)));
+  height: min(720px, calc(92vh / var(--work-scale)));
+}
+
+.guide {
+  width: min(1180px, calc(94vw / var(--work-scale)));
+  max-height: calc(96vh / var(--work-scale));
+  overflow: auto;
+  border-radius: var(--radius);
+}
+
+.form {
+  width: min(560px, calc(94vw / var(--work-scale)));
+  max-height: calc(92vh / var(--work-scale));
+  overflow: auto;
+  border-radius: var(--radius);
+}
+
+.form .inside {
+  padding: 22px var(--space-6) var(--space-6);
+}
+
+.form .head {
+  height: auto;
+  margin: 0 -8px 14px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.form .head h2 {
+  font-size: var(--work-number);
+  font-weight: 700;
+}

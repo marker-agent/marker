@@ -1,0 +1,75 @@
+/* 이름 칸만큼 들여쓰지 않고 카드 폭을 다 써요 (Trace의 dt 76 + 틈 10 + 들여쓰기 26) */
+.list {
+  margin: 6px 0 2px -112px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.piece {
+  padding: 10px var(--space-3);
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+  background: none;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.piece:hover:enabled {
+  border-color: var(--work-line-strong);
+  background: var(--work-head);
+}
+
+.piece:disabled {
+  cursor: default;
+}
+
+.piece[aria-pressed="true"] {
+  border-color: var(--color-ink);
+}
+
+.piece > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.piece b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.piece em {
+  flex: none;
+  font-style: normal;
+  color: var(--work-good);
+}
+
+.text {
+  margin-top: 3px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-height: 1.65;
+  color: var(--work-mute);
+}
+
+/* 지금 보고 있는 글은 다 펴서 보여 줘요 */
+.piece[aria-pressed="true"] .text {
+  -webkit-line-clamp: none;
+}
+
+.more {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--work-mute);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}

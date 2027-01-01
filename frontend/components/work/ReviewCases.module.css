@@ -1,0 +1,116 @@
+.head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.count {
+  margin: var(--space-1) 0 0;
+}
+
+.count b {
+  font-family: var(--font-mono);
+  font-size: var(--work-number);
+  font-weight: 600;
+}
+
+.count small {
+  margin-left: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.list {
+  gap: 10px;
+}
+
+.top {
+  display: flex;
+}
+
+.list [data-open="true"] .top {
+  background: var(--work-head);
+}
+
+.list [data-out="true"] b {
+  color: var(--work-dim);
+  text-decoration: line-through;
+}
+
+.top > button:last-child {
+  padding-left: 0;
+}
+
+.check {
+  flex: none;
+  padding: 0 10px 0 14px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.check span {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--work-line-strong);
+  border-radius: 5px;
+  background: var(--work-field);
+}
+
+.check[aria-checked="true"] span {
+  border-color: var(--work-button);
+  background: var(--work-button);
+  color: var(--work-on-button);
+}
+
+.check:hover span {
+  border-color: var(--work-button);
+}
+
+.pages {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.body {
+  padding: var(--space-3) 14px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px 14px;
+  border-top: 1px solid var(--work-line);
+}
+
+.body > :is(label, span) {
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.body textarea {
+  width: 100%;
+  padding: 7px 10px;
+  display: block;
+  resize: none;
+  field-sizing: content;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--work-card);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.body textarea:focus-visible {
+  border-color: var(--work-focus);
+  outline: 1.5px solid var(--work-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.waiting {
+  margin: auto;
+  color: var(--work-mute);
+}

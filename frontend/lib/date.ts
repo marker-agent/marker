@@ -33,3 +33,9 @@ export function dayName(iso: string): string {
   }
   return name;
 }
+
+/** 좁은 목록에 쓰는 날짜: "오늘" · "어제" · "12/26" */
+export function shortDay(iso: string): string {
+  const name = dayName(iso);
+  return name === "오늘" || name === "어제" ? name : shortDate(iso).split(" ")[0];
+}
