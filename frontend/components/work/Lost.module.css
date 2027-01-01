@@ -1,0 +1,48 @@
+.lost {
+  flex: 1;
+  min-height: 60vh;
+  padding: var(--space-4);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.lost:focus {
+  outline: none;
+}
+
+.lost h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.lost p {
+  margin: 0;
+  color: var(--work-mute);
+}
+
+.lost div {
+  margin-top: var(--space-2);
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lost :is(a, button) {
+  min-height: 38px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lost :is(a, button):hover {
+  background: var(--work-head);
+}

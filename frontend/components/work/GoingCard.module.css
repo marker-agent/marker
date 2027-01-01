@@ -1,0 +1,50 @@
+.top {
+  cursor: default;
+}
+
+.body {
+  margin: 0;
+  padding: var(--space-3) 14px;
+  border-top: 1px solid var(--work-line);
+}
+
+/* 글자 아래에 형광펜으로 밑줄을 긋는 움직임 */
+.going {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 7px;
+  font-weight: 600;
+}
+
+.going::after {
+  content: "";
+  position: absolute;
+  inset: auto -4px 0 -2px;
+  height: 5px;
+  border-radius: 3px 1px 4px 1px;
+  background: var(--work-button);
+  opacity: 0.55;
+  transform-origin: 0 50%;
+  animation: going 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes going {
+  0% {
+    transform: scaleX(0);
+  }
+  60%,
+  85% {
+    transform: scaleX(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .going::after {
+    animation: none;
+  }
+}

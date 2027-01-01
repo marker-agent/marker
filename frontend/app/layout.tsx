@@ -24,9 +24,10 @@ export const metadata = {
   description: "챗봇 검증 에이전트",
 };
 
+// suppressHydrationWarning: 평가 화면의 테마를 그리기 전에 html에 붙여서, 서버가 그린 것과 달라요
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={fonts}>
+    <html lang="ko" className={fonts} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

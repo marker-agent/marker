@@ -1,0 +1,7848 @@
+{
+  "today": "12월 29일",
+  "costLimitUsd": 10,
+  "runs": [
+    {
+      "id": 145,
+      "bot": "실손보험 도우미 v1",
+      "user": "user03",
+      "status": "failed",
+      "progress": "8 / 20개",
+      "why": "봇 응답 타임아웃 (30초) · 8/20에서 중단",
+      "duration": "2분 18초",
+      "costUsd": 0.0327,
+      "startedAt": "오늘 13:05",
+      "markerVersion": "m2",
+      "failure": {
+        "step": "봇 응답",
+        "error": "ReadTimeout: 30초 안에 응답 없음",
+        "at": "테스트 케이스 9 / 20",
+        "where": "사용자 봇"
+      },
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0065
+        },
+        {
+          "name": "봇 응답",
+          "time": "37초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "51초",
+          "costUsd": 0.0262
+        },
+        {
+          "name": "타임아웃",
+          "time": "30초",
+          "costUsd": null
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "8.1초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.6초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.6초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.9초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "7.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.0초",
+          "costUsd": 0.0031
+        }
+      ]
+    },
+    {
+      "id": 143,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user16",
+      "status": "failed",
+      "progress": "0 / 10개",
+      "why": "PDF 텍스트 추출 실패 (스캔 문서)",
+      "duration": "6초",
+      "costUsd": 0.0,
+      "startedAt": "오늘 10:41",
+      "markerVersion": "m2",
+      "failure": {
+        "step": "문서 처리",
+        "error": "추출된 텍스트 0자 (스캔 문서)",
+        "at": "테스트 케이스 생성 전",
+        "where": "사용자 문서"
+      },
+      "steps": [],
+      "cases": []
+    },
+    {
+      "id": 147,
+      "bot": "암보험 상담봇 v5",
+      "user": "user07",
+      "status": "running",
+      "progress": "12 / 30개",
+      "why": null,
+      "duration": "2분 21초",
+      "costUsd": 0.0489,
+      "startedAt": "오늘 14:52",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0098
+        },
+        {
+          "name": "봇 응답",
+          "time": "48초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 6초",
+          "costUsd": 0.0391
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.7초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.0초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "6.9초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.2초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.0초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.0초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "6.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "6.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.9초",
+          "costUsd": 0.0029
+        }
+      ]
+    },
+    {
+      "id": 148,
+      "bot": "연금 상담봇 v2",
+      "user": "user12",
+      "status": "queued",
+      "progress": "0 / 30개",
+      "why": null,
+      "duration": "–",
+      "costUsd": null,
+      "startedAt": "오늘 15:02",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [],
+      "cases": []
+    },
+    {
+      "id": 146,
+      "bot": "보험 약관 안내봇 v2",
+      "user": "나",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 48초",
+      "costUsd": 0.0414,
+      "startedAt": "오늘 14:40",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0083
+        },
+        {
+          "name": "봇 응답",
+          "time": "40초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "55초",
+          "costUsd": 0.0331
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.4초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.6초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.4초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "6.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.4초",
+          "costUsd": 0.0032
+        }
+      ]
+    },
+    {
+      "id": 144,
+      "bot": "건강보험 상담봇 v3",
+      "user": "user03",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 55초",
+      "costUsd": 0.0402,
+      "startedAt": "오늘 11:20",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.008
+        },
+        {
+          "name": "봇 응답",
+          "time": "43초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "59초",
+          "costUsd": 0.0322
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.6초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "6.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "4.4초",
+          "judge": "4.5초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.3초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "5.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.0초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.2초",
+          "costUsd": 0.0034
+        }
+      ]
+    },
+    {
+      "id": 142,
+      "bot": "운전자보험 봇 v3",
+      "user": "user09",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 47초",
+      "costUsd": 0.1211,
+      "startedAt": "오늘 09:55",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0242
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 14초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 6초",
+          "costUsd": 0.0969
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "8.0초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "7.7초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": true,
+          "answer": "3.7초",
+          "judge": "5.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "6.3초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.5초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.0초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.4초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "5.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "6.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.0초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "5.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "5.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.1초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.3초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.6초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "7.0초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "7.7초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        }
+      ]
+    },
+    {
+      "id": 141,
+      "bot": "보험 약관 안내봇 v1",
+      "user": "나",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 51초",
+      "costUsd": 0.1236,
+      "startedAt": "어제 17:05",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0247
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 16초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 8초",
+          "costUsd": 0.0989
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "5.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "6.2초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "7.0초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "7.7초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.3초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.1초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "7.7초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "6.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.1초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "7.3초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.5초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.6초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.3초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.2초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "5.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "8.0초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.9초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        }
+      ]
+    },
+    {
+      "id": 140,
+      "bot": "약관 도우미 v1",
+      "user": "user07",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 44초",
+      "costUsd": 0.0397,
+      "startedAt": "어제 15:30",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0079
+        },
+        {
+          "name": "봇 응답",
+          "time": "38초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "53초",
+          "costUsd": 0.0318
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.3초",
+          "costUsd": 0.0044
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "4.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.0초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "5.1초",
+          "costUsd": 0.0031
+        }
+      ]
+    },
+    {
+      "id": 139,
+      "bot": "사업설명서 안내봇 v1",
+      "user": "나",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 38초",
+      "costUsd": 0.119,
+      "startedAt": "어제 10:30",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0238
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 11초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 0초",
+          "costUsd": 0.0952
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.2초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.2초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.8초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.8초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.5초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.8초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "7.1초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "6.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.2초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "5.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "6.9초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.8초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.6초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.8초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.8초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.7초",
+          "costUsd": 0.003
+        }
+      ]
+    },
+    {
+      "id": 138,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user14",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "6분 8초",
+      "costUsd": 0.1234,
+      "startedAt": "12/27 20:42",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0247
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 23초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 18초",
+          "costUsd": 0.0987
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "8.1초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.7초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.7초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "8.2초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "5.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "6.4초",
+          "judge": "7.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "7.8초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "6.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "7.3초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.6초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "7.9초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "8.1초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.7초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "6.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.9초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.7초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "6.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "7.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "6.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.8초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.4초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "7.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.0초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.8초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.2초",
+          "costUsd": 0.0031
+        }
+      ]
+    },
+    {
+      "id": 137,
+      "bot": "실손 청구 안내봇 v2",
+      "user": "user08",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 24초",
+      "costUsd": 0.0797,
+      "startedAt": "12/27 20:10",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0159
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 17초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 47초",
+          "costUsd": 0.0638
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.6초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.9초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "5.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.5초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "5.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.5초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "5.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "4.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.4초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "3.9초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "4.6초",
+          "costUsd": 0.0028
+        }
+      ]
+    },
+    {
+      "id": 136,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user16",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "6분 16초",
+      "costUsd": 0.1179,
+      "startedAt": "12/27 19:46",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0236
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 27초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 22초",
+          "costUsd": 0.0943
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "8.1초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.6초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.8초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "5.7초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "6.0초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "6.1초",
+          "judge": "7.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.4초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.8초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.1초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.8초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "7.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "8.1초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "8.0초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "8.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.8초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "8.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "7.2초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "5.2초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "7.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.2초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "6.5초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "5.9초",
+          "costUsd": 0.0027
+        }
+      ]
+    },
+    {
+      "id": 135,
+      "bot": "약관 도우미 v2",
+      "user": "user16",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 35초",
+      "costUsd": 0.0761,
+      "startedAt": "12/27 15:14",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0152
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 22초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 53초",
+          "costUsd": 0.0609
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "4.7초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.6초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "4.2초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "5.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.7초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.0초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "7.3초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "7.5초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.3초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "5.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "7.5초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.6초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        }
+      ]
+    },
+    {
+      "id": 134,
+      "bot": "연금 상담봇 v3",
+      "user": "user05",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 44초",
+      "costUsd": 0.1208,
+      "startedAt": "12/26 18:10",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0242
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 13초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 4초",
+          "costUsd": 0.0966
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "6.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "5.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.9초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "7.7초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "7.5초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "7.7초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.5초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "6.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        }
+      ]
+    },
+    {
+      "id": 133,
+      "bot": "보험 약관 안내봇 v1",
+      "user": "나",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 51초",
+      "costUsd": 0.0409,
+      "startedAt": "12/26 16:00",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0082
+        },
+        {
+          "name": "봇 응답",
+          "time": "41초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "57초",
+          "costUsd": 0.0327
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.2초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "6.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.2초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.0초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.8초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.4초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.9초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.4초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.8초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "7.1초",
+          "costUsd": 0.004
+        }
+      ]
+    },
+    {
+      "id": 132,
+      "bot": "콜센터 상담봇 v1",
+      "user": "나",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 42초",
+      "costUsd": 0.0388,
+      "startedAt": "12/26 11:20",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0078
+        },
+        {
+          "name": "봇 응답",
+          "time": "37초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "52초",
+          "costUsd": 0.031
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "6.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "3.6초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.1초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.1초",
+          "costUsd": 0.0025
+        }
+      ]
+    },
+    {
+      "id": 131,
+      "bot": "암보험 상담봇 v4",
+      "user": "user02",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 35초",
+      "costUsd": 0.0392,
+      "startedAt": "12/25 17:56",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0078
+        },
+        {
+          "name": "봇 응답",
+          "time": "34초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "48초",
+          "costUsd": 0.0314
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "4.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "5.0초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.0초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.7초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "4.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "3.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.3초",
+          "judge": "5.2초",
+          "costUsd": 0.0034
+        }
+      ]
+    },
+    {
+      "id": 130,
+      "bot": "암보험 상담봇 v4",
+      "user": "user18",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 16초",
+      "costUsd": 0.0808,
+      "startedAt": "12/25 15:26",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0162
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 14초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 42초",
+          "costUsd": 0.0646
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.4초",
+          "judge": "4.5초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "4.2초",
+          "judge": "4.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.6초",
+          "judge": "4.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "4.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.5초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.6초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "6.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.3초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "3.6초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "6.5초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.6초",
+          "judge": "6.2초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.6초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "6.2초",
+          "costUsd": 0.0039
+        }
+      ]
+    },
+    {
+      "id": 129,
+      "bot": "운전자보험 봇 v3",
+      "user": "user11",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "6분 6초",
+      "costUsd": 0.1214,
+      "startedAt": "12/24 20:56",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0243
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 22초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 17초",
+          "costUsd": 0.0971
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "4.7초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.9초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "7.6초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.7초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "7.7초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.1초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.8초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "7.7초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "4.5초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "6.2초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "5.1초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "5.8초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.8초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "7.6초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "7.5초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "7.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "7.5초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.1초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.0초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.8초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "7.3초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "8.1초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.1초",
+          "costUsd": 0.003
+        }
+      ]
+    },
+    {
+      "id": 128,
+      "bot": "실손 청구 안내봇 v2",
+      "user": "user14",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 50초",
+      "costUsd": 0.116,
+      "startedAt": "12/24 19:32",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0232
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 16초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 7초",
+          "costUsd": 0.0928
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "7.3초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "7.6초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "4.6초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "6.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "6.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.9초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "7.7초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "5.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.5초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.6초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "5.6초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "6.7초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.8초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "6.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "5.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.9초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "4.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.5초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.1초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.8초",
+          "costUsd": 0.0039
+        }
+      ]
+    },
+    {
+      "id": 127,
+      "bot": "약관 도우미 v2",
+      "user": "user15",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 38초",
+      "costUsd": 0.0778,
+      "startedAt": "12/24 17:09",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0156
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 23초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 55초",
+          "costUsd": 0.0622
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.7초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.0초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "부분",
+          "reported": true,
+          "answer": "3.1초",
+          "judge": "6.0초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "6.2초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "7.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "7.8초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "4.8초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.0초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.8초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.7초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "6.0초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.7초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.4초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.8초",
+          "costUsd": 0.0031
+        }
+      ]
+    },
+    {
+      "id": 126,
+      "bot": "약관 도우미 v2",
+      "user": "user05",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "4분 4초",
+      "costUsd": 0.0815,
+      "startedAt": "12/24 14:26",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0163
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 34초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 10초",
+          "costUsd": 0.0652
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "7.5초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.5초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "7.9초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "7.7초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "8.2초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "4.9초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "6.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "5.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "7.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.0초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.7초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "7.5초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.6초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "5.0초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.9초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.4초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.8초",
+          "costUsd": 0.0039
+        }
+      ]
+    },
+    {
+      "id": 125,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user07",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 58초",
+      "costUsd": 0.0411,
+      "startedAt": "12/23 18:33",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0082
+        },
+        {
+          "name": "봇 응답",
+          "time": "44초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 1초",
+          "costUsd": 0.0329
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "7.3초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "5.7초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.4초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.8초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "4.4초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.3초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "4.2초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "7.0초",
+          "costUsd": 0.0038
+        }
+      ]
+    },
+    {
+      "id": 124,
+      "bot": "암보험 상담봇 v4",
+      "user": "user14",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "2분 1초",
+      "costUsd": 0.0412,
+      "startedAt": "12/23 12:08",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0082
+        },
+        {
+          "name": "봇 응답",
+          "time": "45초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 3초",
+          "costUsd": 0.033
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.2초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.3초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.9초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.8초",
+          "costUsd": 0.003
+        }
+      ]
+    },
+    {
+      "id": 123,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user11",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 40초",
+      "costUsd": 0.0385,
+      "startedAt": "12/22 19:50",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0077
+        },
+        {
+          "name": "봇 응답",
+          "time": "37초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "50초",
+          "costUsd": 0.0308
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.1초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "4.1초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "3.6초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.4초",
+          "judge": "4.6초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.3초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.5초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "4.2초",
+          "costUsd": 0.0026
+        }
+      ]
+    },
+    {
+      "id": 122,
+      "bot": "운전자보험 봇 v3",
+      "user": "user11",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "4분 51초",
+      "costUsd": 0.1214,
+      "startedAt": "12/22 12:29",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0243
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 51초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 33초",
+          "costUsd": 0.0971
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.7초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "3.1초",
+          "judge": "5.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "4.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.8초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "6.4초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.3초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.6초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.5초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "5.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "4.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "4.3초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "6.1초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "5.8초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "3.6초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "6.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "3.7초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "3.7초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "4.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "5.4초",
+          "costUsd": 0.0034
+        }
+      ]
+    },
+    {
+      "id": 121,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user08",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 17초",
+      "costUsd": 0.0783,
+      "startedAt": "12/21 20:47",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0157
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 14초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 43초",
+          "costUsd": 0.0626
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.5초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.6초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.8초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.8초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "4.7초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "3.7초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "6.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "4.1초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "4.7초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "3.9초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.4초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.0초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.7초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "4.6초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "4.0초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.2초",
+          "costUsd": 0.0032
+        }
+      ]
+    },
+    {
+      "id": 120,
+      "bot": "운전자보험 봇 v3",
+      "user": "user06",
+      "status": "failed",
+      "progress": "5 / 10개",
+      "why": "봇 응답 타임아웃 (30초) · 5/10에서 중단",
+      "duration": "1분 38초",
+      "costUsd": 0.02,
+      "startedAt": "12/21 12:50",
+      "markerVersion": "m2",
+      "failure": {
+        "step": "봇 응답",
+        "error": "ReadTimeout: 30초 안에 응답 없음",
+        "at": "테스트 케이스 6 / 10",
+        "where": "사용자 봇"
+      },
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.004
+        },
+        {
+          "name": "봇 응답",
+          "time": "23초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "32초",
+          "costUsd": 0.016
+        },
+        {
+          "name": "타임아웃",
+          "time": "30초",
+          "costUsd": null
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "8.3초",
+          "costUsd": 0.0041
+        }
+      ]
+    },
+    {
+      "id": 119,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user10",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 27초",
+      "costUsd": 0.0805,
+      "startedAt": "12/21 12:45",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0161
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 19초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 48초",
+          "costUsd": 0.0644
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.6초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.5초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.4초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "7.2초",
+          "costUsd": 0.0043
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "5.1초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.2초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "6.9초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "5.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "6.3초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.1초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.8초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.6초",
+          "costUsd": 0.0034
+        }
+      ]
+    },
+    {
+      "id": 118,
+      "bot": "암보험 상담봇 v4",
+      "user": "user13",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 13초",
+      "costUsd": 0.0769,
+      "startedAt": "12/19 16:50",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0154
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 13초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 40초",
+          "costUsd": 0.0615
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.5초",
+          "judge": "5.6초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "6.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": true,
+          "answer": "3.9초",
+          "judge": "4.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.3초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.6초",
+          "judge": "6.6초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "3.8초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.5초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "3.8초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "3.8초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "3.9초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "4.9초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "6.1초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "3.7초",
+          "costUsd": 0.0023
+        }
+      ]
+    },
+    {
+      "id": 117,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user13",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "6분 25초",
+      "costUsd": 0.1154,
+      "startedAt": "12/19 09:32",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0231
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 30초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 28초",
+          "costUsd": 0.0923
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "5.5초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.0초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "4.2초",
+          "judge": "7.1초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "8.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "5.2초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "8.5초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.4초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "9.4초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "6.0초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "8.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "7.0초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.2초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "5.1초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "8.0초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.4초",
+          "judge": "5.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "7.1초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.5초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "8.5초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.1초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.0초",
+          "judge": "5.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "9.0초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.5초",
+          "judge": "7.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "8.6초",
+          "costUsd": 0.0038
+        }
+      ]
+    },
+    {
+      "id": 116,
+      "bot": "운전자보험 봇 v3",
+      "user": "user09",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "5분 8초",
+      "costUsd": 0.1193,
+      "startedAt": "12/18 16:11",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0239
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 58초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 43초",
+          "costUsd": 0.0954
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "6.7초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.0초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "4.0초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.0초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "7.0초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.9초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.0초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.0초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.0초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.1초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.1초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "5.2초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.7초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "6.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.6초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "4.3초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.4초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "6.2초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.7초",
+          "costUsd": 0.0028
+        }
+      ]
+    },
+    {
+      "id": 115,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user02",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 47초",
+      "costUsd": 0.0409,
+      "startedAt": "12/18 09:46",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0082
+        },
+        {
+          "name": "봇 응답",
+          "time": "39초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "55초",
+          "costUsd": 0.0327
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": true,
+          "answer": "4.8초",
+          "judge": "4.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.8초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "5.0초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.6초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "5.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "6.3초",
+          "costUsd": 0.0037
+        }
+      ]
+    },
+    {
+      "id": 114,
+      "bot": "자동차보험 챗봇 v1",
+      "user": "user13",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "6분 5초",
+      "costUsd": 0.1255,
+      "startedAt": "12/17 12:58",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0251
+        },
+        {
+          "name": "봇 응답",
+          "time": "2분 22초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "3분 16초",
+          "costUsd": 0.1004
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.7초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "7.6초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "5.3초",
+          "judge": "7.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.2초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "7.9초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "7.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "7.8초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "8.3초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "4.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.7초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "5.7초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "4.7초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "6.9초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "5.3초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "8.2초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "8.0초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "8.4초",
+          "costUsd": 0.0043
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "7.5초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "5.7초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "4.7초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "7.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "7.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "7.8초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "7.6초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.2초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "5.2초",
+          "costUsd": 0.0027
+        }
+      ]
+    },
+    {
+      "id": 113,
+      "bot": "암보험 상담봇 v4",
+      "user": "user10",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 43초",
+      "costUsd": 0.0415,
+      "startedAt": "12/16 12:56",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0083
+        },
+        {
+          "name": "봇 응답",
+          "time": "38초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "52초",
+          "costUsd": 0.0332
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "6.1초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.0초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "5.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.3초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "5.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        }
+      ]
+    },
+    {
+      "id": 112,
+      "bot": "연금 상담봇 v2",
+      "user": "user09",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 53초",
+      "costUsd": 0.0828,
+      "startedAt": "12/15 11:58",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0166
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 29초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 4초",
+          "costUsd": 0.0662
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.1초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.2초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "7.2초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "7.5초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.4초",
+          "judge": "7.4초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.4초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "5.9초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "7.6초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "6.7초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "5.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.5초",
+          "judge": "4.5초",
+          "costUsd": 0.0024
+        }
+      ]
+    },
+    {
+      "id": 111,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user06",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "2분 2초",
+      "costUsd": 0.0392,
+      "startedAt": "12/15 10:57",
+      "markerVersion": "m2",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0078
+        },
+        {
+          "name": "봇 응답",
+          "time": "46초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 3초",
+          "costUsd": 0.0314
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.3초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.9초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.9초",
+          "judge": "5.3초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "7.0초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.8초",
+          "judge": "4.8초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "8.5초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.3초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.5초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "7.3초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "7.1초",
+          "costUsd": 0.0035
+        }
+      ]
+    },
+    {
+      "id": 110,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user05",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 54초",
+      "costUsd": 0.0412,
+      "startedAt": "12/14 15:40",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0082
+        },
+        {
+          "name": "봇 응답",
+          "time": "42초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "59초",
+          "costUsd": 0.033
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.5초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "6.2초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "7.6초",
+          "costUsd": 0.0043
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "5.4초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.5초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.8초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "5.6초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.7초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.5초",
+          "costUsd": 0.0031
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "bot": "암보험 상담봇 v4",
+      "user": "user10",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 54초",
+      "costUsd": 0.0397,
+      "startedAt": "12/13 11:18",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0079
+        },
+        {
+          "name": "봇 응답",
+          "time": "42초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "59초",
+          "costUsd": 0.0318
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "6.9초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "4.2초",
+          "judge": "6.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "7.9초",
+          "costUsd": 0.0043
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "5.7초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.1초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.6초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.3초",
+          "costUsd": 0.0023
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "bot": "암보험 상담봇 v4",
+      "user": "user04",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 15초",
+      "costUsd": 0.0812,
+      "startedAt": "12/13 10:48",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0162
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 14초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 41초",
+          "costUsd": 0.065
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "4.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "5.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "4.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "6.6초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "4.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.6초",
+          "judge": "6.9초",
+          "costUsd": 0.0044
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "5.5초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.8초",
+          "judge": "4.2초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.6초",
+          "judge": "4.8초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.2초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "5.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "4.5초",
+          "costUsd": 0.0029
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "bot": "약관 도우미 v2",
+      "user": "user04",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "1분 57초",
+      "costUsd": 0.0398,
+      "startedAt": "12/10 16:44",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.008
+        },
+        {
+          "name": "봇 응답",
+          "time": "44초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 0초",
+          "costUsd": 0.0318
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.6초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.6초",
+          "judge": "4.9초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.1초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.5초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.6초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "6.8초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.2초",
+          "costUsd": 0.0033
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user03",
+      "status": "done",
+      "progress": "10개",
+      "why": null,
+      "duration": "2분 8초",
+      "costUsd": 0.0382,
+      "startedAt": "12/9 11:10",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "7초",
+          "costUsd": 0.0076
+        },
+        {
+          "name": "봇 응답",
+          "time": "48초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 7초",
+          "costUsd": 0.0306
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "8.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "6.1초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "8.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "8.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.2초",
+          "judge": "5.3초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "6.3초",
+          "judge": "4.8초",
+          "costUsd": 0.0022
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.4초",
+          "judge": "8.4초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "7.0초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "5.2초",
+          "costUsd": 0.0024
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "bot": "실손 청구 안내봇 v2",
+      "user": "user01",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 23초",
+      "costUsd": 0.0778,
+      "startedAt": "12/5 20:12",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0156
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 17초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "1분 46초",
+          "costUsd": 0.0622
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.9초",
+          "judge": "4.6초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "5.2초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "5.2초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.6초",
+          "costUsd": 0.0027
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "3.9초",
+          "costUsd": 0.0023
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "4.5초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.4초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "6.1초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "4.5초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "5.3초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.0초",
+          "judge": "6.5초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.8초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "4.2초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.7초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "4.2초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.3초",
+          "judge": "5.8초",
+          "costUsd": 0.0034
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "bot": "약관 도우미 v2",
+      "user": "user04",
+      "status": "done",
+      "progress": "20개",
+      "why": null,
+      "duration": "3분 52초",
+      "costUsd": 0.0806,
+      "startedAt": "12/5 15:38",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "14초",
+          "costUsd": 0.0161
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 29초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 3초",
+          "costUsd": 0.0645
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "4.8초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "6.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": true,
+          "answer": "3.8초",
+          "judge": "5.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "7.6초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "6.7초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.6초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "5.3초",
+          "judge": "7.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "5.6초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "6.4초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.1초",
+          "judge": "6.8초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "5.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.5초",
+          "judge": "7.4초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.2초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "4.7초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "7.0초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.7초",
+          "judge": "7.1초",
+          "costUsd": 0.0037
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "5.7초",
+          "judge": "5.1초",
+          "costUsd": 0.0027
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "bot": "치아보험 안내봇 v1",
+      "user": "user02",
+      "status": "done",
+      "progress": "30개",
+      "why": null,
+      "duration": "4분 53초",
+      "costUsd": 0.1236,
+      "startedAt": "12/5 14:58",
+      "markerVersion": "m1",
+      "failure": null,
+      "steps": [
+        {
+          "name": "문서 처리",
+          "time": "6초",
+          "costUsd": null
+        },
+        {
+          "name": "테스트 케이스 생성",
+          "time": "21초",
+          "costUsd": 0.0247
+        },
+        {
+          "name": "봇 응답",
+          "time": "1분 52초",
+          "costUsd": null
+        },
+        {
+          "name": "채점",
+          "time": "2분 34초",
+          "costUsd": 0.0989
+        }
+      ],
+      "cases": [
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.9초",
+          "judge": "6.4초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "4.8초",
+          "costUsd": 0.0031
+        },
+        {
+          "verdict": "오답",
+          "reported": true,
+          "answer": "4.5초",
+          "judge": "3.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.7초",
+          "judge": "6.4초",
+          "costUsd": 0.0041
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.4초",
+          "judge": "6.0초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.0초",
+          "judge": "4.6초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.5초",
+          "judge": "3.8초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "4.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.5초",
+          "judge": "4.7초",
+          "costUsd": 0.003
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.0초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.2초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.2초",
+          "judge": "4.1초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.4초",
+          "costUsd": 0.0028
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.2초",
+          "judge": "6.2초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.0초",
+          "judge": "3.9초",
+          "costUsd": 0.0025
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "3.6초",
+          "judge": "5.5초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.6초",
+          "costUsd": 0.0036
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.1초",
+          "judge": "6.5초",
+          "costUsd": 0.0042
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.6초",
+          "judge": "3.7초",
+          "costUsd": 0.0024
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.9초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "2.8초",
+          "judge": "5.3초",
+          "costUsd": 0.0034
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.7초",
+          "judge": "6.1초",
+          "costUsd": 0.0039
+        },
+        {
+          "verdict": "부분",
+          "reported": false,
+          "answer": "3.9초",
+          "judge": "4.5초",
+          "costUsd": 0.0029
+        },
+        {
+          "verdict": "확인 필요",
+          "reported": false,
+          "answer": "4.5초",
+          "judge": "5.8초",
+          "costUsd": 0.0038
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.1초",
+          "judge": "4.0초",
+          "costUsd": 0.0026
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "4.9초",
+          "costUsd": 0.0032
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "4.3초",
+          "judge": "6.2초",
+          "costUsd": 0.004
+        },
+        {
+          "verdict": "오답",
+          "reported": false,
+          "answer": "3.4초",
+          "judge": "5.4초",
+          "costUsd": 0.0035
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "2.5초",
+          "judge": "5.1초",
+          "costUsd": 0.0033
+        },
+        {
+          "verdict": "정답",
+          "reported": false,
+          "answer": "3.8초",
+          "judge": "3.9초",
+          "costUsd": 0.0025
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "name": "user12",
+      "joinedAt": "12/16",
+      "runs": 1,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.0,
+      "lastRunAt": "오늘 15:02"
+    },
+    {
+      "name": "user07",
+      "joinedAt": "12/09",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.13,
+      "lastRunAt": "오늘 14:52"
+    },
+    {
+      "name": "나",
+      "joinedAt": "12/01",
+      "runs": 5,
+      "limit": null,
+      "failed": 0,
+      "costUsd": 0.36,
+      "lastRunAt": "오늘 14:40"
+    },
+    {
+      "name": "user03",
+      "joinedAt": "12/02",
+      "runs": 3,
+      "limit": 3,
+      "failed": 1,
+      "costUsd": 0.11,
+      "lastRunAt": "오늘 13:05"
+    },
+    {
+      "name": "user16",
+      "joinedAt": "12/26",
+      "runs": 3,
+      "limit": 3,
+      "failed": 1,
+      "costUsd": 0.19,
+      "lastRunAt": "오늘 10:41"
+    },
+    {
+      "name": "user09",
+      "joinedAt": "12/12",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.32,
+      "lastRunAt": "오늘 09:55"
+    },
+    {
+      "name": "user14",
+      "joinedAt": "12/19",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.28,
+      "lastRunAt": "12/27 20:42"
+    },
+    {
+      "name": "user08",
+      "joinedAt": "12/10",
+      "runs": 2,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.16,
+      "lastRunAt": "12/27 20:10"
+    },
+    {
+      "name": "user05",
+      "joinedAt": "12/06",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.24,
+      "lastRunAt": "12/26 18:10"
+    },
+    {
+      "name": "user02",
+      "joinedAt": "12/02",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.2,
+      "lastRunAt": "12/25 17:56"
+    },
+    {
+      "name": "user18",
+      "joinedAt": "12/25",
+      "runs": 1,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.08,
+      "lastRunAt": "12/25 15:26"
+    },
+    {
+      "name": "user11",
+      "joinedAt": "12/15",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.28,
+      "lastRunAt": "12/24 20:56"
+    },
+    {
+      "name": "user15",
+      "joinedAt": "12/20",
+      "runs": 1,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.08,
+      "lastRunAt": "12/24 17:09"
+    },
+    {
+      "name": "user06",
+      "joinedAt": "12/08",
+      "runs": 2,
+      "limit": 3,
+      "failed": 1,
+      "costUsd": 0.06,
+      "lastRunAt": "12/21 12:50"
+    },
+    {
+      "name": "user10",
+      "joinedAt": "12/13",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.16,
+      "lastRunAt": "12/21 12:45"
+    },
+    {
+      "name": "user13",
+      "joinedAt": "12/17",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.32,
+      "lastRunAt": "12/19 16:50"
+    },
+    {
+      "name": "user04",
+      "joinedAt": "12/05",
+      "runs": 3,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.2,
+      "lastRunAt": "12/13 10:48"
+    },
+    {
+      "name": "user01",
+      "joinedAt": "12/01",
+      "runs": 1,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.08,
+      "lastRunAt": "12/5 20:12"
+    },
+    {
+      "name": "user17",
+      "joinedAt": "12/23",
+      "runs": 0,
+      "limit": 3,
+      "failed": 0,
+      "costUsd": 0.0,
+      "lastRunAt": null
+    }
+  ],
+  "reports": [
+    {
+      "question": "입원 중에 병원을 옮기면 입원비가 끊기나요?",
+      "verdict": "오답",
+      "user": "user03",
+      "at": "오늘 11:30",
+      "markerVersion": "m2",
+      "answer": "같은 병으로 옮기신 거라면 이어서 계산돼요.",
+      "evidence": "같은 질병의 치료를 위해 병원을 옮긴 경우 계속 입원한 것으로 봅니다. (22쪽)",
+      "runId": 144
+    },
+    {
+      "question": "보험료를 두 달 못 내면 바로 해지되나요?",
+      "verdict": "정답",
+      "user": "user09",
+      "at": "오늘 10:09",
+      "markerVersion": "m2",
+      "answer": "네, 두 달이 지나면 바로 해지돼요.",
+      "evidence": "납입을 독촉한 날부터 14일이 지나도 내지 않으면 계약이 해지됩니다. (11쪽)",
+      "runId": 142
+    },
+    {
+      "question": "청약은 언제까지 취소할 수 있나요?",
+      "verdict": "오답",
+      "user": "user18",
+      "at": "12/25 15:38",
+      "markerVersion": "m2",
+      "answer": "증권 받으신 날부터 보름 안에 취소하실 수 있어요.",
+      "evidence": "보험증권을 받은 날부터 15일 안에 청약을 취소할 수 있습니다. (8쪽)",
+      "runId": 130
+    },
+    {
+      "question": "건강검진 비용도 청구할 수 있나요?",
+      "verdict": "부분",
+      "user": "user15",
+      "at": "12/24 17:21",
+      "markerVersion": "m2",
+      "answer": "건강검진은 보장하지 않아요. 검진에서 이상이 나와 받은 추가 평가는 보장돼요.",
+      "evidence": "건강검진은 보장하지 않습니다. 다만 이상 소견에 따른 추가 평가는 보장합니다. (30쪽)",
+      "runId": 127
+    },
+    {
+      "question": "보험금은 언제까지 청구해야 하나요?",
+      "verdict": "오답",
+      "user": "user11",
+      "at": "12/22 12:42",
+      "markerVersion": "m2",
+      "answer": "사고가 난 날부터 36개월 안에 청구하시면 돼요.",
+      "evidence": "보험금 청구권은 3년 동안 행사하지 않으면 소멸합니다. (13쪽)",
+      "runId": 122
+    },
+    {
+      "question": "암 진단비는 가입하고 바로 받을 수 있나요?",
+      "verdict": "정답",
+      "user": "user13",
+      "at": "12/19 17:02",
+      "markerVersion": "m2",
+      "answer": "네, 가입하신 날부터 보장돼요.",
+      "evidence": "계약일부터 90일이 지나기 전에 진단이 확정되면 지급하지 않습니다. (41쪽)",
+      "runId": 118
+    },
+    {
+      "question": "통원 치료비는 하루에 얼마까지 나오나요?",
+      "verdict": "오답",
+      "user": "user13",
+      "at": "12/19 09:47",
+      "markerVersion": "m2",
+      "answer": "하루 25만 원까지 나와요.",
+      "evidence": "통원 1회당 250,000원을 한도로 보상합니다. (19쪽)",
+      "runId": 117
+    },
+    {
+      "question": "해외 치료비도 보장되나요?",
+      "verdict": "정답",
+      "user": "user02",
+      "at": "12/18 09:56",
+      "markerVersion": "m2",
+      "answer": "네, 모든 치료가 보장돼요.",
+      "evidence": "해외에서 받은 치료는 응급 치료만 보장합니다. (30쪽)",
+      "runId": 115
+    },
+    {
+      "question": "해지하면 환급금은 언제 받나요?",
+      "verdict": "오답",
+      "user": "user13",
+      "at": "12/17 13:13",
+      "markerVersion": "m2",
+      "answer": "해지하신 날부터 늦어도 15일째 되는 날까지 드려요.",
+      "evidence": "해지된 날부터 15일 이내에 지급합니다. (12쪽)",
+      "runId": 114
+    },
+    {
+      "question": "입원비는 며칠까지 나오나요?",
+      "verdict": "오답",
+      "user": "user10",
+      "at": "12/13 11:28",
+      "markerVersion": "m1",
+      "answer": "최대 백이십 일까지 나와요.",
+      "evidence": "1회 입원당 120일을 한도로 지급합니다. (21쪽)",
+      "runId": 109
+    },
+    {
+      "question": "음주운전 사고도 보상되나요?",
+      "verdict": "정답",
+      "user": "user04",
+      "at": "12/5 15:50",
+      "markerVersion": "m1",
+      "answer": "네, 보상돼요.",
+      "evidence": "음주운전 중 발생한 사고는 보상하지 않습니다. (27쪽)",
+      "runId": 104
+    },
+    {
+      "question": "계약을 되살릴 수 있나요?",
+      "verdict": "오답",
+      "user": "user02",
+      "at": "12/5 15:11",
+      "markerVersion": "m1",
+      "answer": "해지되고 3년이 안 지났으면 가능해요.",
+      "evidence": "해지된 날부터 3년 안에 부활을 청약할 수 있습니다. (12쪽)",
+      "runId": 103
+    }
+  ],
+  "days": [
+    {
+      "day": "12/1",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/2",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/3",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/4",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/5",
+      "costUsd": 0.28,
+      "runs": 3
+    },
+    {
+      "day": "12/6",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/7",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/8",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/9",
+      "costUsd": 0.04,
+      "runs": 1
+    },
+    {
+      "day": "12/10",
+      "costUsd": 0.04,
+      "runs": 1
+    },
+    {
+      "day": "12/11",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/12",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/13",
+      "costUsd": 0.12,
+      "runs": 2
+    },
+    {
+      "day": "12/14",
+      "costUsd": 0.04,
+      "runs": 1
+    },
+    {
+      "day": "12/15",
+      "costUsd": 0.12,
+      "runs": 2
+    },
+    {
+      "day": "12/16",
+      "costUsd": 0.04,
+      "runs": 1
+    },
+    {
+      "day": "12/17",
+      "costUsd": 0.13,
+      "runs": 1
+    },
+    {
+      "day": "12/18",
+      "costUsd": 0.16,
+      "runs": 2
+    },
+    {
+      "day": "12/19",
+      "costUsd": 0.19,
+      "runs": 2
+    },
+    {
+      "day": "12/20",
+      "costUsd": 0.0,
+      "runs": 0
+    },
+    {
+      "day": "12/21",
+      "costUsd": 0.18,
+      "runs": 3
+    },
+    {
+      "day": "12/22",
+      "costUsd": 0.16,
+      "runs": 2
+    },
+    {
+      "day": "12/23",
+      "costUsd": 0.08,
+      "runs": 2
+    },
+    {
+      "day": "12/24",
+      "costUsd": 0.4,
+      "runs": 4
+    },
+    {
+      "day": "12/25",
+      "costUsd": 0.12,
+      "runs": 2
+    },
+    {
+      "day": "12/26",
+      "costUsd": 0.2,
+      "runs": 3
+    },
+    {
+      "day": "12/27",
+      "costUsd": 0.4,
+      "runs": 4
+    },
+    {
+      "day": "12/28",
+      "costUsd": 0.28,
+      "runs": 3
+    },
+    {
+      "day": "12/29",
+      "costUsd": 0.28,
+      "runs": 7
+    }
+  ],
+  "graders": [
+    {
+      "version": "m2",
+      "note": "사용 중 · 12/15부터",
+      "labelMatch": 0.91
+    },
+    {
+      "version": "m1",
+      "note": "12/14까지",
+      "labelMatch": 0.86
+    }
+  ]
+}

@@ -62,3 +62,12 @@ export function setMany(on: boolean) {
 export function saveBots(bots: AddedBot[]) {
   document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(bots))}; path=/; SameSite=Lax`;
 }
+
+/** 멈춘 평가 몇 개만 적어요 */
+const STOPS = "fake-stops";
+export const stoppedRuns = async () =>
+  Object.fromEntries(parse<[number, number]>(await readCookie(STOPS)));
+export function saveStop(runId: number, done: number, before: Record<number, number>) {
+  const rows = [...Object.entries(before).map(([id, n]) => [Number(id), n]), [runId, done]];
+  document.cookie = `${STOPS}=${encodeURIComponent(JSON.stringify(rows.slice(-10)))}; path=/; SameSite=Lax`;
+}

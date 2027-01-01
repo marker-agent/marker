@@ -86,6 +86,63 @@ export type ReportTurn = {
   missingPoints: string[]; // partial일 때만 채워져요
   clarifyCount: number;
   cautions: Caution[]; // 지금 채점기는 늘 []
+  /** 정답 근거 전부 (api.md). 첫 번째가 evidence예요. 예전 기록에는 없어요 */
+  evidenceList?: EvidenceQuote[];
+  /** 에이전트 평가의 단계 (api.md). 점수는 본 시험(regression)만 세요. 시험지 평가는 null */
+  stage?: string | null;
+  /** 질문이나 정답이 잘못돼서 점수에서 뺀 이유 */
+  excludedReason?: string | null;
+  /** 채점이 엇갈려 사람이 봐야 하면 true (api.md). grade는 null이에요 */
+  needsReview?: boolean;
+  /** 틀린 원인 (api.md). 서버는 원인 분석(#363)이 붙기 전까지 null이에요. 칸 모양은 합의 전 */
+  cause?: Cause | null;
+  /** 합의 전. 목록에 짧게 보여 줄 정답 ("15일 이내") */
+  shortAnswer?: string;
+  /** 합의 전. 틀린 곳을 더 물어본 질문. 점수에는 안 들어가요 */
+  followups?: Followup[];
+};
+
+export type EvidenceQuote = { documentId: number; filename: string; page: number; quote: string };
+
+export type CauseCode = "not_found" | "misused" | "made_up" | "document" | "blocked" | "unknown";
+
+/** 합의 전. agent/judge/cause_agent.py의 결과와 같은 이름을 써요 */
+export type Cause = {
+  cause: CauseCode;
+  sure: boolean; // true = 확실, false = 추정
+  by?: "code" | "agent"; // 원인을 찾은 쪽. 없으면 에이전트
+  brief?: string; // 목록에 보여 줄 한 줄. 없으면 reason을 써요
+  reason: string;
+  quote?: { page: number | null; text: string } | null;
+  steps?: { action: string; input: string; why?: string; result: string }[];
+};
+
+/** 합의 전 */
+export type Followup = {
+  question: string;
+  why: string; // 왜 이걸 더 물었는지
+  grade: Grade | null;
+  answer: string;
+  highlights: Highlight[];
+  expectedAnswer: string;
+  page: number | null;
+};
+
+/** 합의 전. 비슷하게 틀린 답 묶음. numbers는 turns의 순서(1부터) */
+export type CauseGroup = {
+  name: string;
+  note: string;
+  text: string;
+  followup: string | null;
+  numbers: number[];
+};
+
+/** 합의 전. PDF 한 쪽의 그림과, 그 위에 형광펜을 칠할 글자 자리.
+ *  words: [왼쪽, 위, 오른쪽, 아래, 글자]. 자리는 쪽 너비 · 높이의 % */
+export type DocumentPage = {
+  page: number;
+  image: string;
+  words: [number, number, number, number, string][];
 };
 
 export type Report = {
@@ -97,6 +154,15 @@ export type Report = {
   warnings: string[];
   summary: ReportSummary;
   byType: TypeRow[];
+  /** 합의 전. 서버는 아직 안 줘요. 없으면 그 칸을 숨겨요 */
+  extra?: {
+    endpoint?: string;
+    ask?: string; // 평가를 시작할 때 부탁한 말
+    answerSec?: number; // 봇이 답하는 데 걸린 평균 시간
+    judgeModel?: string;
+    causes?: CauseGroup[];
+    document?: { filename: string; pageCount: number };
+  };
   turns: ReportTurn[]; // 채점한 문항 전부. 오답 → 모름 → 부분 → 정답 → 채점 못 함 순서
 };
 
@@ -110,7 +176,7 @@ export type ConversationTurn = {
   answer: string | null; // 봇이 한 말
 };
 
-export type BotSource = { source: string; page: number | null; text: string | null };
+export type BotSource = { source: string | null; page: number | null; text: string | null };
 
 /** 리포트 turns 한 줄과 같은 칸 + 대화 전체 + 봇이 댄 근거 */
 export type TurnDetail = ReportTurn & {
@@ -120,7 +186,7 @@ export type TurnDetail = ReportTurn & {
 
 // ── B. 진행  GET /api/runs/{runId} · /turns ──
 
-export type RunStatus = "queued" | "running" | "done" | "failed";
+export type RunStatus = "queued" | "running" | "done" | "failed" | "stopped";
 
 export type Run = {
   runId: number;
@@ -131,6 +197,12 @@ export type Run = {
   judged: number;
   startedAt: string;
   finishedAt: string | null;
+  /** 아래 넷은 예시 데이터에 없어요 (api.md "진행"의 표) */
+  failReason?: string | null;
+  stopReason?: string | null;
+  stopRequested?: boolean;
+  /** done이지만 덜 끝낸 이유 */
+  incomplete?: { reason: string; planned: number; graded: number } | null;
 };
 
 /** 질문마다 지금 상태. 지금 서버는 끝날 때 한꺼번에 저장해서, 도는 동안에는 모두 waiting이에요 */
@@ -159,10 +231,13 @@ export type JudgeRun = {
   botVersion: string;
   questionSetId: number;
   questionSetName: string;
+  /** PDF만 넣어 평가하면서 서버가 만든 질문. 다시 고를 수 없고, 도는 동안 total이 같이 늘어요 */
+  autoQuestionSet?: boolean;
   status: RunStatus;
   total: number;
   judged: number;
   correctRate: number | null; // 채점한 답이 없으면 null
+  correct?: number; // 합의 전. 서버는 아직 안 줘요
   wrong: number;
   missed: number;
   startedAt: string;
@@ -193,7 +268,57 @@ export type DocumentRow = {
   documentId: number;
   filename: string;
   pages: number | null; // 글자를 읽는 중이면 null
+  status: Exclude<RunStatus, "stopped">;
+};
+
+// ── 관리자 (합의 전: 서버 API가 아직 없어요. 예시 화면에만 있어요) ──
+
+export type AdminRun = {
+  id: number;
+  bot: string;
+  user: string;
   status: RunStatus;
+  progress: string; // "10개" · "8 / 20개"
+  why: string | null; // 실패한 까닭 한 줄
+  duration: string;
+  costUsd: number | null;
+  startedAt: string;
+  markerVersion: string;
+  failure: { step: string; error: string; at: string; where: string } | null;
+  steps: { name: string; time: string; costUsd: number | null }[];
+  cases: { verdict: string; reported: boolean; answer: string; judge: string; costUsd: number }[];
+};
+
+export type AdminUser = {
+  name: string;
+  joinedAt: string;
+  runs: number;
+  limit: number | null; // 한 달에 할 수 있는 평가 수. null이면 제한 없음
+  failed: number;
+  costUsd: number;
+  lastRunAt: string | null;
+};
+
+/** 오판정 신고 한 건 */
+export type AdminReport = {
+  question: string;
+  verdict: string;
+  user: string;
+  at: string;
+  markerVersion: string;
+  answer: string;
+  evidence: string;
+  runId: number;
+};
+
+export type Admin = {
+  today: string;
+  costLimitUsd: number;
+  runs: AdminRun[];
+  users: AdminUser[];
+  reports: AdminReport[];
+  days: { day: string; costUsd: number; runs: number }[];
+  graders: { version: string; note: string; labelMatch: number }[];
 };
 
 // ── 시험지  GET /api/question-sets/{id}/questions (서버 PR 올라감) ──
@@ -281,6 +406,8 @@ export type QuestionDraft = {
   botId: number;
   status: RunStatus;
   questions: DraftQuestion[];
+  /** 질문을 만든 문서. 오른쪽 원문에 펴요 */
+  document?: { documentId: number; filename: string; pageCount: number };
   spares: DraftQuestion[]; // "다른 질문으로"를 누르면 쓰는 예비 질문
 };
 

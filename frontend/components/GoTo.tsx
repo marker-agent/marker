@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 export default function GoTo({ href }: { href: string }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  useEffect(() => startTransition(() => router.replace(href)), [router, href]);
+  useEffect(
+    () =>
+      startTransition(() => {
+        router.replace(href);
+        router.refresh(); // 왼쪽 평가 기록도 "지금"에서 끝난 결과로 바뀌게
+      }),
+    [router, href],
+  );
   return null;
 }

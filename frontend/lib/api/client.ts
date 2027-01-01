@@ -1,9 +1,11 @@
 // 진짜 API. FastAPI 서버를 fetch로 불러요.
 import type {
+  Admin,
   ApiError,
   Bot,
   BotAnswer,
   Compare,
+  DocumentPage,
   DocumentRow,
   DraftQuestion,
   JudgeRun,
@@ -41,12 +43,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export function getReport(judgeRunId: number): Promise<Report> {
-  return request(`/judge-runs/${judgeRunId}/report`);
+export function getReport(judgeRunId: number, signal?: AbortSignal): Promise<Report> {
+  return request(`/judge-runs/${judgeRunId}/report`, { signal });
 }
 
-export function getTurn(judgeRunId: number, turnId: number): Promise<TurnDetail> {
-  return request(`/judge-runs/${judgeRunId}/turns/${turnId}`);
+export function getTurn(
+  judgeRunId: number,
+  turnId: number,
+  signal?: AbortSignal,
+): Promise<TurnDetail> {
+  return request(`/judge-runs/${judgeRunId}/turns/${turnId}`, { signal });
 }
 
 export function getJudgeRuns(): Promise<JudgeRun[]> {
@@ -65,8 +71,20 @@ export function getCompare(base: number, target: number): Promise<Compare> {
   return request(`/compare?base=${base}&target=${target}`);
 }
 
-export function getDocuments(): Promise<DocumentRow[]> {
-  return request(`/projects/${PROJECT_ID}/documents`);
+export function getDocuments(signal?: AbortSignal): Promise<DocumentRow[]> {
+  return request(`/projects/${PROJECT_ID}/documents`, { signal });
+}
+
+/** PDF 쪽 그림. 서버에 생기기 전까지는 null이고, 화면은 근거 문장만 종이에 보여 줘요 */
+export function getDocumentPages(_documentId: number): Promise<DocumentPage[] | null> {
+  return Promise.resolve(null);
+}
+
+/** PDF 올리기. 글자를 읽는 일은 서버가 뒤에서 해서 status가 queued로 와요 */
+export function uploadDocument(file: File): Promise<DocumentRow> {
+  const body = new FormData();
+  body.set("file", file);
+  return request(`/projects/${PROJECT_ID}/documents`, { method: "POST", body });
 }
 
 export function getQuestions(questionSetId: number): Promise<Question[]> {
@@ -104,8 +122,17 @@ export function uploadQuestionSet(name: string, file: File, keyFile?: File): Pro
 /** 움직이는 예시 검사. 진짜 서버에서는 늘 없어요 */
 export const exampleRun = (_again?: number): number | null => null;
 
-export function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
-  return request("/runs", post({ botId, questionSetId }));
+/** 시험지가 없으면(null) 서버가 documentIds의 문서로 질문을 만들면서 평가해요 */
+export function startRun(
+  botId: number,
+  questionSetId: number | null,
+  documentIds?: number[],
+): Promise<StartedRun> {
+  return request("/runs", post(questionSetId ? { botId, questionSetId } : { botId, documentIds }));
+}
+
+export function stopRun(runId: number): Promise<{ status: string }> {
+  return request(`/runs/${runId}/stop`, { method: "POST" });
 }
 
 // ── 질문 확인: 서버 API가 합의 전이라 부르지 않고 "준비 중"(not_built)으로 답해요 ──
@@ -131,6 +158,17 @@ export function recheckQuestion(
   _question: DraftQuestion,
   _signal?: AbortSignal,
 ): Promise<Recheck> {
+  return notBuilt();
+}
+
+/** 오판정 신고를 받을 곳이 있는지. 서버에 생기면 true로 바꿔요 */
+export const canReport = false;
+
+export function reportTurn(_judgeRunId: number, _turnId: number): Promise<void> {
+  return notBuilt();
+}
+
+export function getAdmin(): Promise<Admin> {
   return notBuilt();
 }
 

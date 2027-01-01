@@ -1,0 +1,102 @@
+.box {
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+}
+
+.box h2 {
+  margin: 0;
+  font-size: var(--text);
+}
+
+.box h2 button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.box h2 small {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.box small {
+  color: var(--work-mute);
+}
+
+.box [aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.box ul {
+  margin: 0;
+  padding: 0 14px var(--space-3);
+  list-style: none;
+}
+
+.box li {
+  padding: 7px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.box li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.box li b {
+  font-weight: 600;
+}
+
+.box li small,
+.box li p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.numbers {
+  flex: none;
+  max-width: 60%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.numbers button {
+  min-width: 38px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+  background: var(--work-bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.numbers button:hover {
+  border-color: var(--color-ink);
+}
+
+@container (max-width: 400px) {
+  .box li {
+    flex-wrap: wrap;
+  }
+
+  .box li > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .numbers {
+    max-width: none;
+  }
+}

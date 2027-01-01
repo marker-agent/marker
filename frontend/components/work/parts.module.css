@@ -1,0 +1,190 @@
+/* 평가 화면에서 같이 쓰는 단추와 칸 */
+.icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--work-mute);
+  cursor: pointer;
+}
+
+.icon:hover:enabled {
+  background: var(--work-desk);
+  color: var(--color-ink);
+}
+
+.icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 테두리 단추 */
+.line {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-chip);
+  background: none;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.line:hover:enabled {
+  background: var(--work-desk);
+}
+
+.line:disabled {
+  color: var(--work-mute);
+  cursor: default;
+}
+
+/* 초록 단추: 화면마다 꼭 누를 것 하나 */
+.go {
+  min-height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--work-button);
+  color: var(--work-on-button);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.go:hover:enabled {
+  background: color-mix(in srgb, var(--work-button) 88%, var(--work-press));
+}
+
+.go:disabled {
+  background: var(--work-desk);
+  color: var(--work-mute);
+  cursor: default;
+}
+
+/* 숫자가 붙은 거르기 */
+.tab {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+.tab b {
+  font-family: var(--font-mono);
+  font-size: var(--work-input);
+  font-weight: 600;
+}
+
+.tab:hover:enabled {
+  border-color: var(--work-line-strong);
+}
+
+.tab[aria-pressed="true"] {
+  border-color: var(--color-ink);
+}
+
+.tab:disabled {
+  color: var(--work-mute);
+  cursor: default;
+}
+
+.field {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+  background: var(--work-head);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.field:focus-visible {
+  border-color: var(--work-focus);
+  outline: 1.5px solid var(--work-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.soon {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: 9px;
+  background: var(--work-desk);
+  color: var(--work-mute);
+  font-size: var(--work-tiny);
+  line-height: 1.5;
+}
+
+.select {
+  min-height: 34px;
+  padding: 0 30px 0 10px;
+  appearance: none;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+  background: var(--work-head)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808079' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 10px center / 14px;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.hide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 페이지 번호 */
+.pager {
+  margin-top: var(--space-3);
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.pager > * {
+  min-width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--work-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.pager button {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  cursor: pointer;
+}
+
+.pager button:hover:enabled {
+  background: var(--work-head);
+}
+
+.pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pager button[aria-current="page"] {
+  background: var(--work-desk);
+  color: var(--color-ink);
+  font-weight: 600;
+}

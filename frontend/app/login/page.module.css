@@ -1,115 +1,216 @@
 .page {
-  min-height: 100vh;
+  --font-sans: var(--font-work-sans), var(--font-noto-kr), system-ui, sans-serif;
+  min-height: 100dvh;
+  padding: 32px max(32px, calc((100% - 1296px) / 2));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: var(--color-bg) url("/img/app-paper.webp") 0 0 / 1400px auto repeat;
-  line-height: 1.55;
+  gap: 16px;
+  background: var(--work-bg);
+  font-family: var(--font-sans);
+  font-size: var(--text);
   word-break: keep-all;
 }
 
 .left {
-  padding: 36px clamp(24px, 6vw, 88px);
   display: flex;
   flex-direction: column;
-  background: var(--color-paper);
 }
 
 .logo {
+  --color-point: var(--work-button); /* 체크 표시 색 */
   align-self: flex-start;
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -1px;
-  text-decoration: none;
+  font-size: 1.75rem;
 }
 
-.logo b {
-  margin-left: 2px;
-  padding: 0 2px;
-  background: var(--color-point);
-}
-
-/* margin: auto로 묶음째 칸 가운데에 놓아요 */
 .middle {
-  width: 100%;
-  max-width: 420px;
+  width: min(560px, 100%);
   margin: auto;
-  padding: 48px 0;
+  padding: 28px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 .middle h1 {
   margin: 0;
-  font-size: 2.25rem;
-  letter-spacing: -0.035em;
-  line-height: 1.25;
+  font-size: clamp(2rem, 3.4vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
 }
 
-.fine {
-  font-size: 0.875rem;
-  color: var(--color-ink-muted);
+.middle > p {
+  margin: 18px 0 32px;
+}
+
+.middle .fine {
+  max-width: 368px;
+  margin: 0;
+  font-size: var(--work-small);
+  color: var(--work-mute);
+  text-wrap: balance;
 }
 
 .dev {
-  margin: 24px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--color-line);
-  font-size: 0.9375rem;
+  min-height: 36px;
+  margin-top: 22px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-btn);
+  background: var(--work-desk);
+  font-size: var(--text-sm);
+  text-decoration: none;
 }
 
-.dev a {
+.dev:hover {
+  background: var(--work-line);
+}
+
+/* 종이 크기와 자리는 이 칸의 너비(cqw)를 따라가서, 화면이 커져도 모양이 같아요 */
+.right {
+  position: relative;
+  height: min(800px, 100dvh - 64px);
+  min-height: 540px;
+  align-self: center;
+  overflow: hidden;
+  container-type: size;
+  border-radius: 14px;
+  background: #c0d1c5;
+}
+
+.paper {
+  position: absolute;
+  width: 74cqw;
+  height: 104cqw;
+  padding: 6cqw 6.5cqw;
+  background: #d3e0d6;
+  color: #4a5a50;
+  box-shadow: 0 1cqw 3cqw rgb(4 20 13 / 28%);
+  font-family: var(--font-myeongjo), serif;
+  font-size: 2.25cqw;
+  line-height: 1.85;
+}
+
+.paper header {
+  margin-bottom: 3cqw;
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.9cqw;
+}
+
+.paper h2 {
+  margin: 2.6cqw 0 0.4cqw;
+  font-size: 2.5cqw;
   font-weight: 700;
 }
 
-.right {
-  padding: 36px clamp(24px, 5vw, 72px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 22px;
-}
-
-.right > * {
-  width: 100%;
-  max-width: 520px;
+.paper p {
   margin: 0;
 }
 
-.right ol {
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.paper:nth-child(1) {
+  top: -9cqw;
+  left: -16cqw;
+  height: 150cqw;
+  transform: rotate(-7deg);
 }
 
-.right li {
-  padding: 18px 20px;
-  border-radius: var(--radius);
-  background: var(--color-paper);
+.paper:nth-child(2) {
+  top: -14cqw;
+  left: 48cqw;
+  transform: rotate(6deg);
 }
 
-.right li b {
-  display: block;
-  font-size: 1.125rem;
+.paper:nth-child(3) {
+  top: 58cqh;
+  left: 54cqw;
+  transform: rotate(-5deg);
 }
 
-.example {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-line);
+/* 정답이 적힌 맨 앞 종이 */
+.paper:nth-child(4) {
+  top: 27cqh;
+  left: 13cqw;
+  width: 80cqw;
+  height: 112cqw;
+  padding: 7cqw 7.5cqw;
+  background: #fff;
+  color: #5a615c;
+  font-size: 2.6cqw;
+  transform: rotate(-1.5deg);
 }
 
-.example p {
-  margin: 0;
+.paper:nth-child(4) h2 {
+  font-size: 2.8cqw;
+  color: #1c211e;
 }
 
-.example mark {
-  background: var(--marker-wrong);
+.paper strong {
+  color: #111;
+  font-size: 3.9cqw;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.paper mark {
+  margin: 0 -0.06em;
+  padding: 0 0.12em;
+  background: linear-gradient(var(--color-point), var(--color-point)) no-repeat 0 55% / 100% 84%;
   color: inherit;
 }
 
-@media (max-width: 900px) {
+.answer {
+  position: absolute;
+  top: calc(27cqh - 11cqw);
+  left: 6cqw;
+  max-width: 58cqw;
+  padding: 3cqw 3.6cqw 3.2cqw;
+  border-radius: 0.8cqw 3cqw 3cqw;
+  background: #fff;
+  color: #141414;
+  box-shadow:
+    0 0.2cqw 0.6cqw rgb(4 20 13 / 14%),
+    0 1.4cqw 4cqw rgb(4 20 13 / 26%);
+  font-size: 3.1cqw;
+  line-height: 1.5;
+}
+
+.answer small {
+  display: block;
+  margin-bottom: 0.6cqw;
+  color: #5a615c;
+  font-size: max(13px, 2cqw);
+}
+
+.answer u {
+  text-decoration-color: #d8483f;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.22em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .paper mark {
+    animation: draw 0.8s 0.7s cubic-bezier(0.5, 0, 0.2, 1) both;
+  }
+
+  @keyframes draw {
+    from {
+      background-size: 0 84%;
+    }
+  }
+}
+
+@media (max-width: 860px) {
   .page {
+    padding: 24px 16px;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .right {
+    width: 100%;
+    height: 420px;
+    min-height: 0;
   }
 }

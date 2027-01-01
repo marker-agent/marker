@@ -159,7 +159,7 @@ export function manyTurns(
       reason:
         grade === null ? "봇이 답하지 않음" : grade === "correct" ? "문서와 같음" : "문서와 다름",
       highlights: [],
-      missingPoints: [],
+      missingPoints: grade === "partial" ? ["연장은 한 번만 된다는 점"] : [],
       evidence:
         kind === "noDocuments"
           ? null

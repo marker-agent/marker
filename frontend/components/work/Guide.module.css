@@ -1,0 +1,146 @@
+.both {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+
+.steps {
+  padding: 20px 14px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  border-right: 1px solid var(--work-line);
+}
+
+.steps p {
+  margin: 0 0 7px;
+  padding: 0 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.steps button {
+  min-height: 42px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.steps button:hover {
+  background: var(--work-head);
+}
+
+.steps [aria-current="step"] {
+  background: var(--work-desk);
+  font-weight: 600;
+}
+
+.steps i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--work-line-strong);
+  border-radius: 50%;
+  color: var(--work-mute);
+  font-size: var(--work-small);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.steps i[data-ok="true"] {
+  border-color: var(--work-button);
+  background: var(--work-button);
+  color: var(--work-on-button);
+}
+
+.page {
+  min-width: 0;
+  padding: 20px 28px;
+  display: grid;
+  gap: 14px;
+}
+
+.page h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.film {
+  height: 384px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.cards {
+  height: 384px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 14px;
+}
+
+.cards section {
+  padding: 18px 20px 20px;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  border: 1px solid var(--work-line);
+  border-radius: 10px;
+  background: var(--work-card);
+}
+
+.cards h4 {
+  margin: 0;
+  font-size: var(--work-input);
+}
+
+.cards small {
+  margin-left: 6px;
+  color: var(--work-mute);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.cards p {
+  margin: 0;
+  color: var(--work-mute);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 860px) {
+  .both,
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps {
+    border-right: 0;
+    border-bottom: 1px solid var(--work-line);
+  }
+
+  .film {
+    height: auto;
+    overflow-x: auto;
+  }
+
+  .cards {
+    height: auto;
+  }
+}

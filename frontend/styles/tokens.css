@@ -23,6 +23,75 @@
   --color-better: #1f6b35; /* 비교: 좋아짐 */
   --color-worse: #b4232c; /* 비교: 나빠짐 */
 
+  /* 평가 화면 (왼쪽 기록 · 가운데 결과 · 오른쪽 원문). 새 시안의 색이에요. 초록은 꼭 누를 버튼과 정답 근거에만 써요 */
+  --work-bg: #ecebe6; /* 가운데 */
+  --work-side: #e2e1db; /* 왼쪽 */
+  --work-desk: #d9d8d1; /* 오른쪽 종이 뒤, 고른 줄 */
+  --work-head: #e3e2dc; /* 펼친 질문의 머리 */
+  --work-line: #cfcdc6;
+  --work-line-strong: #bdbbb3;
+  --work-mute: #4b4b47;
+  --work-button: #1f7a4d;
+  --work-hit: #cdeedb; /* 원문의 정답 문장 */
+  --work-miss: #f0b7b1; /* 봇 답의 틀린 곳 */
+  --work-ok: #4a6441;
+  --work-partial: #654207;
+  --work-wrong: #b13030;
+  --work-dim: #5e5e59;
+  --work-card: #f6f5f2;
+  --work-good: #1a6d44; /* 쪽 번호 링크 */
+  --work-hit-ink: #0f3d26;
+  --work-skeleton: #ececec; /* 원문 종이의 빈 줄 */
+  --work-on-button: #ffffff; /* 초록 버튼 위 글자 */
+  --work-focus: #1f7a4d; /* 적는 칸을 골랐을 때 테두리 */
+  --work-field: #ffffff; /* PDF 놓는 곳 · 체크 칸 */
+  --work-shade: rgb(0 0 0 / 22%); /* 창 뒤 */
+  --work-small: 0.8125rem; /* 13 평가 기록 줄 · 실행 정보 */
+  --work-number: 1.25rem; /* 20 거르기 숫자 */
+
+  --work-pdf: #ffffff; /* PDF 종이. 어두운 테마에서도 흰색이에요 */
+  --work-pdf-ink: #141414;
+  --work-pdf-mute: #4b4b47;
+  --work-shade-soft: rgb(0 0 0 / 30%); /* 사용법 창 뒤 */
+  --work-press: #000000; /* 초록 버튼에 마우스를 올리면 섞는 색 */
+  --work-tiny: 0.75rem; /* 12 배지 · 맨 아래 줄 */
+  --work-input: 1rem; /* 16 입력 칸 · 창의 단추 */
+  --work-name: 1.0625rem; /* 17 봇 이름 · 화면 제목 */
+  --work-logo: 1.1875rem; /* 19 로고 */
+  --work-figure: 1.5rem; /* 24 관리자 숫자 */
+  --work-ask: 1.75rem; /* 28 새 평가의 물음 */
+  --work-total: 1.875rem; /* 30 이번 달 비용 */
+
+  /* 사용법 그림 속 색. 그림이라서 테마를 따라가지 않아요 */
+  --film-paper: #fff;
+  --film-card: #f7f6f2;
+  --film-ink: #141414;
+  --film-soft: #dddcd5;
+  --film-line: #cfcdc6;
+  --film-dim: #5e5d57;
+  --film-button: #1f7a4d;
+  --film-miss: #f3bdb9;
+  --film-miss-mark: #f3b4af;
+  --film-bg: #ecebe6;
+  --film-hit: #b5ebc9;
+  --film-wrong: #b32f2f;
+  --film-edge: #a9a79f;
+  --film-faint: #6d6c66;
+  --film-bar: #dcdbd4;
+  --film-on: #d5e9dd;
+  --film-blank: #d5d4cd;
+  --film-step: #cfe3d6;
+  --film-line-strong: #bdbbb3;
+  --film-hit-mark: #a6e6bf;
+  --film-mute: #4b4b47;
+  --film-dark: #2f2f2c;
+  --film-good: #1a6d44;
+  --film-shadow: rgba(20, 60, 38, 0.24);
+  --film-shadow-soft: rgba(20, 60, 38, 0.16);
+  --film-shadow-cursor: rgba(0, 0, 0, 0.3);
+  --film-ring: rgba(0, 0, 0, 0.08);
+  --film-ring-soft: rgba(0, 0, 0, 0.06);
+
   /* 글꼴 (layout.tsx에서 next/font가 변수를 채워요) */
   --font-sans: var(--font-geist), var(--font-noto-kr), system-ui, sans-serif;
   --font-hand: var(--font-nanum-pen), var(--font-sans);
@@ -58,4 +127,53 @@
   :root {
     --text-title: 1.75rem;
   }
+}
+
+/* 평가 화면의 어두운 테마 (설정 › 화면). html의 data-look은 components/work/look.ts가 붙여요.
+   원문 종이는 PDF라서 어두운 테마에서도 흰색이에요 */
+:is([data-look="darcula"], [data-look="dark"]) .work {
+  color-scheme: dark;
+  --color-ink: #ecece8;
+  --work-on-button: #111111;
+  --work-partial: #e8bf6a;
+  --work-wrong: #f26b6b;
+  --work-hit: #c6f432;
+  --work-hit-ink: #111111;
+  --work-field: var(--work-card);
+  --work-shade: rgb(0 0 0 / 50%);
+  color: var(--color-ink);
+}
+
+[data-look="darcula"] .work {
+  --work-bg: #121312;
+  --work-side: #0c0d0c;
+  --work-desk: #252825;
+  --work-head: #1b1d1b;
+  --work-card: #1b1d1b;
+  --work-line: #2f322e;
+  --work-line-strong: #40443e;
+  --work-mute: #a8a8a3;
+  --work-dim: #8f8f8a;
+  --work-good: #c6f432;
+  --work-ok: #c6f432;
+  --work-button: #c6f432;
+  --work-focus: #c6f432;
+  --work-miss: rgb(255 59 59 / 55%);
+}
+
+[data-look="dark"] .work {
+  --work-bg: #1e1e1e;
+  --work-side: #181818;
+  --work-desk: #333334;
+  --work-head: #282829;
+  --work-card: #282829;
+  --work-line: #3a3a3b;
+  --work-line-strong: #4a4a4b;
+  --work-mute: #b0b0ab;
+  --work-dim: #9b9b97;
+  --work-good: #5fc98f;
+  --work-ok: #5fc98f;
+  --work-button: #e8e4d9;
+  --work-focus: #e8e4d9;
+  --work-miss: rgb(210 95 90 / 60%);
 }
