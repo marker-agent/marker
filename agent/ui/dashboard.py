@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
 import contextlib
 import csv
 import filecmp
@@ -25,6 +26,7 @@ import hashlib
 import io
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -34,12 +36,14 @@ import threading
 import time
 import unicodedata
 import webbrowser
+import zipfile
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+from xml.etree import ElementTree
 
 from judge.run_m0 import (
     VERDICT_TO_BINARY,
@@ -54,6 +58,9 @@ from ui import winframe
 
 # 화면 틀: 디자인 시안(개발자 화면 ko.html, 12/17)을 실제 결과용으로 고친 것. 지금은 검사 목록 · 결과만 연결
 TEMPLATE = Path(__file__).with_name("app.html")
+# 새 개발자 시안(12/31) 화면 (#389). 아직 안 옮긴 화면은 /old(app.html)에서 연다
+WORK = Path(__file__).with_name("work.html")
+GUIDE = Path(__file__).with_name("guide.html")  # 사용법 팝업 그림
 ICON = Path(__file__).with_name("marker.ico")  # 창 제목줄 그림과 같은 형광펜 (12/23)
 PLACEHOLDER = "/*__MARKER_DATA__*/null"
 # 화면에 옮기는 채점 설정 칸. base_url처럼 주소 · 키가 들어갈 수 있는 칸은 일부러 뺀다
@@ -124,15 +131,30 @@ def legend_of(rows: list[dict], items: list[dict]) -> dict:
     return legend(used, any("grep" in (r.get("detail") or {}) for r in rows))
 
 
-def item(v: dict, a: dict | None, human: str | None) -> dict:
+def read_causes(verdicts: Path) -> dict[tuple, dict]:
+    """왜 틀렸나 (#358): 판정 파일 옆의 cause.jsonl. 아직 안 돌렸으면 빈 값."""
+    f = verdicts.with_name("cause.jsonl")
+    if not in_run_folder(verdicts) or not f.is_file():
+        return {}
+    keep = ("cause", "sure", "by", "brief", "reason", "quote", "goldPages", "steps")
+    try:
+        return {_key(r): {k: r.get(k) for k in keep} for r in read_jsonl(f)}
+    except (OSError, ValueError, KeyError):  # 쓰다 만 파일: 원인만 안 보인다
+        return {}
+
+
+def item(v: dict, a: dict | None, human: str | None, cause: dict | None = None) -> dict:
     """판정 한 줄 + 답 한 줄 → 문항 목록 한 줄."""
     a = a or {}
+    gold = a.get("gold_answer")
+    gold = gold if gold is None else str(gold)
+    rule = (v.get("detail") or {}).get("rule") or {}
     m = v.get("m1") or {}
     sources = [
         {
             "source": s.get("source"),
             "page": s.get("page"),
-            "text": (s.get("text") or "")[:600],
+            "text": (s.get("text") or "")[:2000],
         }
         for s in _parse(a.get("sources"), [])
         if isinstance(s, dict)
@@ -145,12 +167,12 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "type": v.get("type") or a.get("type"),
         "question": a.get("question"),
         "answer": a.get("answer"),
-        "gold": a.get("gold_answer"),
+        "gold": gold,
         # 형광펜: report.html과 같은 함수로 정한다
         "answerMarks": marked(answer_parts(a.get("answer") or "", words)),
-        "goldMarks": marked(gold_parts(a.get("gold_answer") or "", words)),
+        "goldMarks": marked(gold_parts(gold or "", words)),
         "goldSource": a.get("gold_source"),
-        "goldPages": _parse(a.get("gold_pages"), []),
+        "goldPages": _pages(a.get("gold_pages")),
         "sources": sources,
         "verdict": verdict,
         "binary": VERDICT_TO_BINARY.get(verdict),  # 부분 = 틀림
@@ -167,7 +189,46 @@ def item(v: dict, a: dict | None, human: str | None) -> dict:
         "dialogue": dialogue_of(a),
         "botLatencyMs": _num(a.get("latency_ms")),
         "human": human,
+        # 트레이스 · 실행 정보 (#389). 기록에 없으면 None이고 화면은 그 줄을 숨긴다
+        "rule": {"grade": rule.get("grade"), "reason": rule.get("reason")}
+        if rule
+        else None,
+        "model": m.get("model"),
+        "tokens": (m.get("input_tokens") or 0) + (m.get("output_tokens") or 0) or None,
+        "botModel": a.get("llm"),
+        "cause": cause,
+        "error": a.get(
+            "error"
+        ),  # 봇이 답을 못 줬다. 판정은 오답 쪽이지만 화면은 따로 보인다
     }
+
+
+def _pages(value) -> list:
+    """정답 쪽은 목록이 약속이지만, 손으로 쓴 파일에는 3이나 "3"처럼 하나만 적히기도 한다."""
+    got = _parse(value, [])
+    return got if isinstance(got, list) else [got] if type(got) is int else []
+
+
+def _not_judged(
+    answers: dict[tuple, dict], judged: set[tuple]
+) -> list[tuple[int, dict]]:
+    """(답 순서, 답은 받았지만 판정이 없는 질문)들. 정답이 없거나(채점 안 함), 그 전에 멈췄다. 목록에서 사라지지 않게 넣는다."""
+    out = []
+    for i, (k, a) in enumerate(answers.items()):
+        if k not in judged:
+            v = {
+                "questionId": a.get("questionId", a.get("id")),
+                "botName": a.get("botName"),
+                "botVersion": a.get("botVersion"),
+            }
+            why = "no_gold" if _no_gold(a) else "stopped"
+            out.append((i, {**item(v, a, None), "skipped": why}))
+    return out
+
+
+def _no_gold(a: dict) -> bool:
+    """정답이 없어 맞춰 볼 것이 없는 질문 (pipeline.run.can_judge와 같은 규칙)."""
+    return a.get("type") != "trap" and not str(a.get("gold_answer") or "").strip()
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -225,13 +286,27 @@ def label_card(rows: list[dict], labels: dict | None) -> dict | None:
 
 
 def build_run(
-    path: Path, answers: dict[tuple, dict], labels: dict | None, version: str
+    path: Path,
+    answers: dict[tuple, dict],
+    labels: dict | None,
+    version: str,
+    own: bool = False,
 ) -> dict:
+    """own: answers가 이 평가 폴더의 답 파일인가. 그러면 판정이 없는 질문도 답 순서대로 넣는다."""
     rows = read_jsonl(path)
     human = {}
     if labels:
         human = {_key(r): h for r, h in pair_labels(rows, labels)}
-    items = [item(r, answers.get(_key(r)), human.get(_key(r))) for r in rows]
+    causes = read_causes(path)
+    items = [
+        item(r, answers.get(_key(r)), human.get(_key(r)), causes.get(_key(r)))
+        for r in rows
+    ]
+    if own:
+        order = {k: i for i, k in enumerate(answers)}
+        found = [(order.get(_key(r), len(order)), it) for r, it in zip(rows, items)]
+        found += _not_judged(answers, set(map(_key, rows)))
+        items = [it for _, it in sorted(found, key=lambda x: x[0])]
     return {
         "name": run_name(path),
         "file": path.name,
@@ -240,6 +315,7 @@ def build_run(
         ),
         "markerVersion": version,
         "cut": cut_short(path),
+        "stopped": stop_note(path),
         "bots": sorted({str(r.get("botName") or r.get("botVersion")) for r in rows}),
         # 비교 화면: 이름이 같아도 버전이 다르면 다른 봇이다
         "botVersions": sorted(
@@ -254,18 +330,38 @@ def build_run(
         "legend": legend_of(rows, items),
         "items": items,
         "times": read_times(path.parent) if path.name == "verdicts.jsonl" else None,
+        **head_of(path),
     }
 
 
+def _ending(path: Path) -> dict | None:
+    """평가가 스스로 끝났으면 {why: 멈춘 까닭 또는 None, left: 못 물어본 수}. 사람이 멈췄으면 None.
+
+    봇이 한 번도 답하지 못하면 report.json이 없어서, 화면이 남긴 times.json의 end를 읽는다."""
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        d = json.loads(path.with_name("report.json").read_text(encoding="utf-8"))
+        left = (d.get("summary") or {}).get("notAsked") or 0
+        return {"why": d.get("stopped"), "left": left}
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        d = json.loads(path.with_name(TIMES_FILE).read_text(encoding="utf-8"))
+        return d.get("end")
+    return None
+
+
 def cut_short(path: Path) -> bool:
-    """중간에 멈춘 검사인가. 화면에서 멈추면 report.json이 없고, 스스로 멈추면 이유가 적힌다."""
+    """중간에 멈춘 검사인가. 사람이 멈췄거나, 봇 · 채점 문제로 스스로 멈췄다."""
     if not in_run_folder(path):
         return False
-    try:
-        report = json.loads(path.with_name("report.json").read_text(encoding="utf-8"))
-        return bool(report.get("stopped"))
-    except (OSError, ValueError, AttributeError):
-        return True
+    end = _ending(path)
+    return end is None or bool(end["why"] or end["left"])
+
+
+def stop_note(path: Path) -> dict:
+    """멈춘 까닭(봇 주소 · 키 문제 등)과 못 물어본 질문 수. 사람이 멈췄거나 끝까지 했으면 비어 있다."""
+    end = _ending(path) if in_run_folder(path) else None
+    if not end or not end["why"]:
+        return {}
+    return {"why": str(end["why"]).removeprefix("fatal: "), "left": end["left"]}
 
 
 TIMES_FILE = "times.json"  # marker ui가 돌린 검사의 걸린 시간 (결과 폴더 안)
@@ -316,6 +412,18 @@ def guess_version(path: Path) -> str:
             return version
     head = path.stem.split("_")[0]
     return head if head[:1] == "m" else "?"
+
+
+def head_of(path: Path) -> dict:
+    """언제 시작했고 어느 시험지인가. 결과 폴더가 아니거나 못 읽으면 None.
+
+    중간에 멈추면 report.json이 없어서 화면이 남긴 times.json에서 읽는다."""
+    d = {}
+    for name in ("report.json", TIMES_FILE) if in_run_folder(path) else ():
+        with contextlib.suppress(OSError, ValueError):
+            d = json.loads(path.with_name(name).read_text(encoding="utf-8"))
+            break
+    return {"startedAt": d.get("startedAt"), "questionSet": d.get("questionSet")}
 
 
 def _places():
@@ -396,6 +504,45 @@ def _save_state(base: Path, state: dict) -> None:
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(f)
+
+
+NOTE_MAX = 500
+
+
+def _notes_file(base: Path) -> Path:
+    return _my_bots(base) / ".notes"
+
+
+def bot_notes(base: Path | None = None) -> dict[str, str]:
+    """봇 메모: 코드 위치 · 켜 둔 옵션. 이 PC에만 두고, 수정 요청을 복사할 때만 쓴다.
+
+    봇 설정 파일이 없는 지난 평가의 봇도 있어서 "이름 버전"으로 찾는다."""
+    base = _places().base if base is None else base
+    try:
+        d = json.loads(_notes_file(base).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    d = d if isinstance(d, dict) else {}
+    return {k: v for k, v in d.items() if isinstance(v, str) and v}
+
+
+def save_note(bot, text, base: Path | None = None) -> dict:
+    """봇 메모 하나를 바꾼다. 비우면 지운다."""
+    base = _places().base if base is None else base
+    bot, text = str(bot), str(text or "").strip()
+    if len(text) > NOTE_MAX:
+        return {"ok": False, "error": f"메모는 {NOTE_MAX}자까지 적을 수 있어요"}
+    notes = {**bot_notes(base), bot: text}
+    f = _notes_file(base)
+    tmp = f.with_name(f.name + ".tmp")
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        kept = {k: v for k, v in notes.items() if v}
+        tmp.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        return {"ok": False, "error": "메모를 저장하지 못했어요"}
+    return {"ok": True, "text": text}
 
 
 def mark_used(full, base: Path) -> None:
@@ -507,10 +654,12 @@ WAIT_MAX = 3600
 
 
 def save_timeout(full, seconds, bots_dir=None, base: Path | None = None) -> dict:
-    """봇 설정 파일의 timeout_sec(응답 대기, 초)만 바꾼다."""
+    """봇 설정 파일의 timeout_sec(응답 대기, 초)만 바꾼다. None이면 지워서 기본값을 쓴다."""
     _, error = _my_bot(full, bots_dir, base)
     if error:
         return error
+    if seconds is None:  # 비우면 기본값
+        return _write_bot(Path(full), "timeout_sec", None) or {"ok": True}
     if type(seconds) not in (int, float) or not 0 < seconds <= WAIT_MAX:
         return {"ok": False, "error": f"응답 대기는 {WAIT_MAX}초까지예요"}
     return _write_bot(Path(full), "timeout_sec", seconds) or {"ok": True}
@@ -735,6 +884,7 @@ def setup_options(bots_dir=None) -> dict:
 
     return {
         "bots": bot_options(bots_dir),
+        "notes": bot_notes(),
         "judges": [{"name": n, "label": JUDGE_NAMES.get(n, n)} for n in JUDGES],
         "defaultJudge": DEFAULT_JUDGE,
         "model": DEFAULT_MODEL,
@@ -757,7 +907,7 @@ def _first_row(f: Path) -> dict | None:
             return None
     try:
         with f.open(encoding="utf-8") as fh:
-            line = fh.readline()
+            line = next((x for x in fh if x.strip()), "")
         row = json.loads(line)
     except (OSError, ValueError):
         return None
@@ -797,6 +947,11 @@ def _question_files(base: Path) -> list[Path]:
     )
 
 
+def _file_mark(f: Path) -> str:
+    """검토하는 사이에 파일이 바뀌었는지 보는 표시. 줄 번호로 빼고 고치므로 바뀌면 다시 읽어야 한다."""
+    return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+
+
 def question_sets(base: Path | None = None) -> list[dict]:
     """시험지 화면: base/data/ 아래 질문 파일들 (결과 폴더 data/runs/는 빼고). 정답 · 필수/곁가지 · 근거 쪽."""
     from connect.run_ask import load_questions
@@ -820,6 +975,7 @@ def question_sets(base: Path | None = None) -> list[dict]:
                 "path": f.relative_to(base).as_posix(),
                 "dir": f.parent.relative_to(base).as_posix(),
                 "n": len(rows),
+                "mark": _file_mark(f),
                 "truncated": len(rows) > QSET_ROWS,
                 # 봇이 되물으면 줄 조건이 적힌 질문 수 (connect/clarify.py가 읽는 칸)
                 "conditions": sum(
@@ -839,9 +995,9 @@ def _question_row(r: dict, keys: dict) -> dict:
         "type": r.get("type") or key.get("type"),
         "kind": key.get("kind"),
         "text": r.get("text") or r.get("question"),
-        "gold": r.get("gold_answer") or "",
+        "gold": str(r.get("gold_answer") or ""),
         "source": r.get("gold_source") or "",
-        "pages": _parse(r.get("gold_pages"), []),
+        "pages": _pages(r.get("gold_pages")),
         "facts": [
             [str(g.get("text", "")), bool(g.get("required"))]
             for g in facts
@@ -1184,6 +1340,52 @@ def document_text(path: str, page: int, base: Path | None = None) -> dict:
     return {"text": _doc_texts(path, [page], base)[page]}
 
 
+def page_image(path: str, page: int, base: Path | None = None) -> bytes | None:
+    """오른쪽 원문에 보일 그 쪽의 그림(PNG). PyMuPDF가 없으면 None이고 화면은 글로 보여 준다."""
+    from evidence.reader import available_engine
+
+    if available_engine() != "pymupdf":
+        return None
+    import pymupdf
+
+    f = (_places().base if base is None else base) / path
+    with _DOC_LOCK, pymupdf.open(f) as doc:
+        if not 1 <= page <= len(doc):
+            return None
+        return doc[page - 1].get_pixmap(dpi=220).tobytes("png")
+
+
+def document_page(
+    path: str, page: int, gold: str = "", question: str = "", base: Path | None = None
+) -> dict:
+    """원문 한 쪽: {n: 쪽 수, text, image: 그림이 있나, marks: 정답을 칠할 네모}. 목록에 있는 문서만 연다."""
+    from evidence.highlight import highlight_page
+
+    base = _places().base if base is None else base
+    opened = read_document(path, base)
+    if opened.get("error"):
+        return opened
+    if not 1 <= page <= opened["n"]:
+        return {"error": f"이 문서는 {opened['n']}쪽까지 있어요"}
+    text = _doc_texts(path, [page], base)[page]
+    lines, marks = [], []
+    if gold and text:
+        with _DOC_LOCK:
+            # 근거 문장이 기록에 없어서 정답과 맞는 줄을 찾는다. 확실하지 않으면 안 칠한다
+            found = highlight_page(base / path, page, gold, question)
+        lines, marks = found["lines"], found["marks"]
+    from evidence.reader import available_engine
+
+    return {
+        "n": opened["n"],
+        "text": text,
+        "image": available_engine() == "pymupdf",
+        "lines": lines,
+        "marks": [r for m in marks for r in m["rects"]],
+        "words": [m["text"] for m in marks],
+    }
+
+
 def document_rows(path: str, pages, q: str = "", base: Path | None = None) -> dict:
     """왼쪽 쪽 목록에 보일 앞 글 160자. 찾는 글자가 있으면 그 둘레를 준다. 한 번에 200쪽까지."""
     out = {}
@@ -1262,6 +1464,210 @@ def add_documents(files, base: Path | None = None, bot: str = "") -> dict:
         "same": same,
         "errors": errors,
         "documents": document_files(base),
+    }
+
+
+# 엑셀 첫 줄을 한국어로 적어도 되게 (왼쪽 → 질문 파일의 칸 이름)
+SHEET_NAMES = {
+    "번호": "id",
+    "질문": "text",
+    "정답": "gold_answer",
+    "문서": "gold_source",
+    "근거 문서": "gold_source",
+    "쪽": "gold_pages",
+    "근거 쪽": "gold_pages",
+}
+XLSX_MAX = 50_000_000  # 압축을 푼 크기. 작은 파일이 메모리를 다 먹지 않게
+_X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+# 엑셀이 번호로만 적는 기본 서식 중 값이 달라 보이는 것 (ECMA-376 18.8.30)
+_LOOKS = {
+    9: "0%",
+    10: "0%",
+    18: "h:m",
+    19: "h:m:s",
+    20: "h:m",
+    21: "h:m:s",
+    22: "y h:m",
+}
+_LOOKS |= dict.fromkeys((*range(14, 18), *range(27, 37), *range(50, 59)), "y")
+_LOOKS |= {45: "m:s", 46: "[h]:m:s", 47: "m:s"}
+
+
+def _xlsx_looks(styles) -> dict[str, str]:
+    """{칸의 s 번호: 서식}. 따옴표 · 대괄호 안의 글자는 서식 기호가 아니라서 뺀다."""
+    own = {
+        int(f.get("numFmtId")): re.sub(
+            r'"[^"]*"|\[(?![hms]+\])[^\]]*\]|\\.', "", f.get("formatCode"), flags=re.I
+        )
+        for f in styles.iter(f"{_X}numFmt")
+        if f.get("numFmtId") and f.get("formatCode")
+    }
+    used = styles.find(f"{_X}cellXfs")
+    ids = [int(x.get("numFmtId") or 0) for x in used] if used is not None else []
+    return {str(i): own.get(n, _LOOKS.get(n, "")) for i, n in enumerate(ids)}
+
+
+def _as_shown(value: str, look: str, from_1904: bool) -> str:
+    """숫자 칸을 엑셀에 보이는 뜻대로: 0.75 → 75%, 46023 → 2026-01-01, 0.30000000000000004 → 0.3."""
+    try:
+        n = float(value)
+    except ValueError:
+        return value
+    look = look.lower()
+    if "%" in look:
+        return f"{n * 100:.10g}%"
+    day, clock = re.search(r"[yd]", look), re.search(r"[hs]", look)
+    if (day or clock) and 0 <= n < 2_958_466:  # 9999-12-31까지
+        seconds = round(n * 86400)
+        date, rest = divmod(seconds, 86400)
+        first = datetime(1904, 1, 1) if from_1904 else datetime(1899, 12, 30)
+        shown = f"{first + timedelta(days=date):%Y-%m-%d}"
+        if day and not (clock or rest):
+            return shown
+        h, m, sec = rest // 3600, rest // 60 % 60, rest % 60
+        if "h" not in look and clock:  # 분:초
+            return f"{(seconds if '[' in look else rest % 3600) // 60}:{sec:02d}"
+        if not day and "[" in look:  # [h]: 24시간이 넘어도 이어서 센 시간
+            h = seconds // 3600
+        at = f"{h}:{m:02d}" + (f":{sec:02d}" if "s" in look and sec else "")
+        return f"{shown} {at}" if day and n >= 1 else at
+    return value if re.fullmatch(r"-?\d+", value) else f"{n:.15g}"
+
+
+def xlsx_to_csv(path: Path) -> bytes:
+    """엑셀의 첫 시트 → CSV(UTF-8). 글자 · 숫자 · 계산된 값만 읽는다. 못 읽으면 ValueError.
+
+    칸을 읽는 데만 쓰려고 라이브러리를 더하지 않고 파일 안의 XML을 바로 읽는다."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            if sum(i.file_size for i in z.infolist()) > XLSX_MAX:
+                raise ValueError("엑셀 파일이 너무 커요")
+            read = lambda n: ElementTree.fromstring(z.read(n))  # noqa: E731
+            shared = []
+            if "xl/sharedStrings.xml" in z.namelist():
+                for si in read("xl/sharedStrings.xml").iter(f"{_X}si"):
+                    # rPh는 한자 위의 읽는 소리라 뺀다
+                    runs = [*si.findall(f"{_X}t"), *si.findall(f"{_X}r/{_X}t")]
+                    shared.append("".join(t.text or "" for t in runs))
+            looks = {}
+            if "xl/styles.xml" in z.namelist():
+                looks = _xlsx_looks(read("xl/styles.xml"))
+            book = read("xl/workbook.xml")
+            pr = book.find(f"{_X}workbookPr")
+            from_1904 = pr is not None and pr.get("date1904") in ("1", "true")
+            first = next(book.iter(f"{_X}sheet"))
+            rid = next(v for k, v in first.attrib.items() if k.endswith("}id"))
+            rels = {r.get("Id"): r.get("Target") for r in read(_RELS)}
+            sheet = posixpath.normpath(posixpath.join("/xl", rels[rid])).lstrip("/")
+            table = []
+            for row in read(sheet).iter(f"{_X}row"):
+                cells = []
+                for c in row.iter(f"{_X}c"):
+                    col = 0
+                    for ch in re.match(r"[A-Z]*", c.get("r") or "")[0]:
+                        col = col * 26 + ord(ch) - 64
+                    cells += [""] * (
+                        min(col, 1000) - 1 - len(cells)
+                    )  # 빈 칸은 빠져 있다
+                    v = c.findtext(f"{_X}v") or ""
+                    if c.get("t") == "s":
+                        v = shared[int(v)]
+                    elif c.get("t") == "inlineStr":
+                        v = "".join(t.text or "" for t in c.iter(f"{_X}t"))
+                    elif c.get("t") in (None, "n") and v:
+                        v = _as_shown(v, looks.get(c.get("s") or "0", ""), from_1904)
+                    cells.append(v)
+                table.append(cells)
+    except (
+        zipfile.BadZipFile,
+        ElementTree.ParseError,
+        KeyError,
+        IndexError,
+        StopIteration,
+    ):
+        raise ValueError("엑셀 파일을 읽지 못했어요") from None
+    if table:
+        table[0] = [_column(c) for c in table[0]]
+    out = io.StringIO(newline="")
+    csv.writer(out).writerows(table)
+    return out.getvalue().encode("utf-8")
+
+
+_RELS = "xl/_rels/workbook.xml.rels"
+
+
+def _csv_names(raw: bytes) -> bytes:
+    """CSV 첫 줄의 한국어 칸 이름(질문 · 정답 …)을 marker run이 읽는 이름으로. 바꿀 것이 없으면 그대로."""
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = raw.decode("cp949")
+        except UnicodeDecodeError:
+            return raw
+    try:
+        rows = list(csv.reader(io.StringIO(text, newline="")))
+    except csv.Error:
+        return raw  # 까닭은 _sheet_problems가 알려 준다
+    new = [_column(n) for n in rows[0]] if rows else []
+    if not rows or new == rows[0]:
+        return raw
+    out = io.StringIO(newline="")
+    csv.writer(out).writerows([new, *rows[1:]])
+    return out.getvalue().encode("utf-8")
+
+
+def _column(name: str) -> str:
+    """ "정답 (필수)"처럼 설명을 붙였거나 칸 안에서 줄을 바꿔도 알아본다. 모르는 이름은 그대로."""
+    plain = " ".join(re.sub(r"\([^)]*\)", " ", name).split())
+    return SHEET_NAMES.get(plain, name)
+
+
+def _add_sheet(f: Path, base: Path) -> dict:
+    """테스트 케이스 파일을 넣는다. 엑셀은 CSV로 바꿔서 (marker run이 CSV를 읽는다)."""
+    if f.suffix.lower() != ".xlsx":
+        return add_questions(f, base, rename=True)
+    try:
+        raw = xlsx_to_csv(f)
+    except (ValueError, OSError) as e:
+        why = e if isinstance(e, ValueError) else "파일을 열지 못했어요"
+        return {"ok": False, "error": f"{f.name}: {why}"}
+    with tempfile.TemporaryDirectory() as tmp:
+        made = Path(tmp) / f"{f.stem}.csv"
+        made.write_bytes(raw)
+        return add_questions(made, base, rename=True)
+
+
+def take_files(files, base: Path | None = None) -> dict:
+    """새 평가 화면에 넣은 파일들: PDF는 문서로, 엑셀 · CSV · JSONL은 테스트 케이스 파일로 넣는다.
+
+    이름이 같은 다른 테스트 케이스 파일이 있으면 덮어쓰지 않고 새 이름(-2)으로 넣는다."""
+    base = _places().base if base is None else base
+    files = [Path(f) for f in files]
+    pdfs = [f for f in files if f.suffix.lower() == ".pdf"]
+    sheets = [f for f in files if f.suffix.lower() in (".csv", ".jsonl", ".xlsx")]
+    out, errors = {"docs": [], "set": None}, []
+    if len(pdfs) + len(sheets) < len(files):
+        errors.append("PDF와 테스트 케이스 파일(엑셀 · CSV · JSONL)만 넣을 수 있어요.")
+    if pdfs:
+        got = add_documents(pdfs, base)
+        out["docs"] = [*got["added"], *(x["path"] for x in got["same"])]
+        errors += [f"{x['name']}: {x['error']}." for x in got["errors"]]
+    if len(sheets) > 1:
+        errors.append("테스트 케이스 파일은 한 번에 하나만 쓸 수 있어요.")
+    elif sheets:
+        got = _add_sheet(sheets[0], base)
+        if got["ok"]:
+            out["set"] = got["path"]
+        else:
+            errors.append(" · ".join([got["error"], *got.get("lines", [])]) + ".")
+    return {
+        **out,
+        "errors": errors,
+        "documents": document_files(base),
+        "sets": question_sets(base),
     }
 
 
@@ -1378,15 +1784,13 @@ def build(
     # 같은 봇에 같은 질문을 여러 번 돌리면 키가 겹친다. 결과 폴더는 자기 답 파일만 쓴다
     given = {Path(f).resolve() for f in answer_files}
 
-    def answers_for(p: Path) -> dict:
+    def read(p: Path) -> dict:
         own = p.with_name("answers.jsonl")
-        if in_run_folder(p) and own.resolve() in given:
-            return {_key(a): a for a in read_jsonl(own)}
-        return answers
+        mine = in_run_folder(p) and own.resolve() in given
+        found = {_key(a): a for a in read_jsonl(own)} if mine else answers
+        return build_run(p, found, labels, guess_version(p), mine)
 
-    runs = [
-        build_run(p, answers_for(p), labels, guess_version(p)) for p in verdict_files
-    ]
+    runs = [read(p) for p in verdict_files]
     return {
         "runs": runs,
         "answersFile": ", ".join(dict.fromkeys(f.name for f in answer_files)) or None,
@@ -1401,10 +1805,52 @@ def build(
     }
 
 
-def render(data: dict) -> str:
-    html = TEMPLATE.read_text(encoding="utf-8")
-    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+def render(data: dict, template: Path = TEMPLATE) -> str:
+    html = template.read_text(encoding="utf-8")
+    blob = json.dumps(data, ensure_ascii=False)
+    # "<"를 하나도 안 남긴다. 답에 "<!--"와 "<script"가 함께 있으면 브라우저가 뒤의 화면 코드까지 글로 읽는다
+    blob = blob.replace("<", "\\u003c")
     return html.replace(PLACEHOLDER, blob)
+
+
+CHANGED = "테스트 케이스 파일이 바뀌어서 새로 읽었어요. 다시 확인하고 실행해 주세요"
+ASKED = ".asked"  # data/runs/.asked: 검토에서 빼거나 고친 테스트 케이스를 적어 두는 곳
+
+
+def picked_rows(rows: list[dict], cut=None, edits=None) -> list[dict]:
+    """테스트 케이스 검토에서 고른 줄. cut: 뺄 줄 번호들, edits: {줄 번호: {text, gold}}. 틀리면 ValueError."""
+    cut = {int(i) for i in cut or []}
+    edits = {int(i): e for i, e in (edits or {}).items()}
+    out = []
+    for i, row in enumerate(rows):
+        if i in cut:
+            continue
+        row, e = dict(row), edits.get(i, {})
+        new = {k: str(e[k]).strip() for k in ("text", "gold") if k in e}
+        if not all(new.values()):
+            raise ValueError(f"{i + 1}번째 테스트 케이스의 질문과 정답을 채워 주세요")
+        if isinstance(row.get("gold_answer"), (int, float)):  # 채점기는 글만 읽는다
+            row["gold_answer"] = str(row["gold_answer"])
+        if isinstance(row.get("gold_pages"), int):  # 채점기는 목록만 읽는다
+            row["gold_pages"] = _pages(row["gold_pages"])
+        if "text" in new:
+            row["text" if row.get("text") else "question"] = new["text"]
+        if "gold" in new:
+            row["gold_answer"] = new["gold"]
+            row.pop("goldFacts", None)  # 고치기 전 정답을 나눈 것이라 이제 안 맞는다
+        out.append(row)
+    if rows and not out:
+        raise ValueError("테스트 케이스를 하나 이상 골라 주세요")
+    return out
+
+
+STOP_SAYS = "중간에 멈췄어요: "  # pipeline.run이 멈춘 까닭을 알리는 줄
+
+
+def _end_of(lines: list[str], out_dir: Path, total: int) -> dict:
+    why = next((x.split(STOP_SAYS, 1)[1] for x in lines if STOP_SAYS in x), None)
+    asked = len(_read_whole_lines(out_dir / "answers.jsonl"))
+    return {"why": why, "left": max(0, total - asked)}
 
 
 class CheckRunner:
@@ -1419,6 +1865,7 @@ class CheckRunner:
         self.bots_dir = bots_dir
         self.runs_dir = runs_dir or self.here.runs_dir
         self.proc = None
+        self.stopped = None  # 사람이 멈춘 평가. 스스로 멈춘 것과 까닭을 가른다
         self.reader: threading.Thread | None = None
         self.lines: list[str] = []
         self.out_dir: Path | None = None
@@ -1452,10 +1899,27 @@ class CheckRunner:
             raise ValueError(
                 "OpenAI 키를 먼저 넣어 주세요 (옵션 → 모델 → API 키). 채점에 필요해요"
             )
+        try:
+            rows = _read_rows(questions)
+        except (OSError, ValueError) as e:
+            raise ValueError(f"질문 파일을 읽지 못했어요: {e}") from None
+        if opts.get("mark") and opts["mark"] != _file_mark(questions):
+            raise ValueError(CHANGED)
+        picked = picked_rows(rows, opts.get("cut"), opts.get("edits"))
         bot_file = Path(bot["full"])
         out_dir = default_out_dir(bot, datetime.now())
         if self.runs_dir != out_dir.parent:
             out_dir = self.runs_dir / out_dir.name
+        if (
+            picked != rows
+        ):  # 검토에서 빼거나 고쳤다: 원래 파일은 두고 이번에 물을 것만 따로 적는다
+            rows = picked
+            questions = self.runs_dir / ASKED / out_dir.name / f"{questions.stem}.jsonl"
+            questions.parent.mkdir(parents=True, exist_ok=True)
+            questions.write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                encoding="utf-8",
+            )
         cmd = [
             sys.executable,
             "-m",
@@ -1477,10 +1941,6 @@ class CheckRunner:
             cmd += ["--limit", limit]
         if clarify:
             cmd.append("--clarify")
-        try:
-            rows = _read_rows(questions)
-        except (OSError, ValueError) as e:
-            raise ValueError(f"질문 파일을 읽지 못했어요: {e}") from None
         self.asking = [
             {"id": r.get("id"), "question": r.get("text") or r.get("question") or ""}
             for r in rows
@@ -1522,17 +1982,25 @@ class CheckRunner:
 
     def _read(self, proc, out_dir: Path, started: datetime):
         began, lines = self.began, self.lines
+        question_set = Path(self.meta.get("questions") or "").stem or None
+        total = self.meta.get("total") or 0
         for line in proc.stdout:
             if line.strip():
                 lines.append(line.rstrip())
         proc.wait()
+        stopped = proc is self.stopped
         ended = time.monotonic()
         if proc is self.proc:
             self.ended = ended
         if out_dir.is_dir():  # 걸린 시간을 결과 폴더에 남긴다 (결과 화면이 읽음)
             with contextlib.suppress(OSError):
+                times = {
+                    **times_of(out_dir, started, ended - began),
+                    "questionSet": question_set,
+                    "end": None if stopped else _end_of(lines, out_dir, total),
+                }
                 (out_dir / TIMES_FILE).write_text(
-                    json.dumps(times_of(out_dir, started, ended - began), indent=2),
+                    json.dumps(times, ensure_ascii=False, indent=2),
                     encoding="utf-8",
                 )
 
@@ -1542,7 +2010,11 @@ class CheckRunner:
         if code is not None and self.reader is not None:
             self.reader.join(2)
         done = self.proc is not None and code is not None
-        report = self.out_dir and (self.out_dir / "verdicts.jsonl").is_file()
+        found = self.progress()
+        # 판정이 한 줄도 없으면 보여 줄 결과가 없다. 정답 없는 질문뿐이라 채점할 것이 없던 평가는 결과로 연다
+        report = found["judged"] or (
+            code == 0 and found["asked"] and (self.out_dir / "verdicts.jsonl").is_file()
+        )
         return {
             "running": self.proc is not None and code is None,
             "done": done,
@@ -1550,13 +2022,14 @@ class CheckRunner:
             "lines": self.lines[-8:],
             "outDir": self.out_dir.name if self.out_dir else None,
             "hasResult": bool(done and report),
-            **self.progress(),
+            **found,
         }
 
     def stop(self) -> dict:
         """실시간 화면의 "멈추기": marker run을 끝낸다. 받은 답 · 판정은 폴더에 남는다."""
         if not (self.proc and self.proc.poll() is None):
             return {"ok": False, "error": "돌고 있는 검사가 없어요"}
+        self.stopped = self.proc
         self.proc.terminate()
         self.lines.append("멈췄어요 (화면에서 멈추기)")
         return {"ok": True}
@@ -1585,9 +2058,7 @@ class CheckRunner:
                 {
                     **row,
                     "judged": v is not None,
-                    "error": a.get("error"),
-                    "noGold": a.get("type") != "trap"
-                    and not (a.get("gold_answer") or "").strip(),
+                    "noGold": _no_gold(a),
                 }
             )
         if self.proc and self.proc.poll() is None and len(answers) < len(self.asking):
@@ -1649,7 +2120,7 @@ def _sheet_problems(name: str, raw: bytes) -> list[str]:
         try:
             names = [(n or "").strip() for n in reader.fieldnames or []]
             if not {"text", "question"} & set(names):
-                return ["1번째 줄: 칸 이름에 text가 없어요 (예: text,gold_answer)"]
+                return ["1번째 줄: 칸 이름에 질문이 없어요 (예: 질문,정답)"]
             reader.fieldnames = names
             for r in reader:
                 r = {k: v.strip() for k, v in r.items() if k and isinstance(v, str)}
@@ -1679,6 +2150,10 @@ def _sheet_problems(name: str, raw: bytes) -> list[str]:
             bad.append(f"{i}번째 줄: 질문(text)이 없어요")
         elif key and key in seen:
             bad.append(f"{i}번째 줄: 번호 {key[:40]}가 {seen[key]}번째 줄과 같아요")
+        if csv_file and re.match(r"\d{4}-\d{2}-\d{2}", r.get("gold_pages") or ""):
+            bad.append(
+                f"{i}번째 줄: 쪽이 날짜로 바뀌어 있어요. 엑셀에서 쪽 칸을 '텍스트'로 바꾸고 다시 적어 주세요"
+            )
         if key:
             seen.setdefault(key, i)
     if not rows and not bad:
@@ -1696,6 +2171,8 @@ def add_questions(path: Path, base: Path, rename: bool = False) -> dict:
         return {"ok": False, "error": f"{name}: JSONL이나 CSV 파일만 넣을 수 있어요"}
     try:
         raw = path.read_bytes()
+        if path.suffix.lower() == ".csv":
+            raw = _csv_names(raw)
         if bad := _sheet_problems(name, raw):
             more = [f"이런 줄이 {len(bad) - 3}개 더 있어요"] if len(bad) > 3 else []
             return {
@@ -1915,6 +2392,7 @@ class WindowApi:
     _window = None
     _maximized = False
     _runner: CheckRunner | None = None
+    _demo = None  # 이 창이 켠 연습봇
     _sheet: Path | None = None  # 시험지 추가에서 방금 고른 파일
     _sources: dict | None = (
         None  # 지금 창이 읽은 판정 · 답 · 라벨 파일 (새 결과를 더해 다시 읽을 때)
@@ -1922,9 +2400,11 @@ class WindowApi:
 
     def start_check(self, opts):
         opts = opts or {}
+        self._wake_demo(opts.get("full"))
         result, base = self._runner.start(opts), self._runner.here.base
         if result.get("ok"):  # 방금 쓴 시험지도 목록 맨 위로
             mark_questions(str(opts.get("questions") or "").strip(), base)
+        if result.get("ok") or result.get("error") == CHANGED:
             result = {**result, "sets": question_sets(base)}
         return self._used(opts, result)
 
@@ -2006,6 +2486,9 @@ class WindowApi:
     def check_bot(self, form):
         return check_bot(form)
 
+    def save_note(self, bot, text):
+        return save_note(bot, text, self._runner.here.base)
+
     def save_timeout(self, full, seconds):
         r = self._runner
         return save_timeout(str(full), seconds, r.bots_dir, r.here.base)
@@ -2033,6 +2516,70 @@ class WindowApi:
         )
         return add_documents(got, self._runner.here.base, str(bot)) if got else None
 
+    def pick_files(self):
+        """새 평가의 "PDF 고르기". 여러 개를 고를 수 있다. 취소하면 None."""
+        import webview
+
+        got = self._window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            allow_multiple=True,
+            file_types=(
+                "PDF · 테스트 케이스 (*.pdf;*.xlsx;*.csv;*.jsonl)",
+                "PDF 파일 (*.pdf)",
+                "테스트 케이스 파일 (*.xlsx;*.csv;*.jsonl)",
+            ),
+        )
+        return take_files(got, self._runner.here.base) if got else None
+
+    def _demo_on(self):
+        """연습봇을 켠다. 이미 이 창이 켰으면 그대로. 다른 창이 켜 두었으면 OSError."""
+        from marker_cli import demo
+
+        if self._demo is None:
+            self._demo = demo.make_server()
+            threading.Thread(target=self._demo.serve_forever, daemon=True).start()
+
+    def _wake_demo(self, full):
+        """창을 다시 연 뒤 연습봇으로 평가하면 봇이 꺼져 있다. 그 주소의 봇이면 먼저 켠다."""
+        from marker_cli import demo
+
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            bot = json.loads(Path(str(full)).read_text(encoding="utf-8"))
+            at = urlsplit(str(bot.get("url")))
+            if (at.hostname, at.port) == ("127.0.0.1", demo.PORT):
+                self._demo_on()
+
+    def start_demo(self):
+        """봇 추가의 "예시 봇으로 해 보기": 지어낸 답을 하는 연습봇(marker demo)을 이 창 안에서 켠다. 창을 닫으면 꺼진다."""
+        from marker_cli import demo
+
+        base = self._runner.here.base
+        try:
+            demo.make_files(base)
+            self._demo_on()
+        except OSError:  # 다른 창이나 marker demo가 이미 켜 두었으면 그것을 쓴다
+            if not (base / "bots" / "practice-v1.json").is_file():
+                return {"ok": False, "error": "예시 봇을 켜지 못했어요"}
+        full = str(base / "bots" / "practice-v1.json")
+        mark_used(full, base)
+        return {
+            "ok": True,
+            "full": full,
+            "set": "data/practice.jsonl",
+            "bots": bot_options(self._runner.bots_dir, base),
+            "sets": question_sets(base),
+        }
+
+    def drop_files(self, files):
+        """새 평가에 끌어다 놓은 파일([{name, data(base64)}]). 화면은 경로를 몰라서 내용을 받아 잠깐 적어 두고 넣는다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for f in files or []:
+                path = Path(tmp) / (Path(str(f["name"])).name or "파일")
+                path.write_bytes(base64.b64decode(f["data"]))
+                paths.append(path)
+            return take_files(paths, self._runner.here.base)
+
     def linked_documents(self, sig, bot):
         return linked_documents(str(sig), bot, self._runner.here.base)
 
@@ -2056,10 +2603,10 @@ class WindowApi:
         """방금 끝난 검사 폴더를 맨 앞에 더해 화면 데이터를 다시 만든다."""
         out = self._runner.out_dir
         src = self._sources
-        verdicts = [out / "verdicts.jsonl", *src["verdicts"]]
-        answers = [out / "answers.jsonl", *(src["answers"] or [])]
-        src["verdicts"], src["answers"] = verdicts, answers
-        return build(verdicts, answers, src["labels"])
+        if out / "verdicts.jsonl" not in src["verdicts"]:  # 두 번 불러도 한 번만
+            src["verdicts"] = [out / "verdicts.jsonl", *src["verdicts"]]
+            src["answers"] = [out / "answers.jsonl", *(src["answers"] or [])]
+        return self._data()
 
     def delete_runs(self, picks):
         """검사 목록에서 고른 검사([{i, name}])를 .trash로 옮기고 화면 데이터를 다시 만든다."""
@@ -2132,17 +2679,63 @@ def _own_taskbar() -> None:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MARKER.ui")
 
 
+def _answer(url: str, page) -> tuple[int, str, bytes]:
+    """창이 부르는 주소 → (상태, 종류, 내용). 화면 두 개(/ · /old)와 원문(/page · /page.png · /find)뿐이다."""
+    at = urlsplit(url)
+    if at.path in ("/", "/old"):
+        return 200, "text/html; charset=utf-8", page(at.path == "/old").encode("utf-8")
+    if at.path == "/guide":
+        return 200, "text/html; charset=utf-8", GUIDE.read_bytes()
+    q = {k: v[0] for k, v in parse_qs(at.query).items()}
+    try:
+        path, n = q["path"], int(q.get("n", 0))
+        if at.path == "/page":
+            got = document_page(path, n, q.get("gold", ""), q.get("question", ""))
+            return 200, "application/json", json.dumps(got).encode()
+        if at.path == "/find":
+            opened = read_document(path)
+            got = opened if opened.get("error") else document_find(path, q["q"])
+            return 200, "application/json", json.dumps(got).encode()
+        if at.path == "/page.png":
+            # 목록 밖의 파일은 안 연다
+            known = path in {d["path"] for d in document_files()}
+            image = page_image(path, n) if known else None
+            if image:
+                return 200, "image/png", image
+    except (KeyError, ValueError):
+        pass
+    except Exception as e:  # 깨진 PDF: 창은 그대로 두고 원문 자리에만 알린다
+        error = f"원문을 열지 못했어요 ({type(e).__name__})"
+        return 200, "application/json", json.dumps({"error": error}).encode()
+    return 404, "text/plain; charset=utf-8", b""
+
+
 def serve(
     html: str, *, window: bool = True, port: int = 0, sources: dict | None = None
 ) -> None:
-    """127.0.0.1에서만 연다. pywebview가 있으면 창으로, 없으면 브라우저로."""
-    body = html.encode("utf-8")
+    """127.0.0.1에서만 연다. pywebview가 있으면 창으로, 없으면 브라우저로.
+
+    html은 처음 한 번 쓴다. 예전 화면(/old)에서 평가를 더하거나 지우고 돌아오면 결과 파일을 다시 읽는다."""
+    first = [html]
+
+    def page(old: bool) -> str:
+        if not old and first:
+            return first.pop()
+        src = sources or {"verdicts": [], "answers": None, "labels": None}
+        data = build(src["verdicts"], src["answers"], src["labels"])
+        return render(data, TEMPLATE if old else WORK)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 (http.server 이름 규칙)
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            # 다른 웹사이트가 주소 이름을 바꿔서 이 PC의 결과를 읽지 못하게
+            if self.headers.get("Host", "").rsplit(":", 1)[0] != "127.0.0.1":
+                self.send_error(403)
+                return
+            status, kind, body = _answer(self.path, page)
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
 
@@ -2160,7 +2753,8 @@ def serve(
         threading.Thread(target=server.serve_forever, daemon=True).start()
         api = WindowApi()
         api._runner = CheckRunner()
-        api._sources = sources or {"verdicts": [], "answers": [], "labels": None}
+        sources = sources or {"verdicts": [], "answers": [], "labels": None}
+        api._sources = sources  # page()와 같은 것: 평가를 더하거나 지우면 둘 다 안다
         # 화면 안의 제목줄을 쓴다 (윈도 기본 제목줄은 너무 얇아서, 12/17 조영동)
         # 윈도: 보통 창에서 제목 줄만 가림 (winframe) · 맥: 테두리 없는 창
         api._window = webview.create_window(
@@ -2181,6 +2775,7 @@ def serve(
             api._window.events.before_show += lambda: winframe.attach(api._window)
         _own_taskbar()
         webview.start(icon=str(ICON))
+        api._runner.stop()  # 창이 없는데 평가가 계속 돌며 돈을 쓰지 않게. 받은 것은 폴더에 남는다
         server.shutdown()
         return
     if window:
@@ -2217,13 +2812,14 @@ def main(argv: list[str] | None = None) -> int:
     from dotenv import load_dotenv
 
     load_dotenv(_places().env_file)  # 키가 있는지만 보려고 (값은 화면에 안 넣음)
-    html = render(build(a.verdicts, a.answers, a.labels))
+    data = build(a.verdicts, a.answers, a.labels)
     if a.out:
+        html = render(data)
         a.out.write_text(html, encoding="utf-8")
         print(f"저장: {a.out}")
         return 0
     serve(
-        html,
+        render(data, WORK),
         window=not a.no_window,
         port=a.port,
         sources={"verdicts": a.verdicts, "answers": a.answers, "labels": a.labels},

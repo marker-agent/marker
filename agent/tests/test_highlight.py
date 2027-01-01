@@ -109,3 +109,28 @@ def test_without_pymupdf_returns_empty(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", no_pymupdf)
     assert highlight(TABLE, [{"page": 1, "quote": "200"}], "200원") == []
+
+
+PAGE = """제1조 (신고)
+행사를 열려는 사람은 미리 신고한다.
+신고는 행사 14일 전까지 안내 창구에 낸다.
+제2조 (요금)
+주차장 이용 요금은 하루 10,000원이다.
+제3조 (반납)
+빌린 도서는 14일 안에 돌려준다."""
+
+
+def test_정답과_맞는_줄만_고른다():
+    from evidence.highlight import closest_lines
+
+    def line(gold, question=""):
+        at = closest_lines(PAGE, gold, question)
+        return at and PAGE[at[0] : at[1]]
+
+    # 같은 "14일"이 두 번 나와도 정답의 말이 겹치는 줄을 고른다
+    got = line("행사 14일 전까지 신고한다", "신고는 언제까지?")
+    assert "행사 14일 전까지" in got and "도서" not in got
+    assert "10,000원" in line("하루 10,000원", "주차 요금은?")
+    # 값이 이 쪽에 없거나, 아예 딴 이야기면 안 고른다
+    assert line("하루 9,000원", "주차 요금은?") is None
+    assert line("보험금은 청구서를 접수하면 지급해요") is None

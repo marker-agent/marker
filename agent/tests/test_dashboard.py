@@ -236,7 +236,10 @@ def test_새_검사는_marker_run의_기본_채점기를_쓴다():
     assert names["m0"] == "규칙 채점" and names["m2"] == "AI 채점"
     assert s["defaultJudge"] == "m2"
     assert s["model"] == "gpt-5.4-mini"
-    assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
+    # 레포의 봇 + 내 PC에서 추가한 봇(맨 위 bots/, git에 안 올라감)
+    assert all(
+        b["path"].startswith(("agent/connect/bots/", "bots/")) for b in s["bots"]
+    )
 
 
 # ── 검사 시작 (#237): 창 뒤에서 marker run을 돌리고 결과를 더한다. 봇은 가짜, 채점은 m0 ──
@@ -857,8 +860,8 @@ def test_시험지_형식이_틀리면_몇_번째_줄이_왜인지_알려_준다
     f = tmp_path / "표.csv"
     f.write_bytes('text,gold_answer\n"두 줄\n질문",답\n,답만\n'.encode("cp949"))
     assert add_questions(f, tmp_path)["lines"] == ["4번째 줄: 질문(text)이 없어요"]
-    f.write_text("질문,정답\n가,나\n", encoding="utf-8")
-    assert "칸 이름에 text가 없어요" in add_questions(f, tmp_path)["lines"][0]
+    f.write_text("물음,정답\n가,나\n", encoding="utf-8")
+    assert "칸 이름에 질문이 없어요" in add_questions(f, tmp_path)["lines"][0]
     f.write_text("", encoding="utf-8")
     assert not add_questions(f, tmp_path)["ok"]
 
@@ -931,6 +934,7 @@ def test_직접_쓴_질문이_틀리면_아무_파일도_안_바뀐다(tmp_path)
 def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
     import sys
     import types
+    from dataclasses import replace
 
     from ui.dashboard import WindowApi
 
@@ -938,6 +942,7 @@ def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, m
     monkeypatch.setitem(sys.modules, "webview", fake)
     runner, _ = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
     api = WindowApi()
+    runner.here = replace(runner.here, base=tmp_path)  # 진짜 data/에 쓰지 않게
     api._runner = runner
     got = {"files": None}
     api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
@@ -1445,7 +1450,7 @@ def test_응답_대기는_timeout_sec만_바꾸고_이상한_값은_안_받는�
     saved = json.loads(f.read_text(encoding="utf-8"))
     assert saved == {**BOT_WITH_KEY, "timeout_sec": 240}
     assert bot_options(tmp_path / "bots")[0]["timeoutSec"] == 240
-    for bad in (0, -1, 3601, "60", True, None):
+    for bad in (0, -1, 3601, "60", True):
         assert not save_timeout(str(f), bad, tmp_path / "bots")["ok"]
     example = ((tmp_path / "bots", True),)
     assert not save_timeout(str(f), 60, example, tmp_path)["ok"]

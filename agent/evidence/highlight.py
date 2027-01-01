@@ -18,7 +18,9 @@ rects는 쪽 크기를 1로 본 [왼쪽, 위, 오른쪽, 아래]라, 화면 배�
 
 from __future__ import annotations
 
+import math
 import re
+from collections import Counter
 from pathlib import Path
 
 from judge.numbers import VALUE_RE, Value, extract_values, same_value
@@ -144,6 +146,74 @@ def find_values(
     return sorted(spots) if wanted and len(seen) == len(wanted) else []
 
 
+def _grams(text: str) -> set[str]:
+    """낱말을 두 글자씩 자른 조각. 조사 · 어미가 달라도("신고는" · "신고를") 겹치게. 숫자는 통째로도 넣는다."""
+    out: set[str] = set()
+    for word in re.findall(r"[가-힣A-Za-z0-9.,%]+", text):
+        word = word.strip(".,").replace(",", "")
+        if word[:1].isdigit():
+            out.add(word)
+        out |= {word[i : i + 2] for i in range(len(word) - 1)}
+    return out
+
+
+def closest_lines(text: str, gold: str, question: str = "") -> tuple[int, int] | None:
+    """근거 문장이 기록에 없을 때: 쪽 글에서 정답과 가장 겹치는 줄 묶음(최대 5줄)의 (시작, 끝).
+
+    흔한 말보다 그 쪽에 드문 말이 겹칠 때 점수가 높다. 정답에 값(30일 · 75%)이 있으면 그 값이 든 줄만 본다.
+    자신이 없으면 None."""
+    lines, at = [], 0
+    for line in text.split("\n"):
+        lines.append((at, at + len(line), _grams(line)))
+        at += len(line) + 1
+    count = Counter(g for *_, gs in lines for g in gs)
+    want, asked = _grams(clean_gold(gold)), _grams(question)
+    values = _wanted(gold, question)
+
+    def size(gs: set[str]) -> float:
+        return sum(math.log(1 + len(lines) / count[g]) for g in gs if count[g])
+
+    if not want or len(want & set(count)) < 0.3 * len(want):
+        return None  # 정답의 말이 이 쪽에 거의 없다
+    all_want, all_asked = size(want), size(asked) or 1
+    best, pick = 0.0, None
+    for i in range(len(lines)):
+        got: set[str] = set()
+        for j in range(i, min(len(lines), i + 5)):
+            got = got | lines[j][2]
+            if not lines[i][2] or not lines[j][2]:
+                continue
+            score = (
+                size(want & got) / all_want
+                + 0.3 * size(asked & got) / all_asked
+                + 0.6 * size(got & (want | asked)) / size(got)
+            )
+            # 값까지 맞춰 보는 정답은 글이 조금 덜 겹쳐도 믿는다
+            if score <= max(best, 0.85 if values else 1.05):
+                continue
+            part = text[lines[i][0] : lines[j][1]].replace("\n", " ")
+            here = [v for _, _, v in _values(part)]
+            if values and not any(_same(v, w) for v in here for w in values):
+                continue
+            best, pick = score, (i, j)
+    if pick is None:
+        return None
+    i, j = pick
+
+    def adds(k: int) -> bool:  # 이 줄을 빼면 정답의 값이나 말이 줄어드나
+        line = text[lines[k][0] : lines[k][1]]
+        if any(_same(v, w) for _, _, v in _values(line) for w in values):
+            return True
+        rest = set().union(*(lines[x][2] for x in range(i, j + 1) if x != k))
+        return size((want & lines[k][2]) - rest) > 0.06 * all_want
+
+    while i < j and not adds(j):
+        j -= 1
+    while i < j and not adds(i):
+        i += 1
+    return lines[i][0], lines[j][1]
+
+
 def _page_chars(page) -> list[tuple[str, tuple | None]]:
     """쪽의 글자마다 (글자, 네모). 줄 끝에는 ("\\n", None). 네모 높이는 글자 크기로 잡는다(글꼴이 준 높이는 너무 큼)."""
     import pymupdf
@@ -174,6 +244,48 @@ def _merge(boxes: list[tuple]) -> list[list[float]]:
         else:
             out.append(list(b))
     return [[round(x, 4) for x in r] for r in out]
+
+
+def highlight_page(
+    pdf: str | Path, page: int, gold: str, question: str = ""
+) -> dict[str, list]:
+    """근거 문장 없이 쪽 번호만 아는 기록용: {"lines": 정답과 맞는 줄의 네모, "marks": highlight()와 같은 모양의 값}."""
+    empty: dict[str, list] = {"lines": [], "marks": []}
+    try:
+        import pymupdf
+    except ImportError:
+        return empty
+    with pymupdf.open(pdf) as doc:
+        if not 1 <= page <= len(doc):
+            return empty
+        chars = _page_chars(doc[page - 1])
+    text = "".join(c for c, _ in chars)
+
+    def find(quote: str) -> list[tuple[int, int]]:
+        found = find_values(
+            {page: text}, [{"page": page, "quote": quote}], gold, question
+        )
+        # 단위 없는 숫자("1개"의 1)는 목록 번호 "1."까지 걸려서 뺀다
+        return [(s, e) for _, s, e in found if not text[s:e].strip().isdigit()]
+
+    def rects(s: int, e: int) -> list[list[float]]:
+        return _merge([b for c, b in chars[s:e] if b and not c.isspace()])
+
+    at = closest_lines(text, gold, question)
+    spots = (find(text[at[0] : at[1]]) if at else []) or find(text)
+    if at and spots and not any(at[0] <= s < at[1] for s, _ in spots):
+        at = None  # 둘이 다른 곳을 가리키면 값 쪽을 믿는다
+    return {
+        "lines": rects(*at) if at else [],
+        "marks": [
+            {
+                "page": page,
+                "text": re.sub(r"\s+", " ", text[s:e]),
+                "rects": rects(s, e),
+            }
+            for s, e in spots
+        ],
+    }
 
 
 def highlight(

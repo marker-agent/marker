@@ -118,7 +118,7 @@ def test_연습_파일은_새로_만들고_있던_파일은_안_건드린다(tmp
     mine = tmp_path / "bots" / "practice-v1.json"
     mine.parent.mkdir()
     mine.write_text("내 파일", encoding="utf-8")
-    assert [new for _, new in make_files(tmp_path)] == [False, True, True]
+    assert [new for _, new in make_files(tmp_path)] == [False, True, True, True]
     assert mine.read_text(encoding="utf-8") == "내 파일"
     assert load_bot(tmp_path / "bots" / "practice-v2.json")["version"] == "v2"
     qs = load_questions(tmp_path / "data" / "practice.jsonl")

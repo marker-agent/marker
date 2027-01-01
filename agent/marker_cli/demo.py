@@ -1,6 +1,6 @@
 """`marker demo`: 처음 깐 사람이 따라 해 볼 연습봇과 질문 파일. LLM도 키도 쓰지 않는다.
 
-지금 폴더에 bots/practice-v1.json · practice-v2.json과 data/practice.jsonl을 만들고 (이미 있으면 그대로 둠),
+지금 폴더에 bots/practice-v1.json · practice-v2.json과 data/practice.jsonl · data/연습 안내문.pdf를 만들고 (이미 있으면 그대로 둠),
 연습봇을 이 PC 안(127.0.0.1)에서만 띄운다. 내용은 모두 지어낸 것이다.
 v1은 일부러 틀리고 v2는 더 맞혀서, 두 번 검사하면 비교 화면까지 볼 수 있다.
 """
@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORT = 18880
+PDF = Path(__file__).with_name("practice.pdf")
 NO_IDEA = "자료에서 찾을 수 없습니다."
 # (id, 종류, 질문, 정답, v1 답, v2 답)
 QA = [
@@ -113,7 +114,13 @@ def make_files(base: Path) -> list[tuple[Path, bool]]:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(text + "\n", encoding="utf-8")
         out.append((f, new))
-    return out
+    pdf = (
+        base / "data" / "연습 안내문.pdf"
+    )  # gold_source와 같은 이름이라 원문 칸에 뜬다
+    new = not pdf.exists()
+    if new:
+        pdf.write_bytes(PDF.read_bytes())
+    return [*out, (pdf, new)]
 
 
 class _Bot(BaseHTTPRequestHandler):
