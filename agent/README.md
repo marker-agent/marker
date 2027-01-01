@@ -306,6 +306,7 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 | `evidence/tables.py` | PyMuPDF 표 → 마크다운 표. 합친 칸을 칸 좌표로 채우고, 여러 줄 열 제목은 "위 · 아래"로 합치고, 표 제목(표 안 제목 줄 또는 바로 위 1~2줄)을 붙여요 |
 | `evidence/split.py` | 500자 조각 자르기 (langchain과 같은 결과, 라이브러리 없이) |
 | `evidence/search.py` | 명령 하나로 찾아 보기 |
+| `evidence/highlight.py` | PDF에서 정답 숫자만 칠할 자리(네모) 찾기. 근거 문장 안에서만 찾고, 확실하지 않으면 빈 목록이라 화면은 쪽만 열어요. PyMuPDF가 있어야 하고 LLM은 안 써요. 아직 화면에는 안 붙임 |
 
 ```bash
 uv sync --extra embed      # 임베딩까지 쓸 때만 (sentence-transformers + torch, 무거움)
