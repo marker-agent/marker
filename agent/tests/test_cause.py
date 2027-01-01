@@ -194,6 +194,23 @@ def test_규칙_같은_말이_되풀이되면_추정으로_끝():
     assert many([RULE] * 3) == [("blocked", False, "done")] * 3
 
 
+def test_되풀이된_거절도_정답_값을_못_봤으면_더_봄():
+    def last(gold, *sources):
+        a = {"answer": RULE, "gold_source": DOC, "gold_pages": [7]}
+        rows = [{**a, "gold_answer": gold, "sources": list(sources)}] * 3
+        r = find_causes(rows, [{"verdict": "missed"}] * 3)[-1]
+        return r["cause"], r["sure"], r["next"]
+
+    assert last("3,000원", src(7, "수수료 안내")) == ("blocked", False, "agent")
+    assert last("3,000원, 5일", src(7, "3,000원")) == ("blocked", False, "agent")
+    # 단위 없는 숫자(목록 · 쪽 번호)는 정답 값을 봤다는 증거가 아님
+    assert last("5년", src(7, "별표 5 수수료")) == ("blocked", False, "agent")
+    # 값을 보고도 거절했거나, 숫자로 확인할 수 없으면 규칙 탓으로 끝냄
+    assert last("3,000원", src(7, "수수료 3,000원")) == ("blocked", False, "done")
+    assert last("창구에서 내요", src(7, "수수료 안내")) == ("blocked", False, "done")
+    assert last("3,000원") == ("blocked", False, "done")
+
+
 def test_규칙_같은_말이_한_번이면_더_봄():
     assert many([RULE]) == [("blocked", False, "agent")]
 

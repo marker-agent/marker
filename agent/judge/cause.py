@@ -25,7 +25,8 @@ full_sources: 봇이 근거로 본 글을 **전부, 자르지 않고** 주는 �
 거절(missed)은 늘 추정이다. 봇 지시문을 보지 않고는 규칙이 막았는지 확실히 알 수 없다. 단서는 둘이다.
 - 거절한 말이 규칙처럼 들림: "숫자로 답할 수 있는 질문만 받습니다" ("문서에서 찾을 수 없습니다"는 규칙이 아님)
 - 서로 다른 질문에 똑같은 말로 REPEAT번 넘게 거절함
-둘 다 있으면 더 봐도 얻을 게 적어 추정인 채로 끝낸다. 일부러 막은 것인지는 개발자가 정한다.
+둘 다 있으면 더 봐도 얻을 게 적어 추정인 채로 끝낸다. 다만 정답 값이 본 글에 다 보이지 않으면 못 찾아서
+같은 말로 거절했을 수 있어 에이전트에 넘긴다 (정답에 숫자가 없으면 확인할 수 없어 그대로 끝낸다). 일부러 막은 것인지는 개발자가 정한다.
 """
 
 from __future__ import annotations
@@ -110,6 +111,16 @@ def _values_seen(gold: str, question: str, text: str) -> str | None:
     absent = missing_values(gold, text)
     lost = sum(any(same_value(v, a) for a in absent) for v in values)
     return "all" if not lost else "none" if lost == len(values) else "some"
+
+
+def _value_unseen(gold: str, question: str, text: str) -> bool:
+    """정답의 숫자 값 중 글에 없는 것이 있나. 단위까지 같아야 있는 것으로 본다 (글의 "5"는 "5년"이 아님).
+    확인할 숫자나 글이 없으면 False (모름)."""
+    values = missing_values(clean_gold(gold), question)
+    if not values or not text.strip():
+        return False
+    shown = {(v.amount, v.unit) for v in extract_values(strip_list_marks(text))}
+    return any((v.amount, v.unit) not in shown for v in values)
 
 
 def _span_reworded(gold: str, text: str) -> bool:
@@ -231,6 +242,16 @@ def find_cause(
     if kind == "missed":
         rule, again = _blocked(answer, repeated)
         if rule and again:
+            # 정답 값을 못 본 답은 규칙 탓이 아니라 못 찾아서 같은 말로 거절했을 수 있다
+            everything = "\n".join(t for _, _, t in seen)
+            if _value_unseen(gold, question, everything):
+                return out(
+                    "blocked",
+                    False,
+                    "agent",
+                    f"규칙처럼 들리는 같은 말로 {repeated}번 거절했지만 "
+                    "본 글에 정답 값이 다 보이지는 않음",
+                )
             return out(
                 "blocked", False, "done", f"규칙처럼 들리는 같은 말로 {repeated}번 거절"
             )
