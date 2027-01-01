@@ -19,6 +19,9 @@ sure는 늘 False(추정)다. 증거 문장이 있는지는 코드가 확인하�
 - 정답 쪽에서 봇이 본 글에 없는 줄: 쪽을 봤어도 정답 줄은 잘려 있을 수 있다
 - 정답 값 중 정답 쪽 글자에 없는 것: 그 쪽에 그림이 있으면 그림 안에 있을 수 있다.
   이때만 document를 증거 문장 없이 받고, 확인할 수 없으니 사람에게 넘긴다
+
+봇이 정답 값을 못 봤는데 blocked를 고르면 한 번 되묻는다 (RULE_CHECK). 거절한 말이 규칙처럼 들려도
+이 질문은 그 규칙에 안 걸릴 수 있다. 다시 blocked를 고르면 받는다
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from evidence.split import split_text
 from prompts import load
 from prompts.fence import fence, fence_lines, unfence
 
-from judge.cause import _name, _page, _same_doc
+from judge.cause import _name, _page, _same_doc, _value_unseen
 from judge.expected import _norm
 from judge.numbers import missing_values, same_value
 from judge.rule import clean_gold
@@ -50,6 +53,13 @@ REPEAT_PAGES = (
     3  # 한 문서에서 이만큼 되풀이되는 줄은 머리말 · 꼬리말로 보고 증거로 안 받음
 )
 MIN_QUOTE = 5  # 이보다 짧은 원문 증거는 우연히 맞을 수 있어 안 받음
+
+# 거절한 말이 봇 답에 있는지는 코드가 보지만, 그 규칙이 이 질문에 걸리는지는 AI가 따져야 한다
+RULE_CHECK = (
+    "정답 값이 봇이 본 글에 다 있지는 않습니다. 거절한 말이 내세운 조건을 이 질문이 정말 어기는지 먼저 따지세요. "
+    "질문이 그 조건에 맞는데도 거절했으면 규칙이 막은 것이 아니라 답을 못 봐서 거절한 것이니 not_found입니다. "
+    "질문이 조건을 어겼으면 blocked를 다시 고르세요."
+)
 
 CAUSES = ("not_found", "misused", "made_up", "document", "blocked", "unknown")
 
@@ -119,6 +129,7 @@ class _Case:
         self.furniture = {n for n, k in lines.items() if k >= REPEAT_PAGES}
         self.unseen = self._unseen()
         self.hidden = self._hidden()
+        self.rule_checked = False
         self.done: set[tuple] = set()
         self.steps: list[dict] = []
         self.log: list[str] = []  # 다음 번에 보여 줄 지난 결과
@@ -244,8 +255,10 @@ class _Case:
         return reply[:200], _data("bot_reply_with_gold", reply)
 
     # ── 증거 확인 ──
-    def check(self, cause: str, quote: str, used: bool = True) -> str | None:
-        """받을 수 없는 이유. 받아도 되면 None. used: 도구를 써 봤거나 더 쓸 수 없음."""
+    def check(
+        self, cause: str, quote: str, used: bool = True, last: bool = False
+    ) -> str | None:
+        """받을 수 없는 이유. 받아도 되면 None. used: 도구를 써 봤거나 더 쓸 수 없음. last: 다시 고를 수 없음."""
         if cause == "unknown":
             if used:
                 return None
@@ -258,6 +271,11 @@ class _Case:
                 return "quote가 봇 답에 없습니다."
             if cause == "blocked" and self.verdict["verdict"] != "missed":
                 return "거절한 답이 아니라 blocked를 고를 수 없습니다."
+            if cause == "blocked" and not (self.rule_checked or last):
+                self.rule_checked = True
+                gold = self.answer.get("gold_answer") or ""
+                if _value_unseen(gold, self.answer.get("question") or "", self.seen):
+                    return RULE_CHECK
             if cause == "made_up" and any(
                 _has(quote, p["text"]) for p in self.index.pages
             ):
@@ -330,7 +348,8 @@ def investigate(
         if action == "finish":
             cause = got.get("cause") or ""
             quote = unfence(got.get("quote") or "")
-            problem = case.check(cause, quote, used=bool(usage["tools"]) or not left)
+            used = bool(usage["tools"]) or not left
+            problem = case.check(cause, quote, used=used, last=not left)
             case.steps.append(
                 {
                     "action": action,

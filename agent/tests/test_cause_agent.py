@@ -6,7 +6,7 @@ import pytest
 from evidence.index import EvidenceIndex
 from judge import run_cause
 from judge.cause import find_cause
-from judge.cause_agent import MAX_TOOLS, investigate
+from judge.cause_agent import MAX_TOOLS, RULE_CHECK, investigate
 from judge.llm import LLMFatal, LLMUnavailable, Reply
 
 DOC = "가나 예금 약관.pdf"
@@ -152,6 +152,22 @@ def test_지어냄과_규칙은_봇_답의_말로():
     a, v = case("요금 질문만 받습니다", [(5, OTHER)], "missed")
     r = go(FakeChat(finish("blocked", "요금 질문만 받습니다")), a, v)
     assert (r["cause"], r["sure"]) == ("blocked", False)
+
+
+def test_정답을_못_봤으면_규칙에_걸리는_질문인지_한_번_되물음():
+    a, v = case("요금 질문만 받습니다", [(5, OTHER)], "missed")
+    blocked = finish("blocked", "요금 질문만 받습니다")
+    # 요금을 물은 질문이라 규칙에 안 걸린다 → 되묻자 못 찾음으로 바꿈
+    chat = FakeChat(blocked, finish("not_found", RULE))
+    assert go(chat, a, v)["cause"] == "not_found"
+    assert RULE_CHECK in chat.seen[1]
+    # 다시 blocked를 고르면 받는다. 되묻기는 한 번뿐
+    assert go(FakeChat(blocked), a, v)["usage"]["calls"] == 2
+    # 정답을 봤으면 되묻지 않고, 더 고를 수 없을 때도 되묻지 않는다
+    saw, _ = case("요금 질문만 받습니다", [(7, "창구는 3천 원")], "missed")
+    for answer, kw in ((saw, {}), (a, {"max_tools": 0})):
+        r = go(FakeChat(blocked), answer, v, **kw)
+        assert (r["cause"], r["usage"]["calls"]) == ("blocked", 1)
 
 
 def test_에이전트_결론은_늘_추정():
