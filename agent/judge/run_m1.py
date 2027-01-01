@@ -222,11 +222,14 @@ def run(
     max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
     setup: dict | None = None,
     grep: bool = False,
+    mark=None,
 ) -> dict:
     """채점하고 out에 한 줄씩 덧붙인다. 이번 실행 요약(dict)을 돌려준다.
 
     setup: 판정에 남길 모델 · 설정 · 프롬프트 표시 (없으면 model · chat.settings() · 지금 프롬프트로 만든다).
     out에 다른 표시로 채점한 판정이 있으면 아무것도 하지 않고 SetupMismatch.
+    mark: 형광펜 함수 (judge/highlight.py, #300). 주면 판정이 정해진 뒤 불러서 detail에 칸만 더한다.
+      채점기 실험에서는 안 줘서 LLM을 더 부르지 않는다.
     """
     setup = setup or make_setup(model, chat, grep=grep)
     rows = load_done(out)
@@ -299,6 +302,8 @@ def run(
             row = apply_clarify(
                 row, a
             )  # m4 되묻기 (#170): 대화로 받은 답이면 clarifyCount · clarified · missed 규칙
+            if mark:
+                row["detail"] = {**(row.get("detail") or {}), **mark(row, a, chat)}
             fp.write(json.dumps(row, ensure_ascii=False) + "\n")
             fp.flush()  # 중간에 멈춰도 여기까지는 남게
             report["judged"] += 1

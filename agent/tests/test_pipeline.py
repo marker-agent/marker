@@ -336,7 +336,9 @@ def test_m1_m2는_LLM으로_채점하고_결과_폴더_모양은_같다(
     ]
     assert [v["verdict"] for v in verdicts] == ["grounded"] * 3
     assert all(("grep" in v["m1"]["setup"]) == grep for v in verdicts)
-    assert ("detail" in verdicts[0]) == grep  # m2는 grep 경고 · 규칙 판정을 detail에
+    # m2는 grep 경고 · 규칙 판정을 detail에. 형광펜 칸은 m1 · m2 모두, 맞은 답은 빈 목록
+    assert ("grep" in verdicts[0]["detail"]) == grep
+    assert all(v["detail"]["highlights"] == [] for v in verdicts)
     assert json.loads((out / "verdicts.config.json").read_text(encoding="utf-8"))[
         "prompts"
     ]
@@ -524,4 +526,6 @@ def test_함정_이유는_LLM_심판에도_넘기지_않는다(files, fake_bot, 
     assert chat.calls
     for messages in chat.calls:
         user = messages[1]["content"]
-        assert "<gold_answer></gold_answer>" in user and TRAP_REASON not in user
+        # 채점은 <gold_answer>, 형광펜(#300)은 <gold> 칸. 둘 다 비어 있어야 한다
+        assert "<gold_answer></gold_answer>" in user or "<gold></gold>" in user
+        assert TRAP_REASON not in user
