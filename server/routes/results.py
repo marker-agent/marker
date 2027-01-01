@@ -2,7 +2,7 @@
 
 - GET /api/judge-runs/{judgeRunId}/report → 요약 · 종류별 표 · 문항 전부 (틀린 것부터)
 - GET /api/judge-runs/{judgeRunId}/turns/{turnId} → 리포트 한 줄 + 대화 전체 · 봇 근거
-- GET /api/runs/{runId}/turns → 질문마다 상태 (지금은 끝난 뒤에만 채워짐)
+- GET /api/runs/{runId}/turns → 질문마다 상태 (에이전트 평가는 도는 동안에도 하나씩 늘어남)
 - GET /api/projects/{projectId}/judge-runs → 지난 채점 목록 (최근 것 먼저)
 - GET /api/compare?base=&target= → 두 채점 비교. 시험지가 다르면 409 different_question_set
 
@@ -15,7 +15,7 @@ from psycopg_pool import ConnectionPool
 
 from server import report, results_db
 from server.db import get_pool
-from server.routes.runs import DB_TIMEOUT, db_down, error
+from server.routes.runs import DB_TIMEOUT, db_down, db_failed, error
 
 router = APIRouter(tags=["results"])
 
@@ -53,7 +53,7 @@ def _report_head(head: dict, counts: dict) -> dict:
 @router.get("/judge-runs/{judge_run_id}/report")
 def get_report(judge_run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             head = results_db.judge_run_head(conn, judge_run_id)
@@ -61,7 +61,7 @@ def get_report(judge_run_id: int, pool: ConnectionPool | None = Depends(get_pool
                 return _no_judge_run()
             items = results_db.items(conn, head["run_id"], judge_run_id)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return {
         **_report_head(head, report.count_items(items)),
         "byType": report.by_type(items),
@@ -74,7 +74,7 @@ def get_turn(
     judge_run_id: int, turn_id: int, pool: ConnectionPool | None = Depends(get_pool)
 ):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             head = results_db.judge_run_head(conn, judge_run_id)
@@ -88,7 +88,7 @@ def get_turn(
             last_turn = conversation[-1]["id"] if conversation else turn_id
             sources = results_db.turn_sources(conn, last_turn)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return {
         **report.report_turn(rows[0]),
         "conversation": [
@@ -110,7 +110,7 @@ def get_turn(
 @router.get("/runs/{run_id}/turns")
 def get_run_turns(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             run = results_db.run_head(conn, run_id)
@@ -118,7 +118,7 @@ def get_run_turns(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
                 return error(404, "run_not_found", "평가를 찾지 못했어요")
             items = results_db.items(conn, run_id, run["judge_run_id"])
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     # 채점(judge_run)이 없으면 평가 상태로 본다
     status = run["judge_status"] or run["status"]
     return [report.run_turn(i, status) for i in items]
@@ -127,7 +127,7 @@ def get_run_turns(run_id: int, pool: ConnectionPool | None = Depends(get_pool)):
 @router.get("/projects/{project_id}/judge-runs")
 def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             if not results_db.project_exists(conn, project_id):
@@ -135,11 +135,11 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
             heads = results_db.project_judge_runs(conn, project_id)
             rows = results_db.verdict_counts(conn, [h["judge_run_id"] for h in heads])
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     out = []
     for h in heads:
         c = report.count(
-            (r["has_verdict"], r["verdict"], r["n"])
+            (r["has_verdict"], r["verdict"], r["n"], r["review"], r["excluded"])
             for r in rows
             if r["judge_run_id"] == h["judge_run_id"]
         )
@@ -152,6 +152,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
                 "botVersion": h["bot_version"],
                 "questionSetId": h["question_set_id"],
                 "questionSetName": h["question_set_name"],
+                "autoQuestionSet": h["agent"],
                 "markerVersion": h["marker_version"],
                 "status": h["status"],
                 "total": c["total"],
@@ -160,6 +161,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
                 "score": c["score"],
                 "wrong": c["wrong"],
                 "missed": c["missed"],
+                "needsReview": c["needsReview"],
                 "startedAt": report.iso(h["started_at"]),
             }
         )
@@ -169,7 +171,7 @@ def list_judge_runs(project_id: int, pool: ConnectionPool | None = Depends(get_p
 @router.get("/compare")
 def compare(base: int, target: int, pool: ConnectionPool | None = Depends(get_pool)):
     if pool is None:
-        return db_down(RuntimeError("DATABASE_URL 없음"))
+        return db_down("DATABASE_URL 없음")
     try:
         with pool.connection(timeout=DB_TIMEOUT) as conn:
             b = results_db.judge_run_head(conn, base)
@@ -185,7 +187,7 @@ def compare(base: int, target: int, pool: ConnectionPool | None = Depends(get_po
             b_items = results_db.items(conn, b["run_id"], base)
             t_items = results_db.items(conn, t["run_id"], target)
     except Exception as e:
-        return db_down(e)
+        return db_failed(e)
     return {
         # 같은 답(run)을 다시 채점했으면 채점기가, 아니면 봇이 바뀐 것
         "changed": "judge" if b["run_id"] == t["run_id"] else "bot",

@@ -1,6 +1,7 @@
 """개발자 화면 (ui/dashboard.py, #213). 결과 파일만 읽어서 화면 데이터를 만든다. 값은 모두 지어낸 것."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -225,17 +226,20 @@ def test_새_검사_봇_목록은_헤더_이름만_옮기고_값은_안_넣는�
     assert "sk-" not in json.dumps(b, ensure_ascii=False)
 
 
-def test_새_검사_채점기는_marker_run과_같은_목록과_기본값():
+def test_새_검사는_marker_run의_기본_채점기를_쓴다():
     from ui.dashboard import setup_options
 
     s = setup_options()
-    assert [j["name"] for j in s["judges"]] == ["m0", "m1", "m2"]
-    # 새로 고를 때는 m1을 숨기고, 이름은 쉬운 말로 (12/23)
-    shown = {j["name"]: j["label"] for j in s["judges"] if not j["hidden"]}
-    assert shown == {"m0": "규칙 채점", "m2": "AI 채점"}
-    assert s["defaultJudge"] == "m2" and s["llmJudges"] == ["m1", "m2"]
+    # 고르는 칸은 없다 (#355). 이름은 예전 결과를 열 때 쓴다
+    names = {j["name"]: j["label"] for j in s["judges"]}
+    assert list(names) == ["m0", "m1", "m2"]
+    assert names["m0"] == "규칙 채점" and names["m2"] == "AI 채점"
+    assert s["defaultJudge"] == "m2"
     assert s["model"] == "gpt-5.4-mini"
-    assert all(b["path"].startswith("agent/connect/bots/") for b in s["bots"])
+    # 레포의 봇 + 내 PC에서 추가한 봇(맨 위 bots/, git에 안 올라감)
+    assert all(
+        b["path"].startswith(("agent/connect/bots/", "bots/")) for b in s["bots"]
+    )
 
 
 # ── 검사 시작 (#237): 창 뒤에서 marker run을 돌리고 결과를 더한다. 봇은 가짜, 채점은 m0 ──
@@ -277,6 +281,47 @@ def test_검사_시작은_목록에_있는_봇과_아는_채점기만_받는다(
     ]:
         with pytest.raises(ValueError, match=msg):
             runner.command(bad)
+
+
+def test_검사는_늘_최종_채점기로_하고_키가_없으면_봇에_묻기_전에_막는다(
+    tmp_path, monkeypatch
+):
+    runner, q = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
+    opts = {"bot": "0", "questions": str(q)}
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    r = runner.start(opts)
+    assert r["ok"] is False and "OpenAI 키를 먼저" in r["error"]
+    assert runner.proc is None
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    cmd, _ = runner.command(opts)
+    assert cmd[cmd.index("--judge") + 1] == "m2" and KEY not in cmd
+
+
+def test_옵션에서_넣은_키는_env의_그_줄만_바꾼다(tmp_path, monkeypatch):
+    from dotenv import dotenv_values
+    from ui.dashboard import save_key
+
+    monkeypatch.setenv("OPENAI_API_KEY", "")  # 끝나면 원래대로 돌리게 기록
+    f, key = tmp_path / ".env", "sk-" + "Ab1_-" * 8
+    assert save_key(f"  {key}\n", f) == {"ok": True}  # 없으면 만든다
+    assert dotenv_values(f) == {"OPENAI_API_KEY": key}
+    assert os.environ["OPENAI_API_KEY"] == key  # 창을 다시 안 열어도 된다
+    f.write_bytes(
+        "# 메모\r\nA=1\r\nOPENAI_API_KEY=\r\nB=가\r\nOPENAI_API_KEY=옛것".encode()
+    )
+    assert save_key(key, f)["ok"]
+    assert (
+        f.read_bytes().decode() == f"# 메모\r\nA=1\r\nOPENAI_API_KEY={key}\r\nB=가\r\n"
+    )
+    # 이상한 값은 안 쓰고, 오류에 값을 넣지 않는다. 줄을 더 끼워 넣을 수도 없다
+    before = f.read_bytes()
+    for bad in ["", None, "내비밀번호", "sk-짧음", key + "\nX=1", key + " #"]:
+        r = save_key(bad, f)
+        assert not r["ok"] and (not bad or bad not in r["error"])
+    assert f.read_bytes() == before
+    r = save_key(key, tmp_path / "없는폴더" / ".env")
+    assert not r["ok"] and key not in r["error"]
+    assert [p.name for p in tmp_path.iterdir()] == [".env"]  # 임시 파일이 안 남는다
 
 
 def test_검사_시작부터_결과_더하기까지(tmp_path, fake_bot):
@@ -815,8 +860,8 @@ def test_시험지_형식이_틀리면_몇_번째_줄이_왜인지_알려_준다
     f = tmp_path / "표.csv"
     f.write_bytes('text,gold_answer\n"두 줄\n질문",답\n,답만\n'.encode("cp949"))
     assert add_questions(f, tmp_path)["lines"] == ["4번째 줄: 질문(text)이 없어요"]
-    f.write_text("질문,정답\n가,나\n", encoding="utf-8")
-    assert "칸 이름에 text가 없어요" in add_questions(f, tmp_path)["lines"][0]
+    f.write_text("물음,정답\n가,나\n", encoding="utf-8")
+    assert "칸 이름에 질문이 없어요" in add_questions(f, tmp_path)["lines"][0]
     f.write_text("", encoding="utf-8")
     assert not add_questions(f, tmp_path)["ok"]
 
@@ -889,6 +934,7 @@ def test_직접_쓴_질문이_틀리면_아무_파일도_안_바뀐다(tmp_path)
 def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, monkeypatch):
     import sys
     import types
+    from dataclasses import replace
 
     from ui.dashboard import WindowApi
 
@@ -896,6 +942,7 @@ def test_시험지_추가를_취소하면_아무것도_안_바뀐다(tmp_path, m
     monkeypatch.setitem(sys.modules, "webview", fake)
     runner, _ = _runner_files(tmp_path, "http://127.0.0.1:9/chat")
     api = WindowApi()
+    runner.here = replace(runner.here, base=tmp_path)  # 진짜 data/에 쓰지 않게
     api._runner = runner
     got = {"files": None}
     api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: got["files"])
@@ -1403,7 +1450,7 @@ def test_응답_대기는_timeout_sec만_바꾸고_이상한_값은_안_받는�
     saved = json.loads(f.read_text(encoding="utf-8"))
     assert saved == {**BOT_WITH_KEY, "timeout_sec": 240}
     assert bot_options(tmp_path / "bots")[0]["timeoutSec"] == 240
-    for bad in (0, -1, 3601, "60", True, None):
+    for bad in (0, -1, 3601, "60", True):
         assert not save_timeout(str(f), bad, tmp_path / "bots")["ok"]
     example = ((tmp_path / "bots", True),)
     assert not save_timeout(str(f), 60, example, tmp_path)["ok"]
@@ -1464,7 +1511,7 @@ def test_되묻기를_켜면_marker_run에_clarify가_붙는다(tmp_path, monkey
     assert cmd[-1] == "--clarify" and KEY not in cmd
     # 규칙 채점(m0)이어도 되묻기 판단에 키가 필요하다. 봇에 묻기 전에 알려 준다
     monkeypatch.delenv("OPENAI_API_KEY")
-    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+    with pytest.raises(ValueError, match="OpenAI 키"):
         runner.command({**opts, "clarify": True})
 
 
@@ -1508,7 +1555,7 @@ CLARIFY_JS = """<script>addEventListener("load",()=>{location.hash="results";set
  [0,1,2].forEach(i=>q(i).querySelector(".rq").click());
  o.turns=[0,1,2].map(i=>[...q(i).querySelectorAll(".turn")].map(t=>[...t.children].map(c=>c.textContent)));
  const cmd=()=>document.getElementById("sCmd").textContent,key=()=>document.getElementById("sKey").textContent;
- location.hash="setup";setupView();const j=document.getElementById("sJudge");j.value="m0";setupFill();
+ location.hash="setup";setupView();
  o.off=[cmd(),key()];document.getElementById("sClar").click();o.on=[cmd(),key()];
  const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300)})</script>"""
 
@@ -1543,8 +1590,58 @@ def test_화면에서_되묻기를_켜고_대화를_펼쳐_본다(tmp_path, monk
     assert o["more"][0] == "대화 보기 ▾" and o["more"][1:] == ["", ""]
     who = {"marker": "MARKER", "bot": "봇"}
     assert o["turns"] == [[[who[t["role"]], t["text"]] for t in TURNS], [], []]
-    assert "--clarify" not in o["off"][0] and o["off"][1] == "필요 없음"
-    assert o["on"][0].endswith("--clarify") and "OPENAI_API_KEY" in o["on"][1]
+    assert o["off"][0].endswith("--judge m2") and o["off"][1] == "없음키 넣기"
+    assert o["on"][0].endswith("--clarify") and o["on"][1] == o["off"][1]
+
+
+KEY_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
+ const $=i=>document.getElementById(i),o={},sent=[],tick=()=>new Promise(r=>setTimeout(r,20)),ctl=()=>$("okey")?"칸":document.querySelector("#obody [data-key]").parentElement.textContent;
+ const B={name:"가",version:"v1",full:"a",file:"a",path:"a",url:"http://a",headers:[],example:false,profile:{}};DATA.setup.bots=[B];
+ window.pywebview={api:{save_look(){},save_key:async v=>{sent.push(v);return v==="틀림"?{ok:false,error:"모양 <b>"}:{ok:true}}}};
+ location.hash="setup";route();$("sQ").value="q.jsonl";setupFill();o.no=[$("sGo").disabled,$("sWhy").textContent];
+ $("sKeyGo").click();const i=$("okey"),save=()=>document.querySelector("[data-key=save]").click();o.open=[!$("opt").hidden,i.type,document.activeElement===i];
+ i.value="틀림";save();await tick();o.bad=[$("okeyM").textContent,!!$("okey"),$("sGo").disabled];{const b=$("obody");o.over=b.scrollWidth-b.clientWidth}
+ i.value="sk-비밀";i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));await tick();
+ o.ok=[ctl(),$("sGo").disabled,$("sWhy").textContent,$("sKey").textContent,$("mKey").textContent];o.sent=sent;o.left=[...document.body.children].some(x=>x.tagName!=="SCRIPT"&&(x.innerHTML.includes("sk-비밀")||[...x.querySelectorAll("input")].some(i=>i.value.includes("sk-비밀"))));
+ document.querySelector("[data-key=edit]").click();o.edit=[ctl(),$("okey").value];$("optX").click();$("optOpen").click();document.querySelector("#onav [data-p=models]").click();o.again=ctl();
+ const e=document.createElement("pre");e.id="measured";e.textContent=JSON.stringify(o);document.body.append(e)},300))</script>"""
+
+
+@pytest.mark.skipif(not _chrome(), reason="크롬이 없음")
+def test_키가_없으면_시작이_안_눌리고_옵션에서_넣으면_바로_눌린다(
+    tmp_path, monkeypatch
+):
+    import html as h
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    f = tmp_path / "p.html"
+    page = render(_clarify_run(tmp_path))
+    f.write_text(page.replace("</body>", KEY_JS + "</body>"), encoding="utf-8")
+    r = subprocess.run(
+        [
+            _chrome(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            f"--user-data-dir={tmp_path / 'chrome'}",
+            "--window-size=900,900",
+            "--virtual-time-budget=5000",
+            "--dump-dom",
+            f.as_uri(),
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    dom = r.stdout.decode("utf-8", "replace")
+    m = re.search(r'<pre id="measured">(.*?)</pre>', dom, re.S)
+    assert m, r.stderr.decode("utf-8", "replace")[-800:]
+    o = json.loads(h.unescape(m.group(1)))
+    assert o["no"] == [True, "OpenAI 키를 먼저 넣어 주세요"]
+    assert o["open"] == [True, "password", True]
+    assert o["bad"] == ["모양 <b>", True, True] and o["over"] == 0
+    assert o["ok"] == ["설정됨 ✓바꾸기", False, "", "설정됨 ✓.env", "설정됨 ✓"]
+    assert o["sent"] == ["틀림", "sk-비밀"] and o["left"] is False  # 화면에 안 남는다
+    assert o["edit"] == ["칸", ""] and o["again"] == "설정됨 ✓바꾸기"
 
 
 # ── 형광펜 (#298): report.html과 같은 곳을 칠한다 ──
@@ -1795,7 +1892,7 @@ def test_오답_0개는_회색이고_비교에_화살표가_없다():
 
 
 # 창 폭이 바뀐 알림(matchMedia change)은 화면을 새로 그릴 때 오는데, 바쁜 PC의 헤드리스 크롬은 안 그리고 끝나기도 한다. 그래서 직접 보낸다
-SETUP_JS = """<script>addEventListener("load",()=>{location.hash="setup";setTimeout(async()=>{
+SETUP_JS = """<script>addEventListener("load",()=>{DATA.keys.OPENAI_API_KEY=true;location.hash="setup";setTimeout(async()=>{
  const o={},$=i=>document.getElementById(i),set=(e,v)=>{e.value=v;e.dispatchEvent(new Event("input"))},sent=[];
  window.pywebview={api:{save_profile:async(f,p)=>{sent.push(p);return{ok:true,profile:p}},save_timeout:async(f,s)=>{o.wait.push(s);return{ok:true}},start_check:async()=>({ok:false,error:"-"})}};o.wait=[];
  DATA.setup.bots=[{name:"b",version:"v",path:"b.json",full:"b.json",label:"b",headers:[],example:false,profile:{topic:"약관",must:"쪽 적기\\n짧게"}}];
@@ -2345,7 +2442,7 @@ def test_고른_봇은_번호가_밀려도_그_봇이다(tmp_path):
         _picked_bot(bots, {"full": str(tmp_path / "없음.json"), "bot": "0"})
 
 
-BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
+BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{DATA.keys.OPENAI_API_KEY=true;
  const o={},$=i=>document.getElementById(i),vis=e=>!!e.offsetParent&&getComputedStyle(e).visibility!=="hidden",B=(name,version,full)=>({name,version,full,file:full,path:"bots/"+full,url:"http://"+full,headers:[],example:false,profile:{}}),sent=[];
  const txt=()=>[...$("sBot").options].map(x=>x.textContent),two=[B("나","v1","b.json"),B("다","v1","c.json")];
  window.pywebview={api:{check_bot:f=>new Promise(ok=>o.reply=x=>{delete o.reply;ok(x)}),add_bot:async f=>{sent.push(f);return f.url==="x"?{ok:false,error:"주소 오류"}:{ok:true,full:"a.json",bots:[B("가","v1","a.json"),...two]}},save_timeout:async()=>({ok:true}),start_check:async x=>{o.start=x.full;return{ok:false,error:"-"}}}};
@@ -2395,11 +2492,11 @@ BOT_PICK_JS = """<script>addEventListener("load",()=>setTimeout(async()=>{
    $("qsMake").click();$("mkTo").value="data/a.jsonl";$("mkTo").dispatchEvent(new Event("change"));o.mk.push([$("mkNL").hidden,$("mkL").children.length]);D.close();DATA.documents=docs;o.askGone=document.querySelector('.side a[data-v="ask"]').offsetParent===null;location.hash="setup";route()}
   DATA.questionSets=qs;$("sQ").value=old;setupFill();await new Promise(r=>setTimeout(r,30))}
  {const f=[...document.querySelectorAll("#setf>fieldset")];o.order=f.map(e=>e.querySelector("legend span").textContent)}
- o.judges=[...$("sJudge").options].map(x=>x.textContent);
+ o.judges=[!!$("sJudge"),$("sCmd").textContent.includes(" --judge m2")];
  {const b=$("pfTip").querySelector("button"),v=()=>getComputedStyle($("pfTipT")).display!=="none",esc=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})),wait=n=>new Promise(r=>setTimeout(r,n));document.activeElement.blur();o.tip=[v()];
   b.click();o.tip.push(v());b.click();o.tip.push(v());b.click();esc();o.tip.push(v());b.click();$("jgTip").querySelector("button").click();o.tip.push(v(),$("jgTip").classList.contains("on"));document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));o.tip.push($("jgTip").classList.contains("on"));
   $("pfTip").dispatchEvent(new MouseEvent("mouseenter"));await wait(200);o.tip.push(v());$("pfTip").dispatchEvent(new MouseEvent("mouseleave"));await wait(250);o.tip.push(v())}
- {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},at=()=>["sJudge","sGo","pf","pfTip"].map(i=>{const r=$(i).getBoundingClientRect();return[r.top,r.height]}).concat($("v-setup").scrollHeight,$("pfTipT").textContent).join();
+ {const src=v=>{const e=document.querySelector(`[name=qsrc][value=${v}]`);e.checked=true;e.dispatchEvent(new Event("change"))},at=()=>["sKey","sGo","pf","pfTip"].map(i=>{const r=$(i).getBoundingClientRect();return[r.top,r.height]}).concat($("v-setup").scrollHeight,$("pfTipT").textContent).join();
   $("sQ").value="q.jsonl";setupFill();o.src=[[vis($("sQB")),vis($("qDocs")),$("sGo").disabled]];DATA.documents=Array.from({length:50},(_,i)=>({name:"문서"+i,path:"data/"+i+".pdf",dir:"data"}));o.start="";const p0=at();src("docs");await startCheck();o.still=[p0===at()];src("mine");$("sQ").value="";setupFill();const p1=at();src("docs");o.still.push(p1===at());$("sQ").value="q.jsonl";
   o.src.push([vis($("sQB")),vis($("qDocs")),$("sGo").disabled,$("qDocs").querySelector(".btn").disabled,o.start],$("qdL").querySelectorAll("input").length,document.querySelectorAll("#pf .dopt")[0].offsetParent!==null);
   $("qdL").querySelectorAll("input")[7].click();$("qdF").value="문서4";$("qdF").dispatchEvent(new Event("input"));o.src.push($("qdN").textContent,$("qdL").querySelectorAll("input").length);
@@ -2506,11 +2603,7 @@ def test_검사할_봇은_이름과_버전만_보이고_추가하면_바로_골�
     assert o["mkS"] == [["", "새", [["답1", "안내.pdf", [3, 4]], ["답2", "", []]]]]
     assert o["askGone"] is True  # 직접 묻기는 메뉴에서만 숨긴다
     assert o["qm"] == ["봇 설명서", "채점", "비교"]  # ?는 칸 이름이 아니라 제목 옆에만
-    assert o["judges"] == [
-        "규칙 채점 · 글자와 숫자만 비교, 무료",
-        "AI 채점 (기본) · 뜻까지 비교",
-        "문서 근거로 채점 (준비 중) · 문서를 다시 읽고 확인",
-    ]
+    assert o["judges"] == [False, True]  # 채점기는 고르지 않는다 (#355)
     # ? 도움말: 누르면 고정되고 다시 누르거나 Esc · 바깥으로 닫힌다. 하나만 열린다. 올리면 보이고 벗어나면 닫힌다
     assert o["tip"] == [False, True, False, False, False, True, False, True, False]
     assert o["still"] == [True, True]  # 질문 방식을 바꿔도 다른 칸의 자리와 글은 그대로

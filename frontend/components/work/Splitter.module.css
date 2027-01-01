@@ -1,0 +1,19 @@
+.grip {
+  flex: none;
+  width: 9px;
+  margin: 0 -4px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.grip:hover {
+  background: linear-gradient(var(--work-line-strong), var(--work-line-strong)) center / 3px 100%
+    no-repeat;
+}
+
+@media (max-width: 1100px) {
+  .grip {
+    display: none;
+  }
+}

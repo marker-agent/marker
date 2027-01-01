@@ -1,0 +1,252 @@
+.head {
+  flex: none;
+  padding: var(--space-3) 34px var(--space-3) var(--space-6); /* 오른쪽은 카드 끝에 맞춰요 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--work-line);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.title h1 {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--work-name);
+  font-weight: 600;
+}
+
+.title h1 span {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--work-mute);
+}
+
+.compare {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.compare > button {
+  min-height: 32px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--work-line-strong);
+  border-radius: var(--radius-btn);
+  background: var(--work-card);
+  color: var(--color-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.compare button:disabled {
+  background: none;
+  color: var(--work-dim);
+}
+
+.compare button:disabled {
+  cursor: default;
+}
+
+.compare button:is(:hover, [aria-pressed="true"]):enabled {
+  background: var(--work-desk);
+}
+
+.facts {
+  margin: 0;
+  font-size: var(--work-small);
+  color: var(--work-mute);
+}
+
+.bar,
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-3);
+}
+
+.filters b {
+  font-family: var(--font-mono);
+  font-size: var(--work-number);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.filters [data-kind="correct"] b {
+  color: var(--work-ok);
+}
+
+.filters [data-kind="partial"] b {
+  color: var(--work-partial);
+}
+
+.filters [data-kind="wrong"] b {
+  color: var(--work-wrong);
+}
+
+.more {
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.more span {
+  font-family: var(--font-mono);
+}
+
+.info {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--work-mute);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.info:hover {
+  color: var(--color-ink);
+}
+
+.info svg {
+  transform: rotate(90deg);
+}
+
+.info[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
+.infoList {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.infoList div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.infoList dt {
+  color: var(--work-mute);
+}
+
+.infoList dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  word-spacing: -0.3em;
+}
+
+/* 안의 카드들은 화면이 아니라 이 칸의 너비를 보고 모양을 바꿔요 */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 20px var(--space-6) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  container-type: inline-size;
+}
+
+.scroll > * {
+  flex: none;
+}
+
+.versus {
+  padding: var(--space-3) 14px var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) 20px;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-chip);
+}
+
+.versus small {
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.versus > span > span {
+  display: block;
+}
+
+.versus strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.versus [role="group"] {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.start {
+  padding: 0 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.start :is(span, small) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.start b {
+  font-weight: 600;
+}
+
+.start small {
+  font-size: inherit;
+  color: var(--work-mute);
+}
+
+.warning {
+  margin: 0;
+  padding: var(--space-3) 14px;
+  border: 1px solid var(--work-partial);
+  border-radius: var(--radius-chip);
+  color: var(--work-partial);
+}
+
+@media (max-width: 1100px) {
+  .head,
+  .scroll {
+    padding-inline: var(--space-4);
+  }
+
+  .scroll {
+    flex: none;
+    overflow: visible;
+  }
+}

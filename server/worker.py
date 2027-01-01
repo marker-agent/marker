@@ -30,14 +30,17 @@ from server.config import get_settings
 
 log = logging.getLogger(__name__)
 
+RUN_TASK = "server.tasks.run_evaluation"
 QUEUE_NAME = "marker"  # 평가 작업 큐 이름 (API와 작업자가 같은 이름을 씀)
 DOCUMENT_QUEUE_NAME = "marker-documents"  # 문서 처리 큐
 DOCUMENT_TASK = "server.tasks.process_document"
 EMBED_QUEUE_NAME = "marker-embeddings"  # 문서 임베딩 큐 (DOCUMENT_EMBED를 켰을 때만)
 EMBED_TASK = "server.tasks.embed_document"
-# 작업 하나(평가 하나 · 문서 하나)의 시간 제한. 질문 수백 개 · 봇이 느리면 오래 걸려서 넉넉히.
-# runs_db.STALE_RUNNING_AFTER(2시간)보다 길면 정리가 먼저 failed로 바꿀 수 있으니 같게 맞춘다
+# 문서 작업 하나의 시간 제한. documents_db.STALE_RUNNING_AFTER보다 짧게
 JOB_TIMEOUT = timedelta(hours=2)
+# 평가 하나의 마지막 안전장치. 에이전트 평가의 진짜 제한은 live.TIME_LIMIT(2시간)이 스스로 멈추는 것이고,
+# 이 에러는 에이전트 안에서 질문 하나의 실패로 먹힐 수 있다. 정리(runs_db.STALE_RUNNING_AFTER)보다는 짧게
+EVALUATION_TIMEOUT = timedelta(hours=2, minutes=30)
 RESULT_TTL = timedelta(days=1)  # 성공한 작업 기록을 Redis에 남기는 시간
 # 실패한 작업은 RQ 실패 기록(FailedJobRegistry)에 오래 남김
 FAILURE_TTL = timedelta(days=30)
@@ -56,9 +59,9 @@ def enqueue_evaluation(run_id: int, queue: Queue | None = None):
     """평가 하나를 큐에 넣는다. Redis가 꺼져 있으면 에러를 그대로 올린다 (API가 503으로 바꿈)."""
     queue = queue or get_queue()
     return queue.enqueue_call(
-        "server.tasks.run_evaluation",
+        RUN_TASK,
         args=(run_id,),
-        timeout=int(JOB_TIMEOUT.total_seconds()),
+        timeout=int(EVALUATION_TIMEOUT.total_seconds()),
         result_ttl=int(RESULT_TTL.total_seconds()),
         failure_ttl=int(FAILURE_TTL.total_seconds()),
         description=f"run_evaluation(run_id={run_id})",
@@ -107,6 +110,10 @@ class MarkerWorker(Worker):
             from server.tasks import fail_killed_document
 
             fail_killed_document(*job.args)
+        elif job.func_name == RUN_TASK:
+            from server.tasks import fail_killed_run
+
+            fail_killed_run(*job.args)
 
 
 def main(argv: list[str] | None = None) -> None:

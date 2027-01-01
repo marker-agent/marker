@@ -8,7 +8,6 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from rq.utils import import_attribute
 
 from server import documents_db, tasks, worker
-from server.runs_db import STALE_RUNNING_AFTER
 
 
 class FakeQueue:
@@ -28,7 +27,7 @@ def test_enqueue_evaluation_args():
     assert worker.enqueue_evaluation(3, queue=q) == "job"
     [(func, kw)] = q.calls
     assert kw["args"] == (3,)
-    assert kw["timeout"] == int(worker.JOB_TIMEOUT.total_seconds())
+    assert kw["timeout"] == int(worker.EVALUATION_TIMEOUT.total_seconds())
     assert kw["failure_ttl"] == int(worker.FAILURE_TTL.total_seconds())
     assert kw["result_ttl"] == int(worker.RESULT_TTL.total_seconds())
     # 작업자가 이 이름으로 함수를 찾는다
@@ -41,7 +40,6 @@ def test_enqueue_evaluation_redis_down_raises():
 
 
 def test_limits_are_generous_and_failures_kept():
-    assert worker.JOB_TIMEOUT >= STALE_RUNNING_AFTER
     assert worker.FAILURE_TTL.days >= 7
     assert worker.QUEUE_NAME == "marker"
 
@@ -66,7 +64,7 @@ def test_marker_worker_cleans_stale_before_work(monkeypatch):
 def test_run_evaluation_calls_evaluate(monkeypatch):
     seen = {}
 
-    def fake_evaluate(run_id, store, engine):
+    def fake_evaluate(run_id, store, engine, agent):
         seen["run_id"] = run_id
         return "done"
 
@@ -91,16 +89,19 @@ def test_enqueue_document_args():
     [
         (worker.DOCUMENT_TASK, [4]),
         (worker.EMBED_TASK, []),  # 임베딩이 죽어도 문서는 done 그대로
-        ("server.tasks.run_evaluation", []),
+        (worker.RUN_TASK, []),
     ],
 )
 def test_killed_document_job_marks_failed(monkeypatch, func, expected):
     failed = []
     monkeypatch.setattr(tasks, "fail_killed_document", failed.append)
+    runs = []
+    monkeypatch.setattr(tasks, "fail_killed_run", runs.append)
     monkeypatch.setattr(rq.Worker, "handle_work_horse_killed", lambda self, *a: None)
     w = worker.MarkerWorker.__new__(worker.MarkerWorker)
     w.handle_work_horse_killed(SimpleNamespace(func_name=func, args=(4,)), 1, 9, None)
     assert failed == expected
+    assert runs == ([4] if func == worker.RUN_TASK else [])
 
 
 def test_worker_main_picks_queue(monkeypatch):

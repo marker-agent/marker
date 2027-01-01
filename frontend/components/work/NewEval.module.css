@@ -1,0 +1,258 @@
+.page {
+  flex: 1;
+  min-height: 0;
+  padding: 40px var(--space-6) 120px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.middle {
+  width: 100%;
+  max-width: 600px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.middle > div {
+  width: 100%;
+}
+
+.middle h1 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--work-ask);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+.drop {
+  min-height: 226px;
+  padding: 18px var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  outline: 1px dashed var(--work-line-strong);
+  outline-offset: -9px;
+  background: var(--work-field);
+  box-shadow: inset 0 0 0 1px var(--work-line);
+}
+
+.drop[data-miss="true"] {
+  outline-color: var(--work-button);
+  box-shadow: inset 0 0 0 1.5px var(--work-button);
+}
+
+.drop[data-over="true"] {
+  outline: 2px dashed var(--work-button);
+  background: color-mix(in srgb, var(--work-hit) 38%, var(--work-field));
+}
+
+.drop > p {
+  margin: 11px 0 0;
+  color: var(--work-mute);
+  text-align: center;
+}
+
+.papers {
+  color: var(--work-mute);
+}
+
+.sheet {
+  fill: var(--work-field);
+}
+
+.mark {
+  stroke: var(--color-point);
+  stroke-width: 7;
+  stroke-linecap: butt;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  mix-blend-mode: multiply;
+  transition: stroke-dashoffset 0.45s ease-out;
+}
+
+/* 파일을 끌고 오면 두 번째 줄에도 형광펜이 그어져요 */
+.second {
+  stroke-dashoffset: 1;
+}
+
+.drop[data-over="true"] .second {
+  stroke-dashoffset: 0;
+}
+
+.files {
+  width: 100%;
+  max-height: 150px;
+  margin: 0;
+  padding: 0 14px;
+  overflow: auto;
+  list-style: none;
+}
+
+.files li {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--work-line);
+}
+
+.files li:last-child {
+  border-bottom: 0;
+}
+
+.files li > svg {
+  flex: none;
+  color: var(--work-mute);
+}
+
+.files li > :is(span, .name) {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.files .name {
+  cursor: pointer;
+}
+
+.files .name:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.files b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.files small {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+}
+
+.pick {
+  margin-top: 14px;
+  display: flex;
+  border-radius: 4px;
+  background: var(--work-field);
+  color: var(--work-good);
+  box-shadow: inset 0 0 0 1px var(--work-button);
+}
+
+.pick > button,
+.more {
+  min-height: 44px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 4px 0 0 4px;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more {
+  width: 44px;
+  padding: 0;
+  border-left: 1px solid color-mix(in srgb, var(--work-button) 45%, transparent);
+  border-radius: 0 4px 4px 0;
+}
+
+.pick > button:hover:enabled,
+.more:hover:enabled {
+  background: color-mix(in srgb, var(--work-button) 9%, transparent);
+}
+
+.row {
+  padding-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.bot {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--work-line);
+  border-radius: 4px;
+  background: var(--work-field);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.bot:hover {
+  border-color: var(--work-line-strong);
+}
+
+.bot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot svg {
+  flex: none;
+}
+
+.miss,
+.bot[data-miss="true"] {
+  border-color: var(--work-button);
+  color: var(--work-good);
+  font-weight: 600;
+}
+
+.bad {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--work-wrong);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--work-mute);
+  text-align: center;
+}
+
+.mcp {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--work-mute);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.mcp:hover {
+  background: var(--work-desk);
+  color: var(--color-ink);
+}

@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,7 +23,7 @@ class FakePool:
     @contextmanager
     def connection(self, timeout=None):
         if self.fail:
-            raise OSError("connection to server at secret-host failed")
+            raise psycopg.OperationalError("connection to secret-host failed")
         yield object()
 
 

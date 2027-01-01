@@ -1,13 +1,30 @@
 // 가짜 API. client.ts와 함수 이름 · 모양을 똑같이 맞춰요.
 // 데이터는 fixtures/의 지어낸 JSON만 써요 (봉인 시험지 · 라벨 내용은 넣지 않아요).
-import { addedBots, addedInfo, isMany, saveBots, saveInfo } from "./fakeBots";
+import {
+  addedBots,
+  addedInfo,
+  isMany,
+  saveBots,
+  saveInfo,
+  saveStop,
+  stoppedRuns,
+} from "./fakeBots";
+import {
+  insuranceDraft,
+  insuranceFile,
+  insuranceReports,
+  insuranceSources,
+  insuranceStarted,
+} from "./fakeInsurance";
 import { manyBots, manyDocuments, manyRun, manyRuns, manySets, manyTurns } from "./fakeMany";
 import type {
+  Admin,
   ApiError,
   Bot,
   BotAnswer,
   Compare,
   ConversationTurn,
+  DocumentPage,
   DocumentRow,
   DraftQuestion,
   Grade,
@@ -29,6 +46,7 @@ import reportJson from "@/fixtures/report.json";
 import baseChanges from "@/fixtures/base-changes.json";
 import rerunChanges from "@/fixtures/rerun-changes.json";
 import conversations from "@/fixtures/conversations.json";
+import adminJson from "@/fixtures/admin.json";
 import draftJson from "@/fixtures/question-draft.json";
 
 const report = reportJson as Report;
@@ -142,52 +160,31 @@ const turnMs = (id: number) =>
 const FIRST_NEW_BOT = 500; // 이보다 작은 번호는 정해진 예시 봇
 const MAX_NEW_BOTS = 20; // 쿠키에 적을 수 있는 만큼만
 const GENERATED_SET = 2; // 문서로 만든 질문
-const UPLOADED_SET = 90; // 90 ~ 99는 올린 시험지. 결과는 예시 질문으로 보여 줘요
+const GENERATED_FROM = 21; // 그 답을 가져오는 예시 평가
+const CUT = 1e12; // 검토에서 뺀 질문을 번호 맨 앞에 비트로 담아요
+const UPLOADED_SET = 90; // 90 ~ 99는 올린 테스트 케이스. 결과는 예시 평가로 보여 줘요
 
+/** 예시 결과를 가져올 평가. 문서로 만들었거나 올린 것은 모두 같은 예시를 써요 */
+const sourceSet = (setId: number) =>
+  setId === GENERATED_SET || setId >= UPLOADED_SET ? GENERATED_FROM : setId;
+
+/** questionSetId가 1000 이상이면 앞자리는 뺀 질문이에요 (saveQuestionReview) */
 const newLiveId = (botId: number, questionSetId: number) =>
-  Math.floor((Date.now() - LIVE_FROM) / 1000) * 100_000 + botId * 100 + questionSetId;
+  Math.floor(questionSetId / 1000) * CUT +
+  Math.floor((Date.now() - LIVE_FROM) / 1000) * 100_000 +
+  botId * 100 +
+  (questionSetId % 1000);
 
-const liveStart = (id: number) => LIVE_FROM + Math.floor(id / 100_000) * 1000;
-const liveDone = (id: number) => Math.floor((Date.now() - liveStart(id)) / turnMs(id));
+const liveStart = (id: number) => LIVE_FROM + Math.floor((id % CUT) / 100_000) * 1000;
+const liveDone = (id: number) => stops[id] ?? Math.floor((Date.now() - liveStart(id)) / turnMs(id));
 
-/** 문서로 만든 질문의 결과. 두 개는 모른다고 한 것으로 해요 */
-function generatedTurns(): ReportTurn[] {
-  const { questions } = draftJson as Pick<QuestionDraft, "questions">;
-  return questions.map((q, i) => {
-    const inDocs = q.goldAnswer !== null;
-    const missed = inDocs && i % 13 === 6;
-    const [quote] = q.quotes;
-    return {
-      turnId: 200 + i,
-      questionId: q.questionId,
-      attempt: 1,
-      type:
-        ({ "조건 적용": "condition", "전제 교정": "false_premise", "문서에 없음": "trap" }[
-          q.skill
-        ] as ReportTurn["type"]) ?? "short",
-      question: q.text,
-      answer: inDocs && !missed ? q.goldAnswer : "그건 이용 안내에서 찾지 못했어요.",
-      grade: missed ? "missed" : "correct",
-      verdict: missed ? "missed" : inDocs ? "grounded" : "unknown_ok",
-      reason: missed ? "문서에 있는데 모른다고 답함" : "문서와 같음",
-      highlights: [],
-      expectedAnswer: q.goldAnswer,
-      evidence: quote
-        ? {
-            chunkId: q.questionId,
-            documentId: 1,
-            filename: quote.source,
-            page: quote.page,
-            text: quote.text,
-          }
-        : null,
-      missingPoints: [],
-      clarifyCount: 0,
-      cautions: [],
-    };
-  });
-}
+/** 멈춘 평가: 번호 → 멈출 때까지 채점한 수. 쿠키에서 읽어요 */
+let stops: Record<number, number> = {};
+const readStops = async () => void (stops = await stoppedRuns());
 
+/** 문서로 만든 질문의 결과: 검토에서 뺀 것만 빼고 예시 평가의 답을 그대로 써요 */
+const generatedTurns = (id: number): ReportTurn[] =>
+  insuranceReports[GENERATED_FROM].turns.filter((_, i) => !(Math.floor(id / CUT) & (1 << i)));
 const liveBot = (id: number) => Math.floor(id / 100) % 1000;
 
 function liveReport(id: number): Report {
@@ -199,25 +196,46 @@ function liveReport(id: number): Report {
     ? { ...report.bot, botId, name: many.name, version: many.version }
     : botId === KAKAO
       ? KAKAO_BOT
-      : { ...report.bot, botId, version: `v${botId}` };
+      : (insuranceReports[botId]?.bot ?? { ...report.bot, botId, version: `v${botId}` });
   const manySet = manySets.find((set) => set.questionSetId === setId);
   if (manySet)
     return makeReport(
       { judgeRunId: id, runId: id, bot, questionSet: manySet },
       manyTurns(report.turns, manySet, id, many?.kind),
     );
+  const source = insuranceReports[sourceSet(setId)];
+  if (source) {
+    const turns = generated ? generatedTurns(id) : source.turns;
+    const made = makeReport(
+      {
+        judgeRunId: id,
+        runId: id,
+        bot,
+        questionSet: generated
+          ? { questionSetId: GENERATED_SET, name: "문서로 만든 테스트 케이스" }
+          : setId >= UPLOADED_SET
+            ? { questionSetId: setId, name: "올린 테스트 케이스 (예시 결과)" }
+            : source.questionSet,
+      },
+      turns,
+    );
+    const { ask: _, causes, ...extra } = source.extra;
+    // 원인 묶음은 질문 번호로 적혀 있어서, 뺀 질문이 있으면 안 보여 줘요
+    made.extra = {
+      ...extra,
+      endpoint: insuranceReports[botId]?.extra.endpoint,
+      ...(turns.length === source.turns.length && liveDone(id) >= turns.length && { causes }),
+    };
+    return made;
+  }
   return makeReport(
     {
       judgeRunId: id,
       runId: id,
       bot,
-      questionSet: generated
-        ? { questionSetId: GENERATED_SET, name: "문서로 만든 질문" }
-        : setId >= UPLOADED_SET
-          ? { questionSetId: setId, name: "올린 시험지" }
-          : report.questionSet,
+      questionSet: report.questionSet,
     },
-    generated ? generatedTurns() : withChanges(rerunChanges),
+    withChanges(rerunChanges),
   );
 }
 
@@ -236,7 +254,12 @@ export function exampleRun(again?: number): number | null {
   return id;
 }
 
-const REPORTS: Record<number, Report> = { 7: report, 5: makeBase(), ...makeOlder() };
+const REPORTS: Record<number, Report> = {
+  7: report,
+  5: makeBase(),
+  ...makeOlder(),
+  ...insuranceReports,
+};
 
 /** "예시 많이"의 검사. 한 번 만든 것은 다시 만들지 않아요 */
 const manyReports = new Map<number, Report>();
@@ -258,7 +281,23 @@ function manyReport(id: number): Report {
   return made;
 }
 
+/** 도는 중인 평가: 앞에서부터 채점이 끝난 것만 담아요 */
+function soFar(all: Report, done: number): Report {
+  const { judgeRunId, runId, bot, questionSet, turns, extra } = all;
+  const part = makeReport({ judgeRunId, runId, bot, questionSet }, byId(turns).slice(0, done));
+  return { ...part, extra };
+}
+
 const findReport = (id: number) => {
+  const many = manyRun(id);
+  if (many && many.status !== "done") return soFar(manyReport(id), many.done);
+  if (id >= LIVE_MIN && liveDone(id) < liveReport(id).summary.total)
+    return soFar(liveReport(id), liveDone(id));
+  if (id === 9)
+    return soFar(
+      { ...report, judgeRunId: 9, runId: 4, bot: { ...report.bot, botId: 3, version: "v3" } },
+      DONE,
+    );
   if (manyRun(id)?.status === "done") return manyReport(id);
   if (id >= LIVE_MIN && liveDone(id) >= liveReport(id).summary.total) return liveReport(id);
   return REPORTS[id] ?? fail("judge_run_not_found", "채점 결과를 찾지 못했어요");
@@ -270,13 +309,22 @@ async function named(found: Report): Promise<Report> {
   return bot ? { ...found, bot: { ...found.bot, name: bot.name, version: bot.version } } : found;
 }
 
-export async function getReport(judgeRunId: number): Promise<Report> {
-  await wait(300);
+export async function getReport(judgeRunId: number, signal?: AbortSignal): Promise<Report> {
+  await Promise.all([wait(300), readStops()]);
+  signal?.throwIfAborted();
   return named(findReport(judgeRunId));
 }
 
-export async function getTurn(judgeRunId: number, turnId: number): Promise<TurnDetail> {
-  await wait(300);
+/** 새로 시작한 평가도 봇이 본 쪽은 예시 평가에서 가져와요 */
+const sourceOf = (id: number) => (id < LIVE_MIN ? id : sourceSet(id % 100));
+
+export async function getTurn(
+  judgeRunId: number,
+  turnId: number,
+  signal?: AbortSignal,
+): Promise<TurnDetail> {
+  await Promise.all([wait(300), readStops()]);
+  signal?.throwIfAborted();
   const turn =
     findReport(judgeRunId).turns.find((t) => t.turnId === turnId) ??
     fail("turn_not_found", "문항을 찾지 못했어요");
@@ -284,7 +332,7 @@ export async function getTurn(judgeRunId: number, turnId: number): Promise<TurnD
   const conversation = (conversations as Record<string, ConversationTurn[]>)[turnId] ?? [
     { seq: 1, kind: null, prompt: turn.question, answer: turn.answer },
   ];
-  return { ...turn, conversation, botSources: [] };
+  return { ...turn, conversation, botSources: insuranceSources(sourceOf(judgeRunId), turnId) };
 }
 
 // ── 검사 기록 · 진행 ──
@@ -298,7 +346,10 @@ const STARTED = {
   9: "2026-12-16T10:20:00+09:00",
 };
 const startedAt = (id: number): string =>
-  STARTED[id] ?? manyRun(id)?.startedAt ?? new Date(liveStart(id)).toISOString();
+  insuranceStarted(id) ??
+  STARTED[id] ??
+  manyRun(id)?.startedAt ??
+  new Date(liveStart(id)).toISOString();
 
 const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): JudgeRun => ({
   judgeRunId,
@@ -312,6 +363,7 @@ const doneRun = ({ judgeRunId, runId, bot, questionSet, summary }: Report): Judg
   total: summary.total,
   judged: summary.judged,
   correctRate: summary.correctRate,
+  correct: summary.correct,
   wrong: summary.wrong,
   missed: summary.missed,
   startedAt: startedAt(judgeRunId),
@@ -352,6 +404,7 @@ function toRunTurn(turn: ReportTurn, i: number, done: number): RunTurn {
 async function liveRun(id: number): Promise<JudgeRun> {
   const run = doneRun(await named(liveReport(id)));
   const done = liveDone(id);
+  if (id in stops) return doneRun(await named(soFar(liveReport(id), done)));
   if (done >= run.total) return run;
   return { ...run, status: "running", judged: done, correctRate: null, wrong: 0, missed: 0 };
 }
@@ -363,7 +416,7 @@ function manyJudgeRun({ id, status, done }: (typeof manyRuns)[number]): JudgeRun
 }
 
 export async function getJudgeRuns(): Promise<JudgeRun[]> {
-  await wait(300);
+  await Promise.all([wait(300), readStops()]);
   const running: JudgeRun = {
     ...doneRun(report),
     judgeRunId: 9,
@@ -412,7 +465,7 @@ export async function getRun(runId: number): Promise<Run> {
 }
 
 export async function getRunTurns(runId: number): Promise<RunTurn[]> {
-  await wait(300);
+  await Promise.all([wait(300), readStops()]);
   if (runId === 4) return inOrder.map((turn, i) => toRunTurn(turn, i, DONE));
   const many = manyRun(runId);
   if (many)
@@ -460,14 +513,29 @@ export async function getCompare(base: number, target: number): Promise<Compare>
 
 // ── 문서 · 시험지 · 직접 물어보기 ──
 
-export async function getDocuments(): Promise<DocumentRow[]> {
+export async function getDocuments(signal?: AbortSignal): Promise<DocumentRow[]> {
   await wait(300);
+  signal?.throwIfAborted();
   if (await isMany()) return manyDocuments;
   return [
+    { ...insuranceFile, status: "done" },
     { documentId: 1, filename: "도서관_이용안내.pdf", pages: 4, status: "done" },
-    { documentId: 2, filename: "프로그램_안내.pdf", pages: null, status: "running" },
     { documentId: 3, filename: "휴관_안내문(스캔).pdf", pages: null, status: "failed" },
   ];
+}
+
+export async function getDocumentPages(documentId: number): Promise<DocumentPage[] | null> {
+  if (documentId !== insuranceFile.documentId) return null;
+  return (await import("@/fixtures/insurance-pages.json")).default as DocumentPage[];
+}
+
+/** 올린 척만 해요. 쪽수는 파일 글자에서 대충 세요 */
+export async function uploadDocument(file: File): Promise<DocumentRow> {
+  const text = new TextDecoder("latin1").decode(await file.arrayBuffer());
+  if (!text.startsWith("%PDF")) fail("unsupported_file_type", "PDF 파일만 올릴 수 있어요");
+  await wait(500);
+  const pages = text.match(/\/Type\s*\/Page(?!s)/g)?.length ?? null;
+  return { documentId: Date.now() % 1_000_000, filename: file.name, pages, status: "done" };
 }
 
 const toQuestion = (turn: ReportTurn): Question => ({
@@ -490,9 +558,8 @@ export async function getQuestions(questionSetId: number): Promise<Question[]> {
   if (questionSetId >= UPLOADED_SET) return uploadedSets()[questionSetId]?.questions ?? [];
   const many = manySets.find((set) => set.questionSetId === questionSetId);
   if (many) return manyTurns(report.turns, many, 0).map(toQuestion);
-  return questionSetId === GENERATED_SET
-    ? byId(generatedTurns()).map(toQuestion)
-    : inOrder.map(toQuestion);
+  const source = insuranceReports[questionSetId === GENERATED_SET ? GENERATED_FROM : questionSetId];
+  return (source?.turns ?? inOrder).map(toQuestion);
 }
 
 /** 두 글자씩 잘라 겹치는 수로 가장 비슷한 예시 질문을 찾아, 그 답을 돌려줘요 */
@@ -521,7 +588,7 @@ export async function askBot(
   signal?.throwIfAborted();
   failLikeBot(botId);
   if (question === "안녕하세요")
-    return { question, answer: "안녕하세요! 도서관 이용을 도와드릴게요.", sources: [] };
+    return { question, answer: "안녕하세요! 무엇을 도와드릴까요?", sources: [] };
   const asked = pairs(question);
   const [best] = report.turns
     .filter((t) => t.answer !== null)
@@ -565,7 +632,11 @@ export async function getBots(): Promise<Bot[]> {
             botId: run.botId,
             name: run.botName,
             version: run.botVersion,
-            ...(run.botId === KAKAO ? KAKAO_INFO : LIBRARY_INFO),
+            ...(insuranceReports[run.botId]
+              ? { endpoint: `https://${insuranceReports[run.botId].extra.endpoint}`, profile: null }
+              : run.botId === KAKAO
+                ? KAKAO_INFO
+                : LIBRARY_INFO),
             documentsChanged: run.botId === KAKAO, // 예시: 카톡봇은 검사한 뒤에 문서가 바뀌었어요
           },
         ]),
@@ -657,10 +728,33 @@ export async function uploadQuestionSet(
   };
 }
 
-export async function startRun(botId: number, questionSetId: number): Promise<StartedRun> {
+export async function startRun(
+  botId: number,
+  questionSetId: number | null,
+  _documentIds?: number[],
+): Promise<StartedRun> {
   await wait(300);
-  const id = newLiveId(botId, questionSetId);
+  const id = newLiveId(botId, questionSetId ?? GENERATED_SET);
   return { runId: id, judgeRunId: id, status: "running" };
+}
+
+export async function stopRun(runId: number): Promise<{ status: string }> {
+  await readStops();
+  saveStop(runId, liveDone(runId), stops);
+  return { status: "stopped" };
+}
+
+// ── 오판정 신고 · 관리자 (합의 전) ──
+
+export const canReport = true;
+
+export async function reportTurn(_judgeRunId: number, _turnId: number): Promise<void> {
+  await wait(300);
+}
+
+export async function getAdmin(): Promise<Admin> {
+  await wait(300);
+  return adminJson as Admin;
 }
 
 // ── 질문 확인 (합의 전) ──
@@ -677,14 +771,18 @@ export async function makeQuestions(_botId: number): Promise<{ draftId: number }
 
 export async function getQuestionDraft(botId: number, draftId: number): Promise<QuestionDraft> {
   await wait(300);
-  const { questions, spares } = draftJson as Pick<QuestionDraft, "questions" | "spares">;
   const making = Date.now() - draftId < MAKING_MS;
   return {
     draftId,
     botId,
     status: making ? "running" : "done",
-    questions: making ? [] : questions,
-    spares: making ? [] : spares,
+    document: {
+      documentId: insuranceFile.documentId,
+      filename: insuranceFile.filename,
+      pageCount: insuranceFile.pages,
+    },
+    questions: making ? [] : insuranceDraft,
+    spares: [],
   };
 }
 
@@ -712,9 +810,11 @@ export async function saveQuestionReview(
 ): Promise<QuestionSet> {
   await wait(300);
   const withAnswer = questions.filter((q) => q.goldAnswer !== null).length;
+  const kept = new Set(questions.map((q) => q.questionId));
+  const cut = insuranceDraft.reduce((sum, q, i) => sum + (kept.has(q.questionId) ? 0 : 1 << i), 0);
   return {
-    questionSetId: GENERATED_SET,
-    name: "문서로 만든 질문",
+    questionSetId: cut * 1000 + GENERATED_SET,
+    name: "문서로 만든 테스트 케이스",
     total: questions.length,
     withAnswer,
   };

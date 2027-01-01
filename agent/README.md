@@ -41,11 +41,13 @@ marker demo
 marker ui
 ```
 
-1. **새 검사** → 검사할 봇 `연습봇 · v1`, 시험지 `data/practice.jsonl`(Tab으로 채움), 채점 방식 `m0`
+1. **새 검사** → 검사할 봇 `연습봇 · v1`, 시험지 `data/practice.jsonl`
+   - 화면의 검사는 늘 최종 채점(지금은 `m2`)이라 **OpenAI 키가 필요하고 비용이 조금 들어요**. 채점 칸의 "키 넣기"나 옵션 → 모델 → API 키에 붙여 넣으면 지금 폴더의 `.env`에 저장돼요
+   - 키 없이 해 보려면 아래 명령을 쓰고, 끝난 뒤 `marker ui`에서 결과를 봐요
 2. **검사 시작** → 실시간 화면에서 문항이 하나씩 채점돼요. 끝나면 "결과 보기"
 3. 검사할 봇만 `연습봇 · v2`로 바꿔 한 번 더 → **비교**에서 무엇이 나아졌는지 봐요 (v1은 6개 중 2개, v2는 5개 맞혀요)
 
-화면 없이 명령으로만 돌릴 수도 있어요.
+화면 없이 명령으로만 돌릴 수도 있어요. 채점 방식(`--judge`)은 명령에서만 골라요 (#355).
 
 ```bash
 marker run --bot bots/practice-v1.json --questions data/practice.jsonl --judge m0
@@ -306,7 +308,7 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 - 보여 주는 것: 오답 · 부분 · LLM이 채점한 답 · 채점 실패 · 답 하나당 채점 시간 · 비용, 문항 목록(판정 · 이유 · 빠진 내용 · 정답 쪽), 사람 라벨이 있으면 혼동행렬 · 재현율 · 정밀도
 - 부분은 재현율 · 정밀도에서 틀림 쪽 (`judge/run_m0.py`와 같은 표). 키는 "설정됨 / 없음"만 보이고 값은 화면 데이터에 안 들어가요. 창은 `127.0.0.1`에서만 열려요
 - 새 검사의 봇 칸에서 봇 설명서를 적을 수 있어요. "저장"이나 "검사 시작"을 누르면 봇 설정 파일의 `profile`에 들어가요 (설치본의 예시 봇은 못 고쳐요)
-- 옵션 창에서 바꿀 수 있는 것은 테마 · 글꼴 크기 · 밀도예요. `~/.marker/ui.json`에 저장돼서 창을 다시 열어도 남아요. 나머지 줄은 지금 쓰는 값을 보여 주거나 "준비 중"이에요. 영어 화면도 준비 중이에요
+- 옵션 창에서 바꿀 수 있는 것은 테마 · 글꼴 · 글자 크기 · 밀도와 OpenAI 키예요. 보기 설정은 `~/.marker/ui.json`에, 키는 `.env`에만 저장돼요 (#355). 나머지 줄은 지금 쓰는 값을 보여 주거나 "준비 중"이에요. 영어 화면도 준비 중이에요
 - 화면 틀 `ui/app.html`은 디자인 시안(개발자 화면 `ko.html`)을 `ui/build_template.py`로 고친 거예요. 시안이 바뀌면 그 스크립트를 다시 돌려요
 
 ## evidence: 근거 검색 (#93)
@@ -321,6 +323,7 @@ uv run python -m ui.dashboard m2_run1.jsonl --answers answers_80.jsonl --out das
 | `evidence/tables.py` | PyMuPDF 표 → 마크다운 표. 합친 칸을 칸 좌표로 채우고, 여러 줄 열 제목은 "위 · 아래"로 합치고, 표 제목(표 안 제목 줄 또는 바로 위 1~2줄)을 붙여요 |
 | `evidence/split.py` | 500자 조각 자르기 (langchain과 같은 결과, 라이브러리 없이) |
 | `evidence/search.py` | 명령 하나로 찾아 보기 |
+| `evidence/highlight.py` | PDF에서 정답 숫자만 칠할 자리(네모) 찾기. 근거 문장 안에서만 찾고, 확실하지 않으면 빈 목록이라 화면은 쪽만 열어요. PyMuPDF가 있어야 하고 LLM은 안 써요. 아직 화면에는 안 붙임 |
 
 ```bash
 uv sync --extra embed      # 임베딩까지 쓸 때만 (sentence-transformers + torch, 무거움)

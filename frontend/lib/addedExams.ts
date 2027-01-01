@@ -20,13 +20,16 @@ export function useExams(used: Exam[]) {
   }, []);
 
   function add(exam: Exam) {
-    const next = [exam, ...added.filter((e) => e.questionSetId !== exam.questionSetId)];
-    setAdded(next);
-    try {
-      sessionStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      // 저장이 막혀도 이 화면에서는 계속 보여요
-    }
+    // 파일 두 개를 한꺼번에 넣으면 이어서 두 번 불려요. 그때의 목록에 더해야 앞의 것이 안 지워져요
+    setAdded((old) => {
+      const next = [exam, ...old.filter((e) => e.questionSetId !== exam.questionSetId)];
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        // 저장이 막혀도 이 화면에서는 계속 보여요
+      }
+      return next;
+    });
   }
 
   const fresh = added.filter((e) => !used.some((u) => u.questionSetId === e.questionSetId));

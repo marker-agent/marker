@@ -19,7 +19,7 @@ export default function LoginButtons() {
       <p role="status" className={styles.status}>
         {clicked && (
           <>
-            {clicked} 로그인은 준비 중이에요. 지금은 <Link href="/bots">로그인 없이 둘러보기</Link>
+            {clicked} 로그인은 준비 중이에요. 지금은 <Link href="/check">로그인 없이 둘러보기</Link>
           </>
         )}
       </p>

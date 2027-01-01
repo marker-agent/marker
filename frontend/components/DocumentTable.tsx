@@ -1,12 +1,12 @@
 "use client";
 // 문서 목록. 문서가 많으면 이름으로 찾고, 20개씩 이어서 봐요.
 import { useSearchParams } from "next/navigation";
-import type { DocumentRow, RunStatus } from "@/lib/api";
+import type { DocumentRow } from "@/lib/api";
 import { setQuery, useFind, usePages } from "./LongList";
 import ui from "./ui.module.css";
 import styles from "./DocumentTable.module.css";
 
-const STATUS: Record<RunStatus, string> = {
+const STATUS: Record<DocumentRow["status"], string> = {
   queued: "기다리는 중",
   running: "읽는 중",
   done: "읽음",

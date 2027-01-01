@@ -24,7 +24,7 @@ export function setQuery(values: Record<string, string | null>, replace = false)
 }
 
 /** 번호 자리가 흔들리지 않게, 쪽이 많으면 늘 7칸이에요: 1 … 4 5 6 … 10 */
-function slots(page: number, last: number): (number | null)[] {
+export function slots(page: number, last: number): (number | null)[] {
   if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1);
   if (page <= 4) return [1, 2, 3, 4, 5, null, last];
   if (page >= last - 3) return [1, null, last - 4, last - 3, last - 2, last - 1, last];

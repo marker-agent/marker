@@ -1,0 +1,25 @@
+/* 손으로 그은 것처럼 양 끝이 조금 진해요 */
+.pen {
+  padding: 1px 0.3em;
+  border-radius: 0.45em 0.2em 0.55em 0.15em / 0.3em 0.5em 0.2em 0.4em;
+  background: linear-gradient(
+    98deg,
+    transparent 0,
+    var(--pen) 0.28em,
+    color-mix(in srgb, var(--pen) 82%, transparent) 1.4em,
+    color-mix(in srgb, var(--pen) 88%, transparent) calc(100% - 1.1em),
+    var(--pen) calc(100% - 0.3em),
+    transparent 100%
+  );
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.miss {
+  --pen: var(--work-miss);
+}
+
+.hit {
+  --pen: var(--work-hit);
+}

@@ -455,7 +455,7 @@ def test_same_name_409(client, db):
 def test_insert_failure_rolls_back_and_hides_detail(client, db):
     db.fail_insert = True
     r = upload(client, jsonl(*WEEK1))
-    assert r.status_code == 503 and error_code(r) == "db_unavailable"
+    assert r.status_code == 500 and error_code(r) == "internal_error"
     assert "secret-host" not in r.text
     # 연결 블록이 예외로 끝남 = psycopg_pool이 트랜잭션을 되돌림 (시험지 줄도 안 남음)
     assert db.pool.outcomes == ["rollback"]
