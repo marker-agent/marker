@@ -161,6 +161,21 @@
   word-spacing: -0.3em;
 }
 
+.confirm {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 /* 안의 카드들은 화면이 아니라 이 칸의 너비를 보고 모양을 바꿔요 */
 .scroll {
   flex: 1;

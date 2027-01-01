@@ -21,6 +21,7 @@ import { fixAll, fixOne, wrongTurns } from "./fixRequest";
 import GoingCard from "./GoingCard";
 import Icon from "./Icon";
 import Pager from "./Pager";
+import Popup from "./Popup";
 import { placesOf, sameFile } from "./SourcePane";
 import Stage from "./Stage";
 import TurnCard, { numberOf } from "./TurnCard";
@@ -150,6 +151,7 @@ export default function ResultView({
   const scroll = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(false);
   const [info, setInfo] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [asking, setStopping] = useState(false);
   /** 지금 도는 중. 멈춘 평가는 progress가 있어도 끝난 것처럼 보여 줘요 */
   const live = progress?.status === "queued" || progress?.status === "running";
@@ -222,13 +224,16 @@ export default function ResultView({
   }
 
   async function stop() {
+    setConfirming(false);
     setStopping(true);
     try {
       await stopRun(report.runId);
       router.refresh();
     } catch (error) {
-      say(errorText(error));
       setStopping(false);
+      // 누르는 사이에 끝났으면 멈출 것이 없으니 끝난 결과를 보여 줘요
+      if (error?.code === "run_already_finished") router.refresh();
+      else say(errorText(error));
     }
   }
 
@@ -278,7 +283,7 @@ export default function ResultView({
             )}
             {progress ? (
               live && (
-                <button type="button" disabled={stopping} onClick={stop}>
+                <button type="button" disabled={stopping} onClick={() => setConfirming(true)}>
                   {stopping ? "멈추는 중" : "멈추기"}
                 </button>
               )
@@ -364,6 +369,22 @@ export default function ResultView({
           </dl>
         )}
       </header>
+
+      {confirming && live && (
+        <Popup title="평가를 멈출까요?" kind="form" onClose={() => setConfirming(false)}>
+          <div className={styles.confirm}>
+            <p>지금까지 채점한 결과는 남아요. 멈춘 평가는 이어서 할 수 없어요.</p>
+            <div>
+              <button type="button" className={ui.line} onClick={() => setConfirming(false)}>
+                계속 평가하기
+              </button>
+              <button type="button" className={ui.go} onClick={stop}>
+                멈추기
+              </button>
+            </div>
+          </div>
+        </Popup>
+      )}
 
       <div className={styles.scroll} ref={scroll} onKeyDown={moveFocus}>
         {compareId ? (
