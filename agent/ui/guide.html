@@ -1,0 +1,119 @@
+<!-- 사용법 팝업 그림 (개발자 시안 12/31, 보험 글은 지어낸 예시). work.html이 열 때 불러온다 -->
+<style>
+.film{font-size:13px;color:#141414}
+.fsc{position:relative;height:270px;display:grid;grid-template-columns:1.25fr 1fr;border:1px solid var(--hair2);border-radius:8px;overflow:hidden;background:#ecebe6}
+.fm{position:relative;padding:16px}
+.fa{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;opacity:0}
+.fc{width:112px;display:grid;gap:8px;padding:8px;border:1px solid #cfcdc6;border-radius:9px;background:#f7f6f2;font-size:12px;text-align:center;white-space:nowrap}
+.fc>i{height:58px;border-radius:5px;background:#d5e9dd;display:grid;gap:5px;align-content:center;padding:0 16px}
+.fc .bb i{height:16px!important;border-radius:8px}
+.fb{display:grid;gap:7px}
+.fr{display:flex;align-items:center;gap:9px;height:33px;padding:0 10px;border:1px solid #cfcdc6;border-radius:6px;background:#f7f6f2;white-space:nowrap}
+.fr b{font-weight:600;width:28px}
+.fr .ok{color:#1a6d44}
+.fr .no{color:#b32f2f}
+.r1{background:#dddcd5;border-color:#a9a79f}
+.fd{display:block;padding:6px 10px}
+.fd small{margin-right:9px;color:#5e5d57;font-size:12px}
+.film mark{color:inherit;padding:1px 4px;border-radius:3px;background:linear-gradient(#f3bdb9,#f3bdb9) 0/100% 100% no-repeat}
+.fp{position:relative;background:#d5d4cd;overflow:hidden}
+.pp{position:absolute;inset:16px 18px -10px;padding:20px 18px;box-sizing:border-box;background:#fff;display:flex;flex-direction:column;gap:13px;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.pp small{position:absolute;right:12px;top:8px;font-size:12px;color:#5e5d57}
+.pp em{font-style:normal;line-height:1.8}
+.pp em mark{background-image:linear-gradient(#b5ebc9,#b5ebc9)}
+.p1{opacity:0}
+.cur{position:absolute;left:43%;top:76px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.fs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.fs span{padding-top:7px;border-top:3px solid var(--good);color:var(--ink);font-size:14px;text-align:center}
+@media(prefers-reduced-motion:no-preference){.film *{animation-duration:12s;animation-iteration-count:infinite;animation-timing-function:ease}.fa{animation-name:fA}.c1{animation-name:fC1}.c2{animation-name:fC2}.p1{animation-name:fP1}.p2{animation-name:fP2}.r0{animation-name:fR0}.v0{animation-name:fV0}.r1{animation-name:fR1}.v1{animation-name:fV1}.r2{animation-name:fR2}.v2{animation-name:fV2}.r3{animation-name:fR3}.v3{animation-name:fV3}.fd{animation-name:fD}.pp em mark{animation-name:fM}.cur{animation-name:fU}.fs .s0{animation-name:fS0}.fs .s1{animation-name:fS1}.fs .s2{animation-name:fS2}.fs .s3{animation-name:fS3}}
+.cex .iu{justify-self:start;border-radius:12px 12px 12px 3px;padding:7px 12px}
+.nw.intro{width:min(1180px,100%);border-radius:12px}
+.igr{display:grid;grid-template-columns:236px minmax(0,1fr)}
+.irl{padding:20px 14px;border-right:1px solid var(--hair);display:grid;gap:3px;align-content:start}
+.irl p{margin:0 0 7px;padding:0 10px;display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.irl button{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.irl button[aria-current=step]{background:var(--bg3);font-weight:600}
+.irl i{flex:none;box-sizing:border-box;width:22px;height:22px;border:1px solid var(--hair2);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:400;color:var(--mute)}
+.irl i[data-ok=true]{border-color:var(--btn);background:var(--btn);color:var(--btnk)}
+.irt{min-width:0;padding:20px 28px 20px;display:grid;gap:14px}
+.iti{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.35}
+.ist{position:relative;display:block;height:384px;overflow:hidden;background:#cfe3d6;color:#141414;border-radius:10px}
+.ist mark{color:inherit;padding:2px 5px;margin:0 -2px;border-radius:3px;background:linear-gradient(var(--h),var(--h)) 0/100% 100% no-repeat}
+.hg{--h:#a6e6bf}
+.hr2{--h:#f3b4af}
+.ipd{position:absolute;box-sizing:border-box;padding:18px 30px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06),0 18px 40px rgba(20,60,38,.16);display:flex;flex-direction:column;gap:14px;font-size:14px;line-height:1.75}
+.ipd b{margin-bottom:-8px;font-size:16px}
+.iph{display:flex;justify-content:space-between;font-size:13px;color:#5e5d57}
+.ipt{color:#6d6c66}
+.ipk{font-size:18px;line-height:1.8}
+.i1p{right:52px;top:40px;width:430px;height:420px}
+.i1p{padding-left:50px;right:44px;width:440px}
+.i2p{right:28px;top:60px;width:348px;height:420px;padding:18px 24px}
+.i2p .ipk{font-size:17px}
+.ich{position:absolute;left:48px;top:64px;width:372px;box-sizing:border-box;padding:16px 18px 18px;border-radius:14px;background:#f7f6f2;box-shadow:0 18px 44px rgba(20,60,38,.24);display:grid;gap:12px;font-size:16px}
+.ichh{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid #dddcd5;font-size:14px;font-weight:600}
+.ichh i{width:8px;height:8px;border-radius:50%;background:#1f7a4d}
+.iu,.ib{padding:10px 14px;line-height:1.6}
+.iu{justify-self:end;border-radius:14px 14px 3px 14px;background:#2f2f2c;color:#fff}
+.ib{justify-self:start;border-radius:14px 14px 14px 3px;background:#fff;box-shadow:0 0 0 1px #dddcd5}
+.iv{justify-self:start;display:flex;gap:9px;padding:4px 2px 0;font-size:15px}
+.iv b{color:#b32f2f}
+.iql{position:absolute;left:32px;top:36px;width:448px;box-sizing:border-box;padding:14px;border-radius:12px;background:#ecebe6;box-shadow:0 18px 44px rgba(20,60,38,.24);display:grid;gap:8px;font-size:15px}
+.iqh{display:flex;align-items:center;justify-content:space-between;padding:0 2px 4px 4px;font-size:16px}
+.iqb{padding:7px 14px;border-radius:7px;background:#1f7a4d;color:#fff;font-size:14px;font-weight:600}
+.iq{display:grid;border:1px solid #cfcdc6;border-radius:8px;background:#f7f6f2}
+.iq.on{border-color:#1f7a4d;box-shadow:0 0 0 1px #1f7a4d}
+.iqr{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 13px}
+.iqr b{flex:1;font-weight:600;white-space:nowrap}
+.iq small{color:#5e5d57;font-size:14px}
+.iqr em{font-style:normal;font-size:14px;color:#4b4b47;white-space:nowrap}
+.iqe{display:flex;align-items:center;gap:12px;padding:0 13px 12px}
+.iqf{flex:1;display:flex;align-items:center;min-height:36px;padding:0 11px;border:1px solid #bdbbb3;border-radius:6px;background:#fff}
+.crt{width:1.5px;height:18px;margin-left:2px;background:#141414}
+.film mark{--h:#f3b4af}
+.film.ist{background:#dcdbd4;box-sizing:border-box;border:1px solid var(--hair2)}
+.film .fsc,.film .fs{zoom:1.32}
+.film .fsc{height:246px;border:0;border-radius:0}
+.film .fs{margin:0;padding:8px 14px 0}
+.film .fs span{font-size:11.5px;border-top-width:2px;padding-top:5px}
+.fc{width:122px!important}
+.fc>i{font-style:normal;font-size:9.5px;line-height:1.35;text-align:left;padding:0 9px!important;gap:3px!important;color:#5e5d57}
+.fc>i b{color:#141414}
+.fc>i.pg{background:#fff!important;box-shadow:0 0 0 1px #dddcd5}
+.fc>i.bb span{padding:5px 7px;border-radius:8px 8px 8px 2px;background:#fff;color:#141414}
+.pp{font-size:11px;line-height:1.65;color:#6d6c66;gap:9px!important}
+.pp b,.pp em{color:#141414}
+.pp em{font-size:13px}
+@media(prefers-reduced-motion:no-preference){.up{animation:iUp .45s var(--d) cubic-bezier(.2,.7,.2,1) both}.pop{animation:iUp .3s var(--d) both}.ipd{animation:iPd .6s var(--d) cubic-bezier(.2,.7,.2,1) both}.hg,.hr2{animation:iHl .5s var(--d) ease-out both}.crt{animation:iCr 1.1s steps(1) infinite}}
+.intro .go{font-size:15px!important}
+.sh.s1{left:-16cqw;top:-9cqw;height:150cqw;transform:rotate(-7deg)}
+.sh.s2{left:48cqw;top:-14cqw;transform:rotate(6deg)}
+.sh.s3{left:54cqw;top:58cqh;transform:rotate(-5deg)}
+@keyframes fA{0%,18%{opacity:1}22%,100%{opacity:0}}
+@keyframes fC1{0%,1%{opacity:0;transform:translateY(8px)}5%,100%{opacity:1;transform:none}}
+@keyframes fC2{0%,7%{opacity:0;transform:translateY(8px)}11%,100%{opacity:1;transform:none}}
+@keyframes fP1{0%,4%{opacity:0}8%,68%{opacity:1;transform:none}73%,100%{opacity:0;transform:translateY(-40px)}}
+@keyframes fP2{0%,68%{opacity:0;transform:translateY(60px)}73%,97%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fR0{0%,23%{opacity:0;transform:translateY(8px)}26%{opacity:1;transform:none}97%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fV0{0%,43%{opacity:0;transform:scale(.6)}45%,100%{opacity:1;transform:none}}
+@keyframes fR1{0%,27%{opacity:0;transform:translateY(8px);background:#f7f6f2;border-color:#cfcdc6}30%{opacity:1;transform:none}66%{background:#f7f6f2;border-color:#cfcdc6}68%{opacity:1;transform:none;background:#dddcd5;border-color:#a9a79f}97%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fV1{0%,48%{opacity:0;transform:scale(.6)}50%,100%{opacity:1;transform:none}}
+@keyframes fR2{0%,31%{opacity:0;transform:translateY(8px)}34%{opacity:1;transform:none}97%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fV2{0%,53%{opacity:0;transform:scale(.6)}55%,100%{opacity:1;transform:none}}
+@keyframes fR3{0%,35%{opacity:0;transform:translateY(8px)}38%{opacity:1;transform:none}97%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fV3{0%,58%{opacity:0;transform:scale(.6)}60%,100%{opacity:1;transform:none}}
+@keyframes fD{0%,68%{opacity:0}72%,97%{opacity:1}100%{opacity:0}}
+@keyframes fM{0%,75%{background-size:0 100%}82%,100%{background-size:100% 100%}}
+@keyframes fU{0%,58%{opacity:0;left:60%;top:210px;transform:none}61%{opacity:1;left:60%;top:210px;transform:none}66%{left:43%;top:76px;transform:none}67.5%{transform:scale(.8)}69%{transform:none}97%{opacity:1;left:43%;top:76px}100%{opacity:0;left:43%;top:76px}}
+@keyframes fS0{0%,20%{border-top-color:var(--good);color:var(--ink)}22%,100%{border-top-color:var(--hair2);color:var(--mute)}}
+@keyframes fS1{0%,22%{border-top-color:var(--hair2);color:var(--mute)}23%,40%{border-top-color:var(--good);color:var(--ink)}42%,100%{border-top-color:var(--hair2);color:var(--mute)}}
+@keyframes fS2{0%,42%{border-top-color:var(--hair2);color:var(--mute)}43%,62%{border-top-color:var(--good);color:var(--ink)}64%,100%{border-top-color:var(--hair2);color:var(--mute)}}
+@keyframes fS3{0%,66%{border-top-color:var(--hair2);color:var(--mute)}67%,97%{border-top-color:var(--good);color:var(--ink)}99%,100%{border-top-color:var(--hair2);color:var(--mute)}}
+@keyframes iUp{from{opacity:0;transform:translateY(10px)}}
+@keyframes iPd{from{opacity:0;transform:translateY(60px)}}
+@keyframes iHl{from{background-size:0 100%}}
+@keyframes iCr{50%{opacity:0}}
+</style>
+<template><span class="ist" role="img" aria-label="챗봇은 30일 안에 돌려준다고 답했지만 약관 12쪽에는 15일 이내라고 쓰여 있어서 오답이 돼요"><span class="ipd i1p" style="--d:0.9s"><span class="iph"><span>건강보험 약관.pdf</span><span>12 / 48</span></span><span class="ipt">제10조 (보험금을 받는 방법) 보험금을 받으려면 청구서와 진단서를 회사에 냅니다. 서류는 우편이나 앱으로 낼 수 있습니다.</span><b>제12조 (해지환급금을 주는 때)</b><span class="ipk">계약이 해지되면 해지된 날부터 <mark class="hg" style="--d:1.7s">15일 이내에</mark> 해지환급금을 지급합니다.</span><span class="ipt">제13조 (계약을 다시 살리기) 해지된 뒤 3년 안에 다시 신청할 수 있습니다. 이때 밀린 보험료와 이자를 함께 냅니다.</span></span><span class="ich"><span class="ichh"><i></i>보험 약관 안내봇</span><span class="iu up" style="--d:0.15s">해지하면 환급금은 언제 들어와요?</span><span class="ib up" style="--d:0.5s">해지하신 날부터 <mark class="hr2" style="--d:1.3s">30일 안에</mark> 돌려드려요.</span><span class="iv pop" style="--d:2.2s"><b>오답</b>약관 12쪽에는 15일</span></span></span></template>
+<template><span class="ist" role="img" aria-label="문서에서 만든 질문 목록에서 질문과 정답을 고친 뒤 평가를 시작해요"><span class="ipd i2p" style="--d:0.5s"><span class="iph"><span>건강보험 약관.pdf</span><span>12 / 48</span></span><span class="ipt">제10조 (보험금을 받는 방법) 보험금을 받으려면 청구서와 진단서를 회사에 냅니다. 서류는 우편이나 앱으로 낼 수 있습니다.</span><b>제12조 (해지환급금을 주는 때)</b><span class="ipk">계약이 해지되면 해지된 날부터 <mark class="hg" style="--d:1.1s">15일 이내에</mark> 해지환급금을 지급합니다.</span><span class="ipt">제13조 (계약을 다시 살리기) 해지된 뒤 3년 안에 다시 신청할 수 있습니다. 이때 밀린 보험료와 이자를 함께 냅니다.</span></span><span class="iql"><span class="iqh"><b>테스트 케이스 검토 10</b><span class="iqb">평가 실행</span></span><span class="iq up" style="--d:0.1s"><span class="iqr"><small>#01</small><b>보험료를 못 내면 바로 해지돼요?</b><em>10쪽</em></span></span><span class="iq up on" style="--d:0.24s"><span class="iqr"><small>#02</small><b>해지하면 환급금은 언제 들어와요?</b><em>12쪽</em></span><span class="iqe"><small>정답</small><span class="iqf">해지된 날부터 15일 이내<i class="crt"></i></span></span></span><span class="iq up" style="--d:0.38s"><span class="iqr"><small>#03</small><b>서류를 늦게 내면 언제부터 계산해요?</b><em>12쪽, 40쪽</em></span></span><span class="iq up" style="--d:0.52s"><span class="iqr"><small>#04</small><b>치과 치료도 보장돼요?</b><em>30쪽</em></span></span></span></span></template>
+<template><div class="film ist" role="img" aria-label="문서와 봇을 넣으면 질문이 생기고, 답이 채점되고, 틀린 답을 누르면 원문의 그 쪽에 형광펜이 그어져요"><div class="fsc"><div class="fm"><span class="fa"><span class="fc c1"><i class="pg"><b>건강보험 약관</b><span>제1조 (목적) 이 약관은</span><span>계약의 내용을 정합니다</span></i>건강보험 약관.pdf</span><span class="fc c2"><i class="bb"><span>무엇이든 물어보세요</span></i>보험 약관 안내봇</span></span><span class="fb"><span class="fr r0"><b class="v0 ok">정답</b>보험료를 못 내면 해지돼요?</span><span class="fr r1"><b class="v1 no">오답</b>해지하면 언제 돌려줘요?</span><span class="fr r2"><b class="v2 ok">정답</b>진단서는 꼭 내야 해요?</span><span class="fr r3"><b class="v3 no">오답</b>치과 치료도 보장돼요?</span><span class="fd"><small>응답</small><mark>30일 안에</mark> 돌려드려요</span></span></div><div class="fp"><span class="pp p1"><b>건강보험 약관</b><span>제1조 (목적) 이 약관은 계약자와 회사가 맺은 건강보험 계약의 내용을 정합니다.</span><span>제2조 (용어) 보험금은 아프거나 다쳤을 때 회사가 주는 돈입니다.</span><small>1쪽</small></span><span class="pp p2"><b>제12조 (해지환급금)</b><em>해지된 날부터 <mark>15일 이내에</mark> 지급합니다</em><span>제13조 (계약을 다시 살리기) 해지된 뒤 3년 안에 다시 신청할 수 있습니다.</span><small>12쪽</small></span></div><svg class="cur" width="20" height="20" viewBox="0 0 24 24" fill="#141414" stroke="#fff" stroke-width="1.6"><path d="M5 3v16l4.500-4 2.800 6.200 2.700-1.200-2.800-6H18z"></path></svg></div><div class="fs"><span class="s0">봇과 문서 넣기</span><span class="s1">테스트 케이스 생성</span><span class="s2">채점</span><span class="s3">원문에서 확인</span></div></div></template>
