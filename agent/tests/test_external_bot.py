@@ -238,3 +238,65 @@ def test_run_ask_reads_repo_root_env():
     from connect.run_ask import REPO_ENV
 
     assert REPO_ENV == Path(__file__).resolve().parents[2] / ".env"
+
+
+# --- 답이 여러 말풍선으로 올 때 (#376, 카카오톡 스킬 서버 모양) ---
+
+KAKAO_ALL = {"answer_path": "template.outputs.*.simpleText.text"}
+
+
+def kakao(*outputs):
+    return {"version": "2.0", "template": {"outputs": list(outputs)}}
+
+
+def bubble(text):
+    return {"simpleText": {"text": text}}
+
+
+def ask_kakao(fake_bot, reply, response=KAKAO_ALL):
+    fb = fake_bot([(200, reply)])
+    return ask(external(fb, response=response), "q", sleep=NO_WAIT, env=ENV)["answer"]
+
+
+def test_star_path_reads_every_bubble_in_order(fake_bot):
+    reply = kakao(bubble("안내드릴게요."), bubble("진짜 답은 3년이에요."))
+    assert ask_kakao(fake_bot, reply) == "안내드릴게요.\n진짜 답은 3년이에요."
+
+
+def test_star_path_with_one_bubble_is_same_as_index(fake_bot):
+    reply = kakao(bubble("3년이에요."))
+    index = {"answer_path": "template.outputs.0.simpleText.text"}
+    assert ask_kakao(fake_bot, reply) == ask_kakao(fake_bot, reply, index)
+
+
+def test_star_path_shows_bubble_it_could_not_read(fake_bot):
+    # 카드를 조용히 빼면 답이 다 온 것처럼 보인다 → 못 읽었다고 그 자리에 남긴다
+    reply = kakao(bubble("3년이에요."), {"textCard": {"title": "청구 안내"}})
+    assert ask_kakao(fake_bot, reply) == "3년이에요.\n[MARKER가 못 읽은 답: textCard]"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        kakao({"textCard": {"title": "청구 안내"}}),  # 읽을 글이 하나도 없음
+        kakao(),
+        {"version": "2.0", "useCallback": True},  # 늦게 오는 답
+        {"template": {"outputs": {"simpleText": {"text": "목록이 아님"}}}},
+    ],
+)
+def test_star_path_without_any_text_is_bad_response(fake_bot, reply):
+    with pytest.raises(BotBadResponseError, match="칸이 없음"):
+        ask_kakao(fake_bot, reply)
+
+
+def test_star_path_non_text_value_is_bad_response(fake_bot):
+    with pytest.raises(BotBadResponseError, match="글자가 아님"):
+        ask_kakao(fake_bot, kakao(bubble("3년이에요."), bubble(None)))
+
+
+def test_star_path_at_the_ends(fake_bot):
+    # 목록이 맨 위에 있거나, 목록 안이 바로 글자일 때
+    assert ask_kakao(fake_bot, [{"t": "가"}, {"t": "나"}], {"answer_path": "*.t"}) == (
+        "가\n나"
+    )
+    assert ask_kakao(fake_bot, {"a": ["가", "나"]}, {"answer_path": "a.*"}) == "가\n나"

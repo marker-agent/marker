@@ -8,6 +8,7 @@
   없으면 {question_field: 질문} (question_field 기본 message)
 - response.answer_path · llm_path · sources_path: 답 · LLM 이름 · 근거가 있는 곳 (예: "data.reply",
   "choices.0.message.content"). 없으면 answer · llm · sources
+  answer_path에 *를 쓰면 목록의 글을 모두 읽어 줄로 잇는다 (예: "template.outputs.*.simpleText.text", #376)
 
 대화 이어 가기 (m4 되묻기, #170): ask(..., session_id=...)로 같은 대화를 이어 보낸다.
 - request.body 틀이 있으면 "{session_id}" 자리에 넣는다 (예: {"query": "{question}", "conversation": "{session_id}"})
@@ -138,6 +139,35 @@ def get_path(data, path: str):
     return cur
 
 
+def get_answer(data, path: str):
+    """답 칸을 꺼낸다. 길에 *가 있으면 그 목록의 글을 모두 순서대로 읽어 줄바꿈으로 잇는다 (#376).
+
+    답을 말풍선 여러 개로 보내는 봇(카카오톡 모양)에서 첫 번째만 읽고 넘어가지 않게 한다.
+    글이 없는 말풍선(카드 등)은 조용히 빼지 않고 "[MARKER가 못 읽은 답: textCard]"로 남긴다.
+    읽은 글이 하나도 없으면 _MISSING. *는 한 번만 쓸 수 있다.
+    """
+    parts = path.split(".")
+    if "*" not in parts:
+        return get_path(data, path)
+    at = parts.index("*")
+    head, tail = ".".join(parts[:at]), ".".join(parts[at + 1 :])
+    items = get_path(data, head) if head else data
+    if not isinstance(items, list):
+        return _MISSING
+    lines, found = [], False
+    for item in items:
+        value = get_path(item, tail) if tail else item
+        if value is _MISSING:
+            kind = " · ".join(item) if isinstance(item, dict) else type(item).__name__
+            lines.append(f"[MARKER가 못 읽은 답: {kind[:40]}]")
+        elif isinstance(value, str):
+            lines.append(value)
+            found = True
+        else:
+            return value  # 글자가 아닌 값은 _parse가 오류로 알린다
+    return "\n".join(lines) if found else _MISSING
+
+
 def _fill_env(text: str, env) -> str:
     """'Bearer ${OPENAI_KEY}' → .env 값. 이름이 없으면 BotConfigError (값은 메시지에 안 넣음)."""
 
@@ -215,7 +245,7 @@ def _parse(raw: bytes, response: dict | None = None) -> dict:
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise BotBadResponseError(f"JSON이 아님: {raw[:100]!r}") from e
     answer_path = response.get("answer_path", "answer")
-    answer = get_path(data, answer_path)
+    answer = get_answer(data, answer_path)
     if answer is _MISSING:
         raise BotBadResponseError(f"{answer_path} 칸이 없음: {str(data)[:100]}")
     if not isinstance(answer, str):

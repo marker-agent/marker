@@ -255,7 +255,7 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 | --- | --- | --- |
 | `headers` | 보낼 헤더. `${이름}`은 레포 맨 위 `.env`의 값으로 바뀌어요 | `Content-Type`만 |
 | `request.body` | 보내는 모양 틀. `"{question}"` 자리에 질문이 들어가요 (문장 속에 있어도 됨) | `{question_field: 질문}` (기본 `message`) |
-| `response.answer_path` | 답이 있는 곳. 점으로 이어요, 목록은 번호 (`choices.0.message.content`) | `answer` |
+| `response.answer_path` | 답이 있는 곳. 점으로 이어요, 목록은 번호 (`choices.0.message.content`). 답이 여러 개로 나뉘어 오면 번호 대신 `*` (아래 카카오톡 모양) | `answer` |
 | `profile` | 봇 설명서 (주제 · 대상 · 해야 할 것 · 하면 안 되는 것). 모양은 `docs/data-format.md` "봇 설명서". 봇에게는 보내지 않아요 | 설명서 없음 |
 | `response.llm_path` · `sources_path` | LLM 이름 · 근거가 있는 곳 (없어도 돼요) | `llm` · `sources` |
 
@@ -263,6 +263,16 @@ API 모양이 우리 봇과 다른 외부 봇도 설정만 더하면 붙어요. 
 - `.env`에 그 이름이 없으면 봇을 부르기 전에 바로 멈춰요. 에러 메시지에 키 값은 나오지 않아요
 - 저장되는 답 파일은 외부 봇이어도 data-format "답" 모양 그대로예요
 - 대화 이어 가기(세션)는 아직 없어요 (되묻기 m4 때)
+
+**카카오톡 챗봇 모양 (#376).** 스킬 서버 주소에 바로 물어요. `*`는 말풍선을 모두 읽어 줄로 이어요. `0`이라고 적으면 첫 말풍선만 읽으니 `*`를 쓰세요.
+
+```json
+"request":  { "body": { "userRequest": { "utterance": "{question}", "user": { "id": "marker" } } } },
+"response": { "answer_path": "template.outputs.*.simpleText.text" }
+```
+
+- 카드처럼 글 칸이 없는 말풍선이 섞이면 답에 `[MARKER가 못 읽은 답: textCard]`라고 남겨요
+- 카드만 온 답과 늦게 오는 답(콜백)은 아직 못 읽어요. 그 질문에 `error`를 적어요
 
 ### 봇이 아프거나 고장 났을 때
 
