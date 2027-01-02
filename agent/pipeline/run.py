@@ -40,6 +40,7 @@ from pathlib import Path
 
 from connect.run_ask import (
     CLARIFY_MODEL,
+    KEY_HELP,
     REPO_ENV,
     load_bot,
     load_questions,
@@ -265,6 +266,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
         "--bot", type=Path, required=True, help="봇 설정 JSON (connect/bots/)"
     )
     p.add_argument("--questions", type=Path, required=True, help="질문 jsonl 또는 csv")
+    p.add_argument("--key", type=Path, help=KEY_HELP)
     p.add_argument("--limit", type=int, help="앞에서부터 몇 개만 (시험 삼아 돌릴 때)")
     p.add_argument(
         "--out-dir", type=Path, help="결과 폴더 (기본: data/runs/<봇>-<버전>-<시각>)"
@@ -291,7 +293,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
     p.add_argument(
         "--clarify",
         action="store_true",
-        help="m4 되묻기: 대화로 묻고 봇이 되물으면 clarifyWith를 줌 (되묻기 판단에 OpenAI 키 필요)",
+        help="m4 되묻기: 대화로 묻고 봇이 되물으면 시험지 · 열쇠의 조건을 줌 (되묻기 판단에 OpenAI 키 필요)",
     )
     p.add_argument("--clarify-model", default=CLARIFY_MODEL, help="되묻기 판단 LLM")
     a = p.parse_args(argv)
@@ -306,7 +308,7 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep, chat=None) -> int:
         print(f"봇 설정을 읽지 못했어요: {e}", file=sys.stderr)
         return 1
     try:
-        questions = load_questions(a.questions)[: a.limit]
+        questions = load_questions(a.questions, a.key)[: a.limit]
     except (OSError, ValueError) as e:
         print(f"질문 파일을 읽지 못했어요: {e}", file=sys.stderr)
         return 1

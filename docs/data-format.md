@@ -167,7 +167,7 @@
   - `chunk_id`는 봇 쪽 조각 번호예요 (예: `f07-p7-c1`). MARKER는 이 값을 그대로 저장해요 (DB `turn_source.bot_chunk_ref`).
   - `text`는 봇이 줄 때만 있어요 (우리 korag 시험용 봇은 줌). MARKER는 `text` 없이도 채점할 수 있어야 해요.
 
-**대화로 물었을 때 더 붙는 칸** (m4 되묻기, #170. 한 번만 물었으면 없어요. 되묻기 조건은 지금 1주차 `clarifyWith`만 읽고, 2주차 열쇠 `clarify.branches`는 #287)
+**대화로 물었을 때 더 붙는 칸** (m4 되묻기, #170. 한 번만 물었으면 없어요. 되묻기 조건은 1주차 `clarifyWith` 또는 2주차 열쇠 `clarify.branches`의 첫 가지예요, #287)
 
 ```json
 {
@@ -187,6 +187,7 @@
 ```
 
 - `answer`는 **마지막 봇 답**이에요. 채점은 이 답으로 해요.
+- 열쇠의 가지를 줬으면 답 줄의 `gold_answer` · `gold_source` · `gold_pages`는 **그 가지의 값**이에요. 되묻지 않았으면 시험지 값 그대로예요 (#287).
 - `turns`: 대화의 모든 줄 (`seq` = 대화 안에서 몇 번째 말). `role`은 `marker` · `bot`. **두 줄(MARKER · 봇)이 DB `turn` 한 줄**이에요: `turns` seq 1 · 2 → DB `turn.seq` 1, seq 3 · 4 → DB `turn.seq` 2 (저장할 때 서버가 짝지음, 위 "대화 · 되묻기").
   - `clarify`: 이 봇 말이 조건을 되묻는 말인지 **MARKER가 판단**한 값 (LLM 분류, 외부 봇 기준). `clarifyReason`은 그 이유.
   - `botStatus`: 봇이 스스로 붙인 답 종류 (예: 공공 봇 `meta.status`). 봇 설정 `response.status_path`(기본 `meta.status`)에서 읽고, **기록만** 해요. 판단에는 안 써요.

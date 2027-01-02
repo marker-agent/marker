@@ -6,11 +6,20 @@
 import json
 from datetime import datetime
 
-from connect.clarify import MAX_CLARIFY, NO_CONDITION, LLMClassifier, converse
+import pytest
+from connect.clarify import (
+    MAX_CLARIFY,
+    NO_CONDITION,
+    LLMClassifier,
+    branch_gold,
+    converse,
+)
 from connect.http_bot import ask, build_request
+from connect.run_ask import load_questions
 from connect.run_ask import run as ask_all
 from judge.dialogue import apply_clarify
 from judge.llm import Reply
+from pipeline import run as pipeline_run
 from pipeline.report import build_report, render_html
 from pipeline.run import run_pipeline
 
@@ -498,3 +507,129 @@ def test_dialogue_answer_gets_condition_note_and_becomes_clarified(fake_bot, tmp
     assert '"청년도약적금이요"이라고 알려 준 뒤의 마지막 답' in messages[1]["content"]
     v = load_done(tmp_path / "m1.jsonl")[0]
     assert v["verdict"] == "clarified" and v["clarifyCount"] == 1
+
+
+# ── 2주차 열쇠의 가지 (clarify.branches, #287) ──────────────
+
+SHEET = {
+    "id": "q3",
+    "text": "입원비를 며칠까지 받아요?",
+    "gold_answer": "1세대 약관은 90일까지, 2세대 약관은 180일까지 받습니다.",
+    "gold_source": "1세대.pdf",
+    "gold_pages": [3],
+}
+KEY = {
+    "id": "q3",
+    "type": "ambiguous",
+    "kind": "애매",
+    "note": "사람이 읽는 메모",
+    "clarify": {
+        "botShouldAsk": "몇 세대 약관인지",
+        "branches": [
+            {
+                "userReply": "2세대 약관이요",
+                "gold_answer": "180일",
+                "goldFacts": [{"text": "180일", "required": True}],
+                "gold_source": "2세대.pdf",
+                "gold_pages": [7],
+            },
+            {"userReply": "1세대 약관이요", "gold_answer": "90일", "gold_pages": [3]},
+        ],
+    },
+}
+WHICH = (200, {"answer": "몇 세대 약관에 가입하셨나요?"})
+
+
+def write_jsonl(path, *rows):
+    path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8"
+    )
+    return path
+
+
+def run_with_key(fake_bot, tmp_path, monkeypatch, replies, key=KEY):
+    """시험지 + 열쇠를 파일로 두고 명령줄(pipeline.run --key --clarify)로 끝까지 돌린다."""
+    bot = fake_bot(replies)
+    monkeypatch.setattr(pipeline_run, "make_classifier", lambda *a: ends_with_question)
+    out = tmp_path / "run"
+    args = {
+        "--bot": tmp_path / "bot.json",
+        "--questions": write_jsonl(tmp_path / "s.jsonl", SHEET),
+        "--key": write_jsonl(tmp_path / "k.jsonl", key),
+        "--out-dir": out,
+        "--judge": "m0",
+    }
+    args["--bot"].write_text(json.dumps(bot_conf(bot.url)), encoding="utf-8")
+    argv = [str(x) for kv in args.items() for x in kv] + ["--clarify"]
+    assert pipeline_run.main(argv, sleep=no_sleep) == 0
+    answer, verdict = (
+        json.loads((out / f"{f}.jsonl").read_text(encoding="utf-8"))
+        for f in ("answers", "verdicts")
+    )
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    return bot, answer, verdict, report
+
+
+def test_e2e_key_branch_is_given_and_graded_with_its_own_gold(
+    fake_bot, tmp_path, monkeypatch
+):
+    """되물으면 첫 가지의 userReply를 주고, 그 가지의 정답 · 문서 · 쪽으로 채점한다."""
+    bot, answer, verdict, report = run_with_key(
+        fake_bot, tmp_path, monkeypatch, [WHICH, (200, {"answer": "180일이에요."})]
+    )
+    assert [r["message"] for r in bot.requests] == [SHEET["text"], "2세대 약관이요"]
+    assert answer["clarifiedWith"] == "2세대 약관이요"
+    assert answer["clarifySource"] == "exam"
+    assert (answer["gold_answer"], answer["gold_source"], answer["gold_pages"]) == (
+        "180일",
+        "2세대.pdf",
+        [7],
+    )
+    assert verdict["verdict"] == "clarified"
+    assert "1세대.pdf" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_e2e_answer_for_another_branch_is_not_correct(fake_bot, tmp_path, monkeypatch):
+    """2세대라고 알려 줬는데 1세대 값을 답하면 맞음이 아니다 (모든 경우를 적은 정답으로 채점하면 놓침)."""
+    _, _, verdict, _ = run_with_key(
+        fake_bot, tmp_path, monkeypatch, [WHICH, (200, {"answer": "90일이에요."})]
+    )
+    assert verdict["verdict"] not in ("grounded", "clarified")
+
+
+def test_e2e_no_clarification_is_graded_with_full_gold(fake_bot, tmp_path, monkeypatch):
+    """되묻지 않고 경우를 나눠 답하면 시험지의 정답(모든 경우)으로 채점한다."""
+    full = (200, {"answer": "1세대 약관은 90일, 2세대 약관은 180일까지예요."})
+    _, answer, verdict, _ = run_with_key(fake_bot, tmp_path, monkeypatch, [full])
+    assert answer["gold_answer"] == SHEET["gold_answer"]
+    assert answer["gold_source"] == "1세대.pdf" and answer["gold_pages"] == [3]
+    assert verdict["verdict"] == "grounded"
+
+
+def test_branch_without_source_keeps_exam_source():
+    """가지에 gold_source가 없으면 시험지와 같은 문서다 (data-format). 다른 문서인데 쪽이 없으면 시험지 쪽을 안 쓴다."""
+    one, two = KEY["clarify"]["branches"]
+    assert branch_gold(two) == {"gold_answer": "90일", "gold_pages": [3]}
+    no_page = {k: v for k, v in one.items() if k != "gold_pages"}
+    assert branch_gold(no_page)["gold_pages"] == []
+
+
+def test_load_questions_takes_only_type_and_clarify_from_key(tmp_path):
+    sheet = write_jsonl(tmp_path / "s.jsonl", SHEET)
+    (q,) = load_questions(sheet, write_jsonl(tmp_path / "k.jsonl", KEY))
+    assert q == {**SHEET, "type": "ambiguous", "clarify": KEY["clarify"]}
+    assert load_questions(sheet) == [SHEET]
+
+
+@pytest.mark.parametrize(
+    "key, message",
+    [
+        ({**KEY, "id": "q9"}, "id가 안 맞아요"),
+        ({**KEY, "clarify": {"branches": []}}, "가지"),
+        ({**KEY, "clarify": {"branches": [{"userReply": "2세대"}]}}, "gold_answer"),
+    ],
+)
+def test_bad_key_stops_before_asking_the_bot(tmp_path, key, message):
+    sheet = write_jsonl(tmp_path / "s.jsonl", SHEET)
+    with pytest.raises(ValueError, match=message):
+        load_questions(sheet, write_jsonl(tmp_path / "k.jsonl", key))
