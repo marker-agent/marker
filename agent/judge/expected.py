@@ -6,6 +6,9 @@
 버전: v3 (12/16) — 근거 종류(직접/추론) · 필수/있으면 좋음 · 예/아니요는 예/아니요 질문만 · 답은 필수 항목에 ·
 인용에 조건까지 · 애매 질문은 갈래 요약 · 직접 근거 못 찾으면 근거 넓혀 한 번 더 (하윤 채점 결과 data/m3/goldless/RESULT.md)
 v3.1 (12/16) — 규정에 질문의 경우를 대입하는 것은 direct (v3이 '서빙 직원'을 추론으로 봐서 답 없음으로 판정한 것 고침)
+v3.4 (12/17, MARKER m3.2.4) — point마다 answers_question(질문이 직접 물은 답인가). 채점은 이게 true인 point만 필수로 (짧은 답 봇 헛경보)
+v3.3 (12/17) — 애매 질문(needsClarification)이면 근거를 넓혀 갈래를 다시 모음 (BRANCH_NOTE). SYSTEM은 v3.2 그대로
+v3.2 (12/16, MARKER m3.2.1) — essential을 하윤 채점 가이드로 좁힘: 질문이 직접 물은 답 + "빠지면 잘못 행동하나" (m3.2 헛경보 원인)
 
 결과 (expected)
     {
@@ -32,6 +35,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from typing import Callable
 
 from prompts import load
@@ -41,8 +45,7 @@ from judge.llm import Reply
 
 PAGE_MAX = 6000  # 쪽 하나에서 심판에게 보여 줄 글자 수 (표가 많은 쪽 대비)
 
-# 모범 답안 프롬프트 (agent/prompts/, #197). 바꿀 땐 새 파일을 더하고 번호만 올린다
-PROMPTS = {"expected.system": "v3.1"}
+PROMPTS = {"expected.system": "v3.4", "expected.branch-note": "v1.0"}
 SYSTEM = load("expected.system", PROMPTS["expected.system"])
 
 
@@ -55,9 +58,18 @@ def response_schema() -> dict:
             "quote": {"type": "string"},
             "chunkId": {"type": "string"},
             "essential": {"type": "boolean"},
+            "answers_question": {"type": "boolean"},
             "basis": {"type": "string", "enum": ["direct", "inferred"]},
         },
-        "required": ["text", "condition", "quote", "chunkId", "essential", "basis"],
+        "required": [
+            "text",
+            "condition",
+            "quote",
+            "chunkId",
+            "essential",
+            "answers_question",
+            "basis",
+        ],
         "additionalProperties": False,
     }
     return {
@@ -87,6 +99,10 @@ def response_schema() -> dict:
     }
 
 
+# 애매 질문에서 갈래를 다시 모을 때 사용자 메시지 끝에 붙이는 안내 (v3.3)
+BRANCH_NOTE = load("expected.branch-note", PROMPTS["expected.branch-note"])
+
+
 def build_messages(question: str, pages: list[dict]) -> list[dict]:
     """pages: [{chunk_id, text}] (근거 찾기 결과). 봇 답은 받지 않는다.
     올린 문서에 닫는 태그가 있어도 <page> 밖으로 못 나가게 fence로 꺾쇠를 바꾼다 (#317)."""
@@ -100,14 +116,14 @@ def build_messages(question: str, pages: list[dict]) -> list[dict]:
     ]
 
 
-def _unfence_all(x):
+def unfence_all(x):
     """LLM이 준 JSON 안의 글을 모두 되돌린다 (answer · note · points의 text · quote · chunkId …)."""
     if isinstance(x, str):
         return unfence(x)
     if isinstance(x, list):
-        return [_unfence_all(v) for v in x]
+        return [unfence_all(v) for v in x]
     if isinstance(x, dict):
-        return {k: _unfence_all(v) for k, v in x.items()}
+        return {k: unfence_all(v) for k, v in x.items()}
     return x
 
 
@@ -123,6 +139,33 @@ def quote_found(quote: str, page_text: str) -> bool:
     parts = [x for x in parts if x]
     page = _norm(page_text)
     return bool(parts) and all(x in page for x in parts)
+
+
+# 거의 그대로 인용 (12/22 E2b P010): LLM이 원문을 옮기며 머리에 말을 조금 붙이거나 바꾸는 경우
+# ("특정빈집에 대한 조치 명령(개축·수리는 제외)…" ↔ 원문 "위에 따른 조치 명령(개축·수리는 제외)…").
+# 가장 긴 한 덩이가 인용의 85% 이상이고, 안 맞는 머리 · 꼬리에 숫자 · 방향 · 부정 말이 없을 때만 인정.
+# 가운데가 바뀌면 덩이가 갈려서 85%를 못 넘고, "7일 전까지" → "7일 이내"처럼 값 · 방향이 바뀌면 막힘.
+NEAR_SHARE = 0.85
+NEAR_MIN = 20
+_NEAR_KEY = re.compile(
+    r"\d|이내|이전|전까지|이후|부터|까지|이상|이하|미만|초과|제외|포함|않|없|불가|금지|아니"
+)
+
+
+def quote_close(quote: str, page_text: str) -> bool:
+    """quote_found 또는 거의 그대로 (위 규칙). 판정을 바꾸는 인용 확인(check_claims · A 인용)에만 씀."""
+    if quote_found(quote, page_text):
+        return True
+    q, t = _norm(quote), _norm(page_text)
+    if len(q) < NEAR_MIN or not t:
+        return False
+    m = SequenceMatcher(None, q, t, autojunk=False).find_longest_match(
+        0, len(q), 0, len(t)
+    )
+    if m.size < NEAR_SHARE * len(q):
+        return False
+    rest = q[: m.a] + "|" + q[m.a + m.size :]
+    return not _NEAR_KEY.search(rest)
 
 
 def check_quotes(points: list[dict], pages: list[dict]) -> list[dict]:
@@ -168,12 +211,14 @@ def make_expected(
         usage["tries"] += 1
         usage["input_tokens"] += r.input_tokens
         usage["output_tokens"] += r.output_tokens
-        got = _unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
+        got = unfence_all(json.loads(r.text))  # 인용을 원문에서 찾기 전에 되돌림
         got["points"] = check_quotes(got.get("points", []), pg)
         return r.text, got
 
-    def build(pg):
+    def build(pg, note=""):
         messages = build_messages(question, pg)
+        if note:
+            messages[-1]["content"] += "\n" + note
         text, got = ask(messages, pg)
         bad = [p["quote"] for p in got["points"] if not p["verified"]]
         if bad:
@@ -203,6 +248,18 @@ def make_expected(
         if extra:
             usage["widened"] = True
             got = build(pages + extra)
+    elif got.get("needsClarification") and widen is not None:
+        # v3.3 (12/17 영동 T-PUB-W1-39): 애매 질문은 갈래가 여러 쪽에 흩어져 있어서, 직접 근거가 일부 있어도
+        # 처음 찾은 쪽에 없는 갈래가 빠짐 → 넓혀서 갈래를 다시 모음. 보통 질문은 그대로라 캐시 · 비용 그대로
+        extra = [
+            p
+            for p in widen(question, pages)
+            if p["chunk_id"] not in {x["chunk_id"] for x in pages}
+        ]
+        if extra:
+            usage["widened"] = True
+            usage["branches"] = True
+            got = build(pages + extra, BRANCH_NOTE)
     if not got.get("answerable"):
         # 직접 근거가 없으면 추론 point만 남김 (추론은 버리지 않고 '추론'으로 표시해 둠, 12/16 하윤)
         got["points"] = [p for p in got["points"] if p.get("basis") == "inferred"]

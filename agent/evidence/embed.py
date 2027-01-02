@@ -37,7 +37,8 @@ class SentenceEmbedder:
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self._model = None
 
-    def _load(self):
+    def load_model(self):
+        """미리 준비하거나 첫 encode에서 불러온 모델을 재사용한다."""
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
@@ -61,7 +62,7 @@ class SentenceEmbedder:
             f = self.cache_dir / f"{self.model_id.replace('/', '__')}-{h}.npy"
             if f.exists():
                 return np.load(f)
-        v = self._load().encode(
+        v = self.load_model().encode(
             texts,
             batch_size=self.batch,
             normalize_embeddings=True,

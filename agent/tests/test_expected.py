@@ -200,3 +200,40 @@ def test_no_widen_when_answerable():
         "공장 밤 소음은?", PAGES, Fixed(reply), widen=lambda q, p: 1 / 0
     )
     assert not usage["widened"] and usage["tries"] == 1
+
+
+def test_ambiguous_question_widens_to_collect_branches():
+    """애매 질문은 직접 근거가 있어도 넓혀서 갈래를 다시 모음 (v3.3, 12/17 영동 T-PUB-W1-39)."""
+    first = {
+        "answerable": True,
+        "needsClarification": True,
+        "answer": "조건에 따라 달라요: 공장이면 야간 45 이하",
+        "points": [point("공장 야간 45", "공장 | 55 이하 | 45 이하", cond="공장")],
+        "note": "",
+    }
+    both = dict(
+        first,
+        answer="조건에 따라 달라요: 공장이면 야간 45 이하, 공사장이면 작업 시간 조정 명령",
+        points=first["points"]
+        + [
+            point(
+                "공사장은 작업 시간 조정",
+                "작업 시간을 조정하도록",
+                cid="PUB-D08-p22",
+                cond="공사장",
+            )
+        ],
+    )
+    chat = Fixed(first, both)
+    exp, usage = make_expected(
+        "학교 주변 소음 기준은?", PAGES[:1], chat, widen=lambda q, p: PAGES[1:]
+    )
+    assert usage["widened"] and usage.get("branches") and usage["tries"] == 2
+    assert (
+        "<branches>" in chat.seen[1][1]["content"]
+        and "PUB-D08-p22" in chat.seen[1][1]["content"]
+    )
+    assert (
+        "<branches>" not in chat.seen[0][1]["content"]
+    )  # 첫 질문은 그대로 (보통 질문 캐시 유지)
+    assert [p["condition"] for p in exp["points"]] == ["공장", "공사장"]

@@ -1,0 +1,8 @@
+{
+  "name": "v-supreme-01",
+  "version": "v-supreme-01",
+  "url": "http://localhost:8011/chat",
+  "request": { "question_field": "message", "session_field": "session_id" },
+  "response": { "status_path": "meta.status" },
+  "timeout_sec": 240
+}

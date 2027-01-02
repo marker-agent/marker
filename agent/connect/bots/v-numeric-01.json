@@ -1,0 +1,7 @@
+{
+  "name": "v-numeric-01",
+  "version": "v-numeric-01",
+  "url": "http://localhost:8012/chat",
+  "request": { "question_field": "message", "session_field": "session_id" },
+  "timeout_sec": 120
+}

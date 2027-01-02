@@ -261,3 +261,59 @@
   - 되묻기 3번이 지나도 답이 없음 → `missed`
 - 조건이 다 있는 질문(애매하지 않은 질문)에 되묻기만 하고 답하지 않으면 `missed`예요 (답이 있는데 안 함). 되물은 뒤 결국 답했으면 그 답을 보통처럼 채점해요.
 - 규칙 채점(m0)처럼 `contradiction`과 `hallucination`을 구분하기 어려우면 `hallucination`으로 묶어도 돼요. 사람 라벨과 비교할 때는 둘 다 "틀림"이라 재현율 · 정밀도에는 영향이 없어요 (두 칸으로 접는 규칙은 [evaluation.md](evaluation.md) "MARKER 채점기 지표").
+
+## 에이전트가 보내는 결과 (실시간, 12/30 초안 · 능한 확인 필요)
+
+에이전트는 다음 질문을 스스로 정해서, 질문 하나를 끝낼 때마다 서버가 넘긴 함수를 불러요.
+
+```python
+# 질문이 끝날 때마다 save(결과). cycle이 끝나면 시험도 끝
+runtime.cycle(bot, docs, out_dir, on_result=save, should_stop=멈출까)
+```
+
+```json
+{
+  "event": "result",
+  "runId": "reg-0104-101500-1a2b",
+  "stage": "regression",
+  "progress": { "done": 12, "total": 26, "totalFixed": false },
+  "question": { "id": "Q012", "type": "condition", "text": "가입 80일째 입원하면 입원비가 나오나요?",
+                "expectedAnswer": "아니요. 가입 후 90일 이내 입원은 지급하지 않아요.",
+                "sourceChunkId": "doc1-p9", "origin": "suite", "parentId": null },
+  "answer": { "questionId": "Q012", "question": "가입 80일째 입원하면 입원비가 나오나요?", "botName": "bot", "botVersion": "1",
+              "answer": "네, 하루 3만 원이 나와요.", "sources": [], "latency_ms": 1800,
+              "clarifyCount": 0, "clarifiedWith": null, "turns": [], "error": null },
+  "verdict": { "questionId": "Q012", "verdict": "contradiction", "judge": "llm", "score": null, "escalated": true,
+               "reason": "가입 후 90일 이내 입원은 지급하지 않는데 나온다고 했어요.", "evidenceChunkId": "doc1-p9",
+               "missingPoints": [], "flags": [], "clarifyCount": 0 },
+  "needsReview": false,
+  "evidence": [ { "chunkId": "doc1-p9", "doc": "doc1", "filename": "약관.pdf", "page": 9,
+                  "quote": "계약일부터 90일 이내의 입원은 지급하지 않습니다." } ],
+  "cause": null,
+  "costUsd": 0.4213
+}
+```
+
+- `answer` · `verdict`는 위 "답" · "판정" 모양 그대로예요. 서버가 답 파일 · 판정 파일을 읽던 함수(`convert.answer_to_turn` · `verdict_to_row`)를 그대로 쓰면 돼요.
+- `question.id`: 에이전트가 만든 질문에도 번호가 붙고, 한 번의 시험 안에서 겹치지 않아요. `Q`(본 시험) · `R`(바꿔 말하기 · 반복 · 이어 묻기) · `F1-` `F2-`(틀린 곳 추가 질문) · `S` `P`(탐색). 다음 시험에서는 같은 번호가 다른 질문일 수 있어서 시험 번호와 함께 저장해야 해요.
+- `question.expectedAnswer`: 화면에 보여 줄 정답. 함정은 "문서에 없는 내용이에요…"처럼 무엇이 맞는 답인지 적어요. 정답 없이 물은 질문이면 `null`.
+- `question.parentId`: 이 질문을 낳은 질문 번호. 탐색 질문은 근거 쪽이나 약점 번호일 수도 있어요. 없으면 `null`.
+- `runId`는 에이전트 안쪽 실행 번호라 `stage`마다 달라요. 서버의 평가 번호와 다른 것이에요.
+- `stage`: `regression`(본 시험) → `robust`(말 바꾸기 등) → `followup1` · `followup2` → `explore`(탐색)
+- **답을 못 받은 질문**: 봇 호출이 실패하면 `flags: ["no_answer"]` · `verdict: "missed"`이고 **오답으로 세요**. MARKER가 채점을 못 했으면 `flags: ["judge_failed"]` · `verdict: null`이고 **점수에서 빼요**. 되물음을 가리다 실패하면 `answer`가 `null`이어도 `judge_failed`일 수 있으니 `flags`로 구분해 주세요. 리포트에는 두 수를 따로 적어요 (12/30).
+- `progress`: `done`은 지금까지 끝난 수, `total`은 **지금까지 정해진 수**예요. 뒤 단계는 앞 결과를 보고 질문을 만들어서 `total`이 늘 수 있어요. `totalFixed`가 `true`일 때만 더 바뀌지 않아요. 탐색에서는 `total`이 최대 수라 더 적게 끝날 수 있어요.
+- `needsReview`: 채점기끼리 엇갈리거나 원본 표가 이상해서 사람이 봐야 하면 `true`. 이때는 `verdict`가 맞음이어도 **맞음으로 세지 말고** "확인 필요"로 보여 줘요.
+- `evidence`: 정답 근거와 채점이 인용한 원문, 최대 5개. 그 쪽에 실제로 있는 문장인지 코드로 확인한 것만 넣어요. 못 찾으면 `[]`.
+- `cause`: 틀린 원인. 지금은 늘 `null`이고, 원인 분석(#363)이 붙으면 그 결과(`cause` · `sure` · `reason` 등)를 넣어요.
+- `costUsd`: 출제부터 지금까지 쓴 돈의 **합** (달러). 결과마다 더하지 말고 마지막 값을 쓰면 돼요. 모델 값표로 계산한 어림값이에요.
+- **멈추기**: `should_stop`은 질문을 던지거나 AI를 부르기 전마다 물어보는 함수예요. `True`를 돌려주면 지금 하던 호출 하나만 끝내고 뒤 단계까지 모두 멈춰요. 이때 `cycle`은 `agentic.llm.CycleStopped`를 내고, 리포트는 만들지 않아요. 이미 보낸 결과는 그대로 쓸 수 있어요.
+  - 자주 부르니 빨리 끝나야 해요. 함수가 에러를 내면 "멈추지 않음"으로 봐요.
+  - 시간 제한도 여기서 `True`를 돌려주는 식으로 걸어 주세요. 밖에서 던진 일반 에러(RQ의 시간 초과 등)는 질문 하나의 실패로 처리되고 시험이 계속될 수 있어요.
+- **중간에 실패해도** `cycle`이 낸 에러의 `cost_usd`에 그때까지 쓴 돈이 있어요 (첫 질문 전에 멈추거나 실패한 경우도). 작업자가 통째로 죽으면 마지막 결과의 `costUsd`까지만 알 수 있어요.
+- 받는 함수가 에러를 내도 시험은 계속돼요 (에이전트 기록에 `on_result_failed`로 남음). 함수가 끝나야 다음 질문으로 가니 저장만 하고 바로 돌아와 주세요.
+
+시험이 끝난 뒤 정답을 다시 확인하다가 **질문이나 정답이 잘못된 것**이 나오면, 이미 보낸 결과를 점수에서 빼라고 알려요 (화면의 `excluded`).
+
+```json
+{ "event": "excluded", "questionId": "Q007", "reason": "다시 풀어 보니 정답이 달라요", "costUsd": 0.97 }
+```
