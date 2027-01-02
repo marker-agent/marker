@@ -96,7 +96,7 @@ export default function SideMenu() {
     <aside className={styles.side}>
       <div className={styles.inner}>
         <div className={styles.top}>
-          <PageLink href="/" className={styles.logo}>
+          <PageLink href="/check" className={styles.logo}>
             MARKER<b>.</b>
           </PageLink>
           {/* 가짜 데이터로 볼 때는 숫자가 진짜 점수처럼 보이지 않게 꼭 알려 줘요 */}

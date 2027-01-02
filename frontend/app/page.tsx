@@ -1,6 +1,6 @@
-// 소개페이지 (주소 /). 최근 시안의 index.html.
-import Intro from "@/components/intro/Intro";
+// 첫 주소(/)는 소개 없이 바로 새 평가로 보내요. 소개는 /developers 하나만 있어요.
+import { redirect } from "next/navigation";
 
-export default function IntroPage() {
-  return <Intro />;
+export default function HomePage() {
+  redirect("/check");
 }

@@ -84,7 +84,7 @@ export default function LoginPage() {
   return (
     <div className={`${mono.variable} ${sans.variable} ${myeongjo.variable} ${styles.page}`}>
       <main className={styles.left}>
-        <Link href="/" className={styles.logo}>
+        <Link href="/check" className={styles.logo}>
           <Logo />
         </Link>
         <div className={styles.middle}>
