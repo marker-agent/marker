@@ -1,8 +1,8 @@
-// 개발자 사용 가이드 8단계의 글.
+// 개발자 Docs 8단계의 글.
 // 지금 되는 명령은 agent/README.md와 맞추고, 계획만 있는 명령(marker init · .marker.yml · --reuse …)은
 // <Soon> 안에만 적어요. 기능이 생기면 <Soon>에서 꺼내면 돼요.
 import CopyButton from "./CopyButton";
-import { installCommand, UV_UNIX, UV_WINDOWS } from "./install";
+import InstallBox from "./InstallBox";
 import styles from "./dev.module.css";
 
 function Code({ name, children }: { name: string; children: string }) {
@@ -60,28 +60,20 @@ function Install() {
         내 PC에 MARKER를 설치하고, 내 봇을 검사하고, 결과를 보는 방법이에요. 1번부터 순서대로 따라
         하면 돼요.
       </p>
-      <h2>uv 설치</h2>
-      <p>MARKER는 uv로 설치해요. 이미 있으면 건너뛰어요. 설치한 뒤에는 터미널을 새로 열어요.</p>
-      <Code name="Windows · PowerShell">{UV_WINDOWS}</Code>
-      <Code name="macOS · Linux">{UV_UNIX}</Code>
-      <h2>MARKER 설치</h2>
-      <p>git이 필요해요. Python 3.11은 uv가 알아서 받아요.</p>
-      <Code name="터미널">{installCommand()}</Code>
-      <p>
-        기능을 더하려면 <code>marker[ui]</code>의 대괄호 안에 이름을 쉼표로 이어 적어요. 예:{" "}
-        <code>marker[ui,embed]</code>
-      </p>
-      <Table
-        head={["이름", "하는 일"]}
-        rows={[
-          ["embed", "비슷한 뜻으로 근거를 찾아요. 모델을 내려받아요 (약 2GB)"],
-          ["pymupdf", "PDF를 더 빨리, 깨진 것도 읽어요 (AGPL 라이선스)"],
-        ]}
-      />
+      <InstallBox />
       <p>
         <code>marker</code>를 못 찾는다고 나오면 <code>uv tool update-shell</code>을 한 번 치고
         터미널을 새로 열어요. 새 버전으로 바꿀 때는 같은 명령에 <code>--reinstall</code>을 붙여요.
       </p>
+      <h2>키 없이 먼저 해 보기</h2>
+      <p>빈 폴더에서 쳐요. 연습봇과 연습 질문 6개를 만들어 켜요. 이 터미널은 켜 둬요.</p>
+      <Code name="터미널 1">{"marker demo"}</Code>
+      <p>터미널을 하나 더 열고 같은 폴더에서 평가하고, 결과를 창으로 봐요. 비용은 없어요.</p>
+      <Code name="터미널 2">
+        {
+          "marker run --bot bots/practice-v1.json --questions data/practice.jsonl --judge m0\nmarker ui"
+        }
+      </Code>
     </>
   );
 }
@@ -140,7 +132,7 @@ function Config() {
           ["headers", "보낼 헤더. ${이름}은 .env의 값으로 바뀌어요. 키를 직접 적지 마세요."],
           ["request.body", "보내는 모양. {question} 자리에 질문이 들어가요."],
           ["response.answer_path", "답이 있는 곳. 점으로 이어 적어요."],
-          ["profile", "봇 설명서 (선택). MARKER 창의 새 검사에서 적으면 여기에 저장돼요."],
+          ["profile", "봇 설명서 (선택). MARKER 창에서 적으면 여기에 저장돼요."],
         ]}
       />
       <Soon title="설정 파일 하나로">
@@ -190,8 +182,8 @@ function Results() {
     <>
       <Code name="터미널">{"marker ui"}</Code>
       <p>
-        MARKER 창이 열려요. 서버는 필요 없고, 결과는 내 폴더에만 남아요. 메뉴는 검사 목록 · 새 검사
-        · 실시간 · 결과 · 비교 · 시험지 · 문서 · 직접 묻기예요.
+        MARKER 창이 열려요. 서버는 필요 없고, 결과는 내 폴더에만 남아요. 왼쪽에서 봇과 버전을 고르면
+        평가 기록이 나오고, 새 평가와 비교도 여기서 해요.
       </p>
       <h2>data/runs/ 폴더 안</h2>
       <p>검사마다 폴더가 하나씩 생겨요.</p>
@@ -257,7 +249,7 @@ function Help() {
   return (
     <ul>
       <li>
-        <b>PDF 글자가 깨져요</b> → 1번 설치에서 <code>pymupdf</code>를 더해 다시 설치해요.
+        <b>PDF 글자가 깨져요</b> → 1번 설치에서 빠른 PDF를 골라 다시 설치해요.
       </li>
       <li>
         <b>OCR이 필요하다고 나와요</b> → 스캔한 PDF예요. 글자가 있는 PDF로 바꿔 주세요.
@@ -283,7 +275,7 @@ export const STEPS: Step[] = [
   { slug: "install", title: "설치", Body: Install },
   { slug: "keys", title: "키 넣기", Body: Keys },
   { slug: "config", title: "설정 파일", Body: Config },
-  { slug: "run", title: "검사 돌리기", Body: Run },
+  { slug: "run", title: "평가 돌리기", Body: Run },
   { slug: "results", title: "결과 보기", Body: Results },
   { slug: "labels", title: "사람 라벨로 채점기 확인", Body: Labels, soon: true },
   { slug: "github", title: "GitHub 자동 검사", Body: GitHub, soon: true },

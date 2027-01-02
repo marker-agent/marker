@@ -14,7 +14,7 @@ export default function NotFound() {
         memo="여긴 빈 쪽이에요"
         drawn={0}
       >
-        <Link href="/" className={ui.btnDark}>
+        <Link href="/check" className={ui.btnDark}>
           처음으로 가기
         </Link>
       </Notice>

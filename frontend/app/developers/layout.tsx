@@ -1,4 +1,4 @@
-// 개발자 페이지들의 틀 (소개 · 사용 가이드): 어두운 바탕 + 위 메뉴 + 바닥글
+// 개발자 페이지들의 틀 (소개 · Docs · 업데이트): 어두운 바탕 + 위 메뉴 + 바닥글
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import styles from "@/components/dev/dev.module.css";
@@ -9,7 +9,7 @@ export default function DevelopersLayout({ children }: { children: React.ReactNo
       <header className={styles.header}>
         <div>
           <span className={styles.logo}>
-            <Link href="/">
+            <Link href="/developers">
               <Logo />
             </Link>
             <Link href="/developers" className={styles.logoSub}>
@@ -17,9 +17,9 @@ export default function DevelopersLayout({ children }: { children: React.ReactNo
             </Link>
           </span>
           <nav aria-label="개발자 메뉴">
-            <Link href="/developers#install">설치</Link>
-            <Link href="/developers/guide">사용 가이드</Link>
-            <Link href="/bots">웹에서 쓰기</Link>
+            <Link href="/developers/docs">Docs</Link>
+            <Link href="/developers/updates">업데이트</Link>
+            <Link href="/check">웹에서 쓰기</Link>
           </nav>
         </div>
       </header>

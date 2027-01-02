@@ -11,7 +11,7 @@ const notoKr = Noto_Sans_KR({
   variable: "--font-noto-kr",
   preload: false,
 });
-// 소개페이지 메모에만 쓰는 손글씨
+// 빈 화면 · 안내 메모에만 쓰는 손글씨
 const nanumPen = Nanum_Pen_Script({
   weight: "400",
   variable: "--font-nanum-pen",
