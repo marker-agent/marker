@@ -2,48 +2,28 @@
 // 관리자: 개요 · 평가 · 정확도와 신고 · 비용 · 사용자. 보는 곳(?tab · run · user)은 주소에 있어서 뒤로 가기가 돼요.
 import { useSearchParams } from "next/navigation";
 import type { Admin, AdminReport, AdminRun, AdminUser, RunStatus } from "@/lib/api";
+import AdminHome from "./AdminHome";
+import {
+  costOf,
+  falseRate,
+  go,
+  money,
+  More,
+  Part,
+  share,
+  STATUS,
+  sum,
+  TABS,
+  VERDICTS,
+  type Tab,
+} from "./adminParts";
 import Pager from "./Pager";
 import Icon from "./Icon";
 import Stage from "./Stage";
 import ui from "./parts.module.css";
 import styles from "./AdminView.module.css";
 
-const TABS = {
-  home: "개요",
-  runs: "평가",
-  accuracy: "정확도 · 신고",
-  cost: "비용",
-  users: "사용자",
-};
-type Tab = keyof typeof TABS;
-type Go = (to: { tab: Tab; run?: number; user?: string; status?: RunStatus }) => void;
-
-const STATUS: Record<RunStatus, string> = {
-  failed: "실패",
-  running: "진행 중",
-  queued: "대기",
-  done: "완료",
-  stopped: "멈춤",
-};
-const VERDICTS = ["정답", "부분", "오답", "확인 필요"];
 const SIZE = 15;
-
-const money = (usd: number | null, digits = 2) => (usd === null ? "–" : `$${usd.toFixed(digits)}`);
-const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-const costOf = (runs: AdminRun[]) => sum(runs.map((run) => run.costUsd ?? 0));
-const on = (runs: AdminRun[], day: string) => runs.filter((run) => run.startedAt.startsWith(day));
-const share = (part: number, whole: number) => `${((part / whole) * 100 || 0).toFixed(1)}%`;
-
-function go({ tab, run, user, status }: Parameters<Go>[0]) {
-  const url = new URL(window.location.href);
-  url.search = new URLSearchParams({
-    tab,
-    ...(run && { run: String(run) }),
-    ...(user && { user }),
-    ...(status && { status }),
-  }).toString();
-  window.history.pushState(null, "", url);
-}
 
 /** 고른 거르기 · 순서 · 쪽도 주소에 둬요. 거르기를 바꾸면 첫 쪽부터 다시 봐요 */
 function pick(key: string, value: string | number, replace = false) {
@@ -56,39 +36,6 @@ function pick(key: string, value: string | number, replace = false) {
 
 const pageOf = (params: URLSearchParams) =>
   Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-
-/** 제목 줄 + 내용. 오른쪽에 링크나 고르는 칸을 둘 수 있어요 */
-function Part({
-  title,
-  note,
-  side,
-  children,
-}: {
-  title: string;
-  note?: string;
-  side?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={styles.part}>
-      <div className={styles.head}>
-        <h2>
-          {title} {note && <small>{note}</small>}
-        </h2>
-        {side}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function More({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className={styles.more} onClick={onClick}>
-      {label} →
-    </button>
-  );
-}
 
 /** 이름과 값이 나란한 숫자들 */
 function Facts({ items }: { items: [string, React.ReactNode][] }) {
@@ -215,108 +162,6 @@ function ReportLine({ report }: { report: AdminReport }) {
         </dd>
       </dl>
     </details>
-  );
-}
-
-const falseRate = (admin: Admin, version: string) => {
-  const cases = admin.runs.filter((r) => r.markerVersion === version).flatMap((r) => r.cases);
-  const reports = admin.reports.filter((r) => r.markerVersion === version).length;
-  const review = cases.filter((c) => c.verdict === "확인 필요").length;
-  return { total: cases.length, reports, review };
-};
-
-function Home({ admin }: { admin: Admin }) {
-  const { runs, reports, graders, costLimitUsd } = admin;
-  const [today, before] = [on(runs, "오늘"), on(runs, "어제")];
-  const many = (list: AdminRun[], status: RunStatus) =>
-    list.filter((run) => run.status === status).length;
-  const failed = today.filter((run) => run.status === "failed");
-  const grader = graders[0];
-  const rate = falseRate(admin, grader.version);
-  const boxes = [
-    ["평가", today.length, before.length],
-    ["실패", many(today, "failed"), many(before, "failed")],
-    ["대기", many(today, "queued"), many(before, "queued")],
-    ["비용", money(costOf(today)), money(costOf(before))],
-  ];
-  return (
-    <>
-      <Part title="오늘" note={admin.today}>
-        <dl className={styles.today}>
-          {boxes.map(([name, now, old]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd data-bad={name === "실패" && Number(now) > 0}>{now}</dd>
-              <dd>어제 {old}</dd>
-            </div>
-          ))}
-        </dl>
-      </Part>
-      <div className={styles.two}>
-        <Part
-          title="오늘 실패"
-          side={
-            <More label="실패 전체 보기" onClick={() => go({ tab: "runs", status: "failed" })} />
-          }
-        >
-          <ul className={styles.list}>
-            {failed.map((run) => (
-              <li key={run.id}>
-                <button type="button" onClick={() => go({ tab: "runs", run: run.id })}>
-                  <span>
-                    <b>{run.bot}</b>
-                    <small>{run.why}</small>
-                  </span>
-                  <span>
-                    {run.user} · {run.startedAt.replace("오늘 ", "")}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {failed.length === 0 && <li className={styles.none}>오늘은 실패가 없어요.</li>}
-          </ul>
-        </Part>
-        <Part
-          title="최근 오판정 신고"
-          side={<More label="신고 전체 보기" onClick={() => go({ tab: "accuracy" })} />}
-        >
-          <ul className={styles.list}>
-            {reports.slice(0, 3).map((report) => (
-              <li key={report.question}>
-                <button type="button" onClick={() => go({ tab: "accuracy" })}>
-                  <span>
-                    <b>{report.question}</b>
-                    <small>MARKER 판정 {report.verdict}</small>
-                  </span>
-                  <span>
-                    {report.user} · {report.at}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Part>
-        <Part
-          title="이번 달 비용"
-          side={<More label="비용 자세히" onClick={() => go({ tab: "cost" })} />}
-        >
-          <Budget used={costOf(runs)} limit={costLimitUsd} />
-        </Part>
-        <Part
-          title="채점기"
-          note={`${grader.version} 사용 중`}
-          side={<More label="정확도 자세히" onClick={() => go({ tab: "accuracy" })} />}
-        >
-          <Facts
-            items={[
-              ["오판정 신고율", share(rate.reports, rate.total)],
-              ["확인 필요율", share(rate.review, rate.total)],
-              ["라벨셋 일치율", `${Math.round(grader.labelMatch * 100)}%`],
-            ]}
-          />
-        </Part>
-      </div>
-    </>
   );
 }
 
@@ -811,8 +656,8 @@ export default function AdminView({ admin }: { admin: Admin }) {
       </header>
       {/* key: 탭이나 상세를 바꾸면 맨 위부터 다시 보여 줘요. 거르기를 바꿀 때는 고르던 칸에 그대로 있어요 */}
       <div className={styles.scroll} key={`${tab} ${run?.id} ${user?.name}`}>
-        <div className={styles.page}>
-          {tab === "home" && <Home admin={admin} />}
+        <div className={styles.page} data-wide={tab === "home"}>
+          {tab === "home" && <AdminHome admin={admin} />}
           {tab === "runs" && (run ? <RunDetail run={run} /> : <Runs admin={admin} />)}
           {tab === "accuracy" && <Accuracy admin={admin} />}
           {tab === "cost" && <Cost admin={admin} />}
