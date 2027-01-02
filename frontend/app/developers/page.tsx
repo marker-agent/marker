@@ -54,7 +54,7 @@ export default function DevelopersPage() {
           틀렸다고만 하지 않아요. 문서의 어느 쪽과 다른지 같이 보여 줘서 직접 확인할 수 있어요.
         </p>
         <div className={styles.trust}>
-          {/* 숫자 출처: docs/team-context.md "지금 기준 점수" (사람 라벨, 162개, 2번 같음). 바뀌면 같이 고쳐요 */}
+          {/* 숫자 출처: docs/evaluation.md "지금 기준 점수" (사람 라벨, 162개, 2번 같음). 바뀌면 같이 고쳐요 */}
           <div className={styles.score}>
             <h3>사람이 매긴 판정과 비교했어요</h3>
             <dl>
