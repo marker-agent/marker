@@ -215,6 +215,23 @@ uv run python -m judge.run_m1 --answers ../data/m0/answers-tune.jsonl --out ../d
 
 모델을 바꾼 뒤로 m1과 m2의 재현율 · 정밀도 차이는 흔들림 안이에요 (두 회차 모두 같은 쪽으로 바뀐 문항 0개). m2는 **판정이 덜 흔들려요** (두 회차 사이 바뀐 판정이 절반).
 
+### 왜 틀렸나: 원인 분석 (#358)
+
+채점이 끝난 답 중 맞지 않은 것만 받아 원인을 적어요. 판정은 바꾸지 않아요.
+
+1. `judge/cause.py`: 정답 쪽과 봇이 본 글을 코드로 비교해요 (AI 안 부름). 분명하면 여기서 끝나요.
+2. `judge/cause_agent.py`: 애매한 답만 에이전트가 조사해요. 원문 찾기 · 쪽 열기 · 봇이 본 글 보기 · 정답 원문을 주고 다시 묻기 중에서 스스로 골라요 (답 하나에 최대 5번, 다시 묻기는 1번). 증거 문장이 있어야 할 자리에 정말 있는지는 코드가 확인하고, 못 찾으면 `unknown`으로 끝내요. 정답 쪽에서 봇이 못 본 줄은 코드가 먼저 찾아 보여 줘요. 에이전트의 결론은 늘 추정(`sure: false`)이에요.
+
+답 파일에 `type`이 있어야 함정 질문(`trap`)인지 알 수 있어요. 없으면 정답 쪽이 빈 질문은 `unknown`으로 두고 에이전트에 넘겨요.
+
+```bash
+uv run python -m judge.run_cause --answers <답> --verdicts <판정> --out ../data/cause.jsonl                # 1단계만
+uv run python -m judge.run_cause --answers <답> --verdicts <판정> --out ../data/cause.jsonl --pdf <문서 폴더> \
+  --model gpt-5.4-mini --temperature none --reasoning-effort low --price-in 0.75 --price-out 4.5 --max-usd 0.5   # 2단계까지
+```
+
+돈이 들기 전에 `--dry-run`으로 몇 개가 넘어가는지와 최대 비용을 먼저 보세요. 봇에게 다시 물으려면 `--bot <설정 파일>`을 더해요.
+
 ## connect: 봇 연결
 
 질문 파일을 봇의 HTTP API(`POST /chat`)에 하나씩 묻고, 답을 [docs/data-format.md](../docs/data-format.md)의 "답" 모양으로 저장해요. 저장한 파일은 m0에 그대로 넣어 채점할 수 있어요.
