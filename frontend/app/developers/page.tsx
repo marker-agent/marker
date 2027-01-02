@@ -54,7 +54,7 @@ export default function DevelopersPage() {
           틀렸다고만 하지 않아요. 문서의 어느 쪽과 다른지 같이 보여 줘서 직접 확인할 수 있어요.
         </p>
         <div className={styles.trust}>
-          {/* 숫자 출처: docs/evaluation.md "지금 기준 점수" (사람 라벨, 162개, 2번 같음). 바뀌면 같이 고쳐요 */}
+          {/* 숫자 출처: docs/evaluation.md "지금 기준 점수" (사람 라벨, 162개, 2번 같음). 다른 분야는 "인젝션 울타리" 줄의 공공 80 · 금융 · 커머스 80. 바뀌면 같이 고쳐요 */}
           <div className={styles.score}>
             <h3>사람이 매긴 판정과 비교했어요</h3>
             <dl>
@@ -72,8 +72,8 @@ export default function DevelopersPage() {
               </div>
             </dl>
             <p>
-              2026년 12월, 답 162개 기준이에요. MARKER를 다듬을 때 쓴 문제라서, 처음 보는 문제의
-              점수는 이보다 낮을 수 있어요.
+              2026년 12월, 답 162개 기준이고 MARKER를 다듬을 때 쓴 문제예요. 다른 분야 문제 160개로
+              쟀을 때는 틀린 답 잡기 82~100%, 맞게 짚기 61~70%였어요.
             </p>
           </div>
           <ul className={styles.reasons}>
